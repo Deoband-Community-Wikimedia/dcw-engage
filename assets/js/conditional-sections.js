@@ -6,13 +6,10 @@
 (function () {
     function setHidden(section, hide) {
         section.hidden = hide;
+        // Revealing re-enables every input, not just the ones disabled here: after a reload Firefox restores
+        // a previous "disabled" state onto fields this script never marked.
         section.querySelectorAll('input, select, textarea, button').forEach(function (el) {
-            if (hide) {
-                if (!el.disabled) { el.disabled = true; el.setAttribute('data-cond-disabled', '1'); }
-            } else if (el.hasAttribute('data-cond-disabled')) {
-                el.disabled = false;
-                el.removeAttribute('data-cond-disabled');
-            }
+            el.disabled = hide;
         });
     }
 

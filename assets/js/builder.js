@@ -227,6 +227,25 @@ function wireWikiToolbar(toolbar, textarea) {
     });
 }
 
+// After-submission message box: same toolbar as the description, built from its buttons.
+// Hidden for feedback forms, which have no application receipt to customise.
+(function () {
+    const src = document.getElementById('description_toolbar');
+    const bar = document.getElementById('success_message_toolbar');
+    const box = document.getElementById('success_message');
+    if (src && bar && box) {
+        Array.from(src.children).forEach(function (btn) { bar.appendChild(btn.cloneNode(true)); });
+        wireWikiToolbar(bar, box);
+    }
+    const kindSel = document.getElementById('form_kind');
+    const wrap = document.getElementById('success_message_wrap');
+    if (kindSel && wrap) {
+        const sync = function () { wrap.style.display = kindSel.value === 'feedback' ? 'none' : ''; };
+        kindSel.addEventListener('change', sync);
+        sync();
+    }
+})();
+
 const descriptionToolbar = document.getElementById('description_toolbar');
 if (descriptionToolbar) {
     const descriptionTextarea = document.getElementById('form_description');
@@ -461,12 +480,17 @@ function refreshConditions() {
             });
         });
 
-        if (cond.cardId && !candidates.some(c => c.id === cond.cardId)) {
-            cond.cardId = '';
-            cond.values = [];
-        }
+        // A rule is never dropped silently: if its question was deleted, changed type or moved into a
+        // conditional section, the rule stays and the box below warns until the organiser fixes it.
+        const gone = cond.cardId && !candidates.some(c => c.id === cond.cardId);
 
         select.innerHTML = '';
+        if (gone) {
+            const lost = document.createElement('option');
+            lost.value = cond.cardId;
+            lost.textContent = '(question no longer available)';
+            select.appendChild(lost);
+        }
         const always = document.createElement('option');
         always.value = '';
         always.textContent = 'Always show this section';
@@ -480,17 +504,27 @@ function refreshConditions() {
         select.value = cond.cardId;
 
         valuesBox.innerHTML = '';
+        const warn = text => {
+            const w = document.createElement('div');
+            w.className = 'cond-warning';
+            w.setAttribute('role', 'alert');
+            w.textContent = text;
+            valuesBox.appendChild(w);
+        };
         const controller = cond.cardId ? document.getElementById(cond.cardId) : null;
-        if (controller) {
+        if (gone || (cond.cardId && !controller)) {
+            warn('The question this section depends on was removed, is no longer a dropdown, or is now inside a conditional section. Pick a question, or choose "Always show this section".');
+        } else if (controller) {
             const options = dropdownOptions(controller);
-            cond.values = cond.values.filter(v => options.includes(v));
+            const stale = cond.values.filter(v => !options.includes(v));
             const lead = document.createElement('div');
             lead.className = 'cond-lead';
             lead.textContent = 'is one of:';
             valuesBox.appendChild(lead);
-            options.forEach(opt => {
+            options.concat(stale).forEach(opt => {
+                const isStale = !options.includes(opt);
                 const label = document.createElement('label');
-                label.className = 'cond-option';
+                label.className = 'cond-option' + (isStale ? ' cond-stale' : '');
                 const box2 = document.createElement('input');
                 box2.type = 'checkbox';
                 box2.checked = cond.values.includes(opt);
@@ -498,11 +532,14 @@ function refreshConditions() {
                     cond.values = box2.checked
                         ? cond.values.concat([opt])
                         : cond.values.filter(v => v !== opt);
+                    refreshConditions();
                 });
                 label.appendChild(box2);
-                label.appendChild(document.createTextNode(' ' + opt));
+                label.appendChild(document.createTextNode(' ' + opt + (isStale ? ' (no longer an option)' : '')));
                 valuesBox.appendChild(label);
             });
+            if (stale.length) warn('An answer chosen here is no longer one of the dropdown\'s options. Untick it, or restore the option, before saving.');
+            if (!controller.querySelector('.field-required').checked) warn('The dropdown must be marked required, or applicants who skip it will never see this section.');
         }
     });
 }
@@ -641,10 +678,40 @@ function buildSchemaFromForm() {
 }
 
 
+// A rule that can't be saved as written must stop the save, not be dropped (a dropped rule would
+// quietly show the section to everyone).
+function conditionProblem() {
+    const kindSelect = document.getElementById('form_kind');
+    if (kindSelect && kindSelect.value === 'feedback') return null;
+    const sections = document.querySelectorAll('.form-section-card');
+    for (const section of sections) {
+        const cond = section._cond;
+        if (!cond || !cond.cardId) continue;
+        const name = (section.querySelector('.section-title') || {}).value || 'A section';
+        const controller = document.getElementById(cond.cardId);
+        if (!controller || controller.querySelector('.field-type').value !== 'select') {
+            return `"${name}" depends on a question that was removed or is no longer a dropdown.`;
+        }
+        const options = dropdownOptions(controller);
+        if (cond.values.some(v => !options.includes(v))) {
+            return `"${name}" is set to show for an answer that is no longer one of the dropdown's options.`;
+        }
+        if (!cond.values.length) {
+            return `"${name}" needs at least one answer ticked, or choose "Always show this section".`;
+        }
+        if (!controller.querySelector('.field-required').checked) {
+            return `The dropdown that "${name}" depends on must be marked required.`;
+        }
+    }
+    return null;
+}
+
 // Compile JSON on submit
 if (builderForm) {
     builderForm.addEventListener('submit', function (e) {
         e.preventDefault();
+        const condIssue = conditionProblem();
+        if (condIssue) { alert(condIssue); return; }
         document.getElementById('schema_json_input').value = JSON.stringify(buildSchemaFromForm(), null, 2);
         this.submit();
     });

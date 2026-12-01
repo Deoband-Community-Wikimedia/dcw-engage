@@ -413,6 +413,10 @@ class FormModel {
             if (isset($schema['sections'][$controllerSection]['show_if'])) {
                 return "$title depends on a question in another conditional section. Choose a question in a section that is always shown.";
             }
+            if (empty($controller['required'])) {
+                $q = trim((string) ($controller['label'] ?? '')) !== '' ? '"' . trim((string) $controller['label']) . '"' : 'The question it depends on';
+                return "$title depends on $q, which must be marked required. Otherwise an applicant who skips it never sees the section.";
+            }
             $options = array_map('trim', array_map('strval', (array) ($controller['options'] ?? [])));
             foreach ($rule['values'] as $v) {
                 if (!in_array($v, $options, true)) {

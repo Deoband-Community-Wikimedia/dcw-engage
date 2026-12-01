@@ -198,6 +198,9 @@ engage_header([
 
     <?php if ($success): ?>
         <div class="alert ok"><strong>Success:</strong> <?= $e($success) ?></div>
+        <?php if (!$wasDraft && !empty($schema['success_message'])): ?>
+            <div class="alert ok success-message"><?= MiniWikiText::render($schema['success_message']) ?></div>
+        <?php endif; ?>
     <?php endif; ?>
 
     <?php if (!empty($errors['system']) || $hiddenErrors): ?>
@@ -230,6 +233,7 @@ engage_header([
         </fieldset>
 
         <?php foreach ($schemaSections as $section): ?>
+            <?php if ($isLocked && !FormModel::sectionIsVisible($section, $formData)) continue; /* the script that hides these is not loaded on a locked page */ ?>
             <?php if (isset($section['show_if'])): ?><div class="cond-section" <?= FormModel::showIfAttrs($section) ?>><?php endif; ?>
             <?php if (trim($section['title']) !== '' || trim($section['description']) !== ''): ?>
                 <section class="form-section">
