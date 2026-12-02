@@ -253,12 +253,13 @@ class ApplicationMail {
      * A reviewer created a new one-time link for an application that is waiting on the applicant (Draft).
      * Emails the link, with an optional note typed by the reviewer. The wording is neutral on purpose: the
      * draft may be one the applicant saved themselves, or one that was sent back for more information.
-     * (Unlike sentBack(), no message is required, because the original request is not stored.)
+     * No message is required. $originalRequest is what the reviewers asked for when they sent it back (the latest
+     * stored one, if any); it is added below the typed note.
      *
      * dev_result is false for the same reason as sentBack(): the caller shows the link on screen when this
      * returns false, so the organizer is never left without it.
      */
-    public static function resumeLink($email, $applicantName, $trackingId, $formTitle, $message, $token) {
+    public static function resumeLink($email, $applicantName, $trackingId, $formTitle, $message, $token, $originalRequest = '') {
         $e = fn($s) => CoreMail::e($s);
         $applicantName = self::displayName($applicantName);
         $fullTitle = $formTitle;                         // for the dev log
@@ -266,10 +267,16 @@ class ApplicationMail {
         $appUrl = CoreMail::appUrl() . '/resume/' . $token;
         $url = $e($appUrl);
         $message = trim((string) $message);
+        $originalRequest = trim((string) $originalRequest);
 
         $noteHtml = $message !== ''
             ? "<p><strong>Message from the reviewers:</strong><br>" . nl2br($e($message)) . "</p>"
             : '';
+        // What the reviewers asked for when they sent the application back, so the applicant is reminded without
+        // the reviewer retyping it. It goes below a note typed now.
+        if ($originalRequest !== '') {
+            $noteHtml .= "<p><strong>Required Information:</strong><br>" . nl2br($e($originalRequest)) . "</p>";
+        }
 
         $inner = "
             <p>Dear <strong>" . $e($applicantName) . "</strong>,</p>
@@ -281,6 +288,7 @@ class ApplicationMail {
 
         $alt = "Dear $applicantName,\n\nPlease find below your access link to continue your application for $formTitle (Tracking ID: $trackingId).\n\n"
              . ($message !== '' ? "Message from the reviewers:\n$message\n\n" : '')
+             . ($originalRequest !== '' ? "Required Information:\n$originalRequest\n\n" : '')
              . "Access your application here:\n$appUrl\n\nFor security purposes, this link will expire automatically. Please do not share this link with anyone.\n\nDeoband Community Wikimedia";
 
         return CoreMail::send([

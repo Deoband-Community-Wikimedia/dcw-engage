@@ -136,6 +136,63 @@ class ApplicationModel {
     }
 
     /**
+     * History of reviewer decisions on an application (table application_history, see
+     * migrations/2026_12_02_application_history.sql). It mirrors MemberModel's membership_decisions.
+     *
+     * A decision is already saved when it is recorded here, so none of these methods may fail the request:
+     * if the table is missing (migration not run yet) or the write fails, the problem is logged and the
+     * caller carries on. Without the table, history() is empty and lastInfoMessage() is null, so the review
+     * page behaves exactly as it did before.
+     */
+    public const HISTORY_DECISIONS = ['under_review', 'approved', 'rejected', 'info_requested', 'link_resent',
+                                      'discarded', 'restored', 'dispatched', 'marked_declined', 'letter_resent'];
+
+    /** $reason is the reviewer's note or message; empty means none. $by is currentAdminIdentifier(). */
+    public function recordHistory(int $appId, string $decision, ?string $reason, string $by): void {
+        if (!in_array($decision, self::HISTORY_DECISIONS, true)) {
+            throw new InvalidArgumentException("Unknown history decision: $decision");
+        }
+        $reason = $reason === null ? '' : trim($reason);
+        try {
+            $this->db->prepare('INSERT INTO application_history (application_id, decision, reason, decided_by)
+                VALUES (:a, :d, :r, :b)')
+                ->execute(['a' => $appId, 'd' => $decision, 'r' => $reason === '' ? null : $reason, 'b' => $by]);
+        } catch (Throwable $e) {
+            app_log("Application history not recorded for application #$appId ($decision): " . $e->getMessage());
+        }
+    }
+
+    /** Newest first. Empty when there is none (or the table does not exist yet). */
+    public function history(int $appId): array {
+        try {
+            $st = $this->db->prepare('SELECT decision, reason, decided_by, decided_at
+                FROM application_history WHERE application_id = :a ORDER BY id DESC');
+            $st->execute(['a' => $appId]);
+            return $st->fetchAll();
+        } catch (Throwable $e) {
+            app_log("Application history not read for application #$appId: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * What the reviewers last asked this applicant for: the newest info_requested entry. A later link_resent
+     * note is never returned here. Null when the application was never sent back since history began.
+     */
+    public function lastInfoMessage(int $appId): ?string {
+        try {
+            $st = $this->db->prepare("SELECT reason FROM application_history
+                WHERE application_id = :a AND decision = 'info_requested' ORDER BY id DESC LIMIT 1");
+            $st->execute(['a' => $appId]);
+            $r = $st->fetchColumn();
+            return ($r === false || $r === null || trim((string) $r) === '') ? null : (string) $r;
+        } catch (Throwable $e) {
+            app_log("Last info message not read for application #$appId: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Save or update an application
      */
     public function saveApplication($formId, $email, $applicantName, $status, $formDataJson, $appId = null) {
