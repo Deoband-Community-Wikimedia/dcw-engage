@@ -3040,6 +3040,9 @@ body.pg-home .st-sub {
     body.pg-home .st-sub { font-size: 14.5px; }
 }
 
+/* Conditional sections (#241): hidden until the controlling dropdown has a matching answer. */
+.cond-section[hidden] { display: none; }
+
 /* Organizer-written message shown after a successful submission (see #241). */
 .success-message { margin: 12px 0 0; line-height: 1.65; }
 .success-message p { margin: 0 0 10px; }
