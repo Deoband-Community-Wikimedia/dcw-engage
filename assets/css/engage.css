@@ -2591,6 +2591,19 @@ body.pg-membership-review {
 /* ===== Page: admin/application_review.php (main style block and the confirmation-preview style block) ===== */
 body.pg-application-review {
     /* Application review only. Shared pieces (.sect, .btn-*.sm, tokens) come from engage.css and staff.css */
+
+    /* History timeline (same look as the membership review page) */
+    .tl { list-style: none; margin: 0; padding: 0 0 0 4px; }
+    .tl li { position: relative; margin: 0; padding: 0 0 18px 26px; }
+    .tl li:last-child { padding-bottom: 0; }
+    .tl li::before { content: ''; position: absolute; left: 5px; top: 14px; bottom: -2px; width: 2px; background: var(--border); }
+    .tl li:last-child::before { display: none; }
+    .tl li::after { content: ''; position: absolute; left: 0; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--c, var(--primary)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--primary)) 20%, #fff); }
+    .tl b { font-size: 14.5px; }
+    .tl .who { display: block; font-size: 12.5px; color: var(--muted); }
+    .tl .why { margin: 6px 0 0; padding: 8px 12px; font-size: 13.5px; background: #F6F9FB; border-left: 3px solid var(--c, var(--primary)); border-radius: 0 8px 8px 0; }
+    /* The earlier "needs information" message shown under "Email a new link". */
+    .hist-quote { margin: 0 0 14px; padding: 8px 12px; font-size: 13.5px; background: #F6F9FB; border-left: 3px solid var(--amber); border-radius: 0 8px 8px 0; }
     .pill.st-new { --tone: var(--primary); }
     .pill.st-review { --tone: var(--violet); }
     .pill.st-wait { --tone: var(--amber); }

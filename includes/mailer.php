@@ -55,7 +55,7 @@ class Mailer {
     // "Needs information": what the organizer needs + the one-time /resume/<token> link.
     // Returns false when the email was not really sent, so the caller can show the link instead.
     public static function sendSentBack(...$a)            { return ApplicationMail::sentBack(...$a); }
-    // ($email, $applicantName, $trackingId, $formTitle, $message, $token)
+    // ($email, $applicantName, $trackingId, $formTitle, $message, $token, $originalRequest = '')
     // "Create a new link" on an application waiting on the applicant (Draft): emails the new /resume/<token>
     // link, with an optional reviewer note ($message may be ''). Returns false when the email was not really
     // sent, so the caller can show the link instead.

@@ -67,9 +67,16 @@ require_once __DIR__ . '/../../includes/mail/ApplicationMail.php';   // Applicat
  * the applicant your message plus that link (Mailer::sendSentBack). If the email cannot be sent, the link and
  * message are shown on screen instead so you can pass them on yourself. The status change is kept either way.
  * "Create a new link" (Draft applications) makes a new one-time link and EMAILS it to the applicant with an
- * optional note (Mailer::sendResumeLink). The status does not change. If the email cannot be sent, the link
+ * optional note (Mailer::sendResumeLink). The email also carries what was asked when the application was sent back
+ * (the newest "Needs information" message, ApplicationModel::lastInfoMessage()), below the typed note.
+ * The status does not change. If the email cannot be sent, the link
  * (and note) are shown on screen instead so you can pass them on yourself. It is not offered in the bulk bar
  * or on queue rows: only on the single-application page.
+ * HISTORY. Every decision made here (under review, accepted, rejected, needs information, new link, discard,
+ * restore) is recorded with who, when and the note or message (ApplicationModel::recordHistory(), table
+ * application_history) and listed under "History" on the application page, for every status. Bulk actions write one
+ * entry per application they really change; skipped ones write nothing. A note is kept only where one was typed and
+ * emailed: not on a scholarship decision (the committee letter is sent instead), not on discard or restore.
  * "Discard" sets Discarded and sends NOTHING (that is what $notifyApplicant already does for any status
  * other than Under Review / Accepted / Rejected). "Restore" puts a discarded application back to New.
  *
@@ -84,6 +91,11 @@ const APP_OPEN = ['New', 'Submitted', 'Under Review'];
 // action name -> status it sets ('info' sets Draft and issues a link; 'restore' only works on Discarded)
 const APP_ACTIONS = ['review' => 'Under Review', 'approve' => 'Accepted', 'reject' => 'Rejected', 'info' => 'Draft',
                      'discard' => 'Discarded', 'restore' => 'New'];
+// action name -> history entry it records (see ApplicationModel::HISTORY_DECISIONS)
+const APP_HISTORY = ['review' => 'under_review', 'approve' => 'approved', 'reject' => 'rejected', 'info' => 'info_requested',
+                     'discard' => 'discarded', 'restore' => 'restored'];
+// Only these send the typed note to the applicant, so only these keep it in the history.
+const APP_NOTE_ACTIONS = ['review', 'approve', 'reject'];
 const BULK_MAX = 100;
 const REVIEW_PER_PAGE = 50;   // rows per page when one program is chosen
 const GROUP_PREVIEW = 10;     // rows per program in the "All programs" view
@@ -239,10 +251,11 @@ $emailSentBack = function (array $row, string $message, string $token): bool {
 
 // "Create a new link" on a Draft: emails the applicant the new one-time link, plus an optional note.
 // Returns true only when the email really went out; on false the caller shows the link on screen instead.
-$emailResumeLink = function (array $row, string $message, string $token): bool {
+// $original is what was asked when the application was sent back ('' when nothing is stored).
+$emailResumeLink = function (array $row, string $message, string $token, string $original = ''): bool {
     try {
         return (bool) Mailer::sendResumeLink($row['email'], $row['applicant_name'], $row['tracking_id'],
-                                             $row['form_title'] ?: $row['form_type'], $message, $token);
+                                             $row['form_title'] ?: $row['form_type'], $message, $token, $original);
     } catch (Throwable $e) {
         app_log("Resume-link email failed for application #{$row['id']}: " . $e->getMessage());
         return false;
@@ -576,12 +589,15 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
                 if ($bulkAct === 'info') {
                     $token = $model->generateMagicLink((int) $row['id'], true);
                     $model->sendBack((int) $row['id']);
+                    $model->recordHistory((int) $row['id'], 'info_requested', $note, $by);   // kept even if the email fails
                     if (!$emailSentBack($row, $note, $token)) {
                         // Email failed: keep the link so the organizer can pass it on by hand.
                         $result['links'][] = ['who' => $who, 'email' => $row['email'], 'url' => $resumeUrl($token)];
                     }
                 } else {
                     $model->updateStatus((int) $row['id'], APP_ACTIONS[$bulkAct]);
+                    $model->recordHistory((int) $row['id'], APP_HISTORY[$bulkAct],
+                        (!$letterKind && in_array($bulkAct, APP_NOTE_ACTIONS, true)) ? $note : null, $by);
                     if ($letterKind) {
                         if ($sendLetter($row, APP_ACTIONS[$bulkAct])) {
                             $result['letters']++;
@@ -619,11 +635,18 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // "Create a new link": emails the applicant the new one-time link, with an optional note.
             if ($app['status'] !== 'Draft') throw new Exception('Only an application waiting on the applicant can be sent a new link.');
             $msg = trim((string) ($_POST['message'] ?? ''));
+            // The earlier request goes out with the link, so the applicant is reminded what is outstanding even when
+            // no note is typed. An application sent back before history existed has none: only the typed note then.
+            $original = (string) $model->lastInfoMessage((int) $app['id']);
             $token = $model->generateMagicLink((int) $app['id'], true);
-            if (!$emailResumeLink($app, $msg, $token)) {
-                // Email failed: show the link (and note) so the organizer can pass it on by hand.
+            $emailed = $emailResumeLink($app, $msg, $token, $original);
+            $model->recordHistory((int) $app['id'], 'link_resent', $msg, $by);   // kept even if the email fails
+            if (!$emailed) {
+                // Email failed: show the link, the note and the earlier request so the organizer can pass it on by hand.
+                $shown = $msg;
+                if ($original !== '') $shown .= ($shown !== '' ? "\n\n" : '') . "Required information:\n" . $original;
                 $_SESSION['application_link'] = ['who' => $app['applicant_name'] ?: $app['email'], 'email' => $app['email'],
-                                                 'message' => $msg, 'url' => $resumeUrl($token), 'emailFailed' => true];
+                                                 'message' => $shown, 'url' => $resumeUrl($token), 'emailFailed' => true];
                 $doneKey = 'resend_manual';
             }
         } elseif ($act === 'resend_letter') {
@@ -678,6 +701,7 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($msg === '') throw new Exception('Say what you need from the applicant.');
                 $token = $model->generateMagicLink((int) $app['id'], true);
                 $model->sendBack((int) $app['id']);
+                $model->recordHistory((int) $app['id'], 'info_requested', $msg, $by);   // kept even if the email fails
                 if (!$emailSentBack($app, $msg, $token)) {
                     // Email failed: show the link and message so the decision is not wasted.
                     $_SESSION['application_link'] = ['who' => $app['applicant_name'] ?: $app['email'], 'email' => $app['email'],
@@ -692,6 +716,8 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new Exception('The committee address (mail.src_reply_to) is not set in config.php, so the letter cannot be sent. Nothing was changed.');
                 }
                 $model->updateStatus((int) $app['id'], $newStatus);
+                $model->recordHistory((int) $app['id'], APP_HISTORY[$act],
+                    (!$letterKind && in_array($act, APP_NOTE_ACTIONS, true)) ? trim((string) ($_POST['note'] ?? '')) : null, $by);
                 if ($letterKind) {
                     $doneKey = $sendLetter($app, $newStatus) ? $act . '_letter' : $act . '_unsent';
                 } else {
@@ -939,10 +965,15 @@ engage_header([
         <p style="margin:0 0 12px;">Waiting for the applicant to finish or update. It returns to the queue when they submit.</p>
         <form method="POST" class="actform" style="margin-top:0; padding-top:0; border-top:0;"><?= CSRF::getInputField() ?>
             <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
+            <?php $lastAsk = $model->lastInfoMessage((int) $app['id']); ?>
             <div class="field">
-                <label>Note to include in the email (optional)</label>
+                <label><?= $lastAsk !== null ? 'Add a note (optional). The original request is included automatically.' : 'Note to include in the email (optional)' ?></label>
                 <input type="text" name="message" style="width:100%">
             </div>
+            <?php if ($lastAsk !== null): ?>
+                <p class="qmeta" style="margin:0 0 4px;">The email will also say what was asked earlier:</p>
+                <div class="hist-quote"><?= nl2br($h($lastAsk)) ?></div>
+            <?php endif; ?>
             <button name="action" value="resend" class="btn-ghost"
                     onclick="return confirm('Email this applicant a new link to their application?');">Email a new link</button>
         </form>
@@ -1084,6 +1115,29 @@ engage_header([
             <?php endif; ?>
         </section>
         <?php endif; ?>
+    <?php endif; ?>
+
+    <?php
+    // ---- History: every decision on this application, newest first. Shown for every status, locked ones too.
+    $hist = $model->history((int) $app['id']);
+    $histTone = ['approved' => '#357A4C', 'rejected' => '#D4452B', 'info_requested' => '#b45309', 'under_review' => '#6d28d9',
+                 'link_resent' => '#106b9a', 'discarded' => '#64748b', 'restored' => '#1F7A74'];
+    $histName = ['approved' => 'Accepted', 'rejected' => 'Rejected', 'info_requested' => 'Asked for more information',
+                 'under_review' => 'Marked under review', 'link_resent' => 'New link emailed', 'discarded' => 'Discarded',
+                 'restored' => 'Restored to the queue'];
+    if ($hist): ?>
+    <section class="sect">
+        <h3>History</h3>
+        <ol class="tl">
+        <?php foreach ($hist as $item): ?>
+            <li style="--c: <?= $h($histTone[$item['decision']] ?? '#1F7A74') ?>">
+                <b><?= $h($histName[$item['decision']] ?? ucfirst(str_replace('_', ' ', $item['decision']))) ?></b>
+                <span class="who"><?= $h($item['decided_by']) ?> &middot; <?= $h(FormModel::formatIst((string) $item['decided_at'])) ?></span>
+                <?php if ($item['reason']): ?><div class="why"><?= nl2br($h($item['reason'])) ?></div><?php endif; ?>
+            </li>
+        <?php endforeach; ?>
+        </ol>
+    </section>
     <?php endif; ?>
 
 <?php else:
