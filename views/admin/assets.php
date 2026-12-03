@@ -1,0 +1,391 @@
+<?php
+require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/auth.php';
+require_once __DIR__ . '/../../includes/require_role.php';
+require_once __DIR__ . '/../../includes/audit.php';
+require_once __DIR__ . '/../../includes/app_log.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
+require_once __DIR__ . '/../../includes/member_support_helpers.php';   // ms_* helpers: CSRF, flash, double-click guard
+require_once __DIR__ . '/../../models/AssetModel.php';
+
+/**
+ * DCW Engage - gadgets, staff side (/admin/assets).
+ *   /admin/assets                 inventory (filter, add)
+ *   /admin/assets?view=new        add a gadget
+ *   /admin/assets?view=loans      loans (open, or all)
+ *   /admin/assets?id=N            one gadget: details, photos, issue, receive, status, history
+ *
+ * Role check: support_reviewer or owner (the same as Goodies and Email a member).
+ * Serial numbers and costs are shown here only; the public register never gets them.
+ */
+requireRole(['support_reviewer', 'owner']);
+
+$actor = strtolower(currentAdminIdentifier());
+$model = new AssetModel();
+$self  = '/admin/assets';
+
+// ---------------------------------------------------------------- actions (POST, then redirect)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $act = (string) ($_POST['action'] ?? '');
+    $id  = (int) ($_POST['id'] ?? 0);
+    $back = $id > 0 ? $self . '?id=' . $id : $self;
+
+    if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        ms_flash('error', 'That upload was too large for the server. Try fewer or smaller pictures.');
+        header('Location: ' . $back); exit;
+    }
+    if (!ms_csrf_valid()) { ms_flash('error', 'Your session expired. Please try again.'); header('Location: ' . $back); exit; }
+    if (!ms_submit_once()) { header('Location: ' . $back); exit; }   // double click: the first one already ran
+
+    switch ($act) {
+        case 'create':
+            $r = $model->createAsset($_POST, $actor);
+            if ($r['ok']) { ms_flash('ok', 'Added ' . $r['tag'] . '. Now add photos and, when it is ready, make it public.'); header('Location: ' . $self . '?id=' . $r['id']); exit; }
+            $_SESSION['asset_form'] = array_intersect_key($_POST, array_flip(['type', 'make_model', 'serial_no', 'acquired_on', 'cost', 'funding', 'notes', 'condition_now', 'visibility', 'tag_override']));
+            ms_flash('error', $r['error']);
+            header('Location: ' . $self . '?view=new'); exit;
+
+        case 'update':
+            $r = $model->updateAsset($id, $_POST, $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Details saved.' : $r['error']);
+            break;
+
+        case 'photos':
+            $asset = $model->get($id);
+            if (!$asset) { ms_flash('error', 'That gadget no longer exists.'); header('Location: ' . $self); exit; }
+            $res = AssetImages::process($asset['images'], $_POST, $_FILES['img_new'] ?? []);
+            if ($res['ok']) {
+                $model->setImages($id, $res['images'], $actor);
+                AssetImages::remove($res['drop']);
+                ms_flash('ok', 'Photos saved.');
+            } else {
+                ms_flash('error', $res['error']);
+            }
+            break;
+
+        case 'status':
+            $r = $model->setStatus($id, (string) ($_POST['to'] ?? ''), (string) ($_POST['note'] ?? ''), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Status changed.' : $r['error']);
+            break;
+
+        case 'issue':
+            $r = $model->issue($id, $_POST, $actor, !empty($_POST['override']));
+            if ($r['ok']) {
+                $msg = 'Handover recorded.';
+                if (!empty($_POST['holder_member_id'])) {
+                    $msg .= $r['emailed'] ? ' The member has been emailed to confirm and accept the agreement.'
+                                          : ' The email could not be sent; ask the member to open My gadgets after signing in.';
+                }
+                ms_flash('ok', $msg);
+            } else {
+                ms_flash('error', $r['error']);
+            }
+            break;
+
+        case 'receive':
+            $r = $model->receive((int) ($_POST['loan_id'] ?? 0), $_POST, $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Return recorded.' . ($r['emailed'] ? ' The member has been emailed.' : '') : $r['error']);
+            break;
+    }
+    header('Location: ' . $back); exit;
+}
+
+// ---------------------------------------------------------------- helpers
+$view  = (string) ($_GET['view'] ?? '');
+$id    = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+$tone  = fn(string $s) => ['In stock' => 'var(--leaf-dark)', 'Reserved' => 'var(--amber)', 'Issued' => 'var(--primary)',
+                           'Return requested' => 'var(--amber)', 'Under repair' => 'var(--amber)', 'Retired' => 'var(--slate)', 'Lost' => 'var(--accent)'][$s] ?? 'var(--slate)';
+$pill  = fn(string $s) => '<span class="pill" style="--tone: ' . ms_e($tone($s)) . ';">' . ms_e($s) . '</span>';
+$opts  = function (array $list, string $sel) { $o = ''; foreach ($list as $v) $o .= '<option value="' . ms_e($v) . '"' . ($v === $sel ? ' selected' : '') . '>' . ms_e($v) . '</option>'; return $o; };
+$rupees = fn($p) => $p === null || $p === '' ? '' : rtrim(rtrim(number_format(((int) $p) / 100, 2, '.', ''), '0'), '.');
+$holder = function (array $r): string {
+    if (($r['holder_type'] ?? '') === 'member') return ms_e(($r['holder_name'] ?? '') !== '' ? $r['holder_name'] . ' (' . $r['holder_member_id'] . ')' : $r['holder_member_id']);
+    if (($r['holder_type'] ?? '') === 'team') return ms_e($r['holder_email']) . ' <span class="ms-tag">Team</span>';
+    return '—';
+};
+
+$asset = ($id > 0) ? $model->get($id) : null;
+if ($id > 0 && !$asset) { ms_flash('error', 'Gadget not found.'); header('Location: ' . $self); exit; }
+
+$title = $asset ? $asset['tag'] : ($view === 'new' ? 'Add a gadget' : ($view === 'loans' ? 'Loans' : 'Gadgets'));
+engage_header([
+    'page'    => 'admin-assets',
+    'title'   => $title,
+    'heading' => $asset ? $asset['make_model'] : $title,
+    'lead'    => $asset ? $asset['tag'] . ' · ' . AssetModel::typeLabel($asset['type'])
+                        : 'Everything DCW holds: who has it, in what condition, and what is on the public register.',
+    'wide'    => true,
+    'back'    => $asset || $view !== '' ? ['Gadgets', $self] : ['Workspace', '/admin/dashboard'],
+]);
+echo ms_flash_html();
+
+// ---------------------------------------------------------------- one gadget
+if ($asset):
+    $loan    = $model->openLoan($id);
+    $history = $model->events($id);
+    $pickId  = strtoupper(trim((string) ($_GET['member'] ?? '')));
+    $q       = trim((string) ($_GET['q'] ?? ''));
+    $results = ($asset['status'] === 'In stock' && mb_strlen($q) >= 2) ? (new MemberMessageModel())->search($q) : [];
+    $pick    = null; $pickElig = null;
+    if ($asset['status'] === 'In stock' && MemberMessageModel::isMemberId($pickId)) {
+        $pick = (new MemberMessageModel())->recipientFor($pickId);
+        if ($pick) $pickElig = $model->memberEligibility($pickId);
+    }
+    $visLabel = $asset['visibility'] === 'public' ? 'Public' : 'Hidden';
+    ?>
+    <section class="sect">
+        <div class="head-row">
+            <p class="meta"><?= $pill($asset['status']) ?> <span class="ms-tag"><?= ms_e($asset['condition_now']) ?></span>
+                <span class="ms-tag"><?= ms_e($visLabel) ?> on the public register</span>
+                <?php if ($asset['visibility'] === 'public' && in_array($asset['status'], ['Retired', 'Lost'], true) === false): ?>
+                    <a href="/gadgets/<?= ms_e(rawurlencode($asset['tag'])) ?>" target="_blank" rel="noopener">View public page</a><?php endif; ?></p>
+        </div>
+    </section>
+
+    <?php if ($loan): ?>
+    <section class="sect">
+        <h3>On loan</h3>
+        <div class="fields">
+            <div><label>Holder</label><?= $holder($loan) ?><?= !empty($loan['exempt']) ? ' <span class="tag ok">Owner: exempt from reports</span>' : '' ?></div>
+            <div><label>Status</label><?= ms_e($loan['status']) ?></div>
+            <div><label>Handed over</label><?= ms_e(ms_date($loan['issued_on'])) ?> by <?= ms_e($loan['handover_by']) ?></div>
+            <div><label>Due back</label><?= ms_e($loan['due_back_on'] ? ms_date($loan['due_back_on']) : '—') ?></div>
+            <div><label>Condition at handover</label><?= ms_e($loan['condition_at_issue']) ?></div>
+            <div><label>Accessories</label><?= ms_e($loan['accessories'] ?: '—') ?></div>
+            <div><label>Agreement</label><?= $loan['agreement_ack_at'] ? 'Accepted ' . ms_e(ms_date($loan['agreement_ack_at'], true)) . ' (v' . (int) $loan['agreement_version'] . ')' : ($loan['holder_type'] === 'team' ? 'Not needed (team account)' : 'Waiting for the member') ?></div>
+            <div><label>Purpose</label><?= ms_e($loan['purpose'] ?: '—') ?></div>
+        </div>
+        <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+            <?= ms_csrf_field() ?>
+            <input type="hidden" name="action" value="receive"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+            <h3>Record the return</h3>
+            <p class="ms-meta">Laptops and other gadgets are returned in person. Record what you received, and compare it with the condition at handover above.</p>
+            <div class="fields">
+                <div><label for="cr">Condition on return</label><select id="cr" name="condition_at_return"><?= $opts(AssetModel::CONDITIONS, $loan['condition_at_issue']) ?></select></div>
+                <div><label for="oc">Then</label><select id="oc" name="outcome"><?= $opts(['In stock', 'Under repair', 'Retired'], 'In stock') ?></select></div>
+            </div>
+            <label for="rn">Note (optional)</label>
+            <textarea id="rn" name="note" rows="3" maxlength="1000"></textarea>
+            <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Record this gadget as received?');">Record return</button></div>
+        </form>
+    </section>
+    <?php endif; ?>
+
+    <?php if ($asset['status'] === 'In stock'): ?>
+    <section class="sect">
+        <h3>Issue to a holder</h3>
+        <p class="ms-meta">Record the handover. A member then signs in, confirms the condition and accepts the loan agreement, and the loan starts. A team account is active straight away.</p>
+        <form method="get" action="<?= ms_e($self) ?>" class="ms-form ms-filters" role="search">
+            <input type="hidden" name="id" value="<?= (int) $id ?>">
+            <input type="search" name="q" value="<?= ms_e($q) ?>" maxlength="100" placeholder="Find a member by name, Member ID or username" aria-label="Find a member">
+            <button type="submit" class="btn-neutral">Search</button>
+        </form>
+        <?php if ($results): ?>
+            <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Name</th><th>Member ID</th><th>Membership</th><th></th></tr></thead><tbody>
+            <?php foreach ($results as $p): ?>
+                <tr><td><?= ms_e($p['name']) ?></td><td><?= ms_e($p['member_id']) ?></td>
+                    <td><?= $p['struck'] ? '<span class="pill" style="--tone: var(--accent);">Struck off</span>' : ($p['active'] ? 'Active' : 'Expired') ?></td>
+                    <td><?= $p['struck'] ? '' : '<a href="' . ms_e($self . '?id=' . $id . '&member=' . rawurlencode($p['member_id']) . '&q=' . rawurlencode($q)) . '">Use &rarr;</a>' ?></td></tr>
+            <?php endforeach; ?></tbody></table></div>
+        <?php elseif ($q !== '' && mb_strlen($q) >= 2): ?><div class="empty-note">No member matches &ldquo;<?= ms_e($q) ?>&rdquo;.</div><?php endif; ?>
+
+        <?php if ($pick && $pickElig): ?>
+            <p class="ms-meta"><strong><?= ms_e($pick['name']) ?></strong> (<?= ms_e($pick['member_id']) ?>):
+                <?php if ($pickElig['basis']): ?><span class="tag ok">Meets a borrowing rule: <?= ms_e($pickElig['basis']) ?></span>
+                <?php else: ?><span class="tag warn">Meets no borrowing rule</span><?php endif; ?>
+                <?php foreach ($pickElig['reasons'] as $why): ?><br><?= ms_e($why) ?><?php endforeach; ?></p>
+        <?php endif; ?>
+
+        <form method="post" action="<?= ms_e($self) ?>" class="ms-form" autocomplete="off">
+            <?= ms_csrf_field() ?>
+            <input type="hidden" name="action" value="issue"><input type="hidden" name="id" value="<?= (int) $id ?>">
+            <div class="fields">
+                <div><label for="hm">Member ID</label><input type="text" id="hm" name="holder_member_id" value="<?= ms_e($pick ? $pick['member_id'] : '') ?>" maxlength="9" placeholder="A48213977"></div>
+                <div><label for="he">or a team account</label>
+                    <select id="he" name="holder_email"><option value="">—</option><?php foreach ($model->teamEmails() as $em): ?><option value="<?= ms_e($em) ?>"><?= ms_e($em) ?></option><?php endforeach; ?></select></div>
+                <div><label for="ci">Condition at handover</label><select id="ci" name="condition_at_issue"><?= $opts(AssetModel::CONDITIONS, $asset['condition_now']) ?></select></div>
+                <div><label for="db">Due back (optional)</label><input type="date" id="db" name="due_back_on"><span class="hint">Blank = 12 months from today.</span></div>
+            </div>
+            <label for="pu">What is it for?</label>
+            <textarea id="pu" name="purpose" rows="2" maxlength="1000" required></textarea>
+            <label for="ac">Accessories handed over (optional)</label>
+            <input type="text" id="ac" name="accessories" maxlength="500" placeholder="Charger, bag, mouse">
+            <?php if ($pickElig && $pickElig['basis'] === null && !$pickElig['struck'] && !$pickElig['holds']): ?>
+                <label class="ms-check"><input type="checkbox" name="override" value="1"><span>Issue anyway. I have checked this with the team.</span></label>
+            <?php endif; ?>
+            <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Record this handover now?');">Record handover</button></div>
+        </form>
+    </section>
+    <?php endif; ?>
+
+    <section class="sect">
+        <h3>Details</h3>
+        <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+            <?= ms_csrf_field() ?>
+            <input type="hidden" name="action" value="update"><input type="hidden" name="id" value="<?= (int) $id ?>">
+            <div class="fields">
+                <div><label for="mm">Make and model</label><input type="text" id="mm" name="make_model" value="<?= ms_e($asset['make_model']) ?>" maxlength="160" required></div>
+                <div><label for="sn">Serial number <small>(staff only)</small></label><input type="text" id="sn" name="serial_no" value="<?= ms_e($asset['serial_no']) ?>" maxlength="120"></div>
+                <div><label for="ao">Date acquired</label><input type="date" id="ao" name="acquired_on" value="<?= ms_e($asset['acquired_on']) ?>"></div>
+                <div><label for="co">Cost in rupees <small>(staff only)</small></label><input type="text" id="co" name="cost" value="<?= ms_e($rupees($asset['cost_paise'])) ?>" inputmode="decimal"></div>
+                <div><label for="fu">Funding or grant <small>(staff only)</small></label><input type="text" id="fu" name="funding" value="<?= ms_e($asset['funding']) ?>" maxlength="160"></div>
+                <div><label for="cn">Condition now</label><select id="cn" name="condition_now"><?= $opts(AssetModel::CONDITIONS, $asset['condition_now']) ?></select></div>
+                <div><label for="vi">On the public register</label>
+                    <select id="vi" name="visibility"><option value="hidden"<?= $asset['visibility'] === 'hidden' ? ' selected' : '' ?>>Hidden</option><option value="public"<?= $asset['visibility'] === 'public' ? ' selected' : '' ?>>Public</option></select>
+                    <span class="hint">The public page shows the photo, type, make/model, tag and whether it is available. Nothing else.</span></div>
+            </div>
+            <label for="nt">Notes <small>(staff only)</small></label>
+            <textarea id="nt" name="notes" rows="3" maxlength="1000"><?= ms_e($asset['notes']) ?></textarea>
+            <div class="ms-actions"><button type="submit" class="btn-ok">Save details</button></div>
+        </form>
+    </section>
+
+    <section class="sect">
+        <h3>Photos</h3>
+        <form method="post" action="<?= ms_e($self) ?>" enctype="multipart/form-data" class="ms-form">
+            <?= ms_csrf_field() ?>
+            <input type="hidden" name="action" value="photos"><input type="hidden" name="id" value="<?= (int) $id ?>">
+            <?php if ($asset['images']): ?>
+                <div class="ga-imgs">
+                <?php foreach ($asset['images'] as $i => $im): ?>
+                    <div class="ga-img">
+                        <img src="<?= ms_e(AssetImages::url($im['file'])) ?>" alt="<?= ms_e(AssetImages::alt($asset['make_model'], $im)) ?>">
+                        <?php if ($i === 0): ?><span class="ms-tag">Cover</span><?php endif; ?>
+                        <label class="ms-check"><input type="checkbox" name="img_file[]" value="<?= ms_e($im['file']) ?>" checked><span>Keep</span></label>
+                        <input type="text" name="img_alt[<?= ms_e($im['file']) ?>]" value="<?= ms_e($im['alt']) ?>" maxlength="<?= (int) AssetImages::ALT_MAX ?>" placeholder="Describe the picture">
+                    </div>
+                <?php endforeach; ?>
+                </div>
+            <?php else: ?><p class="ms-meta">No photos yet.</p><?php endif; ?>
+            <label for="im">Add pictures</label>
+            <input type="file" id="im" name="img_new[]" multiple accept="image/jpeg,image/png,image/webp">
+            <p class="ms-meta">JPG, PNG or WebP, up to 5 MB each, at most <?= (int) AssetImages::MAX_IMAGES ?> in all. The first one is the cover. Location data is removed on upload. Untick &ldquo;Keep&rdquo; to remove a picture.</p>
+            <div class="ms-actions"><button type="submit" class="btn-ok">Save photos</button></div>
+        </form>
+    </section>
+
+    <?php $moves = ['In stock' => ['Under repair', 'Retired', 'Lost'], 'Under repair' => ['In stock', 'Retired', 'Lost'], 'Retired' => ['In stock'], 'Lost' => ['In stock']][$asset['status']] ?? []; ?>
+    <?php if ($moves): ?>
+    <section class="sect">
+        <h3>Change status</h3>
+        <form method="post" action="<?= ms_e($self) ?>" class="ms-form ms-filters">
+            <?= ms_csrf_field() ?>
+            <input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= (int) $id ?>">
+            <select name="to" aria-label="New status"><?= $opts($moves, $moves[0]) ?></select>
+            <input type="text" name="note" maxlength="300" placeholder="Note (optional)" aria-label="Note">
+            <button type="submit" class="btn-neutral" onclick="return confirm('Change the status of this gadget? Retired and Lost gadgets are taken off the public register.');">Change</button>
+        </form>
+    </section>
+    <?php endif; ?>
+
+    <section class="sect">
+        <h3>History</h3>
+        <?php if (!$history): ?><div class="empty-note">Nothing yet.</div><?php else: ?>
+        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>When</th><th>What</th><th>Detail</th><th>By</th></tr></thead><tbody>
+        <?php foreach ($history as $h): ?>
+            <tr><td><?= ms_e(ms_date($h['created_at'], true)) ?></td><td><?= ms_e($h['event']) ?></td><td><?= ms_e($h['detail']) ?></td><td><?= ms_e($h['actor']) ?></td></tr>
+        <?php endforeach; ?></tbody></table></div>
+        <?php endif; ?>
+    </section>
+    <?php
+    engage_footer();
+    exit;
+endif;
+
+// ---------------------------------------------------------------- add a gadget
+if ($view === 'new'):
+    $keep = $_SESSION['asset_form'] ?? []; unset($_SESSION['asset_form']);
+    $v = fn(string $k, string $d = '') => ms_e((string) ($keep[$k] ?? $d));
+    ?>
+    <section class="sect">
+        <form method="post" action="<?= ms_e($self) ?>" class="ms-form" autocomplete="off">
+            <?= ms_csrf_field() ?>
+            <input type="hidden" name="action" value="create">
+            <div class="fields">
+                <div><label for="ty">Type</label><select id="ty" name="type" required>
+                    <option value="">Choose…</option>
+                    <?php foreach (AssetModel::TYPES as $k => $t): ?><option value="<?= ms_e($k) ?>"<?= ($keep['type'] ?? '') === $k ? ' selected' : '' ?>><?= ms_e($t['label']) ?></option><?php endforeach; ?></select></div>
+                <div><label for="mm">Make and model</label><input type="text" id="mm" name="make_model" value="<?= $v('make_model') ?>" maxlength="160" required></div>
+                <div><label for="sn">Serial number <small>(staff only)</small></label><input type="text" id="sn" name="serial_no" value="<?= $v('serial_no') ?>" maxlength="120"></div>
+                <div><label for="ao">Date acquired</label><input type="date" id="ao" name="acquired_on" value="<?= $v('acquired_on') ?>"></div>
+                <div><label for="co">Cost in rupees <small>(staff only)</small></label><input type="text" id="co" name="cost" value="<?= $v('cost') ?>" inputmode="decimal"></div>
+                <div><label for="fu">Funding or grant <small>(staff only)</small></label><input type="text" id="fu" name="funding" value="<?= $v('funding') ?>" maxlength="160"></div>
+                <div><label for="cn">Condition</label><select id="cn" name="condition_now"><?= $opts(AssetModel::CONDITIONS, (string) ($keep['condition_now'] ?? 'Good')) ?></select></div>
+                <div><label for="vi">On the public register</label><select id="vi" name="visibility"><option value="hidden">Hidden (add photos first)</option><option value="public"<?= ($keep['visibility'] ?? '') === 'public' ? ' selected' : '' ?>>Public</option></select></div>
+                <div><label for="tg">Tag (optional)</label><input type="text" id="tg" name="tag_override" value="<?= $v('tag_override') ?>" maxlength="14" placeholder="Made for you, e.g. DCW-LAP-008"></div>
+            </div>
+            <label for="nt">Notes <small>(staff only)</small></label>
+            <textarea id="nt" name="notes" rows="3" maxlength="1000"><?= $v('notes') ?></textarea>
+            <div class="ms-actions"><button type="submit" class="btn-ok">Add gadget</button><a href="<?= ms_e($self) ?>">Cancel</a></div>
+        </form>
+    </section>
+    <?php
+    engage_footer();
+    exit;
+endif;
+
+// ---------------------------------------------------------------- loans
+if ($view === 'loans'):
+    $all = !empty($_GET['all']);
+    $loans = $model->loansList(!$all);
+    ?>
+    <section class="sect">
+        <p class="ms-meta"><?= $all ? 'All loans.' : 'Open loans.' ?> <a href="<?= ms_e($self . '?view=loans' . ($all ? '' : '&all=1')) ?>"><?= $all ? 'Show open only' : 'Show all, including returned' ?></a></p>
+        <?php if (!$loans): ?><div class="empty-note">No loans yet.</div><?php else: ?>
+        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Gadget</th><th>Holder</th><th>Status</th><th>Handed over</th><th>Due back</th><th>Reports</th></tr></thead><tbody>
+        <?php foreach ($loans as $l): ?>
+            <tr class="<?= $l['status'] === 'Awaiting acknowledgement' ? 'wait' : '' ?>">
+                <td><a href="<?= ms_e($self . '?id=' . (int) $l['asset_id']) ?>"><?= ms_e($l['tag']) ?></a><small class="ms-waiting"><?= ms_e($l['make_model']) ?></small></td>
+                <td><?= $holder($l) ?></td>
+                <td><?= ms_e($l['status']) ?><?= $l['status'] === 'Awaiting acknowledgement' ? '<small class="ms-waiting">Waiting for the member</small>' : '' ?></td>
+                <td><?= ms_e(ms_date($l['issued_on'])) ?></td>
+                <td><?= ms_e($l['due_back_on'] ? ms_date($l['due_back_on']) : '—') ?></td>
+                <td><?= $l['status'] === 'Returned' ? '—' : (!empty($l['exempt']) ? 'Exempt (owner)' : 'Required') ?></td>
+            </tr>
+        <?php endforeach; ?></tbody></table></div>
+        <?php endif; ?>
+    </section>
+    <?php
+    engage_footer();
+    exit;
+endif;
+
+// ---------------------------------------------------------------- inventory
+$fStatus = (string) ($_GET['status'] ?? '');
+$fType   = (string) ($_GET['type'] ?? '');
+$fQ      = trim((string) ($_GET['q'] ?? ''));
+$rows    = $model->listAssets(['status' => $fStatus, 'type' => $fType, 'q' => $fQ]);
+$counts  = $model->statusCounts();
+?>
+    <section class="sect">
+        <div class="head-row">
+            <p class="meta">
+                <?php foreach (['In stock', 'Issued', 'Under repair'] as $s): ?><span class="ms-tag"><?= ms_e($s) ?>: <?= (int) $counts[$s] ?></span> <?php endforeach; ?>
+                <a href="<?= ms_e($self . '?view=loans') ?>">Loans</a>
+            </p>
+            <a class="btn-ghost" href="<?= ms_e($self . '?view=new') ?>">+ Add gadget</a>
+        </div>
+        <form method="get" action="<?= ms_e($self) ?>" class="ms-form ms-filters" role="search">
+            <input type="search" name="q" value="<?= ms_e($fQ) ?>" maxlength="100" placeholder="Tag, make/model or serial" aria-label="Search">
+            <select name="type" aria-label="Type"><option value="">All types</option><?php foreach (AssetModel::TYPES as $k => $t): ?><option value="<?= ms_e($k) ?>"<?= $fType === $k ? ' selected' : '' ?>><?= ms_e($t['label']) ?></option><?php endforeach; ?></select>
+            <select name="status" aria-label="Status"><option value="">Any status</option><?= $opts(AssetModel::STATUSES, $fStatus) ?></select>
+            <button type="submit" class="btn-neutral">Filter</button>
+        </form>
+        <?php if (!$rows): ?>
+            <div class="empty-note"><?= ($fQ !== '' || $fType !== '' || $fStatus !== '') ? 'No gadget matches. Try a different filter.' : 'No gadgets yet. Add the first one with the button above.' ?></div>
+        <?php else: ?>
+        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Tag</th><th>Gadget</th><th>Condition</th><th>Status</th><th>Holder</th><th>Public</th></tr></thead><tbody>
+        <?php foreach ($rows as $r): ?>
+            <tr class="<?= ($r['loan_status'] ?? '') === 'Awaiting acknowledgement' ? 'wait' : '' ?>">
+                <td><a href="<?= ms_e($self . '?id=' . (int) $r['id']) ?>"><?= ms_e($r['tag']) ?></a></td>
+                <td><?= ms_e($r['make_model']) ?><small class="ms-waiting"><?= ms_e(AssetModel::typeLabel($r['type'])) ?></small></td>
+                <td><?= ms_e($r['condition_now']) ?></td>
+                <td><?= $pill($r['status']) ?></td>
+                <td><?= $holder($r) ?><?= ($r['loan_status'] ?? '') === 'Awaiting acknowledgement' ? '<small class="ms-waiting">Waiting for the member</small>' : '' ?></td>
+                <td><?= $r['visibility'] === 'public' ? 'Yes' : '—' ?></td>
+            </tr>
+        <?php endforeach; ?></tbody></table></div>
+        <?php if (count($rows) >= 500): ?><p class="ms-meta">Showing the first 500. Narrow the filter to see more.</p><?php endif; ?>
+        <?php endif; ?>
+    </section>
+<?php engage_footer(); ?>
