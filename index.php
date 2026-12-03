@@ -170,12 +170,12 @@ if ($route === '/' || $route === '/index.php') {
     // --- Gadgets ----------------------------------------------------------
 // Public register: no sign-in. /gadgets/<tag> shows one gadget (tag like DCW-LAP-008). A hidden or retired
 // gadget's page is a 404. Literal routes, so they come before the catch-all dynamic form route below.
-} elseif ($route === '/gadgets') {
-    require __DIR__ . '/views/gadgets.php';
-} elseif (preg_match('/^\/gadgets\/(DCW-[A-Z]{3}-\d{3,5})$/', $route, $matches)) {
+} elseif ($route === '/asset_register') {
+    require __DIR__ . '/views/asset_register.php';
+} elseif (preg_match('/^\/asset_register\/(DCW-[A-Z]{3}-\d{3,5})$/', $route, $matches)) {
     global $gadgetTag;
     $gadgetTag = $matches[1];
-    require __DIR__ . '/views/gadgets.php';
+    require __DIR__ . '/views/asset_register.php';
 
 // Signed-in members: the gadget they hold, and the loan agreement. The view calls MemberSession::requireLogin().
 } elseif ($route === '/member/gadgets') {
