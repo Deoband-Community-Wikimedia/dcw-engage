@@ -167,6 +167,24 @@ if ($route === '/' || $route === '/index.php') {
     $memberSetToken = $matches[1];
     require __DIR__ . '/views/member/set_password.php';
 
+    // --- Gadgets ----------------------------------------------------------
+// Public register: no sign-in. /gadgets/<tag> shows one gadget (tag like DCW-LAP-008). A hidden or retired
+// gadget's page is a 404. Literal routes, so they come before the catch-all dynamic form route below.
+} elseif ($route === '/asset_register') {
+    require __DIR__ . '/views/asset_register.php';
+} elseif (preg_match('/^\/asset_register\/(DCW-[A-Z]{3}-\d{3,5})$/', $route, $matches)) {
+    global $gadgetTag;
+    $gadgetTag = $matches[1];
+    require __DIR__ . '/views/asset_register.php';
+
+// Signed-in members: the gadget they hold, and the loan agreement. The view calls MemberSession::requireLogin().
+} elseif ($route === '/member/gadgets') {
+    require __DIR__ . '/views/member/gadgets.php';
+
+// Staff: inventory, loans, handover and return. Role check is inside the view: requireRole(['support_reviewer', 'owner']).
+} elseif ($route === '/admin/assets') {
+    require __DIR__ . '/views/admin/assets.php';
+
 // Public membership check, opened by scanning a member's QR code. No sign-in and no session needed: the
 // 32-character token in the link is what identifies the card (see MemberCardModel). A literal pattern, so it
 // must come before the catch-all dynamic form route below.

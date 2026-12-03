@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../models/PointClaimModel.php';
 require_once __DIR__ . '/../../models/ReimbursementModel.php';
 require_once __DIR__ . '/../../models/InternetSupportModel.php';
 require_once __DIR__ . '/../../models/MemberTicketModel.php';
+require_once __DIR__ . '/../../models/AssetModel.php';
 
 Auth::requireLogin();
 
@@ -24,6 +25,7 @@ Auth::requireLogin();
 //   internet_review.php      -> requireRole(['support_reviewer', 'owner'])
 //   email_member.php         -> requireRole(['support_reviewer', 'owner'])   (email a member, optional PDF; in the Volunteer support tab)
 //   goodies.php              -> support_reviewer or owner (checked with Auth::hasAnyRole inside the view)
+//   assets.php               -> requireRole(['support_reviewer', 'owner'])   (gadgets: inventory, loans; has its own Gadgets tab here)
 //   finance/queue.php        -> requireRole(['finance', 'owner'])   (combined: reimbursements + internet support)
 //   finance/closed.php       -> requireRole(['finance', 'owner'])
 //   membership_review.php    -> requireRole(['membership_coordinator', 'membership_reviewer', 'owner'])   (organizers: forms only)
@@ -43,6 +45,7 @@ $canReviewReimbursements = Auth::hasAnyRole(['support_reviewer', 'owner']);
 $canReviewInternet       = Auth::hasAnyRole(['support_reviewer', 'owner']);
 $canEmailMembers         = Auth::hasAnyRole(['support_reviewer', 'owner']);   // mirrors email_member.php
 $canManageGoodies        = Auth::hasAnyRole(['support_reviewer', 'owner']);   // mirrors goodies.php
+$canManageAssets         = Auth::hasAnyRole(['support_reviewer', 'owner']);   // mirrors assets.php
 $canProcessFinance       = Auth::hasAnyRole(['finance', 'owner']);
 $canReviewMembership     = Auth::hasAnyRole(['membership_coordinator', 'membership_reviewer', 'owner']);
 $canManageTeam           = Auth::isOwner();
@@ -86,6 +89,14 @@ if ($canManageGoodies) {
     $goodiesClaims = dash_count(fn() => (new PointClaimModel())->awaitingCount());   // migration not run yet: null
 }
 $goodiesWaiting = (int) $goodiesAwards + (int) $goodiesOrders + (int) $goodiesClaims;
+
+// Gadgets: loans waiting for the member to accept the agreement, and open loans. A count that cannot be read
+// (tables not created yet) stays null and is left out.
+$assetsAwaiting = $assetsOpen = null;
+if ($canManageAssets) {
+    $assetsAwaiting = dash_count(fn() => (new AssetModel())->awaitingAckCount());
+    $assetsOpen     = dash_count(fn() => (new AssetModel())->openLoanCount());
+}
 
 // Volunteer support, finance side: approved claims awaiting payment, recharges to do, receipts to check. The same
 // lists the finance queue shows, so the numbers here always match it.
@@ -263,6 +274,7 @@ if ($canReviewMembership) {
 
 // "Waiting for you": everything above with a number greater than zero, as one line of links at the top of the page,
 // so nothing waiting is out of sight on a tab that is not open. [label, count, link].
+// Gadget loans waiting for the member to accept the agreement are the member's move, so they are not listed here.
 $attention = [];
 $addAttention = function (string $one, string $many, ?int $n, string $href) use (&$attention): void {
     if ($n !== null && $n > 0) $attention[] = [$n === 1 ? $one : $many, $n, $href];
@@ -306,6 +318,7 @@ $icons = [
     'pulse'  => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
     'star'   => '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
     'badge'  => '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="6" x2="15" y2="6"/><circle cx="12" cy="12" r="2.5"/><line x1="8.5" y1="18" x2="15.5" y2="18"/>',
+    'laptop' => '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>',
 ];
 
 // The vertical tabs, in order: [id, label, icon, number shown in a coral badge (0 = none)].
@@ -313,6 +326,7 @@ $vtabs = [];
 if ($showReviewPanel) $vtabs[] = ['review',   'Review',               'inbox', (int) $appsWaiting + (int) $membershipWaiting];
 if ($canSeeSupport)   $vtabs[] = ['support',  'Volunteer support',    'card',  $supportWaiting];
 if ($canManageGoodies) $vtabs[] = ['goodies', 'Goodies',              'star',  $goodiesWaiting];
+if ($canManageAssets)  $vtabs[] = ['assets',  'Gadgets',              'laptop', 0];
 // One tab for each kind of form, then Events, then Feedback (no badge on any of them: forms have nothing "waiting").
 $formKindOrder = ['application', 'scholarship', 'swag', 'membership'];
 foreach ($formKindOrder as $k) {
@@ -562,6 +576,25 @@ engage_header([
                             'The goodies members can redeem, and what each costs in points.', '/admin/goodies?tab=catalogue');
                         lrow($icons, 'var(--leaf-dark)', 'inbox', 'Orders',
                             'Order, ship and deliver what members have redeemed.', '/admin/goodies?tab=redemptions', $goodiesOrders);
+                        ?>
+                    </div>
+                </section>
+                <?php endif; ?>
+
+                <?php if ($canManageAssets): ?>
+                <section class="vpanel" id="p-assets" role="tabpanel" aria-labelledby="t-assets" hidden>
+                    <div class="panel-head">
+                        <h2>Gadgets</h2>
+                        <p>What DCW holds, who has it, and what is on the public register.</p>
+                    </div>
+                    <div class="lrows">
+                        <?php
+                        lrow($icons, 'var(--primary)', 'laptop', 'Inventory',
+                            'Add gadgets and photos, set what is public, issue a gadget and record its return.', '/admin/assets');
+                        lrow($icons, 'var(--leaf-dark)', 'check', 'Loans',
+                            'Who holds what, and loans waiting for the member to accept the agreement.', '/admin/assets?view=loans', $assetsAwaiting);
+                        lrow($icons, 'var(--leaf-dark)', 'people', 'Public register',
+                            'The page everyone can see: only gadgets you have made public, with no serial numbers or holders.', '/gadgets');
                         ?>
                     </div>
                 </section>

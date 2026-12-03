@@ -39,6 +39,7 @@ require_once __DIR__ . '/mail/MemberMessageMail.php';
 require_once __DIR__ . '/mail/PointsMail.php';
 require_once __DIR__ . '/mail/membership_mailer.php';
 require_once __DIR__ . '/mail/feedback_mailer.php';
+require_once __DIR__ . '/mail/AssetMail.php';
 
 class Mailer {
     public static function formatExpiryIST($utcDatetime) { return CoreMail::formatExpiryIST($utcDatetime); }
@@ -135,4 +136,9 @@ class Mailer {
     public static function sendOrderRefunded(...$a)          { return PointsMail::orderRefunded(...$a); }
     // ($email, $memberName, $trackingId, $lines, $points). The whole order was cancelled; $points = everything credited back.
     public static function sendOrderCancelled(...$a)         { return PointsMail::orderCancelled(...$a); }
+        // --- Gadgets (loans) ----------------------------------------------------
+    // ($email, $memberName, $tag, $gadgetName). A gadget was handed over: asks the member to confirm and accept the agreement.
+    public static function sendAssetIssued(...$a)            { return AssetMail::issued(...$a); }
+    // ($email, $memberName, $tag, $gadgetName). The gadget was received back.
+    public static function sendAssetReturned(...$a)          { return AssetMail::returned(...$a); }
 }
