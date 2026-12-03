@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../models/PointClaimModel.php';
 require_once __DIR__ . '/../../models/ReimbursementModel.php';
 require_once __DIR__ . '/../../models/InternetSupportModel.php';
 require_once __DIR__ . '/../../models/MemberTicketModel.php';
+require_once __DIR__ . '/../../models/AssetModel.php';
 
 Auth::requireLogin();
 
@@ -50,6 +51,7 @@ $canWorkMemberSupport    = Auth::hasAnyRole(['member_support', 'owner']);
 $canWorkTech             = Auth::hasAnyRole(TechIssueModel::STAFF_ROLES);
 $canManageRecords        = Auth::hasAnyRole(['membership_reviewer', 'owner']);   // mirrors community_records.php
 $canManageDirectory      = Auth::hasAnyRole(['membership_reviewer', 'organizer', 'owner']);   // mirrors public_directory.php
+$canManageAssets = Auth::hasAnyRole(['support_reviewer', 'owner']);   // mirrors assets.php
 
 /**
  * Runs one count. Returns null when it cannot be read (a table or migration is missing), so that badge is simply
@@ -86,6 +88,14 @@ if ($canManageGoodies) {
     $goodiesClaims = dash_count(fn() => (new PointClaimModel())->awaitingCount());   // migration not run yet: null
 }
 $goodiesWaiting = (int) $goodiesAwards + (int) $goodiesOrders + (int) $goodiesClaims;
+
+// Gadgets: loans waiting for the member to accept the agreement, and open loans. A count that cannot be read
+// (tables not created yet) stays null and is left out.
+$assetsAwaiting = $assetsOpen = null;
+if ($canManageAssets) {
+    $assetsAwaiting = dash_count(fn() => (new AssetModel())->awaitingAckCount());
+    $assetsOpen     = dash_count(fn() => (new AssetModel())->openLoanCount());
+}
 
 // Volunteer support, finance side: approved claims awaiting payment, recharges to do, receipts to check. The same
 // lists the finance queue shows, so the numbers here always match it.
