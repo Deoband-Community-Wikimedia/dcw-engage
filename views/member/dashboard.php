@@ -17,6 +17,7 @@ require_once __DIR__ . '/../../models/MemberProfileModel.php';
 require_once __DIR__ . '/../../models/PointsModel.php';
 require_once __DIR__ . '/../../models/MemberStrikeModel.php';
 require_once __DIR__ . '/../../models/PointClaimModel.php';
+require_once __DIR__ . '/../../models/AssetModel.php';
 require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../includes/member_requests.php';
 require_once __DIR__ . '/../../includes/cert_rows.php';
@@ -341,6 +342,15 @@ foreach (($gd['claims'] ?? []) as $gc) {
                      'href' => '/member/goodies?claim=' . rawurlencode((string) $gc['tracking_id']), 'cta' => 'Reply'];
     }
 }
+// A gadget was handed over and waits for the member to confirm it and accept the agreement.
+try {
+    foreach ((new AssetModel())->loansForMember((string) $member['member_id']) as $gl) {
+        if ($gl['status'] === 'Awaiting acknowledgement') {
+            $alerts[] = ['who' => 'Gadgets', 'text' => 'Please confirm ' . $gl['make_model'] . ' and accept the loan agreement',
+                         'href' => '/member/gadgets', 'cta' => 'Open'];
+        }
+    }
+} catch (Throwable $e) { app_log_ignored('dashboard.php:gadgets', $e); /* tables not created yet */ }
 // Internet support needs a verified Wikimedia username: nudge only when it is open and the member is active.
 if ($memberActive && $internetOpen) {
     $profileState = '';
