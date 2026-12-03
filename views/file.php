@@ -6,10 +6,13 @@
  *   /file?p=uploads/NAME&t=TOKEN  an applicant, with the resume link of the application the file belongs to
  *   /file?g=NAME                  a goody picture (uploads/goodies/NAME): a signed-in member, or a support
  *                                 reviewer / owner. Shown inline in the page, not as a download.
+ *   /file?a=NAME                  a gadget picture (uploads/assets/NAME): anyone, when its gadget is Public and
+ *                                 not Retired or Lost; otherwise a support reviewer / owner. Shown inline.
  *
  * Direct requests to /uploads/ are refused by .htaccess, so this is the only way to read a file.
  * Who may read it depends on what the file belongs to:
  *   goody picture                signed-in members, support reviewers, owners
+ *   gadget picture               anyone if the gadget is Public and not Retired/Lost; support reviewers, owners
  *   reimbursement receipt        support reviewers, finance, owners
  *   internet support receipt     support reviewers, finance, owners
  *   answer on an application     staff who can open that form (FormModel::userCanOpen), or the applicant
@@ -22,6 +25,7 @@ require_once __DIR__ . '/../includes/member_session.php';
 require_once __DIR__ . '/../models/FormModel.php';
 require_once __DIR__ . '/../models/ApplicationModel.php';
 require_once __DIR__ . '/../models/GoodyImages.php';
+require_once __DIR__ . '/../models/AssetImages.php';
 
 function file_not_found(): void {
     http_response_code(404);
@@ -55,6 +59,43 @@ if (isset($_GET['g'])) {
     header('Content-Disposition: inline; filename="' . $name . '"');
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: private, max-age=86400');   // "private": a browser may keep it, a shared cache may not
+    header('X-Robots-Tag: noindex, nofollow');
+    header_remove('Pragma');
+    header_remove('Expires');
+    readfile($full);
+    exit;
+}
+
+// ---- Gadget pictures ---------------------------------------------------------------------------------
+//   /file?a=NAME   uploads/assets/NAME. Allowed when its gadget is Public and not Retired or Lost (so the public
+//                  register works without sign-in), or when a support reviewer / owner is signed in.
+if (isset($_GET['a'])) {
+    $name = (string) $_GET['a'];
+    if (!AssetImages::isName($name)) file_not_found();
+
+    $ok = false;
+    try {
+        $st = DB::getInstance()->getConnection()->prepare(
+            "SELECT 1 FROM assets WHERE images_json LIKE :p AND visibility = 'public' AND status NOT IN ('Retired','Lost') LIMIT 1");
+        $st->execute(['p' => '%' . $name . '%']);
+        $ok = $st->fetchColumn() !== false;
+    } catch (Throwable $e) { app_log_ignored('file.php:asset-public', $e); }
+    if (!$ok) {
+        try { $ok = Auth::check() && Auth::hasAnyRole(['support_reviewer', 'owner']); } catch (Throwable $e) { app_log_ignored('file.php:asset-staff', $e); }
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+    $dir  = AssetImages::dir();
+    $full = $dir === '' ? '' : $dir . '/' . $name;
+    if (!$ok || $full === '' || !is_file($full)) file_not_found();
+
+    $types = ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+    header('Content-Type: ' . $types[pathinfo($name, PATHINFO_EXTENSION)]);
+    header('Content-Length: ' . (string) filesize($full));
+    header('Content-Disposition: inline; filename="' . $name . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=300');   // short, so a gadget made hidden stops being served soon
     header('X-Robots-Tag: noindex, nofollow');
     header_remove('Pragma');
     header_remove('Expires');
