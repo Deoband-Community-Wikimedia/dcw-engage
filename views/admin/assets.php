@@ -138,7 +138,7 @@ if ($asset):
             <p class="meta"><?= $pill($asset['status']) ?> <span class="ms-tag"><?= ms_e($asset['condition_now']) ?></span>
                 <span class="ms-tag"><?= ms_e($visLabel) ?> on the public register</span>
                 <?php if ($asset['visibility'] === 'public' && in_array($asset['status'], ['Retired', 'Lost'], true) === false): ?>
-                    <a href="/gadgets/<?= ms_e(rawurlencode($asset['tag'])) ?>" target="_blank" rel="noopener">View public page</a><?php endif; ?></p>
+                    <a href="/asset_register/<?= ms_e(rawurlencode($asset['tag'])) ?>" target="_blank" rel="noopener">View public page</a><?php endif; ?></p>
         </div>
     </section>
 
