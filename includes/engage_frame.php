@@ -188,6 +188,7 @@ function engage_nav_items(string $aud, array $c = []): array {
         $items[] = $link('My Applications', '/member/applications');
         $items[] = $link('My Profile', '/member/profile');
         $items[] = $link('My Certificates', '/member/certificates');
+        $items[] = $link('My Gadgets', '/member/gadgets');
         $items[] = $link('Support', '/member/support');
         $items[] = $link('Talk to DCW Support', '/member/talk');
         $items[] = $link('Report a problem', '/member/report-problem');
