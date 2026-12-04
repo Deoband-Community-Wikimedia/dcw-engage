@@ -90,13 +90,18 @@ if ($canManageGoodies) {
 }
 $goodiesWaiting = (int) $goodiesAwards + (int) $goodiesOrders + (int) $goodiesClaims;
 
-// Gadgets: loans waiting for the member to accept the agreement, and open loans. A count that cannot be read
-// (tables not created yet) stays null and is left out.
-$assetsAwaiting = $assetsOpen = null;
+// Gadgets: loans waiting for the member to accept the agreement, open loans, borrow requests nobody has decided yet,
+// and quarterly reports that are flagged or overdue. A count that cannot be read (tables not created yet) stays null
+// and is left out. Only requests and reports are the reviewer's move, so only those make up the tab badge; loans
+// waiting for the member to accept the agreement are the member's move.
+$assetsAwaiting = $assetsOpen = $assetRequests = $assetReports = null;
 if ($canManageAssets) {
     $assetsAwaiting = dash_count(fn() => (new AssetModel())->awaitingAckCount());
     $assetsOpen     = dash_count(fn() => (new AssetModel())->openLoanCount());
+    $assetRequests  = dash_count(fn() => (new AssetModel())->pendingRequestCount());     // asked, not decided
+    $assetReports   = dash_count(fn() => (new AssetModel())->reportAttentionCount());    // flagged, or overdue
 }
+$assetsWaiting = (int) $assetRequests + (int) $assetReports;
 
 // Volunteer support, finance side: approved claims awaiting payment, recharges to do, receipts to check. The same
 // lists the finance queue shows, so the numbers here always match it.
@@ -289,6 +294,10 @@ if ($canManageGoodies) {
     $addAttention('points claim', 'points claims', $goodiesClaims, '/admin/goodies?tab=claims');
     $addAttention('new goodies order', 'new goodies orders', $goodiesOrders, '/admin/goodies?tab=redemptions');
 }
+if ($canManageAssets) {
+    $addAttention('gadget request to decide', 'gadget requests to decide', $assetRequests, '/admin/asset-requests');
+    $addAttention('gadget report needs attention', 'gadget reports need attention', $assetReports, '/admin/asset-reports');
+}
 if ($canWorkMemberSupport)    $addAttention('member conversation', 'member conversations', $ticketsOpen, '/admin/member-support');
 if ($canWorkTech)             $addAttention('open problem report', 'open problem reports', $techOpen, '/admin/tech-issues');
 
@@ -326,7 +335,7 @@ $vtabs = [];
 if ($showReviewPanel) $vtabs[] = ['review',   'Review',               'inbox', (int) $appsWaiting + (int) $membershipWaiting];
 if ($canSeeSupport)   $vtabs[] = ['support',  'Volunteer support',    'card',  $supportWaiting];
 if ($canManageGoodies) $vtabs[] = ['goodies', 'Goodies',              'star',  $goodiesWaiting];
-if ($canManageAssets)  $vtabs[] = ['assets',  'Gadgets',              'laptop', 0];
+if ($canManageAssets)  $vtabs[] = ['assets',  'Gadgets',              'laptop', $assetsWaiting];
 // One tab for each kind of form, then Events, then Feedback (no badge on any of them: forms have nothing "waiting").
 $formKindOrder = ['application', 'scholarship', 'swag', 'membership'];
 foreach ($formKindOrder as $k) {
@@ -591,10 +600,14 @@ engage_header([
                         <?php
                         lrow($icons, 'var(--primary)', 'laptop', 'Inventory',
                             'Add gadgets and photos, set what is public, issue a gadget and record its return.', '/admin/assets');
-                        lrow($icons, 'var(--leaf-dark)', 'check', 'Loans',
+                        lrow($icons, 'var(--primary)', 'inbox', 'Borrow requests',
+                            'Members asking to borrow a gadget: approve, ask a question or reject.', '/admin/asset-requests', $assetRequests);
+                        lrow($icons, 'var(--leaf-dark)', 'check', 'Quarterly reports',
+                            'Where each gadget was used. Flagged and overdue reports come first.', '/admin/asset-reports', $assetReports);
+                        lrow($icons, 'var(--leaf-dark)', 'card', 'Loans',
                             'Who holds what, and loans waiting for the member to accept the agreement.', '/admin/assets?view=loans', $assetsAwaiting);
                         lrow($icons, 'var(--leaf-dark)', 'people', 'Public register',
-                            'The page everyone can see: only gadgets you have made public, with no serial numbers or holders.', '/gadgets');
+                            'The page everyone can see: only gadgets you have made public, with no serial numbers or holders.', '/asset_register');
                         ?>
                     </div>
                 </section>
