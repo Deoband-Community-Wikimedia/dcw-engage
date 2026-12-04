@@ -16,14 +16,14 @@ class AssetMail {
     public static function issued($email, $name, $tag, $gadget) {
         $url = self::url();
         $html = '<p>' . CoreMail::greeting($name) . '</p>'
-              . '<p>A DCW gadget has been handed over to you: <strong>' . CoreMail::e($gadget) . '</strong> (tag <strong>' . CoreMail::e($tag) . '</strong>).</p>'
-              . '<p>Please sign in to confirm its condition and accept the loan agreement. Your loan starts once you do.</p>'
-              . CoreMail::button($url, 'Open My gadgets');
-        $alt = CoreMail::greeting($name, false) . "\n\nA DCW gadget has been handed over to you: $gadget (tag $tag).\n"
-             . "Please sign in to confirm its condition and accept the loan agreement. Your loan starts once you do.\n$url\n";
+              . '<p>A DCW gadget has been handed over to you: <strong>' . CoreMail::e($gadget) . '</strong> (Tag: <strong>' . CoreMail::e($tag) . '</strong>).</p>'
+              . '<p>Kindly sign in to confirm its condition and accept the loan agreement. Your loan will begin once confirmed.</p>'
+              . CoreMail::button($url, 'Open My Gadgets');
+        $alt = CoreMail::greeting($name, false) . "\n\nA DCW gadget has been handed over to you: $gadget (Tag: $tag).\n"
+             . "Kindly sign in to confirm its condition and accept the loan agreement. Your loan will begin once confirmed.\n$url\n";
         return CoreMail::send([
             'to' => $email, 'to_name' => $name,
-            'subject' => 'A DCW gadget has been handed over to you',
+            'subject' => 'DCW Gadget Handed Over to You',
             'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget issued email to $email ($tag): $url",
         ]);
@@ -32,15 +32,74 @@ class AssetMail {
     /** The gadget was received back. */
     public static function returned($email, $name, $tag, $gadget) {
         $html = '<p>' . CoreMail::greeting($name) . '</p>'
-              . '<p>DCW has received <strong>' . CoreMail::e($gadget) . '</strong> (tag <strong>' . CoreMail::e($tag) . '</strong>) back. Thank you for taking care of it and for your contributions.</p>'
-              . '<p>You can see your loan history in My gadgets.</p>'
-              . CoreMail::button(self::url(), 'Open My gadgets');
-        $alt = CoreMail::greeting($name, false) . "\n\nDCW has received $gadget (tag $tag) back. Thank you.\n" . self::url() . "\n";
+              . '<p>DCW has received <strong>' . CoreMail::e($gadget) . '</strong> (Tag: <strong>' . CoreMail::e($tag) . '</strong>) back. Thank you for taking good care of it and for your contributions.</p>'
+              . '<p>You can view your loan history in My Gadgets.</p>'
+              . CoreMail::button(self::url(), 'Open My Gadgets');
+        $alt = CoreMail::greeting($name, false) . "\n\nDCW has received $gadget (Tag: $tag) back. Thank you for taking good care of it.\n" . self::url() . "\n";
         return CoreMail::send([
             'to' => $email, 'to_name' => $name,
-            'subject' => 'DCW has received your gadget back',
+            'subject' => 'DCW Has Received Your Gadget Back',
             'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget returned email to $email ($tag)",
+        ]);
+    }
+
+    /**
+     * A borrow request moved. $kind: approved | rejected | info | expired.
+     * The email never repeats the reviewer's words (the member reads them signed in) and never names a staff member.
+     */
+    public static function requestUpdate($email, $name, $tracking, $kind) {
+        $text = [
+            'approved' => ['Your Gadget Request Has Been Approved', 'Your request <strong>%s</strong> has been approved. The DCW team will coordinate the handover with you, and you will receive another email once the gadget is handed over.'],
+            'rejected' => ['Update on Your Gadget Request',  'Your request <strong>%s</strong> could not be approved at this time. Please sign in to view the reason.'],
+            'info'     => ['Clarification Needed on Your Gadget Request', 'The DCW team has a question regarding your request <strong>%s</strong>. Kindly sign in and share your response so we can proceed.'],
+            'expired'  => ['Your Gadget Request Has Closed', 'Your request <strong>%s</strong> has been closed as there was no response or handover within the stipulated time. The gadget is now available to others again, and you are welcome to submit a fresh request.'],
+        ][$kind] ?? null;
+        if (!$text) return false;
+        $url = self::url();
+        $body = sprintf($text[1], CoreMail::e($tracking));
+        $html = '<p>' . CoreMail::greeting($name) . '</p><p>' . $body . '</p>' . CoreMail::button($url, 'Open My Gadgets');
+        $alt = CoreMail::greeting($name, false) . "\n\n" . strip_tags(sprintf($text[1], $tracking)) . "\n$url\n";
+        return CoreMail::send([
+            'to' => $email, 'to_name' => $name, 'subject' => $text[0], 'html' => $html, 'alt' => $alt,
+            'dev_result' => true, 'dev_log' => "Gadget request $kind email to $email ($tracking)",
+        ]);
+    }
+
+    /** Quarterly report reminder. $kind: open | soon | due | late. $dueLabel is a plain date like "14 Jan 2027". */
+    public static function reportReminder($email, $name, $tag, $kind, $dueLabel) {
+        $text = [
+            'open' => ['Your Quarterly Gadget Report Is Now Open',   'It is time to submit your quarterly report for <strong>%1$s</strong>. It takes only a few minutes and is due by <strong>%2$s</strong>.'],
+            'soon' => ['Your Gadget Report Is Due Soon',         'A gentle reminder that your quarterly report for <strong>%1$s</strong> is due by <strong>%2$s</strong>.'],
+            'due'  => ['Your Gadget Report Is Due Today',        'Your quarterly report for <strong>%1$s</strong> is due today, <strong>%2$s</strong>. Kindly submit it at your earliest.'],
+            'late' => ['Your Gadget Report Is Overdue',          'Your quarterly report for <strong>%1$s</strong> was due on <strong>%2$s</strong> and has not yet been received. Kindly submit it as soon as possible, as pending reports may result in the gadget being recalled.'],
+        ][$kind] ?? null;
+        if (!$text) return false;
+        $url = self::url();
+        $html = '<p>' . CoreMail::greeting($name) . '</p><p>' . sprintf($text[1], CoreMail::e($tag), CoreMail::e($dueLabel)) . '</p>' . CoreMail::button($url, 'Submit Report');
+        $alt = CoreMail::greeting($name, false) . "\n\n" . strip_tags(sprintf($text[1], $tag, $dueLabel)) . "\n$url\n";
+        return CoreMail::send([
+            'to' => $email, 'to_name' => $name, 'subject' => $text[0], 'html' => $html, 'alt' => $alt,
+            'dev_result' => true, 'dev_log' => "Gadget report reminder ($kind) to $email ($tag)",
+        ]);
+    }
+
+    /** One alert to support reviewers and owners: reports 14 days overdue. $rows: tag, gadget, member_id, name, due. */
+    public static function staffAlert($emails, array $rows) {
+        $li = '';
+        $alt = '';
+        foreach ($rows as $r) {
+            $who = trim(($r['name'] !== '' ? $r['name'] . ' ' : '') . '(' . $r['member_id'] . ')');
+            $li  .= '<li><strong>' . CoreMail::e($r['tag']) . '</strong>, ' . CoreMail::e($r['gadget']) . ' — ' . CoreMail::e($who) . ', due ' . CoreMail::e($r['due']) . '</li>';
+            $alt .= '- ' . $r['tag'] . ', ' . $r['gadget'] . ' — ' . $who . ', due ' . $r['due'] . "\n";
+        }
+        $url = CoreMail::appUrl() . '/admin/asset-reports';
+        $html = '<p>The following quarterly gadget reports are now 14 days overdue:</p><ul>' . $li . '</ul>'
+              . '<p>Kindly follow up with the respective members, and consider recalling any gadget that is not in active use.</p>' . CoreMail::button($url, 'View Reports');
+        return CoreMail::send([
+            'to' => (array) $emails, 'subject' => count($rows) . ' Gadget Report(s) Overdue by 14 Days',
+            'html' => $html, 'alt' => "The following quarterly gadget reports are now 14 days overdue:\n$alt\n$url\n",
+            'dev_result' => true, 'dev_log' => 'Gadget staff alert: ' . count($rows) . ' overdue report(s)',
         ]);
     }
 }

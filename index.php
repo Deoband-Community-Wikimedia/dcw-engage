@@ -185,6 +185,12 @@ if ($route === '/' || $route === '/index.php') {
 } elseif ($route === '/admin/assets') {
     require __DIR__ . '/views/admin/assets.php';
 
+    // Gadget borrow requests and quarterly reports (staff). Role check is inside each view: requireRole(['support_reviewer', 'owner']).
+} elseif ($route === '/admin/asset-requests') {
+    require __DIR__ . '/views/admin/asset_requests.php';
+} elseif ($route === '/admin/asset-reports') {
+    require __DIR__ . '/views/admin/asset_reports.php';
+
 // Public membership check, opened by scanning a member's QR code. No sign-in and no session needed: the
 // 32-character token in the link is what identifies the card (see MemberCardModel). A literal pattern, so it
 // must come before the catch-all dynamic form route below.

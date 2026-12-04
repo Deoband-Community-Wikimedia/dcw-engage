@@ -42,6 +42,9 @@ require_once __DIR__ . '/../../includes/points_ui.php';
  * (/member/goodies, /member/goodies?view=history). The points chip in the quick links jumps to the card.
  * The card only appears once the goodies tables exist.
  *
+ * Gadgets: "Requires your attention" also lists a handover waiting for the member to confirm, a report that is
+ * due on an active loan, and a borrow request on which the DCW team has asked a question.
+ *
  * Link-only forms (schema "unlisted": true) are never listed. Feedback forms (schema "kind": "feedback")
  * are not applications, so they are kept out of "More from DCW" and get their own "Share your feedback"
  * panel instead. Signed-in members open a feedback form without email verification.
@@ -342,12 +345,21 @@ foreach (($gd['claims'] ?? []) as $gc) {
                      'href' => '/member/goodies?claim=' . rawurlencode((string) $gc['tracking_id']), 'cta' => 'Reply'];
     }
 }
-// A gadget was handed over and waits for the member to confirm it and accept the agreement.
+// Gadgets: a handover to confirm, a question on a request, an approved request, a report to write.
+// The due date is formatted with dash_date() (already loaded from includes/member_requests.php), so this page
+// does not need includes/member_support_helpers.php.
 try {
-    foreach ((new AssetModel())->loansForMember((string) $member['member_id']) as $gl) {
+    $am = new AssetModel();
+    foreach ($am->loansForMember((string) $member['member_id']) as $gl) {
         if ($gl['status'] === 'Awaiting acknowledgement') {
-            $alerts[] = ['who' => 'Gadgets', 'text' => 'Please confirm ' . $gl['make_model'] . ' and accept the loan agreement',
-                         'href' => '/member/gadgets', 'cta' => 'Open'];
+            $alerts[] = ['who' => 'Gadgets', 'text' => 'Please confirm ' . $gl['make_model'] . ' and accept the loan agreement', 'href' => '/member/gadgets', 'cta' => 'Open'];
+        } elseif ($gl['status'] === 'Active' && ($rep = $am->openReportForLoan((int) $gl['id']))) {
+            $alerts[] = ['who' => 'Gadgets', 'text' => 'Your ' . $rep['period'] . ' report on ' . $gl['make_model'] . ' is due ' . dash_date($rep['due_on']), 'href' => '/member/gadgets#report', 'cta' => 'Write report'];
+        }
+    }
+    foreach ($am->requestsForMember((string) $member['member_id']) as $gr) {
+        if ($gr['status'] === 'Needs info') {
+            $alerts[] = ['who' => 'Gadgets', 'text' => 'The DCW team has a question about your request for ' . $gr['make_model'], 'href' => '/member/gadgets', 'cta' => 'Answer'];
         }
     }
 } catch (Throwable $e) { app_log_ignored('dashboard.php:gadgets', $e); /* tables not created yet */ }
