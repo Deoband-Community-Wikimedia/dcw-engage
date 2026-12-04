@@ -171,6 +171,34 @@ if ($asset):
     </section>
     <?php endif; ?>
 
+    <?php $resv = $asset['status'] === 'Reserved' ? $model->requestForAsset($id) : null; ?>
+    <?php if ($resv): ?>
+    <section class="sect">
+        <h3>Reserved for a borrow request</h3>
+        <p><?= ms_e($resv['member_name'] !== '' ? $resv['member_name'] . ' (' . $resv['member_id'] . ')' : $resv['member_id']) ?> ·
+            <a href="/admin/asset-requests?id=<?= (int) $resv['id'] ?>"><?= ms_e($resv['tracking_id']) ?></a> · <?= ms_e($resv['status']) ?></p>
+        <?php if ($resv['status'] !== 'Approved'): ?>
+            <p class="ms-meta">Decide the request first (approve, ask a question or reject). A rejected request frees the gadget.</p>
+        <?php else: ?>
+            <p class="ms-meta">Approved. Hand the gadget over in person, then record it here. The member then confirms and accepts the loan agreement.</p>
+            <form method="post" action="<?= ms_e($self) ?>" class="ms-form" autocomplete="off">
+                <?= ms_csrf_field() ?>
+                <input type="hidden" name="action" value="issue"><input type="hidden" name="id" value="<?= (int) $id ?>">
+                <input type="hidden" name="request_id" value="<?= (int) $resv['id'] ?>"><input type="hidden" name="holder_member_id" value="<?= ms_e($resv['member_id']) ?>">
+                <div class="fields">
+                    <div><label for="rci">Condition at handover</label><select id="rci" name="condition_at_issue"><?= $opts(AssetModel::CONDITIONS, $asset['condition_now']) ?></select></div>
+                    <div><label for="rdb">Due back</label><input type="date" id="rdb" name="due_back_on" value="<?= ms_e($resv['expected_return']) ?>"></div>
+                </div>
+                <label for="rpu">What is it for?</label>
+                <textarea id="rpu" name="purpose" rows="2" maxlength="1000" required><?= ms_e($resv['purpose']) ?></textarea>
+                <label for="rac">Accessories handed over (optional)</label>
+                <input type="text" id="rac" name="accessories" maxlength="500" placeholder="Charger, bag, mouse">
+                <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Record this handover now?');">Record handover</button></div>
+            </form>
+        <?php endif; ?>
+    </section>
+    <?php endif; ?>
+
     <?php if ($asset['status'] === 'In stock'): ?>
     <section class="sect">
         <h3>Issue to a holder</h3>
