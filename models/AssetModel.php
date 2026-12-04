@@ -505,6 +505,12 @@ class AssetModel
         $mid = strtoupper(trim((string) ($in['holder_member_id'] ?? '')));
         $email = strtolower(trim((string) ($in['holder_email'] ?? '')));
         if (($mid === '') === ($email === '')) return ['ok' => false, 'error' => 'Choose either a member (Member ID) or a team account, not both.'];
+        // A handover for an approved borrow request: the member was already checked when they asked and when staff approved.
+        $reqId = (int) ($in['request_id'] ?? 0);
+        if ($reqId > 0) {
+            if ($mid === '') return ['ok' => false, 'error' => 'A borrow request is for a member.'];
+            $override = true;
+        }
 
         $purpose = trim((string) ($in['purpose'] ?? ''));
         if ($purpose === '' || mb_strlen($purpose) > 1000) return ['ok' => false, 'error' => 'Say what the gadget is for (up to 1000 characters).'];
@@ -544,20 +550,36 @@ class AssetModel
             $st->execute([':id' => $assetId]);
             $a = $st->fetch(PDO::FETCH_ASSOC);
             if (!$a) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'That gadget no longer exists.']; }
-            if ($a['status'] !== 'In stock') { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'Only a gadget that is in stock can be issued.']; }
+            $req = null;
+            if ($reqId > 0) {   // lock order is always gadget first, then request
+                $rs = $this->pdo->prepare('SELECT * FROM asset_requests WHERE id = :id FOR UPDATE');
+                $rs->execute([':id' => $reqId]);
+                $req = $rs->fetch(PDO::FETCH_ASSOC) ?: null;
+                if (!$req || $req['status'] !== 'Approved' || (int) $req['asset_id'] !== $assetId || strtoupper((string) $req['member_id']) !== $mid) {
+                    $this->pdo->rollBack();
+                    return ['ok' => false, 'error' => 'This handover does not match an approved request for this member.'];
+                }
+            }
+            if ($a['status'] !== 'In stock' && !($req && $a['status'] === 'Reserved')) {
+                $this->pdo->rollBack();
+                return ['ok' => false, 'error' => $a['status'] === 'Reserved'
+                    ? 'This gadget is reserved for a borrow request. Use the handover on that request.'
+                    : 'Only a gadget that is in stock can be issued.'];
+            }
 
             $isMember = $mid !== '';
             $this->pdo->prepare(
-                'INSERT INTO asset_loans (asset_id, holder_type, holder_member_id, holder_email, purpose, status, open_asset_id, open_member_id,
+                'INSERT INTO asset_loans (asset_id, request_id, holder_type, holder_member_id, holder_email, purpose, status, open_asset_id, open_member_id,
                         issued_on, due_back_on, condition_at_issue, accessories, handover_by, agreement_version, agreement_ack_at)
-                 VALUES (:a, :ht, :hm, :he, :p, :s, :oa, :om, :io, :db, :c, :acc, :by, :av, :aa)'
+                 VALUES (:a, :rq, :ht, :hm, :he, :p, :s, :oa, :om, :io, :db, :c, :acc, :by, :av, :aa)'
             )->execute([
-                ':a' => $assetId, ':ht' => $isMember ? 'member' : 'team', ':hm' => $isMember ? $mid : null, ':he' => $isMember ? null : $email,
+                ':a' => $assetId, ':rq' => $req ? (int) $req['id'] : null, ':ht' => $isMember ? 'member' : 'team', ':hm' => $isMember ? $mid : null, ':he' => $isMember ? null : $email,
                 ':p' => $purpose, ':s' => $isMember ? 'Awaiting acknowledgement' : 'Active', ':oa' => $assetId, ':om' => $isMember ? $mid : null,
                 ':io' => $today, ':db' => $due, ':c' => $cond, ':acc' => $acc !== '' ? $acc : null, ':by' => $actor,
                 ':av' => null, ':aa' => null,
             ]);
             $loanId = (int) $this->pdo->lastInsertId();
+            if ($req) $this->pdo->prepare("UPDATE asset_requests SET status = 'Issued', open_member_id = NULL WHERE id = :id")->execute([':id' => (int) $req['id']]);
             $this->pdo->prepare("UPDATE assets SET status = 'Issued', condition_now = :c WHERE id = :id")->execute([':c' => $cond, ':id' => $assetId]);
             $this->event($assetId, $loanId, 'issued', 'To ' . ($isMember ? $mid : $email) . ($isMember ? ' (awaiting their acceptance)' : ''), $actor);
             $this->pdo->commit();
@@ -620,6 +642,7 @@ class AssetModel
             )->execute([':n' => gmdate('Y-m-d H:i:s'), ':by' => $actor, ':c' => $cond, ':note' => $note !== '' ? $note : null, ':id' => $loanId]);
             $this->pdo->prepare('UPDATE assets SET status = :s, condition_now = :c' . ($outcome === 'Retired' ? ", visibility = 'hidden'" : '') . ' WHERE id = :id')
                 ->execute([':s' => $outcome, ':c' => $cond, ':id' => $l['asset_id']]);
+            $this->pdo->prepare('DELETE FROM asset_reports WHERE loan_id = :l AND submitted_at IS NULL')->execute([':l' => $loanId]);
             $this->event((int) $l['asset_id'], $loanId, 'received',
                 'Condition on return: ' . $cond . ' (at issue: ' . $l['condition_at_issue'] . '). Now: ' . $outcome . ($note !== '' ? '. ' . $note : ''), $actor);
             $this->pdo->commit();
@@ -636,6 +659,515 @@ class AssetModel
             $emailed = $this->mailMember((string) $loan['holder_member_id'], 'sendAssetReturned', [(string) $loan['tag'], (string) $loan['make_model']]);
         }
         return ['ok' => true, 'emailed' => $emailed];
+    }
+
+
+    // ======================================================================================================
+    // Phase 2: borrow requests
+    // ======================================================================================================
+    //
+    // A signed-in member asks for ONE available public gadget. The gadget becomes Reserved at once, so nobody else
+    // can ask for it. Staff approve, reject or ask for more information; an approved request is turned into a loan
+    // by recording the handover (issue() with request_id). A member can have only one open request
+    // (asset_requests.open_member_id is unique). Lock order is always gadget row first, then request row.
+
+    public const REQUEST_OPEN          = ['Pending', 'Needs info', 'Approved'];
+    public const APPROVED_HANDOVER_DAYS = 30;   // an approved request with no handover after this long expires
+    public const INFO_REPLY_DAYS        = 14;   // a "needs info" request with no reply after this long expires
+    public const MAX_LOAN_MONTHS        = 12;
+
+    /** Gadgets a member could ask for: public and in stock. Carries the id (member pages only). */
+    public function borrowable(): array
+    {
+        $rows = $this->pdo->query("SELECT id, tag, type, make_model, acquired_on, status, images_json FROM assets
+                                    WHERE visibility = 'public' AND status = 'In stock' ORDER BY type, tag")->fetchAll(PDO::FETCH_ASSOC);
+        return array_map(function ($r) { $p = $this->publicRow($r); $p['id'] = (int) $r['id']; return $p; }, $rows);
+    }
+
+    public function borrowableByTag(string $tag): ?array
+    {
+        foreach ($this->borrowable() as $g) if ($g['tag'] === $tag) return $g;
+        return null;
+    }
+
+    private function newTracking(string $prefix): string
+    {
+        $chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        $id = $prefix . '-';
+        for ($i = 0; $i < 8; $i++) $id .= $chars[random_int(0, strlen($chars) - 1)];
+        return $id;
+    }
+
+    public function getRequest(int $id): ?array
+    {
+        $st = $this->pdo->prepare('SELECT r.*, a.tag, a.make_model, a.type, a.status AS asset_status FROM asset_requests r JOIN assets a ON a.id = r.asset_id WHERE r.id = :id');
+        $st->execute([':id' => $id]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if ($r) $r['member_name'] = $this->memberNames([$r['member_id']])[$r['member_id']] ?? '';
+        return $r ?: null;
+    }
+
+    /** One of a member's own requests, by tracking ID. Never another member's. */
+    public function requestForMember(string $tracking, string $memberId): ?array
+    {
+        $st = $this->pdo->prepare('SELECT id FROM asset_requests WHERE tracking_id = :t AND member_id = :m');
+        $st->execute([':t' => $tracking, ':m' => strtoupper(trim($memberId))]);
+        $id = $st->fetchColumn();
+        return $id ? $this->getRequest((int) $id) : null;
+    }
+
+    public function requestsForMember(string $memberId): array
+    {
+        $st = $this->pdo->prepare('SELECT r.*, a.tag, a.make_model, a.type FROM asset_requests r JOIN assets a ON a.id = r.asset_id WHERE r.member_id = :m ORDER BY r.id DESC');
+        $st->execute([':m' => strtoupper(trim($memberId))]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** The approved request a Reserved gadget is waiting on, with the member's name, or null. */
+    public function requestForAsset(int $assetId): ?array
+    {
+        $st = $this->pdo->prepare("SELECT id FROM asset_requests WHERE asset_id = :a AND status IN ('Pending','Needs info','Approved') ORDER BY id DESC LIMIT 1");
+        $st->execute([':a' => $assetId]);
+        $id = $st->fetchColumn();
+        return $id ? $this->getRequest((int) $id) : null;
+    }
+
+    public function requestMessages(int $requestId): array
+    {
+        $st = $this->pdo->prepare('SELECT sender, author, body, created_at FROM asset_request_messages WHERE request_id = :r ORDER BY id');
+        $st->execute([':r' => $requestId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Staff list. $filter 'open' (default) or 'all'. */
+    public function requestsList(string $filter = 'open'): array
+    {
+        $sql = 'SELECT r.*, a.tag, a.make_model, a.type FROM asset_requests r JOIN assets a ON a.id = r.asset_id'
+             . ($filter === 'all' ? '' : " WHERE r.status IN ('Pending','Needs info','Approved')")
+             . " ORDER BY (r.status = 'Pending') DESC, r.id DESC LIMIT 300";
+        $rows = $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+        $names = $this->memberNames(array_column($rows, 'member_id'));
+        foreach ($rows as &$r) $r['member_name'] = $names[$r['member_id']] ?? '';
+        unset($r);
+        return $rows;
+    }
+
+    /** Requests waiting for a first decision (staff badge). */
+    public function pendingRequestCount(): int
+    {
+        return (int) $this->pdo->query("SELECT COUNT(*) FROM asset_requests WHERE status = 'Pending'")->fetchColumn();
+    }
+
+    /**
+     * A member asks to borrow a gadget. Everything is checked here, never taken from the browser.
+     * $in: purpose, needed_from, expected_return (Y-m-d).
+     * @return array{ok:bool, error?:string, tracking_id?:string}
+     */
+    public function createRequest(string $memberId, int $assetId, array $in): array
+    {
+        $mid = strtoupper(trim($memberId));
+        $purpose = trim((string) ($in['purpose'] ?? ''));
+        if ($purpose === '' || mb_strlen($purpose) > 1000) return ['ok' => false, 'error' => 'Say what you will use the gadget for (up to 1000 characters).'];
+
+        $today = $this->today();
+        $from = trim((string) ($in['needed_from'] ?? ''));
+        $to   = trim((string) ($in['expected_return'] ?? ''));
+        $df = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+        if (!$df || $df->format('Y-m-d') !== $from || $from < $today) return ['ok' => false, 'error' => 'Choose the date you need it from (today or later).'];
+        if (!$dt || $dt->format('Y-m-d') !== $to || $to <= $from) return ['ok' => false, 'error' => 'Choose a return date after the date you need it.'];
+        if ($to > $df->modify('+' . self::MAX_LOAN_MONTHS . ' months')->format('Y-m-d')) {
+            return ['ok' => false, 'error' => 'A loan can be at most ' . self::MAX_LOAN_MONTHS . ' months. It can be renewed later.'];
+        }
+
+        $el = $this->memberEligibility($mid);
+        if ($el['struck']) return ['ok' => false, 'error' => 'Gadgets cannot be requested from this account right now. Please talk to DCW Support.'];
+        if ($el['holds']) return ['ok' => false, 'error' => 'You already hold a gadget. One gadget at a time.'];
+        if ($el['basis'] === null) return ['ok' => false, 'error' => 'You do not meet a borrowing rule yet. ' . implode(' ', $el['reasons'])];
+
+        for ($try = 0; $try < 5; $try++) {
+            $tracking = $this->newTracking('AR');
+            $this->pdo->beginTransaction();
+            try {
+                $st = $this->pdo->prepare('SELECT * FROM assets WHERE id = :id FOR UPDATE');
+                $st->execute([':id' => $assetId]);
+                $a = $st->fetch(PDO::FETCH_ASSOC);
+                if (!$a || $a['visibility'] !== 'public' || $a['status'] !== 'In stock') {
+                    $this->pdo->rollBack();
+                    return ['ok' => false, 'error' => 'Sorry, this gadget is no longer available.'];
+                }
+                $this->pdo->prepare(
+                    "INSERT INTO asset_requests (tracking_id, asset_id, member_id, purpose, needed_from, expected_return, eligibility_basis, status, open_member_id)
+                     VALUES (:t, :a, :m, :p, :f, :r, :b, 'Pending', :m2)"
+                )->execute([':t' => $tracking, ':a' => $assetId, ':m' => $mid, ':p' => $purpose, ':f' => $from, ':r' => $to, ':b' => $el['basis'], ':m2' => $mid]);
+                $this->pdo->prepare("UPDATE assets SET status = 'Reserved' WHERE id = :id")->execute([':id' => $assetId]);
+                $this->event($assetId, null, 'requested', $tracking . ' by ' . $mid . ' (' . $el['basis'] . ')', $mid);
+                $this->pdo->commit();
+                return ['ok' => true, 'tracking_id' => $tracking];
+            } catch (PDOException $e) {
+                if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+                if (($e->errorInfo[1] ?? 0) === 1062) {
+                    if (str_contains((string) ($e->errorInfo[2] ?? ''), 'open_member')) return ['ok' => false, 'error' => 'You already have an open request. Cancel it first if you want to ask for a different gadget.'];
+                    continue;   // tracking ID clash: try another
+                }
+                $this->log('createRequest failed: ' . $e->getMessage());
+                return ['ok' => false, 'error' => 'Could not save your request. Please try again.'];
+            }
+        }
+        return ['ok' => false, 'error' => 'Could not save your request. Please try again.'];
+    }
+
+    /**
+     * Close an open request and free the gadget. $to: Cancelled, Rejected or Expired. $onlyMember limits it to that
+     * member's own request (null for staff and the daily job). Returns ['ok', 'error'?, 'request'?].
+     */
+    private function closeRequest(int $reqId, string $to, ?string $onlyMember, ?string $decidedBy, string $note, string $actor): array
+    {
+        $st = $this->pdo->prepare('SELECT asset_id FROM asset_requests WHERE id = :id');
+        $st->execute([':id' => $reqId]);
+        $assetId = (int) $st->fetchColumn();
+        if ($assetId < 1) return ['ok' => false, 'error' => 'That request no longer exists.'];
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM assets WHERE id = :id FOR UPDATE')->execute([':id' => $assetId]);
+            $st = $this->pdo->prepare('SELECT * FROM asset_requests WHERE id = :id FOR UPDATE');
+            $st->execute([':id' => $reqId]);
+            $r = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$r || !in_array($r['status'], self::REQUEST_OPEN, true)) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'That request is already closed.']; }
+            if ($onlyMember !== null && strtoupper((string) $r['member_id']) !== strtoupper($onlyMember)) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'That request is not yours.']; }
+
+            $this->pdo->prepare('UPDATE asset_requests SET status = :s, open_member_id = NULL, decided_by = :by, decided_at = :at, decision_note = :n WHERE id = :id')
+                ->execute([':s' => $to, ':by' => $decidedBy, ':at' => gmdate('Y-m-d H:i:s'), ':n' => $note !== '' ? mb_substr($note, 0, 1000) : null, ':id' => $reqId]);
+            $this->pdo->prepare("UPDATE assets SET status = 'In stock' WHERE id = :id AND status = 'Reserved'")->execute([':id' => $assetId]);
+            $this->event($assetId, null, 'request_' . strtolower($to), $r['tracking_id'] . ($note !== '' ? ': ' . mb_substr($note, 0, 200) : ''), $actor);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('closeRequest failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not update the request.'];
+        }
+        return ['ok' => true, 'request' => $r];
+    }
+
+    /** The member withdraws their own open request. */
+    public function cancelRequest(int $reqId, string $memberId): array
+    {
+        $mid = strtoupper(trim($memberId));
+        return $this->closeRequest($reqId, 'Cancelled', $mid, null, '', $mid);
+    }
+
+    /** The member answers a "needs info" question. The request goes back to Pending. */
+    public function memberReply(int $reqId, string $memberId, string $body): array
+    {
+        $mid = strtoupper(trim($memberId));
+        $body = trim($body);
+        if ($body === '' || mb_strlen($body) > 1000) return ['ok' => false, 'error' => 'Write your answer (up to 1000 characters).'];
+        $st = $this->pdo->prepare("UPDATE asset_requests SET status = 'Pending' WHERE id = :id AND member_id = :m AND status = 'Needs info'");
+        $st->execute([':id' => $reqId, ':m' => $mid]);
+        if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'This request is not waiting for an answer from you.'];
+        $this->pdo->prepare("INSERT INTO asset_request_messages (request_id, sender, author, body) VALUES (:r, 'member', :a, :b)")->execute([':r' => $reqId, ':a' => $mid, ':b' => $body]);
+        return ['ok' => true];
+    }
+
+    /**
+     * Staff decide on a request: 'approve', 'reject' (note required) or 'info' (note = the question, required).
+     * Nobody decides their own request. The member is emailed (the email never contains the note; they read it signed in).
+     * Approving checks the borrowing rules again; $override lets staff approve anyway.
+     */
+    public function staffDecide(int $reqId, string $decision, string $note, string $actor, bool $override = false): array
+    {
+        $req = $this->getRequest($reqId);
+        if (!$req) return ['ok' => false, 'error' => 'That request no longer exists.'];
+        if (!in_array($req['status'], ['Pending', 'Needs info'], true)) return ['ok' => false, 'error' => 'That request is already ' . strtolower($req['status']) . '.'];
+        $note = trim($note);
+
+        $st = $this->pdo->prepare('SELECT 1 FROM members WHERE member_id = :m AND LOWER(email) = :e LIMIT 1');
+        $st->execute([':m' => $req['member_id'], ':e' => strtolower(trim($actor))]);
+        if ($st->fetchColumn() !== false) return ['ok' => false, 'error' => 'You cannot decide your own request. Ask another reviewer.'];
+
+        $mid = (string) $req['member_id'];
+        if ($decision === 'approve') {
+            $el = $this->memberEligibility($mid);
+            if ($el['struck']) return ['ok' => false, 'error' => 'This member is struck off, so the request cannot be approved.'];
+            if ($el['basis'] === null && !$override) return ['ok' => false, 'error' => 'This member no longer meets a borrowing rule. Tick "Approve anyway" if you are sure.'];
+            $u = $this->pdo->prepare("UPDATE asset_requests SET status = 'Approved', decided_by = :by, decided_at = :at, decision_note = :n WHERE id = :id AND status IN ('Pending','Needs info')");
+            $u->execute([':by' => $actor, ':at' => gmdate('Y-m-d H:i:s'), ':n' => $note !== '' ? mb_substr($note, 0, 1000) : null, ':id' => $reqId]);
+            if ($u->rowCount() !== 1) return ['ok' => false, 'error' => 'That request was just decided by someone else.'];
+            $this->event((int) $req['asset_id'], null, 'request_approved', $req['tracking_id'], $actor);
+            $kind = 'approved';
+        } elseif ($decision === 'reject') {
+            if ($note === '') return ['ok' => false, 'error' => 'Give a reason. The member reads it.'];
+            $r = $this->closeRequest($reqId, 'Rejected', null, $actor, $note, $actor);
+            if (!$r['ok']) return $r;
+            $kind = 'rejected';
+        } elseif ($decision === 'info') {
+            if ($note === '' || mb_strlen($note) > 1000) return ['ok' => false, 'error' => 'Write the question for the member (up to 1000 characters).'];
+            $u = $this->pdo->prepare("UPDATE asset_requests SET status = 'Needs info' WHERE id = :id AND status IN ('Pending','Needs info')");
+            $u->execute([':id' => $reqId]);
+            if ($u->rowCount() < 1) $this->pdo->prepare("UPDATE asset_requests SET updated_at = :n WHERE id = :id")->execute([':n' => gmdate('Y-m-d H:i:s'), ':id' => $reqId]);
+            $this->pdo->prepare("INSERT INTO asset_request_messages (request_id, sender, author, body) VALUES (:r, 'reviewer', :a, :b)")->execute([':r' => $reqId, ':a' => $actor, ':b' => $note]);
+            $this->event((int) $req['asset_id'], null, 'request_info', $req['tracking_id'], $actor);
+            $kind = 'info';
+        } else {
+            return ['ok' => false, 'error' => 'Unknown decision.'];
+        }
+        $this->audit($actor, 'assets.request_' . $kind, (string) $req['tracking_id'], $mid);
+        $emailed = $this->mailMember($mid, 'sendAssetRequestUpdate', [(string) $req['tracking_id'], $kind]);
+        return ['ok' => true, 'emailed' => $emailed];
+    }
+
+    /** Daily job: free gadgets held for requests that went nowhere. Emails the member. Returns how many were closed. */
+    public function expireStale(): int
+    {
+        $n = 0;
+        $rows = $this->pdo->query(
+            "SELECT id, member_id, tracking_id FROM asset_requests
+              WHERE (status = 'Approved'   AND decided_at < (UTC_TIMESTAMP() - INTERVAL " . self::APPROVED_HANDOVER_DAYS . " DAY))
+                 OR (status = 'Needs info' AND updated_at < (UTC_TIMESTAMP() - INTERVAL " . self::INFO_REPLY_DAYS . " DAY))"
+        )->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $r) {
+            $c = $this->closeRequest((int) $r['id'], 'Expired', null, null, 'No reply or handover in time', 'system');
+            if ($c['ok']) { $n++; $this->mailMember((string) $r['member_id'], 'sendAssetRequestUpdate', [(string) $r['tracking_id'], 'expired']); }
+        }
+        return $n;
+    }
+
+    // ======================================================================================================
+    // Phase 2: quarterly reports
+    // ======================================================================================================
+    //
+    // On the first day of each calendar quarter (Jan, Apr, Jul, Oct) the daily job opens a report for every ACTIVE loan
+    // to a member that existed before the quarter began. Owner-held loans are skipped (live role check), and a report
+    // already open for someone who has since become an owner is deleted. The member has REPORT_DAYS to answer.
+    // Reminders go out once each: when the report opens, 7 days before it is due, on the due date, 7 and 14 days late.
+    // At 14 days late staff get one alert. Team-account loans have no portal and are not asked for reports.
+    // The unique keys (asset_reports: loan, period; asset_reminders: loan, kind, ref) make the job safe to run twice.
+
+    public const REPORT_DAYS  = 14;
+    public const USAGE_LEVELS = ['Not used', 'Occasionally', 'Regularly', 'Daily'];
+    private const STAGES = ['report_open', 'report_due_soon', 'report_due', 'report_late_7', 'report_late_14'];
+    private const STAGE_MAIL = ['report_open' => 'open', 'report_due_soon' => 'soon', 'report_due' => 'due', 'report_late_7' => 'late', 'report_late_14' => 'late'];
+
+    /** @return array{period:string, start:string} the calendar quarter a date falls in */
+    public static function quarterOf(DateTimeImmutable $d): array
+    {
+        $q = (int) ceil(((int) $d->format('n')) / 3);
+        return ['period' => $d->format('Y') . '-Q' . $q, 'start' => $d->setDate((int) $d->format('Y'), ($q - 1) * 3 + 1, 1)->format('Y-m-d')];
+    }
+
+    public function getReport(int $id): ?array
+    {
+        $st = $this->pdo->prepare('SELECT r.*, l.holder_type, l.holder_member_id, l.asset_id, l.status AS loan_status, l.condition_at_issue, a.tag, a.make_model
+                                     FROM asset_reports r JOIN asset_loans l ON l.id = r.loan_id JOIN assets a ON a.id = l.asset_id WHERE r.id = :id');
+        $st->execute([':id' => $id]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if ($r && $r['holder_member_id']) $r['holder_name'] = $this->memberNames([$r['holder_member_id']])[$r['holder_member_id']] ?? '';
+        return $r ?: null;
+    }
+
+    /** A member's own reports, newest first. */
+    public function reportsForMember(string $memberId): array
+    {
+        $st = $this->pdo->prepare("SELECT r.*, a.tag, a.make_model FROM asset_reports r JOIN asset_loans l ON l.id = r.loan_id JOIN assets a ON a.id = l.asset_id
+                                    WHERE l.holder_type = 'member' AND l.holder_member_id = :m ORDER BY r.id DESC");
+        $st->execute([':m' => strtoupper(trim($memberId))]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Staff list. $filter: 'attention' (submitted and flagged but not reviewed, or overdue), 'open' (not submitted yet),
+     * 'all'. Each row has 'overdue' (bool).
+     */
+    public function reportsList(string $filter = 'attention'): array
+    {
+        $today = $this->today();
+        $where = ['attention' => '(r.submitted_at IS NOT NULL AND r.flagged = 1 AND r.reviewed_at IS NULL) OR (r.submitted_at IS NULL AND r.due_on < :t)',
+                  'open' => 'r.submitted_at IS NULL', 'all' => '1=1'][$filter] ?? '1=1';
+        $st = $this->pdo->prepare("SELECT r.*, l.holder_member_id, a.tag, a.make_model, a.id AS asset_id FROM asset_reports r
+                                    JOIN asset_loans l ON l.id = r.loan_id JOIN assets a ON a.id = l.asset_id
+                                   WHERE $where ORDER BY r.due_on ASC, r.id DESC LIMIT 300");
+        $st->execute($filter === 'attention' ? [':t' => $today] : []);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        $names = $this->memberNames(array_filter(array_column($rows, 'holder_member_id')));
+        foreach ($rows as &$r) {
+            $r['holder_name'] = $names[$r['holder_member_id']] ?? '';
+            $r['overdue'] = $r['submitted_at'] === null && (string) $r['due_on'] < $today;
+        }
+        unset($r);
+        return $rows;
+    }
+
+    /** Reports that need staff: flagged and unreviewed, or overdue. For the dashboard badge. */
+    public function reportAttentionCount(): int
+    {
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM asset_reports r WHERE (r.submitted_at IS NOT NULL AND r.flagged = 1 AND r.reviewed_at IS NULL)
+                                      OR (r.submitted_at IS NULL AND r.due_on < :t)');
+        $st->execute([':t' => $this->today()]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** The member's report for this loan that is still to be filled in, or null. */
+    public function openReportForLoan(int $loanId): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM asset_reports WHERE loan_id = :l AND submitted_at IS NULL ORDER BY id DESC LIMIT 1');
+        $st->execute([':l' => $loanId]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * A member submits their own report. $in: used_where, usage_level, evidence_url (optional), condition_now,
+     * still_needed ('yes'|'no'), notes (optional). It is flagged for staff when the gadget is damaged or needs repair,
+     * is no longer needed, or was not used.
+     */
+    public function submitReport(int $reportId, string $memberId, array $in): array
+    {
+        $mid = strtoupper(trim($memberId));
+        $r = $this->getReport($reportId);
+        if (!$r || $r['holder_type'] !== 'member' || strtoupper((string) $r['holder_member_id']) !== $mid || $r['loan_status'] !== 'Active' || $r['submitted_at'] !== null) {
+            return ['ok' => false, 'error' => 'This report is not waiting for you.'];
+        }
+        $where = trim((string) ($in['used_where'] ?? ''));
+        if ($where === '' || mb_strlen($where) > 1000) return ['ok' => false, 'error' => 'Say where and how you used the gadget (up to 1000 characters).'];
+        $level = (string) ($in['usage_level'] ?? '');
+        if (!in_array($level, self::USAGE_LEVELS, true)) return ['ok' => false, 'error' => 'Choose how often you used it.'];
+        $cond = (string) ($in['condition_now'] ?? '');
+        if (!in_array($cond, self::CONDITIONS, true)) return ['ok' => false, 'error' => 'Choose its condition now.'];
+        $need = (string) ($in['still_needed'] ?? '');
+        if (!in_array($need, ['yes', 'no'], true)) return ['ok' => false, 'error' => 'Say whether you still need it.'];
+        $url = trim((string) ($in['evidence_url'] ?? ''));
+        if ($url !== '' && (!preg_match('#^https?://\S+$#i', $url) || mb_strlen($url) > 500)) return ['ok' => false, 'error' => 'The link must start with http:// or https://.'];
+        $notes = trim((string) ($in['notes'] ?? ''));
+        if (mb_strlen($notes) > 1000) return ['ok' => false, 'error' => 'The notes are too long.'];
+
+        $flagged = in_array($cond, ['Needs repair', 'Damaged'], true) || $need === 'no' || $level === 'Not used';
+        $st = $this->pdo->prepare(
+            'UPDATE asset_reports SET submitted_at = :n, used_where = :w, usage_level = :u, evidence_url = :e, condition_now = :c,
+                    still_needed = :sn, notes = :no, flagged = :f WHERE id = :id AND submitted_at IS NULL'
+        );
+        $st->execute([':n' => gmdate('Y-m-d H:i:s'), ':w' => $where, ':u' => $level, ':e' => $url !== '' ? $url : null, ':c' => $cond,
+                      ':sn' => $need === 'yes' ? 1 : 0, ':no' => $notes !== '' ? $notes : null, ':f' => $flagged ? 1 : 0, ':id' => $reportId]);
+        if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'This report was already submitted.'];
+        $this->event((int) $r['asset_id'], (int) $r['loan_id'], 'report', $r['period'] . ': ' . $level . ', ' . $cond . ($flagged ? ' (flagged)' : ''), $mid);
+        return ['ok' => true, 'flagged' => $flagged];
+    }
+
+    /** Staff mark a submitted report as looked at. */
+    public function reviewReport(int $reportId, string $actor): array
+    {
+        $st = $this->pdo->prepare('UPDATE asset_reports SET reviewed_by = :by, reviewed_at = :n WHERE id = :id AND submitted_at IS NOT NULL AND reviewed_at IS NULL');
+        $st->execute([':by' => $actor, ':n' => gmdate('Y-m-d H:i:s'), ':id' => $reportId]);
+        return $st->rowCount() === 1 ? ['ok' => true] : ['ok' => false, 'error' => 'That report is not waiting for review.'];
+    }
+
+    // ---- The daily job ---------------------------------------------------------------------------
+
+    /** Open this quarter's reports. Safe to run any number of times. @return array{created:int, cancelled:int} */
+    public function createDueReports(): array
+    {
+        $today = new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata'));
+        $q = self::quarterOf($today);
+        // Normally quarter start + 14 days. The first run in a quarter that has already begun gets a full window.
+        $due = max((new DateTimeImmutable($q['start']))->modify('+' . self::REPORT_DAYS . ' days'), $today->modify('+' . self::REPORT_DAYS . ' days'))->format('Y-m-d');
+        $created = $cancelled = 0;
+
+        $ins = $this->pdo->prepare('INSERT IGNORE INTO asset_reports (loan_id, period, due_on) VALUES (:l, :p, :d)');
+        $del = $this->pdo->prepare('DELETE FROM asset_reports WHERE loan_id = :l AND submitted_at IS NULL');
+        $loans = $this->pdo->query("SELECT * FROM asset_loans WHERE status = 'Active' AND holder_type = 'member'")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($loans as $l) {
+            if ($this->holderIsExempt($l)) { $del->execute([':l' => $l['id']]); $cancelled += $del->rowCount(); continue; }
+            if ((string) $l['issued_on'] >= $q['start']) continue;   // issued this quarter: first report next quarter
+            $ins->execute([':l' => $l['id'], ':p' => $q['period'], ':d' => $due]);
+            $created += $ins->rowCount();
+        }
+        return ['created' => $created, 'cancelled' => $cancelled];
+    }
+
+    /**
+     * Send the reminder each open report has reached, once. If the job was down for days only the latest stage is
+     * emailed (earlier ones are recorded without an email). A failed email is retried the next day, except the last
+     * stage, which is also the staff escalation.
+     * @return array{sent:int, escalations:list<array>}
+     */
+    public function sendReminders(): array
+    {
+        $todayStr = $this->today();
+        $today = new DateTimeImmutable($todayStr);
+        $rows = $this->pdo->query(
+            "SELECT r.id, r.loan_id, r.period, r.due_on, l.holder_member_id, a.tag, a.make_model
+               FROM asset_reports r JOIN asset_loans l ON l.id = r.loan_id JOIN assets a ON a.id = l.asset_id
+              WHERE r.submitted_at IS NULL AND l.status = 'Active' AND l.holder_type = 'member'"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $have = $this->pdo->prepare('SELECT kind FROM asset_reminders WHERE loan_id = :l AND ref = :r');
+        $claim = $this->pdo->prepare('INSERT IGNORE INTO asset_reminders (loan_id, kind, ref, sent_at) VALUES (:l, :k, :r, :n)');
+        $drop = $this->pdo->prepare('DELETE FROM asset_reminders WHERE loan_id = :l AND kind = :k AND ref = :r');
+        $names = $this->memberNames(array_column($rows, 'holder_member_id'));
+        $sent = 0; $escal = [];
+
+        foreach ($rows as $r) {
+            $due = new DateTimeImmutable((string) $r['due_on']);
+            $idx = 0;
+            if ($today >= $due->modify('-7 days'))  $idx = 1;
+            if ($today >= $due)                     $idx = 2;
+            if ($today >= $due->modify('+7 days'))  $idx = 3;
+            if ($today >= $due->modify('+14 days')) $idx = 4;
+
+            $have->execute([':l' => $r['loan_id'], ':r' => $r['period']]);
+            $done = array_flip($have->fetchAll(PDO::FETCH_COLUMN));
+            $top = self::STAGES[$idx];
+            $topClaimed = false;
+            for ($i = 0; $i <= $idx; $i++) {
+                $k = self::STAGES[$i];
+                if (isset($done[$k])) continue;
+                $claim->execute([':l' => $r['loan_id'], ':k' => $k, ':r' => $r['period'], ':n' => gmdate('Y-m-d H:i:s')]);
+                if ($k === $top && $claim->rowCount() === 1) $topClaimed = true;
+            }
+            if (!$topClaimed) continue;
+
+            $ok = $this->mailMember((string) $r['holder_member_id'], 'sendAssetReportReminder',
+                                    [(string) $r['tag'], self::STAGE_MAIL[$top], date('j M Y', strtotime((string) $r['due_on']))]);
+            if ($ok) $sent++;
+            elseif ($idx < 4) $drop->execute([':l' => $r['loan_id'], ':k' => $top, ':r' => $r['period']]);
+            if ($idx === 4) {
+                $escal[] = ['tag' => (string) $r['tag'], 'gadget' => (string) $r['make_model'], 'member_id' => (string) $r['holder_member_id'],
+                            'name' => $names[$r['holder_member_id']] ?? '', 'due' => date('j M Y', strtotime((string) $r['due_on']))];
+            }
+        }
+        return ['sent' => $sent, 'escalations' => $escal];
+    }
+
+    /** Emails of support reviewers and owners (for the one staff alert a day). */
+    private function staffEmails(): array
+    {
+        return $this->pdo->query(
+            "SELECT DISTINCT u.email FROM admin_users u
+              WHERE EXISTS (SELECT 1 FROM admin_user_roles r WHERE r.admin_id = u.id AND r.role IN ('support_reviewer','owner'))
+                 OR (u.role IN ('support_reviewer','owner') AND NOT EXISTS (SELECT 1 FROM admin_user_roles r2 WHERE r2.admin_id = u.id))
+              ORDER BY u.email"
+        )->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /** Everything the daily cron runs, in order. @return array<string,int> counts for the log line */
+    public function dailyJob(): array
+    {
+        $out = ['requests_expired' => $this->expireStale()];
+        $r = $this->createDueReports();
+        $out['reports_opened'] = $r['created'];
+        $out['reports_cancelled'] = $r['cancelled'];
+        $rem = $this->sendReminders();
+        $out['reminders_sent'] = $rem['sent'];
+        $out['escalations'] = count($rem['escalations']);
+        if ($rem['escalations']) {
+            try {
+                require_once __DIR__ . '/../includes/mailer.php';
+                $emails = $this->staffEmails();
+                if ($emails) Mailer::sendAssetStaffAlert($emails, $rem['escalations']);
+            } catch (Throwable $e) {
+                $this->log('staff alert failed: ' . $e->getMessage());
+            }
+        }
+        return $out;
     }
 
     // ---- Support -------------------------------------------------------------------------------
