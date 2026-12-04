@@ -1206,7 +1206,7 @@ VALUES ('edits_100_30d','Made 100+ edits in the last 30 days','contribute',100,1
 CREATE TABLE IF NOT EXISTS `assets` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tag` varchar(24) NOT NULL,
-  `type` varchar(20) NOT NULL,                      -- laptop, camera, phone, tablet, audio, accessory, other (checked in AssetModel)
+  `type` varchar(20) NOT NULL,                      -- laptop, projector, audio, camera, tripod, power, cable, other (checked in AssetModel)
   `make_model` varchar(160) NOT NULL,
   `serial_no` varchar(120) DEFAULT NULL,
   `acquired_on` date DEFAULT NULL,
