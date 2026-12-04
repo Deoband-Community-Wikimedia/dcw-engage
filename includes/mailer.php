@@ -139,6 +139,12 @@ class Mailer {
         // --- Gadgets (loans) ----------------------------------------------------
     // ($email, $memberName, $tag, $gadgetName). A gadget was handed over: asks the member to confirm and accept the agreement.
     public static function sendAssetIssued(...$a)            { return AssetMail::issued(...$a); }
+        // ($email, $memberName, $trackingId, $kind) $kind = approved | rejected | info | expired. Never contains the reviewer's words.
+    public static function sendAssetRequestUpdate(...$a)     { return AssetMail::requestUpdate(...$a); }
+    // ($email, $memberName, $tag, $kind, $dueLabel) $kind = open | soon | due | late.
+    public static function sendAssetReportReminder(...$a)    { return AssetMail::reportReminder(...$a); }
+    // ($emails, $rows) one alert to support reviewers and owners: reports 14 days overdue.
+    public static function sendAssetStaffAlert(...$a)        { return AssetMail::staffAlert(...$a); }
     // ($email, $memberName, $tag, $gadgetName). The gadget was received back.
     public static function sendAssetReturned(...$a)          { return AssetMail::returned(...$a); }
 }
