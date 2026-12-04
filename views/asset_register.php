@@ -43,7 +43,12 @@ if ($tag !== '') {
             </div>
         <?php endif; ?>
         <p><span class="pill" style="--tone: <?= $g['available'] ? 'var(--leaf-dark)' : 'var(--slate)' ?>;"><?= $g['available'] ? 'Available' : 'Unavailable' ?></span></p>
-        <p class="ga-note">DCW lends gadgets to members who contribute to Wikimedia projects. Members can ask the DCW team about borrowing.</p>
+        <?php if ($g['available']):
+            $go = '/member/gadgets?borrow=' . rawurlencode($g['tag']) . '#borrow';
+            $href = $member ? $go : '/member/login?next=' . urlencode('/member/gadgets?borrow=' . rawurlencode($g['tag'])); ?>
+            <p><a class="btn-pill" href="<?= htmlspecialchars($href) ?>">Request to borrow</a></p>
+        <?php endif; ?>
+        <p class="ga-note">DCW lends gadgets to members who contribute to Wikimedia projects, one gadget at a time. Signing in with your Member ID shows whether you can borrow.</p>
     </section>
     <?php
     engage_footer();
