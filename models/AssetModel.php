@@ -31,13 +31,14 @@ class AssetModel
 {
     /** Gadget types: label, tag code, whether shipping a return is allowed. Laptops never ship. */
     public const TYPES = [
-        'laptop'    => ['label' => 'Laptop',     'code' => 'LAP', 'ship' => false],
-        'camera'    => ['label' => 'Camera',     'code' => 'CAM', 'ship' => false],
-        'phone'     => ['label' => 'Phone',      'code' => 'PHN', 'ship' => false],
-        'tablet'    => ['label' => 'Tablet',     'code' => 'TAB', 'ship' => false],
-        'audio'     => ['label' => 'Audio gear', 'code' => 'AUD', 'ship' => false],
-        'accessory' => ['label' => 'Accessory',  'code' => 'ACC', 'ship' => false],
-        'other'     => ['label' => 'Other',      'code' => 'OTH', 'ship' => false],
+        'laptop'    => ['label' => 'Laptop',            'code' => 'LAP', 'ship' => false],
+        'projector' => ['label' => 'Projector',         'code' => 'PRJ', 'ship' => false],
+        'audio'     => ['label' => 'Audio gear',        'code' => 'AUD', 'ship' => false],
+        'camera'    => ['label' => 'Camera',            'code' => 'CAM', 'ship' => false],
+        'tripod'    => ['label' => 'Tripod/stand',    'code' => 'TRI', 'ship' => false],
+        'power'     => ['label' => 'Power/surge guard', 'code' => 'PWR', 'ship' => false],
+        'cable'     => ['label' => 'Cable',   'code' => 'CBL', 'ship' => false],
+        'other'     => ['label' => 'Other',             'code' => 'OTH', 'ship' => false],
     ];
     public const CONDITIONS = ['New', 'Good', 'Fair', 'Needs repair', 'Damaged'];
     public const STATUSES   = ['In stock', 'Reserved', 'Issued', 'Return requested', 'Under repair', 'Retired', 'Lost'];
