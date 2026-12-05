@@ -7,8 +7,9 @@ require_once __DIR__ . '/../models/AssetModel.php';
 /**
  * DCW Engage - the public gadget register (/asset_register and /asset_register/<tag>).
  * No sign-in. Shows what DCW holds and whether each gadget is available, and nothing else:
- * photo, type, make and model, tag, year acquired, Available or Unavailable.
- * Never shown: serial numbers, cost, funding, who holds a gadget, why one is unavailable, loan history.
+ * photo, type, make and model, tag, year acquired, Available or Unavailable,
+ * and who holds it: a member's verified Wikimedia username, or "DCW Team" for a team account.
+ * Never shown: serial numbers, cost, funding, a holder's name, email or Member ID, why one is unavailable, loan history.
  * Only gadgets set to Public, and not Retired or Lost, appear; a hidden or retired gadget's page is a 404.
  * The query comes from AssetModel::publicList() / publicOne(), which select only those fields.
  */
@@ -43,6 +44,7 @@ if ($tag !== '') {
             </div>
         <?php endif; ?>
         <p><span class="pill" style="--tone: <?= $g['available'] ? 'var(--leaf-dark)' : 'var(--slate)' ?>;"><?= $g['available'] ? 'Available' : 'Unavailable' ?></span></p>
+        <?php if ($g['custodian'] !== ''): ?><p><?= htmlspecialchars($g['custodian']) ?></p><?php endif; ?>
         <?php if ($g['available']):
             $go = '/member/gadgets?borrow=' . rawurlencode($g['tag']) . '#borrow';
             $href = $member ? $go : '/member/login?next=' . urlencode('/member/gadgets?borrow=' . rawurlencode($g['tag'])); ?>
@@ -93,6 +95,7 @@ engage_header([
                 <span class="ga-body">
                     <b><?= htmlspecialchars($g['name']) ?></b>
                     <small><?= htmlspecialchars($g['type_label']) ?> · <?= htmlspecialchars($g['tag']) ?><?= $g['year'] !== '' ? ' · ' . htmlspecialchars($g['year']) : '' ?></small>
+                    <?php if ($g['custodian'] !== ''): ?><small><?= htmlspecialchars($g['custodian']) ?></small><?php endif; ?>
                     <span class="pill" style="--tone: <?= $g['available'] ? 'var(--leaf-dark)' : 'var(--slate)' ?>;"><?= $g['available'] ? 'Available' : 'Unavailable' ?></span>
                 </span>
             </a>
