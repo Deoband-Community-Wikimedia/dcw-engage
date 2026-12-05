@@ -638,7 +638,7 @@ class AssetModel
             if (!$l || $l['status'] === 'Returned') { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'That loan is already closed.']; }
 
             $this->pdo->prepare(
-                "UPDATE asset_loans SET status = 'Returned', open_asset_id = NULL, open_member_id = NULL, return_method = 'handover',
+                "UPDATE asset_loans SET status = 'Returned', open_asset_id = NULL, open_member_id = NULL, return_method = COALESCE(return_method, 'handover'),
                         returned_at = :n, received_by = :by, condition_at_return = :c, return_note = :note WHERE id = :id"
             )->execute([':n' => gmdate('Y-m-d H:i:s'), ':by' => $actor, ':c' => $cond, ':note' => $note !== '' ? $note : null, ':id' => $loanId]);
             $this->pdo->prepare('UPDATE assets SET status = :s, condition_now = :c' . ($outcome === 'Retired' ? ", visibility = 'hidden'" : '') . ' WHERE id = :id')
@@ -1159,6 +1159,18 @@ class AssetModel
         $rem = $this->sendReminders();
         $out['reminders_sent'] = $rem['sent'];
         $out['escalations'] = count($rem['escalations']);
+        $rr = $this->sendRecallReminders();
+        $out['recall_reminders'] = $rr['sent'];
+        $out['recall_final'] = count($rr['final']);
+        if ($rr['final']) {
+            try {
+                require_once __DIR__ . '/../includes/mailer.php';
+                $owners = $this->ownerEmails();
+                if ($owners) Mailer::sendAssetStaffRecallAlert($owners, $rr['final']);
+            } catch (Throwable $e) {
+                $this->log('owner recall alert failed: ' . $e->getMessage());
+            }
+        }
         if ($rem['escalations']) {
             try {
                 require_once __DIR__ . '/../includes/mailer.php';
@@ -1169,6 +1181,296 @@ class AssetModel
             }
         }
         return $out;
+    }
+
+
+    // ======================================================================================================
+    // Phase 3: recalls, lost on loan, returns, export
+    // ======================================================================================================
+    //
+    // Staff recall a gadget (reason + due date, 7 days by default). The gadget becomes "Return requested". The member
+    // is emailed and sees a banner in My gadgets, where they say when and where they can hand it over (or, for a type
+    // that allows shipping, a courier and tracking number). Staff record the return with receive() as before.
+    // Reminders: 2 days before the due date, the day after, and 7 days after (that last one also alerts the owners).
+    // A recall can be cancelled. Laptops and every other type are handover-only today (TYPES[..]['ship'] = false).
+    // Shipping a return back is not paid through this module: the member claims it as an ordinary reimbursement.
+
+    public const RECALL_REASONS = [
+        'inactive'      => 'Not in active use',
+        'no_report'     => 'Quarterly report not submitted',
+        'project_ended' => 'Project or event ended',
+        'reallocation'  => 'Needed elsewhere',
+        'repair'        => 'Needs repair or inspection',
+    ];
+    public const RECALL_DEFAULT_DAYS = 7;
+    public const RECALL_MAX_DAYS     = 60;
+    private const RECALL_STAGES = ['recall_due_soon', 'recall_late', 'recall_final'];
+    private const RECALL_MAIL   = ['recall_due_soon' => 'soon', 'recall_late' => 'late', 'recall_final' => 'final'];
+
+    /** Staff start a recall on an active loan. @return array{ok:bool, error?:string, emailed?:?bool} */
+    public function recall(int $loanId, string $reason, string $dueOn, string $note, string $actor): array
+    {
+        if (!isset(self::RECALL_REASONS[$reason])) return ['ok' => false, 'error' => 'Choose the reason for the recall.'];
+        $today = $this->today();
+        $dueOn = trim($dueOn);
+        if ($dueOn === '') {
+            $dueOn = (new DateTimeImmutable($today))->modify('+' . self::RECALL_DEFAULT_DAYS . ' days')->format('Y-m-d');
+        } else {
+            $d = DateTimeImmutable::createFromFormat('!Y-m-d', $dueOn);
+            if (!$d || $d->format('Y-m-d') !== $dueOn || $dueOn < $today || $dueOn > (new DateTimeImmutable($today))->modify('+' . self::RECALL_MAX_DAYS . ' days')->format('Y-m-d')) {
+                return ['ok' => false, 'error' => 'Choose a return date from today up to ' . self::RECALL_MAX_DAYS . ' days away.'];
+            }
+        }
+        $note = mb_substr(trim($note), 0, 500);
+
+        $l0 = $this->getLoan($loanId);
+        if (!$l0) return ['ok' => false, 'error' => 'That loan no longer exists.'];
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM assets WHERE id = :id FOR UPDATE')->execute([':id' => $l0['asset_id']]);
+            $st = $this->pdo->prepare('SELECT * FROM asset_loans WHERE id = :id FOR UPDATE');
+            $st->execute([':id' => $loanId]);
+            $l = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$l || $l['status'] !== 'Active') { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'Only an active loan can be recalled.']; }
+            if ($l['recall_requested_at'] !== null) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'This gadget has already been recalled.']; }
+
+            $this->pdo->prepare('UPDATE asset_loans SET recall_reason = :r, recall_requested_at = :n, recall_requested_by = :by, recall_due_on = :d WHERE id = :id')
+                ->execute([':r' => $reason, ':n' => gmdate('Y-m-d H:i:s'), ':by' => $actor, ':d' => $dueOn, ':id' => $loanId]);
+            $this->pdo->prepare("UPDATE assets SET status = 'Return requested' WHERE id = :id AND status = 'Issued'")->execute([':id' => $l0['asset_id']]);
+            $this->pdo->prepare('INSERT IGNORE INTO asset_reminders (loan_id, kind, ref, sent_at) VALUES (:l, :k, :r, :n)')
+                ->execute([':l' => $loanId, ':k' => 'recall_notice', ':r' => $dueOn, ':n' => gmdate('Y-m-d H:i:s')]);
+            $this->event((int) $l0['asset_id'], $loanId, 'recalled', self::RECALL_REASONS[$reason] . ', due back ' . $dueOn . ($note !== '' ? '. ' . $note : ''), $actor);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('recall failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not start the recall.'];
+        }
+        $this->audit($actor, 'assets.recall', (string) $l0['tag'], self::RECALL_REASONS[$reason] . ', due ' . $dueOn);
+        $emailed = null;
+        if ($l0['holder_type'] === 'member') {
+            $emailed = $this->mailMember((string) $l0['holder_member_id'], 'sendAssetRecall',
+                [(string) $l0['tag'], (string) $l0['make_model'], date('j M Y', strtotime($dueOn)), self::RECALL_REASONS[$reason]]);
+        }
+        return ['ok' => true, 'emailed' => $emailed];
+    }
+
+    /** Staff withdraw a recall. The gadget goes back to "Issued". */
+    public function cancelRecall(int $loanId, string $actor): array
+    {
+        $l0 = $this->getLoan($loanId);
+        if (!$l0) return ['ok' => false, 'error' => 'That loan no longer exists.'];
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM assets WHERE id = :id FOR UPDATE')->execute([':id' => $l0['asset_id']]);
+            $u = $this->pdo->prepare("UPDATE asset_loans SET recall_reason = NULL, recall_requested_at = NULL, recall_requested_by = NULL, recall_due_on = NULL,
+                    return_method = NULL, return_tracking = NULL, handover_proposal = NULL WHERE id = :id AND status = 'Active' AND recall_requested_at IS NOT NULL");
+            $u->execute([':id' => $loanId]);
+            if ($u->rowCount() !== 1) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'There is no recall to cancel.']; }
+            $this->pdo->prepare("UPDATE assets SET status = 'Issued' WHERE id = :id AND status = 'Return requested'")->execute([':id' => $l0['asset_id']]);
+            $this->pdo->prepare("DELETE FROM asset_reminders WHERE loan_id = :l AND kind LIKE 'recall\\_%'")->execute([':l' => $loanId]);
+            $this->event((int) $l0['asset_id'], $loanId, 'recall_cancelled', '', $actor);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('cancelRecall failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not cancel the recall.'];
+        }
+        $this->audit($actor, 'assets.recall_cancel', (string) $l0['tag'], '');
+        return ['ok' => true];
+    }
+
+    /**
+     * The member says how they will return a recalled gadget: when and where they can hand it over, or (only for a
+     * type that allows shipping) a courier and tracking number. Only their own active, recalled loan.
+     */
+    public function returnDetails(int $loanId, string $memberId, string $handoverNote, string $courierTracking): array
+    {
+        $mid = strtoupper(trim($memberId));
+        $loan = $this->getLoan($loanId);
+        if (!$loan || $loan['holder_type'] !== 'member' || strtoupper((string) $loan['holder_member_id']) !== $mid
+            || $loan['status'] !== 'Active' || $loan['recall_requested_at'] === null) {
+            return ['ok' => false, 'error' => 'This gadget has not been recalled.'];
+        }
+        $note = trim($handoverNote);
+        $track = trim($courierTracking);
+        if (mb_strlen($note) > 300 || mb_strlen($track) > 120) return ['ok' => false, 'error' => 'That is too long. Please shorten it.'];
+        if ($track !== '' && !self::allowsShipping((string) $loan['type'])) return ['ok' => false, 'error' => 'This gadget must be handed back in person.'];
+        if ($note === '' && $track === '') return ['ok' => false, 'error' => 'Say when and where you can hand it over.'];
+
+        $this->pdo->prepare('UPDATE asset_loans SET handover_proposal = :h, return_method = :m, return_tracking = :t WHERE id = :id')
+            ->execute([':h' => $note !== '' ? $note : null, ':m' => $track !== '' ? 'courier' : 'handover', ':t' => $track !== '' ? $track : null, ':id' => $loanId]);
+        $this->event((int) $loan['asset_id'], $loanId, 'return_details', $track !== '' ? 'Courier: ' . $track : 'Handover: ' . $note, $mid);
+        return ['ok' => true];
+    }
+
+    /** Staff close a loan because the gadget was lost or never came back. The gadget becomes Lost and leaves the public register. */
+    public function markLost(int $loanId, string $note, string $actor): array
+    {
+        $note = trim($note);
+        if ($note === '' || mb_strlen($note) > 1000) return ['ok' => false, 'error' => 'Say what happened (up to 1000 characters).'];
+        $l0 = $this->getLoan($loanId);
+        if (!$l0) return ['ok' => false, 'error' => 'That loan no longer exists.'];
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->prepare('SELECT id FROM assets WHERE id = :id FOR UPDATE')->execute([':id' => $l0['asset_id']]);
+            $u = $this->pdo->prepare("UPDATE asset_loans SET status = 'Returned', open_asset_id = NULL, open_member_id = NULL, returned_at = :n, received_by = :by, return_note = :note
+                                       WHERE id = :id AND status <> 'Returned'");
+            $u->execute([':n' => gmdate('Y-m-d H:i:s'), ':by' => $actor, ':note' => 'Lost or not returned: ' . mb_substr($note, 0, 950), ':id' => $loanId]);
+            if ($u->rowCount() !== 1) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'That loan is already closed.']; }
+            $this->pdo->prepare("UPDATE assets SET status = 'Lost', visibility = 'hidden' WHERE id = :id")->execute([':id' => $l0['asset_id']]);
+            $this->pdo->prepare('DELETE FROM asset_reports WHERE loan_id = :l AND submitted_at IS NULL')->execute([':l' => $loanId]);
+            $this->event((int) $l0['asset_id'], $loanId, 'lost', mb_substr($note, 0, 400), $actor);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('markLost failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not record it.'];
+        }
+        $this->audit($actor, 'assets.lost', (string) $l0['tag'], mb_substr($note, 0, 200));
+        return ['ok' => true];
+    }
+
+    /** Recalls past their due date, for the staff badge. */
+    public function overdueRecallCount(): int
+    {
+        $st = $this->pdo->prepare("SELECT COUNT(*) FROM asset_loans WHERE status = 'Active' AND recall_requested_at IS NOT NULL AND recall_due_on < :t");
+        $st->execute([':t' => $this->today()]);
+        return (int) $st->fetchColumn();
+    }
+
+    /**
+     * Daily: remind members of recalled gadgets, once each: 2 days before the due date, the day after, and 7 days after
+     * (the last also goes to the owners). Only the latest stage is emailed if the job was down.
+     * @return array{sent:int, final:list<array>}
+     */
+    public function sendRecallReminders(): array
+    {
+        $today = new DateTimeImmutable($this->today());
+        $rows = $this->pdo->query(
+            "SELECT l.id, l.holder_member_id, l.recall_due_on, l.recall_reason, a.tag, a.make_model
+               FROM asset_loans l JOIN assets a ON a.id = l.asset_id
+              WHERE l.status = 'Active' AND l.recall_requested_at IS NOT NULL AND l.holder_type = 'member'"
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $have = $this->pdo->prepare('SELECT kind FROM asset_reminders WHERE loan_id = :l AND ref = :r');
+        $claim = $this->pdo->prepare('INSERT IGNORE INTO asset_reminders (loan_id, kind, ref, sent_at) VALUES (:l, :k, :r, :n)');
+        $drop = $this->pdo->prepare('DELETE FROM asset_reminders WHERE loan_id = :l AND kind = :k AND ref = :r');
+        $names = $this->memberNames(array_column($rows, 'holder_member_id'));
+        $sent = 0; $final = [];
+
+        foreach ($rows as $r) {
+            $due = new DateTimeImmutable((string) $r['recall_due_on']);
+            $idx = -1;
+            if ($today >= $due->modify('-2 days')) $idx = 0;
+            if ($today >  $due)                    $idx = 1;
+            if ($today >= $due->modify('+7 days')) $idx = 2;
+            if ($idx < 0) continue;
+
+            $ref = (string) $r['recall_due_on'];
+            $have->execute([':l' => $r['id'], ':r' => $ref]);
+            $done = array_flip($have->fetchAll(PDO::FETCH_COLUMN));
+            $top = self::RECALL_STAGES[$idx];
+            $topClaimed = false;
+            for ($i = 0; $i <= $idx; $i++) {
+                $k = self::RECALL_STAGES[$i];
+                if (isset($done[$k])) continue;
+                $claim->execute([':l' => $r['id'], ':k' => $k, ':r' => $ref, ':n' => gmdate('Y-m-d H:i:s')]);
+                if ($k === $top && $claim->rowCount() === 1) $topClaimed = true;
+            }
+            if (!$topClaimed) continue;
+
+            $ok = $this->mailMember((string) $r['holder_member_id'], 'sendAssetRecallReminder',
+                                    [(string) $r['tag'], self::RECALL_MAIL[$top], date('j M Y', strtotime($ref))]);
+            if ($ok) $sent++;
+            elseif ($idx < 2) $drop->execute([':l' => $r['id'], ':k' => $top, ':r' => $ref]);
+            if ($idx === 2) {
+                $final[] = ['tag' => (string) $r['tag'], 'gadget' => (string) $r['make_model'], 'member_id' => (string) $r['holder_member_id'],
+                            'name' => $names[$r['holder_member_id']] ?? '', 'due' => date('j M Y', strtotime($ref))];
+            }
+        }
+        return ['sent' => $sent, 'final' => $final];
+    }
+
+    /** Emails of owners only (the final recall notice). */
+    private function ownerEmails(): array
+    {
+        return $this->pdo->query(
+            "SELECT DISTINCT u.email FROM admin_users u
+              WHERE EXISTS (SELECT 1 FROM admin_user_roles r WHERE r.admin_id = u.id AND r.role = 'owner')
+                 OR (u.role = 'owner' AND NOT EXISTS (SELECT 1 FROM admin_user_roles r2 WHERE r2.admin_id = u.id))
+              ORDER BY u.email"
+        )->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    // ---- Export ----------------------------------------------------------------------------------
+
+    /** The last $n calendar quarters, newest first, e.g. ['2027-Q1', '2026-Q4', ...]. */
+    public static function recentQuarters(int $n = 8): array
+    {
+        $d = new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata'));
+        $out = [];
+        for ($i = 0; $i < $n; $i++) {
+            $q = self::quarterOf($d);
+            $out[] = $q['period'];
+            $d = (new DateTimeImmutable($q['start']))->modify('-1 day');
+        }
+        return $out;
+    }
+
+    /**
+     * Rows for a CSV download. $kind: 'reports' (one quarter), 'loans' (every loan) or 'inventory' (every gadget).
+     * Staff only: it includes member names, serial numbers and costs.
+     * @return array{filename:string, headers:list<string>, rows:list<list<string>>}|null null for an unknown kind or quarter
+     */
+    public function exportRows(string $kind, string $period = ''): ?array
+    {
+        $yn = fn($v) => $v === null ? '' : ($v ? 'Yes' : 'No');
+        if ($kind === 'reports') {
+            if (!preg_match('/^\d{4}-Q[1-4]$/', $period)) return null;
+            $st = $this->pdo->prepare('SELECT r.*, l.holder_member_id, a.tag, a.make_model, a.type FROM asset_reports r
+                                         JOIN asset_loans l ON l.id = r.loan_id JOIN assets a ON a.id = l.asset_id WHERE r.period = :p ORDER BY a.tag');
+            $st->execute([':p' => $period]);
+            $data = $st->fetchAll(PDO::FETCH_ASSOC);
+            $names = $this->memberNames(array_column($data, 'holder_member_id'));
+            $rows = [];
+            foreach ($data as $r) {
+                $rows[] = [$r['tag'], $r['make_model'], self::typeLabel((string) $r['type']), (string) $r['holder_member_id'], $names[$r['holder_member_id']] ?? '',
+                           $r['period'], (string) $r['due_on'], (string) ($r['submitted_at'] ?? ''), (string) ($r['usage_level'] ?? ''), (string) ($r['condition_now'] ?? ''),
+                           $yn($r['still_needed']), (string) ($r['evidence_url'] ?? ''), (string) ($r['used_where'] ?? ''), (string) ($r['notes'] ?? ''),
+                           $r['submitted_at'] ? $yn($r['flagged']) : '', (string) ($r['reviewed_by'] ?? '')];
+            }
+            return ['filename' => 'gadget-reports-' . $period . '.csv',
+                    'headers' => ['Tag', 'Gadget', 'Type', 'Member ID', 'Member', 'Quarter', 'Due', 'Submitted (UTC)', 'How often used', 'Condition now', 'Still needed',
+                                  'Evidence link', 'Where and how used', 'Notes', 'Flagged', 'Reviewed by'], 'rows' => $rows];
+        }
+        if ($kind === 'loans') {
+            $data = $this->pdo->query('SELECT l.*, a.tag, a.make_model, a.type FROM asset_loans l JOIN assets a ON a.id = l.asset_id ORDER BY l.id')->fetchAll(PDO::FETCH_ASSOC);
+            $names = $this->memberNames(array_filter(array_column($data, 'holder_member_id')));
+            $rows = [];
+            foreach ($data as $r) {
+                $holder = $r['holder_type'] === 'member' ? (string) $r['holder_member_id'] : (string) $r['holder_email'];
+                $rows[] = [$r['tag'], $r['make_model'], self::typeLabel((string) $r['type']), $r['holder_type'], $holder, $names[$r['holder_member_id']] ?? '',
+                           (string) $r['status'], (string) $r['issued_on'], (string) ($r['due_back_on'] ?? ''), (string) $r['condition_at_issue'], (string) ($r['accessories'] ?? ''),
+                           (string) ($r['agreement_ack_at'] ?? ''), (string) ($r['recall_reason'] ? self::RECALL_REASONS[$r['recall_reason']] ?? $r['recall_reason'] : ''),
+                           (string) ($r['recall_due_on'] ?? ''), (string) ($r['returned_at'] ?? ''), (string) ($r['condition_at_return'] ?? ''), (string) ($r['return_note'] ?? '')];
+            }
+            return ['filename' => 'gadget-loans.csv',
+                    'headers' => ['Tag', 'Gadget', 'Type', 'Holder type', 'Holder', 'Member', 'Status', 'Issued', 'Due back', 'Condition at issue', 'Accessories',
+                                  'Agreement accepted (UTC)', 'Recall reason', 'Recall due', 'Returned (UTC)', 'Condition on return', 'Return note'], 'rows' => $rows];
+        }
+        if ($kind === 'inventory') {
+            $data = $this->pdo->query('SELECT * FROM assets ORDER BY type, tag')->fetchAll(PDO::FETCH_ASSOC);
+            $rows = [];
+            foreach ($data as $r) {
+                $rows[] = [$r['tag'], self::typeLabel((string) $r['type']), $r['make_model'], (string) ($r['serial_no'] ?? ''), (string) ($r['acquired_on'] ?? ''),
+                           $r['cost_paise'] === null ? '' : number_format(((int) $r['cost_paise']) / 100, 2, '.', ''), (string) ($r['funding'] ?? ''),
+                           $r['condition_now'], $r['status'], $r['visibility']];
+            }
+            return ['filename' => 'gadget-inventory.csv',
+                    'headers' => ['Tag', 'Type', 'Make and model', 'Serial number', 'Date acquired', 'Cost (INR)', 'Funding', 'Condition', 'Status', 'Public'], 'rows' => $rows];
+        }
+        return null;
     }
 
     // ---- Support -------------------------------------------------------------------------------
