@@ -1200,7 +1200,7 @@ VALUES ('edits_100_30d','Made 100+ edits in the last 30 days','contribute',100,1
 --   tag          DCW-LAP-008 style, made by AssetModel. Unique. This is what the public page shows.
 --   serial_no    staff only. Never shown on a public page.
 --   cost_paise   staff only.
---   visibility   'public' = listed on /gadgets. New gadgets start 'hidden'. Retiring sets it back to 'hidden'.
+--   visibility   'public' = listed on /asset_register. New gadgets start 'hidden'. Retiring sets it back to 'hidden'.
 --   status       In stock -> Reserved (a request is pending) -> Issued -> Return requested -> In stock,
 --                or Under repair / Retired / Lost.
 CREATE TABLE IF NOT EXISTS `assets` (
@@ -1275,8 +1275,8 @@ CREATE TABLE IF NOT EXISTS `asset_request_messages` (
 --                        The unique key means one gadget can never be on two open loans.
 --   open_member_id       = holder_member_id while a MEMBER's loan is open, otherwise NULL.
 --                        The unique key is the "one gadget per member" rule, enforced by the database.
---   recall_*             set when staff recall the gadget (Phase 3). Return is by recorded handover; return_method
---                        'courier' is allowed only for gadget types that permit shipping (never laptops).
+--   recall_*             set when staff recall the gadget. Return is by recorded handover; return_method
+--                        'courier' is allowed only for gadget types that permit shipping (none today; never laptops).
 --   agreement_version    which loan agreement text the member accepted (Appendix A in the issue).
 CREATE TABLE IF NOT EXISTS `asset_loans` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1302,6 +1302,7 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
   `recall_due_on` date DEFAULT NULL,
   `return_method` enum('handover','courier') DEFAULT NULL,
   `return_tracking` varchar(120) DEFAULT NULL,      -- courier and tracking number, only for types that allow shipping
+ `handover_proposal` varchar(300) DEFAULT NULL,    -- the member's note on when and where they can hand a recalled gadget over
   `returned_at` datetime DEFAULT NULL,
   `received_by` varchar(255) DEFAULT NULL,
   `condition_at_return` enum('New','Good','Fair','Needs repair','Damaged') DEFAULT NULL,
@@ -1346,7 +1347,7 @@ CREATE TABLE IF NOT EXISTS `asset_reports` (
 
 -- Which reminder went out when, so the daily job never sends the same one twice (Phase 2).
 --   kind  'report_open', 'report_due_soon', 'report_due', 'report_late_7', 'report_late_14',
---         'recall_notice', 'recall_late', 'request_stale'
+--         'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final'
 --   ref   the period or recall date the reminder belongs to
 CREATE TABLE IF NOT EXISTS `asset_reminders` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
