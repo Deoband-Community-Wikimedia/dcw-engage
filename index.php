@@ -191,6 +191,10 @@ if ($route === '/' || $route === '/index.php') {
 } elseif ($route === '/admin/asset-reports') {
     require __DIR__ . '/views/admin/asset_reports.php';
 
+    // Gadget CSV export (staff). Role check is inside the view: requireRole(['support_reviewer', 'owner']).
+} elseif ($route === '/admin/asset-export') {
+    require __DIR__ . '/views/admin/asset_export.php';
+
 // Public membership check, opened by scanning a member's QR code. No sign-in and no session needed: the
 // 32-character token in the link is what identifies the card (see MemberCardModel). A literal pattern, so it
 // must come before the catch-all dynamic form route below.
