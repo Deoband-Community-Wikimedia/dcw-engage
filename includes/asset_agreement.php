@@ -1,7 +1,7 @@
 <?php
 /**
- * DCW Engage - the gadget loan agreement shown to a member before a loan starts.
- *
+- DCW Engage - the gadget loan agreement shown to a member before a loan starts.
+- One common agreement for every kind of gadget (laptop, projector, tripod, etc.).
  */
 const ASSET_AGREEMENT_VERSION = 1;
 
@@ -10,17 +10,17 @@ function asset_agreement_html(): string
 {
     return <<<'HTML'
 <ol class="ga-agree">
-<li><strong>Ownership.</strong> The gadget belongs to Deoband Community Wikimedia (DCW) and remains its property throughout. You hold it on loan only, and may not sell, pledge, rent out, gift or lend it to anyone else.</li>
-<li><strong>Purpose.</strong> You will use the gadget primarily for Wikimedia and DCW-related activities, such as editing, uploading to Wikimedia Commons, training and events. Incidental personal use is permitted only so long as it does not interfere with this purpose.</li>
-<li><strong>Term.</strong> The loan begins when you accept this agreement and runs for 12 months. DCW may renew it, or end it earlier under clause 8.</li>
-<li><strong>Quarterly report.</strong> Every quarter, you will submit a brief usage report in your member dashboard by the due date covering where and how the gadget was used, its condition, and whether you still require it. Missing a report may result in a recall (clause 8) and may restrict future loans.</li>
-<li><strong>Care and condition.</strong> You will take reasonable care of the gadget and keep it together with all its accessories. You must not open the device, have it repaired by a third party, or alter its hardware without DCW's prior consent. Normal wear and tear is expected.</li>
-<li><strong>Software and data.</strong> You will keep the software reasonably up to date and must not install pirated software. Please back up and remove your personal data before returning the gadget; DCW will reset it after return. DCW is not responsible for any personal data left on the device.</li>
-<li><strong>Reporting and compensation.</strong> Inform DCW within 6 hours of discovering that the gadget is lost, stolen or damaged. In case of theft, lodge a police complaint/FIR and share the reference or FIR number. Because the gadget is a resource of a volunteer community, you will compensate DCW for any loss, theft or damage, and for anything else caused by your negligence.</li>
-<li><strong>Recall and return.</strong> DCW may recall the gadget at any time—for instance, if you stop participating, fail to submit reports, the project concludes, or the gadget is needed elsewhere. You will return it in person within 7 days of notice, along with all accessories. DCW will record its condition upon receipt and compare it against its condition at the time of issue.</li>
-<li><strong>Breach.</strong> If you breach this agreement, DCW may recall the gadget and may decline future loans or other benefits.</li>
-<li><strong>Privacy.</strong> DCW uses your details solely to administer this loan. Your name is not published on public gadget pages.</li>
-<li><strong>Acceptance.</strong> By accepting, you confirm that you have read and understood this agreement, that the condition and accessories recorded at handover are accurate, and that you agree to its terms. Your acceptance is recorded along with the date, time and version of this text.</li>
+<li><strong>Ownership.</strong> The gadget is and shall remain the sole property of Deoband Community Wikimedia (DCW) at all times. You hold the equipment strictly on loan and shall not sell, pledge, sublet, gift, or transfer custody of it to any third party.</li>
+<li><strong>Permitted Purpose.</strong> You shall use the gadget primarily for the approved purpose for which it has been issued, in furtherance of Wikimedia and DCW activities, and strictly in accordance with its intended operational use. Incidental personal use is permissible only to the extent that it does not interfere with or compromise the primary purpose.</li>
+<li><strong>Term of Loan.</strong> The loan commences upon your acceptance of this agreement and shall remain valid for a period of 12 months, unless renewed by DCW or terminated earlier in accordance with Clause 8.</li>
+<li><strong>Quarterly Reporting.</strong> You shall submit a brief quarterly usage report via your member dashboard on or before the stipulated due date, detailing the location and manner of use, the physical condition of the gadget, and your continued requirement for it. Failure to submit timely reports may result in immediate recall of the gadget (Clause 8) and may affect your eligibility for future loans.</li>
+<li><strong>Care and Maintenance.</strong> You shall exercise due diligence in handling, storing, and transporting the gadget safely, and ensure that all issued accessories are kept intact. You shall not dismantle, modify, or undertake any third-party repairs on the equipment without the prior written consent of DCW. Reasonable wear and tear resulting from normal usage is excepted.</li>
+<li><strong>Software and Data Management.</strong> Where applicable, you shall keep the gadget's software reasonably updated and refrain from installing any unauthorised or pirated software. You are required to back up and permanently erase all personal data prior to returning the gadget. DCW reserves the right to format or reset the device upon return and shall bear no liability for any personal data left on the device or its storage media.</li>
+<li><strong>Loss, Damage, and Indemnification.</strong> You shall notify DCW within 6 hours of becoming aware of any loss, theft, or damage to the gadget. In the event of theft, you must promptly lodge a First Information Report (FIR) or police complaint and furnish a copy or reference number to DCW. As this equipment is a shared resource of a volunteer-driven community, you undertake to indemnify and compensate DCW for any loss, theft, or damage, or any other liability arising out of your negligence.</li>
+<li><strong>Recall and Return.</strong> DCW reserves the right to recall the gadget at any time, including, without limitation, upon cessation of your active participation, non-submission of mandatory reports, completion of the project, or urgent community requirement. Upon receiving a recall notice, you shall return the gadget in person within 7 days, complete with all accessories. DCW shall inspect and document the condition of the gadget upon receipt against the condition recorded at the time of handover.</li>
+<li><strong>Breach of Terms.</strong> Any violation of the terms of this agreement shall entitle DCW to immediately recall the gadget and disqualify you from future equipment loans or associated community privileges.</li>
+<li><strong>Data Privacy.</strong> Your personal particulars shall be utilised by DCW solely for the administration and record-keeping of this loan. Your name shall not be displayed on publicly accessible gadget pages.</li>
+<li><strong>Acceptance and Record.</strong> By accepting this agreement, you acknowledge that you have read, understood, and agreed to abide by all the terms stipulated herein, and confirm that the condition of the gadget and the list of accessories recorded at the time of handover are accurate. Your electronic acceptance shall be logged along with the date, timestamp, and version number of this agreement.</li>
 </ol>
 HTML;
 }

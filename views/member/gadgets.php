@@ -46,6 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ms_flash('error', $r['error']);
             header('Location: ' . $back); exit;
 
+        case 'return_details':
+            $r = $model->returnDetails((int) ($_POST['loan_id'] ?? 0), $mid, (string) ($_POST['handover'] ?? ''), (string) ($_POST['courier_tracking'] ?? ''));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. The DCW team can see your plan.' : $r['error']);
+            break;
+
         case 'request_cancel':
             $r = $model->cancelRequest((int) ($_POST['request_id'] ?? 0), $mid);
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Your request was cancelled.' : $r['error']);
@@ -118,6 +123,27 @@ echo ms_flash_html();
             <div><span>Accessories</span><?= ms_e($l['accessories'] ?: '—') ?></div>
             <div class="pc-wide"><span>Purpose</span><?= ms_e($l['purpose'] ?: '—') ?></div>
         </div>
+
+        <?php if (!$waiting && !empty($l['recall_requested_at'])): $rl = $l['recall_due_on'] && $l['recall_due_on'] < $today; ?>
+            <div class="pc-banner <?= $rl ? 'bad' : 'wait' ?>" id="recall">
+                <strong>DCW has asked for this gadget back.</strong> Please hand it over, with all accessories, by <?= ms_e(ms_date($l['recall_due_on'])) ?><?= $rl ? ' (overdue)' : '' ?>.
+                Reason: <?= ms_e(AssetModel::RECALL_REASONS[$l['recall_reason']] ?? '') ?>.
+            </div>
+            <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                <?= ms_csrf_field() ?>
+                <input type="hidden" name="action" value="return_details"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
+                <label for="ho">When and where can you hand it over?</label>
+                <textarea id="ho" name="handover" rows="2" maxlength="300" placeholder="For example: Saturday after the Conversation Hour, at the usual place"><?= ms_e($l['handover_proposal'] ?? '') ?></textarea>
+                <?php if (AssetModel::allowsShipping($l['type'])): ?>
+                    <label for="ct">Or send it by courier: courier and tracking number</label>
+                    <input type="text" id="ct" name="courier_tracking" maxlength="120" value="<?= ms_e($l['return_tracking'] ?? '') ?>">
+                    <p class="ms-meta">Courier costs can be claimed as a reimbursement from Get support in your dashboard.</p>
+                <?php else: ?>
+                    <p class="ms-meta">This gadget is handed back in person.</p>
+                <?php endif; ?>
+                <div class="ms-actions"><button type="submit" class="btn-ok">Send my plan</button></div>
+            </form>
+        <?php endif; ?>
 
         <?php if ($waiting): ?>
             <h3>Loan agreement</h3>

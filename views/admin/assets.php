@@ -82,6 +82,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
 
+        case 'recall':
+            $r = $model->recall((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['reason'] ?? ''), (string) ($_POST['due_on'] ?? ''), (string) ($_POST['note'] ?? ''), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Recall started.' . ($r['emailed'] ? ' The member has been emailed.' : '') : $r['error']);
+            break;
+
+        case 'cancel_recall':
+            $r = $model->cancelRecall((int) ($_POST['loan_id'] ?? 0), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Recall cancelled.' : $r['error']);
+            break;
+
+        case 'lost':
+            $r = $model->markLost((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['note'] ?? ''), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Recorded as lost. The gadget is off the public register.' : $r['error']);
+            break;
+
         case 'receive':
             $r = $model->receive((int) ($_POST['loan_id'] ?? 0), $_POST, $actor);
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Return recorded.' . ($r['emailed'] ? ' The member has been emailed.' : '') : $r['error']);
@@ -155,6 +170,38 @@ if ($asset):
             <div><label>Agreement</label><?= $loan['agreement_ack_at'] ? 'Accepted ' . ms_e(ms_date($loan['agreement_ack_at'], true)) . ' (v' . (int) $loan['agreement_version'] . ')' : ($loan['holder_type'] === 'team' ? 'Not needed (team account)' : 'Waiting for the member') ?></div>
             <div><label>Purpose</label><?= ms_e($loan['purpose'] ?: '—') ?></div>
         </div>
+        <?php $todayIst = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); ?>
+        <?php if ($loan['recall_requested_at']): $rlate = $loan['recall_due_on'] && $loan['recall_due_on'] < $todayIst; ?>
+            <div class="pc-banner <?= $rlate ? 'bad' : 'wait' ?>">
+                <strong>Recall requested</strong> on <?= ms_e(ms_date($loan['recall_requested_at'])) ?> by <?= ms_e($loan['recall_requested_by']) ?>.
+                Reason: <?= ms_e(AssetModel::RECALL_REASONS[$loan['recall_reason']] ?? $loan['recall_reason']) ?>.
+                Due back <?= ms_e(ms_date($loan['recall_due_on'])) ?><?= $rlate ? ' (overdue)' : '' ?>.
+                <?php if (!empty($loan['handover_proposal'])): ?><br>Member&rsquo;s note: <?= ms_e($loan['handover_proposal']) ?><?php endif; ?>
+                <?php if ($loan['return_method'] === 'courier'): ?><br>Member says they are returning it by courier: <?= ms_e($loan['return_tracking']) ?><?php endif; ?>
+            </div>
+            <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                <?= ms_csrf_field() ?>
+                <input type="hidden" name="action" value="cancel_recall"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Cancel this recall? The gadget goes back to Issued.');">Cancel the recall</button></div>
+            </form>
+        <?php elseif ($loan['status'] === 'Active'): ?>
+            <details class="edit">
+                <summary>Recall this gadget</summary>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="action" value="recall"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                    <div class="fields">
+                        <div><label for="rr">Reason</label><select id="rr" name="reason" required><option value="">Choose…</option><?php foreach (AssetModel::RECALL_REASONS as $k => $lab): ?><option value="<?= ms_e($k) ?>"><?= ms_e($lab) ?></option><?php endforeach; ?></select></div>
+                        <div><label for="rd">Return by</label><input type="date" id="rd" name="due_on" min="<?= ms_e($todayIst) ?>"><span class="hint">Blank = <?= (int) AssetModel::RECALL_DEFAULT_DAYS ?> days from today.</span></div>
+                    </div>
+                    <label for="rno">Note for the record (optional)</label>
+                    <textarea id="rno" name="note" rows="2" maxlength="500"></textarea>
+                    <p class="ms-meta">The member is emailed and sees a notice in My gadgets. They are reminded 2 days before, 1 day after and 7 days after the date; at 7 days the owners are told too.</p>
+                    <div class="ms-actions"><button type="submit" class="btn-bad" onclick="return confirm('Ask for this gadget back?');">Start the recall</button></div>
+                </form>
+            </details>
+        <?php endif; ?>
+
         <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
             <?= ms_csrf_field() ?>
             <input type="hidden" name="action" value="receive"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
@@ -168,6 +215,17 @@ if ($asset):
             <textarea id="rn" name="note" rows="3" maxlength="1000"></textarea>
             <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Record this gadget as received?');">Record return</button></div>
         </form>
+        <details class="edit">
+            <summary>Lost or not returned</summary>
+            <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                <?= ms_csrf_field() ?>
+                <input type="hidden" name="action" value="lost"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                <label for="ln">What happened?</label>
+                <textarea id="ln" name="note" rows="3" maxlength="1000" required></textarea>
+                <p class="ms-meta">This closes the loan and marks the gadget Lost. It leaves the public register.</p>
+                <div class="ms-actions"><button type="submit" class="btn-bad" onclick="return confirm('Mark this gadget as lost and close the loan?');">Mark as lost</button></div>
+            </form>
+        </details>
     </section>
     <?php endif; ?>
 
@@ -360,7 +418,7 @@ if ($view === 'loans'):
     <section class="sect">
         <p class="ms-meta"><?= $all ? 'All loans.' : 'Open loans.' ?> <a href="<?= ms_e($self . '?view=loans' . ($all ? '' : '&all=1')) ?>"><?= $all ? 'Show open only' : 'Show all, including returned' ?></a></p>
         <?php if (!$loans): ?><div class="empty-note">No loans yet.</div><?php else: ?>
-        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Gadget</th><th>Holder</th><th>Status</th><th>Handed over</th><th>Due back</th><th>Reports</th></tr></thead><tbody>
+        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Gadget</th><th>Holder</th><th>Status</th><th>Handed over</th><th>Due back</th><th>Reports</th><th>Recall</th></tr></thead><tbody>
         <?php foreach ($loans as $l): ?>
             <tr class="<?= $l['status'] === 'Awaiting acknowledgement' ? 'wait' : '' ?>">
                 <td><a href="<?= ms_e($self . '?id=' . (int) $l['asset_id']) ?>"><?= ms_e($l['tag']) ?></a><small class="ms-waiting"><?= ms_e($l['make_model']) ?></small></td>
@@ -369,6 +427,8 @@ if ($view === 'loans'):
                 <td><?= ms_e(ms_date($l['issued_on'])) ?></td>
                 <td><?= ms_e($l['due_back_on'] ? ms_date($l['due_back_on']) : '—') ?></td>
                 <td><?= $l['status'] === 'Returned' ? '—' : (!empty($l['exempt']) ? 'Exempt (owner)' : 'Required') ?></td>
+                <td><?php if ($l['status'] !== 'Returned' && $l['recall_requested_at']): $late = $l['recall_due_on'] && $l['recall_due_on'] < (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); ?>
+                    <?= $late ? '<span class="tag bad">Overdue</span> ' : '' ?>due <?= ms_e(ms_date($l['recall_due_on'])) ?><?php else: ?>—<?php endif; ?></td>
             </tr>
         <?php endforeach; ?></tbody></table></div>
         <?php endif; ?>
