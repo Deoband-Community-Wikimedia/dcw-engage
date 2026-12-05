@@ -113,4 +113,17 @@ $rows = $model->reportsList($tab);
         <?php endforeach; ?></tbody></table></div>
         <?php endif; ?>
     </section>
+    <section class="sect">
+        <h3>Export to CSV</h3>
+        <form method="get" action="/admin/asset-export" class="ms-form ms-filters">
+            <select name="kind" aria-label="What to export">
+                <option value="reports">Quarterly reports</option>
+                <option value="loans">All loans</option>
+                <option value="inventory">Inventory</option>
+            </select>
+            <select name="period" aria-label="Quarter (for reports)"><?php foreach (AssetModel::recentQuarters(8) as $qp): ?><option value="<?= ms_e($qp) ?>"><?= ms_e($qp) ?></option><?php endforeach; ?></select>
+            <button type="submit" class="btn-neutral">Download</button>
+        </form>
+        <p class="ms-meta">For grant or affiliate reporting. It contains member names, serial numbers and costs, so keep the file private. Every download is recorded in the audit log.</p>
+    </section>
 <?php engage_footer(); ?>
