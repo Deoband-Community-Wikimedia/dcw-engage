@@ -154,4 +154,3 @@ class AssetMail {
         ]);
     }
 }
-```[cite: 1]
