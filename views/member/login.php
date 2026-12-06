@@ -10,7 +10,7 @@ if (!MemberSession::isSafeNext($next)) {
     $next = '/member/dashboard';
 }
 
-// Already signed in, no reason to show the form.
+// Already signed in (or remembered on this device), no reason to show the form.
 if (MemberSession::check()) {
     header('Location: ' . $next);
     exit;
@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = (new MemberAuthModel())->authenticate($memberId, (string) ($_POST['password'] ?? ''));
 
         if ($result['status'] === 'ok') {
-            MemberSession::login($result['member']);
+            MemberSession::login($result['member'], !empty($_POST['remember']));
             header('Location: ' . $next);
             exit;
         }
@@ -63,6 +63,13 @@ require __DIR__ . '/_head.php';
 
                 <label for="password">Password</label>
                 <input type="password" name="password" id="password" required autocomplete="current-password">
+
+                <label for="remember" style="display:flex;align-items:center;gap:8px;font-weight:400;margin:14px 0 4px;">
+                    <input type="checkbox" name="remember" id="remember" value="1" style="width:auto;margin:0;"
+                           <?= !empty($_POST['remember']) ? 'checked' : '' ?>>
+                    Keep me signed in for 6 months
+                </label>
+                <p style="margin:0 0 12px;font-size:13px;opacity:.75;">Only on your own device. Do not tick this on a shared or public computer.</p>
 
                 <button type="submit">Sign in</button>
             </form>
