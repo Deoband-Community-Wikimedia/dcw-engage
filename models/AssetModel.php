@@ -9,7 +9,8 @@
  *  - A gadget is on at most one open loan, and a member holds at most one gadget. Both are enforced by unique
  *    keys (asset_loans.open_asset_id / open_member_id), so a double click or two staff at once cannot break them.
  *  - A loan to a MEMBER starts as "Awaiting acknowledgement" and becomes Active only when the member accepts the
- *    loan agreement in their dashboard. A loan to a TEAM account is Active at once.
+ *    loan agreement in their dashboard. A loan to a TEAM account is Active at once. Staff can remind a member who
+ *    has not accepted yet (remindToAcknowledge / remindManyToAcknowledge), at most once a day per loan.
  *  - Issuing locks the gadget row. Retiring a gadget hides it from the public register.
  *  - The owner exemption (no quarterly report) is worked out live from roles: holderIsExempt().
  *  - Every change writes asset_events (append-only) and, for staff actions, the audit log.
@@ -630,6 +631,83 @@ class AssetModel
         $loan = $this->getLoan($loanId);
         if ($loan) $this->event((int) $loan['asset_id'], $loanId, 'acknowledged', 'Agreement v' . ASSET_AGREEMENT_VERSION . ' accepted', $mid);
         return ['ok' => true];
+    }
+
+    /** Most reminders to accept the agreement that staff can send in one go (the loans list "Remind" bar). */
+    public const ACK_REMIND_BULK_MAX = 100;
+
+    /**
+     * Staff remind a member who has not yet accepted the loan agreement. Only a loan that is still
+     * "Awaiting acknowledgement" and held by a member; at most one reminder per loan per day (the unique key on
+     * asset_reminders: loan_id, kind, ref makes a double click, or two staff at once, safe). The email is a best
+     * effort: if it cannot be sent the day's claim is released so staff can try again. The email never names staff.
+     * @return array{ok:bool, error?:string, emailed?:bool}
+     */
+    public function remindToAcknowledge(int $loanId, string $actor): array
+    {
+        $loan = $this->getLoan($loanId);
+        if (!$loan || $loan['status'] !== 'Awaiting acknowledgement' || ($loan['holder_type'] ?? '') !== 'member') {
+            return ['ok' => false, 'error' => 'Not waiting for the member to accept the agreement.'];
+        }
+
+        $today = $this->today();
+        $claim = $this->pdo->prepare('INSERT IGNORE INTO asset_reminders (loan_id, kind, ref, sent_at) VALUES (:l, :k, :r, :n)');
+        $claim->execute([':l' => $loanId, ':k' => 'ack_reminder', ':r' => $today, ':n' => gmdate('Y-m-d H:i:s')]);
+        if ($claim->rowCount() !== 1) return ['ok' => false, 'error' => 'A reminder was already sent today.'];
+
+        $ok = $this->mailMember((string) $loan['holder_member_id'], 'sendAssetAckReminder',
+            [(string) $loan['tag'], (string) $loan['make_model'], date('j M Y', strtotime((string) $loan['issued_on']))]);
+        if (!$ok) {
+            $this->pdo->prepare('DELETE FROM asset_reminders WHERE loan_id = :l AND kind = :k AND ref = :r')
+                ->execute([':l' => $loanId, ':k' => 'ack_reminder', ':r' => $today]);
+            return ['ok' => false, 'error' => 'The email could not be sent. Please try again later.'];
+        }
+
+        $this->event((int) $loan['asset_id'], $loanId, 'ack_reminder', 'Reminder to accept the agreement', $actor);
+        $this->audit($actor, 'assets.ack_reminder', (string) $loan['tag'], (string) $loan['holder_member_id']);
+        return ['ok' => true, 'emailed' => true];
+    }
+
+    /**
+     * Remind several members at once (the bulk bar on the Loans list). Each loan is handled on its own: one
+     * failure never stops the rest. 'skipped' lines read "TAG: reason".
+     * @param list<int|string> $loanIds
+     * @return array{done:int, skipped:list<string>}
+     */
+    public function remindManyToAcknowledge(array $loanIds, string $actor): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $loanIds))));
+        $out = ['done' => 0, 'skipped' => []];
+        foreach ($ids as $loanId) {
+            $loan = $this->getLoan($loanId);
+            $label = $loan ? (string) $loan['tag'] : '#' . $loanId;
+            $r = $this->remindToAcknowledge($loanId, $actor);
+            if ($r['ok']) {
+                $out['done']++;
+            } else {
+                $out['skipped'][] = $label . ': ' . $r['error'];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * When each of these loans was last reminded to accept the agreement (UTC, as stored).
+     * @param list<int|string> $loanIds
+     * @return array<int,string> [loan id => 'Y-m-d H:i:s'], only for loans that have been reminded
+     */
+    public function lastAckReminders(array $loanIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $loanIds))));
+        if (!$ids) return [];
+        $out = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $in = implode(',', array_fill(0, count($chunk), '?'));
+            $st = $this->pdo->prepare("SELECT loan_id, MAX(sent_at) AS last_at FROM asset_reminders WHERE kind = 'ack_reminder' AND loan_id IN ($in) GROUP BY loan_id");
+            $st->execute($chunk);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $out[(int) $r['loan_id']] = (string) $r['last_at'];
+        }
+        return $out;
     }
 
     /**
