@@ -15,9 +15,9 @@
 //   PointsMail.php           Goodies (member points): claim decisions, and an order's receipt, dispatch
 //                            (courier + AWB, or by hand), part refund and cancellation. Orders list their goodies
 //                            ($lines). Never contains an address.
-//   AssetMail.php            Gadget loans (members): handed over, returned, request updates, quarterly report
-//                            reminders, recall notice and reminders, plus alerts to staff and owners.
-//                            Never contains an address or a staff member's name.
+//   AssetMail.php            Gadget loans (members): handed over, reminder to accept the agreement, returned,
+//                            request updates, quarterly report reminders, recall notice and reminders, plus alerts
+//                            to staff and owners. Never contains an address or a staff member's name.
 //   membership_mailer.php    membership emails (class MembershipMailer): club-specific wording, From name and reply-to
 //   feedback_mailer.php      feedback forms (class FeedbackMailer): receipt to the respondent, alert to organizers.
 //                            No tracking ID and no link in the receipt.
@@ -143,6 +143,8 @@ class Mailer {
     // --- Gadgets (loans) ----------------------------------------------------
     // ($email, $memberName, $tag, $gadgetName). A gadget was handed over: asks the member to confirm and accept the agreement.
     public static function sendAssetIssued(...$a)            { return AssetMail::issued(...$a); }
+    // ($email, $memberName, $tag, $gadgetName, $issuedLabel). Staff reminder to a member who has not yet accepted the agreement.
+    public static function sendAssetAckReminder(...$a)       { return AssetMail::ackReminder(...$a); }
     // ($email, $memberName, $trackingId, $kind) $kind = approved | rejected | info | expired. Never contains the reviewer's words.
     public static function sendAssetRequestUpdate(...$a)     { return AssetMail::requestUpdate(...$a); }
     // ($email, $memberName, $tag, $kind, $dueLabel) $kind = open | soon | due | late.
