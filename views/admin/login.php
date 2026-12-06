@@ -9,7 +9,7 @@ if (!Auth::isSafeNext($next)) {
     $next = '/admin/dashboard';
 }
 
-// Already signed in, no reason to show the form.
+// Already signed in (or remembered on this device), no reason to show the form.
 if (Auth::check()) {
     header('Location: ' . $next);
     exit;
@@ -25,7 +25,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
         $error = "Your session expired. Please try again.";
     } else {
-        $error = Auth::attempt(trim($_POST['email'] ?? ''), $_POST['password'] ?? '');
+        $error = Auth::attempt(
+            trim($_POST['email'] ?? ''),
+            $_POST['password'] ?? '',
+            !empty($_POST['remember'])
+        );
 
         if ($error === null) {
             header('Location: ' . $next);
@@ -61,6 +65,13 @@ engage_header([
 
         <label for="password">Password</label>
         <input type="password" name="password" id="password" required>
+
+        <label for="remember" style="display:flex;align-items:center;gap:8px;font-weight:400;margin:14px 0 4px;">
+            <input type="checkbox" name="remember" id="remember" value="1" style="width:auto;margin:0;"
+                   <?= !empty($_POST['remember']) ? 'checked' : '' ?>>
+            Keep me signed in for 6 months
+        </label>
+        <p class="hint" style="margin-top:0;">Only on your own device. Do not tick this on a shared or public computer.</p>
 
         <button type="submit" class="btn-primary">Sign in</button>
     </form>
