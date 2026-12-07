@@ -16,8 +16,9 @@
 //                            (courier + AWB, or by hand), part refund and cancellation. Orders list their goodies
 //                            ($lines). Never contains an address.
 //   AssetMail.php            Gadget loans (members): handed over, reminder to accept the agreement, returned,
-//                            request updates, quarterly report reminders, recall notice and reminders, plus alerts
-//                            to staff and owners. Never contains an address or a staff member's name.
+//                            request updates, quarterly report reminders, recall notice, reminders and replies,
+//                            pickup (one email to both members), plus alerts to staff and owners. Never contains a
+//                            postal address or a staff member's name or address.
 //   membership_mailer.php    membership emails (class MembershipMailer): club-specific wording, From name and reply-to
 //   feedback_mailer.php      feedback forms (class FeedbackMailer): receipt to the respondent, alert to organizers.
 //                            No tracking ID and no link in the receipt.
@@ -159,4 +160,9 @@ class Mailer {
     public static function sendAssetRecallReminder(...$a)    { return AssetMail::recallReminder(...$a); }
     // ($emails, $rows) owners only: recalls 7 days past their date.
     public static function sendAssetStaffRecallAlert(...$a)  { return AssetMail::staffRecallAlert(...$a); }
+    // ($email, $memberName, $tag). The DCW team replied about a recall. No text, no name.
+    public static function sendAssetRecallReply(...$a)       { return AssetMail::recallReply(...$a); }
+    // ($holderEmail, $holderName, $pickerEmail, $pickerName, $tag, $gadgetName, $dueLabel, $note)
+    // ONE email to both members so they can reply to all. Contains no staff name or address.
+    public static function sendAssetPickup(...$a)            { return AssetMail::pickup(...$a); }
 }
