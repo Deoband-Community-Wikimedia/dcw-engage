@@ -242,8 +242,9 @@ class MemberAuthModel {
 
     /**
      * Set the password using a one-time link. The link works once. Clears any lock and failed-login
-     * count, and cancels the member's other unused links. Throws InvalidArgumentException with a
-     * message that is safe to show. Returns the token row (member details) on success.
+     * count, and cancels the member's other unused links. Also signs the member out of every
+     * "remember me" device. Throws InvalidArgumentException with a message that is safe to show.
+     * Returns the token row (member details) on success.
      */
     public function setPassword(string $rawToken, string $password): array {
         $t = $this->findValidToken($rawToken);
@@ -262,6 +263,14 @@ class MemberAuthModel {
 
             $this->db->prepare('UPDATE members SET password_hash = :h, password_set_at = :n, failed_logins = 0, locked_until = NULL WHERE id = :id')
                 ->execute(['h' => password_hash($password, PASSWORD_DEFAULT), 'n' => $now, 'id' => $t['member_row_id']]);
+
+            try {
+                $this->db->prepare("DELETE FROM remember_tokens WHERE user_type = 'member' AND user_id = :m")
+                    ->execute(['m' => $t['member_row_id']]);
+            } catch (Throwable $ignored) {
+                // Table not created yet: nothing to remove.
+            }
+
             $this->db->prepare('UPDATE member_password_tokens SET used_at = :n WHERE member_row_id = :m AND used_at IS NULL')
                 ->execute(['n' => $now, 'm' => $t['member_row_id']]);
             $this->db->commit();

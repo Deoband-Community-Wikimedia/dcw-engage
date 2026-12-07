@@ -14,7 +14,7 @@
 --
 --   1. Organizer accounts, roles and security   admin_users, admin_user_roles,
 --                                               admin_invites, password_resets,
---                                               audit_log
+--                                               audit_log, remember_tokens
 --   2. Forms and applications                   forms, applications,
 --                                               application_dispatches,
 --                                               application_notes, application_history,
@@ -167,6 +167,28 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
   KEY `idx_audit_action` (`action`),
   KEY `actor_id` (`actor_id`),
   CONSTRAINT `audit_log_ibfk_1` FOREIGN KEY (`actor_id`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- "Keep me signed in": one row per remembered device (organizer or member). See includes/remember.php.
+--   user_type       'admin' (user_id = admin_users.id) or 'member' (user_id = members.id); no foreign key, two tables
+--   selector        public half of the cookie, unique
+--   validator_hash  SHA-256 of the secret half of the cookie (the secret itself is never stored)
+--   pw_stamp        the account's password stamp when remembered; a changed password makes the token useless
+--   expires_at      about 6 months after last use, moved forward on use. All dates UTC.
+CREATE TABLE IF NOT EXISTS `remember_tokens` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_type` enum('admin','member') NOT NULL,
+  `user_id` int(10) UNSIGNED NOT NULL,
+  `selector` char(24) NOT NULL,
+  `validator_hash` char(64) NOT NULL,
+  `pw_stamp` varchar(32) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `last_used_at` datetime NOT NULL,
+  `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_remember_selector` (`selector`),
+  KEY `idx_remember_user` (`user_type`,`user_id`),
+  KEY `idx_remember_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================

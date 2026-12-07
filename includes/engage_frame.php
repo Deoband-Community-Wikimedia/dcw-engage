@@ -224,14 +224,17 @@ function engage_nav_items(string $aud, array $c = []): array {
         }
     }
 
-    // Sign out.
+    // Sign out. "On all devices" is a POST (with the CSRF field) carrying all=1.
     if ($aud === 'member') {
         $items[] = ['sep' => true];
         $items[] = $link('Sign out', '/member/logout', 'out');
+        $items[] = ['post' => '/member/logout', 'label' => 'Sign out on all devices', 'fields' => ['all' => '1']];
     } elseif ($aud === 'staff') {
         $items[] = ['sep' => true];
         $items[] = ['post' => '/admin/logout', 'label' => 'Sign out'];
+        $items[] = ['post' => '/admin/logout', 'label' => 'Sign out on all devices', 'fields' => ['all' => '1']];
     }
+    
     return $items;
 }
 
@@ -265,7 +268,7 @@ function engage_nav(array $o = []): string {
     }
 
     $items = engage_nav_items($aud, $o);
-    $csrf  = ($aud === 'staff' && class_exists('CSRF')) ? CSRF::getInputField() : '';
+       $csrf  = (in_array($aud, ['staff', 'member'], true) && class_exists('CSRF')) ? CSRF::getInputField() : '';
 
     ob_start(); ?>
     <nav class="mnav" data-nav="<?= $e($aud) ?>" aria-label="<?= $e($label) ?>">
@@ -285,7 +288,7 @@ function engage_nav(array $o = []): string {
                     <?php if (!empty($it['sep'])): ?><div class="msep"></div>
                     <?php elseif (!empty($it['heading'])): ?><div class="mlabel"><?= $e($it['heading']) ?></div>
                     <?php elseif (!empty($it['post'])): ?>
-                        <form method="POST" action="<?= $e($it['post']) ?>"><?= $csrf ?><button type="submit" class="out"><?= $e($it['label']) ?></button></form>
+                                               <form method="POST" action="<?= $e($it['post']) ?>"><?= $csrf ?><?php foreach ((array) ($it['fields'] ?? []) as $fk => $fv): ?><input type="hidden" name="<?= $e($fk) ?>" value="<?= $e($fv) ?>"><?php endforeach; ?><button type="submit" class="out"><?= $e($it['label']) ?></button></form>
                     <?php else:
                         $isCur = $current !== '' && $it['href'] === $current;
                         $cls = trim(($it['class'] ?? '') . ($isCur ? ' cur' : '')); ?>

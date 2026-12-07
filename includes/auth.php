@@ -11,7 +11,14 @@
  * the primary one. Ask "can this person do X?" with Auth::hasRole() or
  * Auth::hasAnyRole(), never by comparing Auth::role(), which is only the
  * primary role and exists so older code keeps working.
+ *
+ * KEEP ME SIGNED IN
+ * A login can be remembered for up to 6 months from last use (includes/remember.php). When there is no live
+ * session, check() restores one from that cookie, then runs its usual checks, so roles and the password stamp
+ * are still read from the database on every request.
  */
+
+require_once __DIR__ . '/remember.php';
 
 class Auth {
     /**
@@ -63,8 +70,12 @@ class Auth {
      * Attempt a login. Returns null on success, or a message on failure.
      * The message is deliberately vague — it never distinguishes an unknown
      * email from a wrong password.
+     *
+     * $remember = true also remembers this device for up to 6 months (the
+     * "Keep me signed in" checkbox). False clears any earlier remembered
+     * login on this device, so an unticked box means what it says.
      */
-    public static function attempt($email, $password) {
+    public static function attempt($email, $password, $remember = false) {
         $wait = self::lockoutRemaining();
         if ($wait > 0) {
             return "Too many failed attempts. Try again in " . ceil($wait / 60) . " minute(s).";
@@ -97,11 +108,20 @@ class Auth {
         $db->prepare("UPDATE admin_users SET last_login = NOW() WHERE id = :id")
            ->execute(['id' => $admin['id']]);
 
+        if ($remember) {
+            Remember::issue('admin', (int) $admin['id'], $admin['password_changed_at']);
+        } else {
+            Remember::forget('admin');
+        }
+
         return null;
     }
 
     /**
      * Is there an authenticated admin on this session?
+     *
+     * With no live session, a valid "keep me signed in" cookie is tried first (restoreFromCookie()). Whatever
+     * way the session came about, the checks below run on it.
      *
      * Also confirms the account has not changed password since this session
      * started. PHP has no way to enumerate and delete another user's session
@@ -114,7 +134,7 @@ class Auth {
      * very next page load rather than at their next sign-in.
      */
     public static function check() {
-        if (empty($_SESSION['admin_id'])) {
+        if (empty($_SESSION['admin_id']) && !self::restoreFromCookie()) {
             return false;
         }
 
@@ -141,6 +161,42 @@ class Auth {
 
         self::loadRoles((int) $_SESSION['admin_id'], (string) ($row['role'] ?? ''));
 
+        return true;
+    }
+
+    /**
+     * Rebuild a session from the "keep me signed in" cookie. Returns true when one was restored.
+     *
+     * Needs the session started and no output sent yet (the session id is renewed and the cookie's expiry is
+     * extended), so it quietly does nothing otherwise. A token whose password stamp no longer matches the
+     * account (the password was changed or reset since) is deleted.
+     */
+    private static function restoreFromCookie() {
+        if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE) {
+            return false;
+        }
+
+        $tok = Remember::lookup('admin');
+        if (!$tok) {
+            return false;
+        }
+
+        $stmt = DB::getInstance()->getConnection()
+            ->prepare("SELECT id, email, password_changed_at FROM admin_users WHERE id = :id");
+        $stmt->execute(['id' => $tok['user_id']]);
+        $admin = $stmt->fetch();
+
+        if (!$admin || (string) ($admin['password_changed_at'] ?? '') !== (string) ($tok['pw_stamp'] ?? '')) {
+            Remember::drop($tok);
+            return false;
+        }
+
+        session_regenerate_id(true);
+        $_SESSION['admin_id']       = (int) $admin['id'];
+        $_SESSION['admin_email']    = $admin['email'];
+        $_SESSION['admin_pw_stamp'] = $admin['password_changed_at'];
+
+        Remember::touch($tok);
         return true;
     }
 
@@ -275,9 +331,12 @@ class Auth {
     }
 
     /**
-     * Clear the session and its cookie completely.
+     * Clear the session and its cookie completely, and forget this device's
+     * "keep me signed in" login, so signing out really signs out.
      */
     public static function logout() {
+        Remember::forget('admin');
+
         $_SESSION = [];
         self::$roles = null;
 
@@ -295,6 +354,34 @@ class Auth {
         }
 
         session_destroy();
+    }
+
+    /**
+     * Sign out on ALL devices, then this one.
+     *
+     * Deletes every remembered login of this account, and moves password_changed_at forward, which is the stamp
+     * every open session carries (see check()): sessions still open on other devices stop working on their very
+     * next request. Note this reuses the password stamp, so if a page ever shows "password last changed", it
+     * will show this moment.
+     */
+    public static function logoutEverywhere() {
+        $id = (int) ($_SESSION['admin_id'] ?? 0);
+
+        if ($id > 0) {
+            try {
+                // At least one second past the old stamp, so the new value always differs from it.
+                DB::getInstance()->getConnection()->prepare(
+                    "UPDATE admin_users
+                     SET password_changed_at = GREATEST(NOW(), DATE_ADD(COALESCE(password_changed_at, NOW()), INTERVAL 1 SECOND))
+                     WHERE id = :id"
+                )->execute(['id' => $id]);
+            } catch (Throwable $e) {
+                app_log_ignored('auth.php:logoutEverywhere', $e);
+            }
+            Remember::forgetAll('admin', $id);
+        }
+
+        self::logout();
     }
 
     /**

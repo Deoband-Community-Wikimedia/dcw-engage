@@ -194,6 +194,14 @@ class PasswordResetModel {
                 'id'   => $reset['admin_id'],
             ]);
 
+                        // Remembered logins on other devices are dead now (the stamp changed); remove the rows.
+            try {
+                $this->db->prepare("DELETE FROM remember_tokens WHERE user_type = 'admin' AND user_id = :id")
+                    ->execute(['id' => $reset['admin_id']]);
+            } catch (Throwable $ignored) {
+                // Table not created yet: nothing to remove.
+            }
+
             // Any other link this account was issued is now pointless.
             $this->db->prepare(
                 "UPDATE password_resets SET invalidated_at = NOW()
