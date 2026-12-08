@@ -12,7 +12,7 @@ require_once __DIR__ . '/../../models/AssetModel.php';
  * DCW Engage - gadgets, staff side (/admin/assets).
  *   /admin/assets                 inventory (filter, add)
  *   /admin/assets?view=new        add a gadget
- *   /admin/assets?view=loans      loans (open, or all); tick members who have not accepted the agreement and remind them
+ *   /admin/assets?view=loans      loans (open, or all)
  *   /admin/assets?id=N            one gadget: details, photos, issue, receive, status, history
  *
  * Role check: support_reviewer or owner (the same as Goodies and Email a member).
@@ -29,9 +29,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $act = (string) ($_POST['action'] ?? '');
     $id  = (int) ($_POST['id'] ?? 0);
     $back = $id > 0 ? $self . '?id=' . $id : $self;
-    if ($act === 'bulk_remind') {   // comes from the Loans list: go back there, keeping its filters
-        $back = $self . '?view=loans' . (!empty($_POST['all']) ? '&all=1' : '') . (!empty($_POST['waiting']) ? '&waiting=1' : '');
-    }
 
     if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
         ms_flash('error', 'That upload was too large for the server. Try fewer or smaller pictures.');
@@ -85,28 +82,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             break;
 
-        case 'remind_ack':   // one member who has not accepted the agreement yet
-            $r = $model->remindToAcknowledge((int) ($_POST['loan_id'] ?? 0), $actor);
-            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Reminder sent. The member has been emailed.' : $r['error']);
-            break;
-
-        case 'bulk_remind':   // several members, ticked on the Loans list
-            $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])))));
-            if (!$ids) { ms_flash('error', 'Tick at least one loan first.'); break; }
-            if (count($ids) > AssetModel::ACK_REMIND_BULK_MAX) {
-                ms_flash('error', 'Please remind at most ' . AssetModel::ACK_REMIND_BULK_MAX . ' members at a time.');
-                break;
-            }
-            @set_time_limit(300);   // each reminder sends an email
-            $res = $model->remindManyToAcknowledge($ids, $actor);
-            ms_flash($res['done'] ? 'ok' : 'error',
-                $res['done'] . ' reminder' . ($res['done'] === 1 ? '' : 's') . ' sent.' . ($res['skipped'] ? ' ' . count($res['skipped']) . ' skipped.' : ''));
-            if ($res['skipped']) $_SESSION['asset_bulk_skipped'] = $res['skipped'];
-            break;
-
         case 'recall':
             $r = $model->recall((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['reason'] ?? ''), (string) ($_POST['due_on'] ?? ''), (string) ($_POST['note'] ?? ''), $actor);
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Recall started.' . ($r['emailed'] ? ' The member has been emailed.' : '') : $r['error']);
+            break;
+
+        case 'recall_reply':
+            $r = $model->staffRecallMessage((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['body'] ?? ''), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Reply sent.' . ($r['emailed'] ? ' The member has been emailed that there is a reply (no text, no name).' : '') : $r['error']);
+            break;
+
+        case 'pickup':
+            if (empty($_POST['confirm_share'])) { ms_flash('error', 'Please tick the box to confirm both members will see each other\'s email address.'); break; }
+            $r = $model->assignPickup((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['picker_member_id'] ?? ''), (string) ($_POST['note'] ?? ''), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Pickup saved.' . ($r['emailed'] ? ' One email went to both members.' : ' The email could not be sent; tell them directly.') : $r['error']);
+            break;
+
+        case 'pickup_clear':
+            $r = $model->clearPickup((int) ($_POST['loan_id'] ?? 0), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Pickup cleared.' : $r['error']);
             break;
 
         case 'cancel_recall':
@@ -156,13 +150,6 @@ engage_header([
 ]);
 echo ms_flash_html();
 
-// Members skipped by the last bulk reminder, shown once.
-$bulkSkipped = $_SESSION['asset_bulk_skipped'] ?? null;
-unset($_SESSION['asset_bulk_skipped']);
-if ($bulkSkipped): ?>
-    <div class="pc-banner wait"><strong>Skipped</strong><ul><?php foreach ($bulkSkipped as $s): ?><li><?= ms_e($s) ?></li><?php endforeach; ?></ul></div>
-<?php endif;
-
 // ---------------------------------------------------------------- one gadget
 if ($asset):
     $loan    = $model->openLoan($id);
@@ -199,16 +186,6 @@ if ($asset):
             <div><label>Agreement</label><?= $loan['agreement_ack_at'] ? 'Accepted ' . ms_e(ms_date($loan['agreement_ack_at'], true)) . ' (v' . (int) $loan['agreement_version'] . ')' : ($loan['holder_type'] === 'team' ? 'Not needed (team account)' : 'Waiting for the member') ?></div>
             <div><label>Purpose</label><?= ms_e($loan['purpose'] ?: '—') ?></div>
         </div>
-        <?php if ($loan['status'] === 'Awaiting acknowledgement' && $loan['holder_type'] === 'member'):
-            $lastRem = $model->lastAckReminders([(int) $loan['id']])[(int) $loan['id']] ?? null; ?>
-            <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
-                <?= ms_csrf_field() ?>
-                <input type="hidden" name="action" value="remind_ack"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
-                <p class="ms-meta">The member has not accepted the loan agreement yet, so the loan has not started.
-                    <?= $lastRem ? 'Last reminded ' . ms_e(ms_date($lastRem, true)) . '.' : 'No reminder sent yet.' ?></p>
-                <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Email the member a reminder to accept the agreement?');">Send a reminder</button></div>
-            </form>
-        <?php endif; ?>
         <?php $todayIst = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); ?>
         <?php if ($loan['recall_requested_at']): $rlate = $loan['recall_due_on'] && $loan['recall_due_on'] < $todayIst; ?>
             <div class="pc-banner <?= $rlate ? 'bad' : 'wait' ?>">
@@ -216,13 +193,64 @@ if ($asset):
                 Reason: <?= ms_e(AssetModel::RECALL_REASONS[$loan['recall_reason']] ?? $loan['recall_reason']) ?>.
                 Due back <?= ms_e(ms_date($loan['recall_due_on'])) ?><?= $rlate ? ' (overdue)' : '' ?>.
                 <?php if (!empty($loan['handover_proposal'])): ?><br>Member&rsquo;s note: <?= ms_e($loan['handover_proposal']) ?><?php endif; ?>
-                <?php if ($loan['return_method'] === 'courier'): ?><br>Member says they are returning it by courier: <?= ms_e($loan['return_tracking']) ?><?php endif; ?>
+
             </div>
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                 <?= ms_csrf_field() ?>
                 <input type="hidden" name="action" value="cancel_recall"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
                 <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Cancel this recall? The gadget goes back to Issued.');">Cancel the recall</button></div>
             </form>
+            <?php if ($loan['holder_type'] === 'member'):
+                $thread = $model->recallMessages((int) $loan['id'], false);
+                $pq = trim((string) ($_GET['pq'] ?? '')); $pickId = strtoupper(trim((string) ($_GET['picker'] ?? '')));
+                $presults = mb_strlen($pq) >= 2 ? (new MemberMessageModel())->search($pq) : []; ?>
+                <h3 id="pickup">Conversation with the holder</h3>
+                <p class="ms-meta">The holder sees every message as coming from &ldquo;the DCW team&rdquo;. Your name and email are kept for the audit trail only and are never shown to them.</p>
+                <?php if (!$thread): ?><p class="ms-meta">No messages yet.</p><?php endif; ?>
+                <?php foreach ($thread as $m): ?>
+                    <div class="ms-msg<?= $m['sender'] === 'staff' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'staff' ? 'DCW team · ' . ms_e($m['author']) . ' (you and colleagues only)' : 'Holder' ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small><?= ms_e($m['body']) ?></div>
+                <?php endforeach; ?>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="action" value="recall_reply"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                    <label for="rrb">Reply</label>
+                    <textarea id="rrb" name="body" rows="3" maxlength="1000" required></textarea>
+                    <div class="ms-actions"><button type="submit" class="btn-ok">Send reply</button></div>
+                </form>
+
+                <h3>Pickup</h3>
+                <?php if (!empty($loan['picker_member_id'])): ?>
+                    <p>Collector: <strong><?= ms_e($loan['picker_name'] !== '' ? $loan['picker_name'] : $loan['picker_member_id']) ?></strong> (<?= ms_e($loan['picker_member_id']) ?>). <?= ms_e($loan['pickup_note']) ?></p>
+                    <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                        <?= ms_csrf_field() ?>
+                        <input type="hidden" name="action" value="pickup_clear"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                        <div class="ms-actions"><button type="submit" class="btn-neutral">Clear the pickup</button></div>
+                    </form>
+                <?php else: ?>
+                    <p class="ms-meta">Ask another member to collect it. One email goes to the holder and the collector together, so they can agree a time.</p>
+                    <form method="get" action="<?= ms_e($self) ?>#pickup" class="ms-form ms-filters" role="search">
+                        <input type="hidden" name="id" value="<?= (int) $id ?>">
+                        <input type="search" name="pq" value="<?= ms_e($pq) ?>" maxlength="100" placeholder="Find the collector by name, Member ID or username" aria-label="Find a member">
+                        <button type="submit" class="btn-neutral">Search</button>
+                    </form>
+                    <?php if ($presults): ?>
+                        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Name</th><th>Member ID</th><th></th></tr></thead><tbody>
+                        <?php foreach ($presults as $pr): ?>
+                            <tr><td><?= ms_e($pr['name']) ?></td><td><?= ms_e($pr['member_id']) ?></td>
+                                <td><?= $pr['struck'] ? '<span class="pill" style="--tone: var(--accent);">Struck off</span>' : '<a href="' . ms_e($self . '?id=' . $id . '&picker=' . rawurlencode($pr['member_id']) . '&pq=' . rawurlencode($pq)) . '#pickup">Use &rarr;</a>' ?></td></tr>
+                        <?php endforeach; ?></tbody></table></div>
+                    <?php endif; ?>
+                    <form method="post" action="<?= ms_e($self) ?>" class="ms-form" autocomplete="off">
+                        <?= ms_csrf_field() ?>
+                        <input type="hidden" name="action" value="pickup"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                        <div class="fields"><div><label for="pkm">Collector&rsquo;s Member ID</label><input type="text" id="pkm" name="picker_member_id" value="<?= ms_e($pickId) ?>" maxlength="9" placeholder="A48213977" required></div></div>
+                        <label for="pkn">When and where</label>
+                        <textarea id="pkn" name="note" rows="2" maxlength="300" required placeholder="For example: at the next Mehfil-e-Wiki"></textarea>
+                        <label class="ms-check"><input type="checkbox" name="confirm_share" value="1" required><span>I understand the holder and the collector will see each other&rsquo;s email address in the email.</span></label>
+                        <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Send one email to both members now?');">Save and email both</button></div>
+                    </form>
+                <?php endif; ?>
+            <?php endif; ?>
         <?php elseif ($loan['status'] === 'Active'): ?>
             <details class="edit">
                 <summary>Recall this gadget</summary>
@@ -451,100 +479,27 @@ endif;
 
 // ---------------------------------------------------------------- loans
 if ($view === 'loans'):
-    $all      = !empty($_GET['all']);
-    $waitOnly = !$all && !empty($_GET['waiting']);
-    $loans    = $model->loansList(!$all);
-    $todayIst = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
-
-    // A member who was handed a gadget but has not accepted the agreement yet can be sent a reminder.
-    $waits = fn(array $l): bool => $l['status'] === 'Awaiting acknowledgement' && ($l['holder_type'] ?? '') === 'member';
-    $waitingCount = count(array_filter($loans, $waits));
-    if ($waitOnly) $loans = array_values(array_filter($loans, $waits));
-    $canRemind = $waitingCount > 0 && (bool) array_filter($loans, $waits);
-    $lastRem   = $canRemind ? $model->lastAckReminders(array_column(array_filter($loans, $waits), 'id')) : [];
+    $all = !empty($_GET['all']);
+    $loans = $model->loansList(!$all);
     ?>
     <section class="sect">
-        <p class="ms-meta"><?= $all ? 'All loans.' : ($waitOnly ? 'Loans waiting for the member to accept the agreement.' : 'Open loans.') ?>
-            <a href="<?= ms_e($self . '?view=loans' . ($all ? '' : '&all=1')) ?>"><?= $all ? 'Show open only' : 'Show all, including returned' ?></a>
-            <?php if (!$all && $waitingCount > 0): ?>
-                &middot; <?php if ($waitOnly): ?><a href="<?= ms_e($self . '?view=loans') ?>">Show all open loans</a>
-                <?php else: ?><a href="<?= ms_e($self . '?view=loans&waiting=1') ?>">Only those waiting for the member (<?= (int) $waitingCount ?>)</a><?php endif; ?>
-            <?php endif; ?></p>
-
-        <?php if ($canRemind): ?>
-        <?php /* One bar for the whole list. The ticked rows belong to it through their form="bulkRemind" attribute. */ ?>
-        <form method="post" action="<?= ms_e($self) ?>" id="bulkRemind" class="ms-form ms-filters" style="display:none">
-            <?= ms_csrf_field() ?>
-            <input type="hidden" name="action" value="bulk_remind">
-            <?php if ($all): ?><input type="hidden" name="all" value="1"><?php endif; ?>
-            <?php if ($waitOnly): ?><input type="hidden" name="waiting" value="1"><?php endif; ?>
-            <span class="ms-meta" id="bulkCount"></span>
-            <button type="submit" class="btn-neutral" id="bulkApply">Remind to accept the agreement</button>
-        </form>
-        <?php endif; ?>
-
-        <?php if (!$loans): ?><div class="empty-note"><?= $waitOnly ? 'Nobody is waiting to accept an agreement.' : 'No loans yet.' ?></div><?php else: ?>
-        <div class="ms-scroll"><table class="ms-table"><thead><tr>
-            <?php if ($canRemind): ?><th class="pick"><input type="checkbox" id="pickAll" aria-label="Select everyone waiting to accept"></th><?php endif; ?>
-            <th>Gadget</th><th>Holder</th><th>Status</th><th>Handed over</th><th>Due back</th><th>Reports</th><th>Recall</th></tr></thead><tbody>
-        <?php foreach ($loans as $l): $wait = $waits($l); ?>
+        <p class="ms-meta"><?= $all ? 'All loans.' : 'Open loans.' ?> <a href="<?= ms_e($self . '?view=loans' . ($all ? '' : '&all=1')) ?>"><?= $all ? 'Show open only' : 'Show all, including returned' ?></a></p>
+        <?php if (!$loans): ?><div class="empty-note">No loans yet.</div><?php else: ?>
+        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Gadget</th><th>Holder</th><th>Status</th><th>Handed over</th><th>Due back</th><th>Reports</th><th>Recall</th></tr></thead><tbody>
+        <?php foreach ($loans as $l): ?>
             <tr class="<?= $l['status'] === 'Awaiting acknowledgement' ? 'wait' : '' ?>">
-                <?php if ($canRemind): ?>
-                <td class="pick"><?php if ($wait): ?><input type="checkbox" class="pick-row" form="bulkRemind" name="ids[]" value="<?= (int) $l['id'] ?>" aria-label="Remind <?= ms_e($l['tag']) ?>"><?php endif; ?></td>
-                <?php endif; ?>
                 <td><a href="<?= ms_e($self . '?id=' . (int) $l['asset_id']) ?>"><?= ms_e($l['tag']) ?></a><small class="ms-waiting"><?= ms_e($l['make_model']) ?></small></td>
                 <td><?= $holder($l) ?></td>
-                <td><?= ms_e($l['status']) ?><?php if ($l['status'] === 'Awaiting acknowledgement'): ?><small class="ms-waiting">Waiting for the member<?= isset($lastRem[(int) $l['id']]) ? '. Reminded ' . ms_e(ms_date($lastRem[(int) $l['id']])) : '' ?></small><?php endif; ?></td>
+                <td><?= ms_e($l['status']) ?><?= $l['status'] === 'Awaiting acknowledgement' ? '<small class="ms-waiting">Waiting for the member</small>' : '' ?></td>
                 <td><?= ms_e(ms_date($l['issued_on'])) ?></td>
                 <td><?= ms_e($l['due_back_on'] ? ms_date($l['due_back_on']) : '—') ?></td>
                 <td><?= $l['status'] === 'Returned' ? '—' : (!empty($l['exempt']) ? 'Exempt (owner)' : 'Required') ?></td>
-                <td><?php if ($l['status'] !== 'Returned' && $l['recall_requested_at']): $late = $l['recall_due_on'] && $l['recall_due_on'] < $todayIst; ?>
+                <td><?php if ($l['status'] !== 'Returned' && $l['recall_requested_at']): $late = $l['recall_due_on'] && $l['recall_due_on'] < (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); ?>
                     <?= $late ? '<span class="tag bad">Overdue</span> ' : '' ?>due <?= ms_e(ms_date($l['recall_due_on'])) ?><?php else: ?>—<?php endif; ?></td>
             </tr>
         <?php endforeach; ?></tbody></table></div>
         <?php endif; ?>
     </section>
-
-    <?php if ($canRemind): ?>
-    <script>
-    (function () {
-        var bar = document.getElementById('bulkRemind');
-        var all = document.getElementById('pickAll');
-        var rows = Array.prototype.slice.call(document.querySelectorAll('.pick-row'));
-        var count = document.getElementById('bulkCount');
-        var max = <?= (int) AssetModel::ACK_REMIND_BULK_MAX ?>;
-        if (!bar || !all || !rows.length) return;
-
-        function picked() { return rows.filter(function (r) { return r.checked; }); }
-
-        // The bar only appears once something is ticked.
-        function sync() {
-            var n = picked().length;
-            bar.style.display = n > 0 ? 'flex' : 'none';
-            count.textContent = n + ' selected';
-            all.checked = n === rows.length;
-            all.indeterminate = n > 0 && n < rows.length;
-        }
-
-        all.addEventListener('change', function () {
-            rows.forEach(function (r) { r.checked = all.checked; });
-            sync();
-        });
-        rows.forEach(function (r) { r.addEventListener('change', sync); });
-
-        bar.addEventListener('submit', function (e) {
-            var n = picked().length;
-            if (n === 0) { e.preventDefault(); return; }
-            if (n > max) { e.preventDefault(); alert('Please remind at most ' + max + ' members at a time.'); return; }
-            if (!confirm('Email a reminder to ' + n + ' member' + (n === 1 ? '' : 's') + ' to accept the loan agreement?')) { e.preventDefault(); return; }
-            var apply = document.getElementById('bulkApply');
-            apply.disabled = true; apply.textContent = 'Sending…';
-        });
-
-        sync();
-    })();
-    </script>
-    <?php endif; ?>
     <?php
     engage_footer();
     exit;
