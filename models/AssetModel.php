@@ -168,8 +168,11 @@ class AssetModel
     public function publicList(): array
     {
         $rows = $this->pdo->query(
-            "SELECT tag, type, make_model, acquired_on, status, images_json FROM assets
-              WHERE visibility = 'public' AND status NOT IN ('Retired','Lost') ORDER BY type, tag"
+            "SELECT a.tag, a.type, a.make_model, a.acquired_on, a.status, a.images_json, l.holder_type, p.wikimedia_username
+               FROM assets a
+               LEFT JOIN asset_loans l ON l.open_asset_id = a.id
+               LEFT JOIN member_profile p ON p.member_id = l.holder_member_id AND p.username_verified_at IS NOT NULL
+              WHERE a.visibility = 'public' AND a.status NOT IN ('Retired','Lost') ORDER BY a.type, a.tag"
         )->fetchAll(PDO::FETCH_ASSOC);
         return array_map([$this, 'publicRow'], $rows);
     }
@@ -177,12 +180,25 @@ class AssetModel
     public function publicOne(string $tag): ?array
     {
         $st = $this->pdo->prepare(
-            "SELECT tag, type, make_model, acquired_on, status, images_json FROM assets
-              WHERE tag = :t AND visibility = 'public' AND status NOT IN ('Retired','Lost')"
+            "SELECT a.tag, a.type, a.make_model, a.acquired_on, a.status, a.images_json, l.holder_type, p.wikimedia_username
+               FROM assets a
+               LEFT JOIN asset_loans l ON l.open_asset_id = a.id
+               LEFT JOIN member_profile p ON p.member_id = l.holder_member_id AND p.username_verified_at IS NOT NULL
+              WHERE a.tag = :t AND a.visibility = 'public' AND a.status NOT IN ('Retired','Lost')"
         );
         $st->execute([':t' => $tag]);
         $r = $st->fetch(PDO::FETCH_ASSOC);
         return $r ? $this->publicRow($r) : null;
+    }
+
+    /** The public "who has it" line: Wikimedia username only, never a name, email or Member ID. '' when nobody has it. */
+    private static function custodianLine(array $r): string
+    {
+        $type = $r['holder_type'] ?? null;
+        if ($type === 'team') return 'Held by DCW Team';
+        if ($type !== 'member') return '';
+        $username = trim(str_replace('_', ' ', (string) ($r['wikimedia_username'] ?? '')));
+        return $username !== '' ? 'Current custodian: ' . $username : 'Held by a member';
     }
 
     private function publicRow(array $r): array
@@ -192,6 +208,7 @@ class AssetModel
             'tag' => (string) $r['tag'], 'type' => (string) $r['type'], 'type_label' => self::typeLabel((string) $r['type']),
             'name' => (string) $r['make_model'], 'year' => $r['acquired_on'] ? substr((string) $r['acquired_on'], 0, 4) : '',
             'available' => $r['status'] === 'In stock',
+            'custodian' => self::custodianLine($r),
             'images' => $imgs, 'cover' => $imgs[0]['file'] ?? '',
         ];
     }
