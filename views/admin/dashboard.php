@@ -91,18 +91,20 @@ if ($canManageGoodies) {
 $goodiesWaiting = (int) $goodiesAwards + (int) $goodiesOrders + (int) $goodiesClaims;
 
 // Gadgets: loans waiting for the member to accept the agreement, open loans, borrow requests nobody has decided yet,
-// quarterly reports that are flagged or overdue, and recalled gadgets past their return date. A count that cannot be
-// read (tables not created yet) stays null and is left out. Requests, reports and overdue recalls are the reviewer's
-// move, so those make up the tab badge; loans waiting for the member to accept the agreement are the member's move.
-$assetsAwaiting = $assetsOpen = $assetRequests = $assetReports = $assetRecalls = null;
+// quarterly reports that are flagged or overdue, recalled gadgets past their return date, and recall replies waiting
+// for an answer. A count that cannot be read (tables not created yet) stays null and is left out. Requests, reports,
+// overdue recalls and recall replies are the reviewer's move, so those make up the tab badge; loans waiting for the
+// member to accept the agreement are the member's move.
+$assetsAwaiting = $assetsOpen = $assetRequests = $assetReports = $assetRecalls = $assetReplies = null;
 if ($canManageAssets) {
     $assetsAwaiting = dash_count(fn() => (new AssetModel())->awaitingAckCount());
     $assetsOpen     = dash_count(fn() => (new AssetModel())->openLoanCount());
     $assetRequests  = dash_count(fn() => (new AssetModel())->pendingRequestCount());     // asked, not decided
     $assetReports   = dash_count(fn() => (new AssetModel())->reportAttentionCount());    // flagged, or overdue
     $assetRecalls   = dash_count(fn() => (new AssetModel())->overdueRecallCount());      // recalls past their date
+    $assetReplies   = dash_count(fn() => (new AssetModel())->recallRepliesWaitingCount());   // replies to answer
 }
-$assetsWaiting = (int) $assetRequests + (int) $assetReports + (int) $assetRecalls;
+$assetsWaiting = (int) $assetRequests + (int) $assetReports + (int) $assetRecalls + (int) $assetReplies;
 
 // Volunteer support, finance side: approved claims awaiting payment, recharges to do, receipts to check. The same
 // lists the finance queue shows, so the numbers here always match it.
@@ -299,6 +301,7 @@ if ($canManageAssets) {
     $addAttention('gadget request to decide', 'gadget requests to decide', $assetRequests, '/admin/asset-requests');
     $addAttention('gadget report needs attention', 'gadget reports need attention', $assetReports, '/admin/asset-reports');
     $addAttention('recalled gadget not returned', 'recalled gadgets not returned', $assetRecalls, '/admin/assets?view=loans');
+    $addAttention('recall reply to answer', 'recall replies to answer', $assetReplies, '/admin/assets?view=loans');
 }
 if ($canWorkMemberSupport)    $addAttention('member conversation', 'member conversations', $ticketsOpen, '/admin/member-support');
 if ($canWorkTech)             $addAttention('open problem report', 'open problem reports', $techOpen, '/admin/tech-issues');
@@ -607,7 +610,7 @@ engage_header([
                         lrow($icons, 'var(--leaf-dark)', 'check', 'Quarterly reports',
                             'Where each gadget was used. Flagged and overdue reports come first.', '/admin/asset-reports', $assetReports);
                         lrow($icons, 'var(--leaf-dark)', 'card', 'Loans',
-                            'Who holds what, loans waiting for the member to accept the agreement, and recalled gadgets not yet returned.', '/admin/assets?view=loans', (int) $assetsAwaiting + (int) $assetRecalls);
+                            'Who holds what, loans waiting for the member to accept the agreement, recall replies, and recalled gadgets not yet returned.', '/admin/assets?view=loans', (int) $assetsAwaiting + (int) $assetRecalls + (int) $assetReplies);
                         lrow($icons, 'var(--leaf-dark)', 'people', 'Public register',
                             'The page everyone can see: only gadgets you have made public, with no serial numbers or holders.', '/asset_register');
                         ?>

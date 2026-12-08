@@ -13,10 +13,12 @@ require_once __DIR__ . '/../../models/AssetModel.php';
  *   /admin/assets                 inventory (filter, add)
  *   /admin/assets?view=new        add a gadget
  *   /admin/assets?view=loans      loans (open, or all); tick members who have not accepted the agreement and remind them
- *   /admin/assets?id=N            one gadget: details, photos, issue, receive, status, history
+ *   /admin/assets?id=N            one gadget: details, photos, issue, receive, recall (conversation with the holder,
+ *                                 pickup by another member), remind to accept the agreement, status, history
  *
  * Role check: support_reviewer or owner (the same as Goodies and Email a member).
  * Serial numbers and costs are shown here only; the public register never gets them.
+ * Staff names and emails are stored for the audit trail but a member only ever sees "the DCW team".
  */
 requireRole(['support_reviewer', 'owner']);
 
@@ -107,6 +109,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'recall':
             $r = $model->recall((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['reason'] ?? ''), (string) ($_POST['due_on'] ?? ''), (string) ($_POST['note'] ?? ''), $actor);
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Recall started.' . ($r['emailed'] ? ' The member has been emailed.' : '') : $r['error']);
+            break;
+
+        case 'recall_reply':
+            $r = $model->staffRecallMessage((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['body'] ?? ''), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Reply sent.' . ($r['emailed'] ? ' The member has been emailed that there is a reply (no text, no name).' : '') : $r['error']);
+            break;
+
+        case 'pickup':
+            if (empty($_POST['confirm_share'])) { ms_flash('error', 'Please tick the box to confirm both members will see each other\'s email address.'); break; }
+            $r = $model->assignPickup((int) ($_POST['loan_id'] ?? 0), (string) ($_POST['picker_member_id'] ?? ''), (string) ($_POST['note'] ?? ''), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Pickup saved.' . ($r['emailed'] ? ' One email went to both members.' : ' The email could not be sent; tell them directly.') : $r['error']);
+            break;
+
+        case 'pickup_clear':
+            $r = $model->clearPickup((int) ($_POST['loan_id'] ?? 0), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Pickup cleared.' : $r['error']);
             break;
 
         case 'cancel_recall':
@@ -216,13 +234,64 @@ if ($asset):
                 Reason: <?= ms_e(AssetModel::RECALL_REASONS[$loan['recall_reason']] ?? $loan['recall_reason']) ?>.
                 Due back <?= ms_e(ms_date($loan['recall_due_on'])) ?><?= $rlate ? ' (overdue)' : '' ?>.
                 <?php if (!empty($loan['handover_proposal'])): ?><br>Member&rsquo;s note: <?= ms_e($loan['handover_proposal']) ?><?php endif; ?>
-                <?php if ($loan['return_method'] === 'courier'): ?><br>Member says they are returning it by courier: <?= ms_e($loan['return_tracking']) ?><?php endif; ?>
+
             </div>
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                 <?= ms_csrf_field() ?>
                 <input type="hidden" name="action" value="cancel_recall"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
                 <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Cancel this recall? The gadget goes back to Issued.');">Cancel the recall</button></div>
             </form>
+            <?php if ($loan['holder_type'] === 'member'):
+                $thread = $model->recallMessages((int) $loan['id'], false);
+                $pq = trim((string) ($_GET['pq'] ?? '')); $pickId = strtoupper(trim((string) ($_GET['picker'] ?? '')));
+                $presults = mb_strlen($pq) >= 2 ? (new MemberMessageModel())->search($pq) : []; ?>
+                <h3 id="pickup">Conversation with the holder</h3>
+                <p class="ms-meta">The holder sees every message as coming from &ldquo;the DCW team&rdquo;. Your name and email are kept for the audit trail only and are never shown to them.</p>
+                <?php if (!$thread): ?><p class="ms-meta">No messages yet.</p><?php endif; ?>
+                <?php foreach ($thread as $m): ?>
+                    <div class="ms-msg<?= $m['sender'] === 'staff' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'staff' ? 'DCW team · ' . ms_e($m['author']) . ' (you and colleagues only)' : 'Holder' ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small><?= ms_e($m['body']) ?></div>
+                <?php endforeach; ?>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="action" value="recall_reply"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                    <label for="rrb">Reply</label>
+                    <textarea id="rrb" name="body" rows="3" maxlength="1000" required></textarea>
+                    <div class="ms-actions"><button type="submit" class="btn-ok">Send reply</button></div>
+                </form>
+
+                <h3>Pickup</h3>
+                <?php if (!empty($loan['picker_member_id'])): ?>
+                    <p>Collector: <strong><?= ms_e($loan['picker_name'] !== '' ? $loan['picker_name'] : $loan['picker_member_id']) ?></strong> (<?= ms_e($loan['picker_member_id']) ?>). <?= ms_e($loan['pickup_note']) ?></p>
+                    <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                        <?= ms_csrf_field() ?>
+                        <input type="hidden" name="action" value="pickup_clear"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                        <div class="ms-actions"><button type="submit" class="btn-neutral">Clear the pickup</button></div>
+                    </form>
+                <?php else: ?>
+                    <p class="ms-meta">Ask another member to collect it. One email goes to the holder and the collector together, so they can agree a time.</p>
+                    <form method="get" action="<?= ms_e($self) ?>#pickup" class="ms-form ms-filters" role="search">
+                        <input type="hidden" name="id" value="<?= (int) $id ?>">
+                        <input type="search" name="pq" value="<?= ms_e($pq) ?>" maxlength="100" placeholder="Find the collector by name, Member ID or username" aria-label="Find a member">
+                        <button type="submit" class="btn-neutral">Search</button>
+                    </form>
+                    <?php if ($presults): ?>
+                        <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Name</th><th>Member ID</th><th></th></tr></thead><tbody>
+                        <?php foreach ($presults as $pr): ?>
+                            <tr><td><?= ms_e($pr['name']) ?></td><td><?= ms_e($pr['member_id']) ?></td>
+                                <td><?= $pr['struck'] ? '<span class="pill" style="--tone: var(--accent);">Struck off</span>' : '<a href="' . ms_e($self . '?id=' . $id . '&picker=' . rawurlencode($pr['member_id']) . '&pq=' . rawurlencode($pq)) . '#pickup">Use &rarr;</a>' ?></td></tr>
+                        <?php endforeach; ?></tbody></table></div>
+                    <?php endif; ?>
+                    <form method="post" action="<?= ms_e($self) ?>" class="ms-form" autocomplete="off">
+                        <?= ms_csrf_field() ?>
+                        <input type="hidden" name="action" value="pickup"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                        <div class="fields"><div><label for="pkm">Collector&rsquo;s Member ID</label><input type="text" id="pkm" name="picker_member_id" value="<?= ms_e($pickId) ?>" maxlength="9" placeholder="A48213977" required></div></div>
+                        <label for="pkn">When and where</label>
+                        <textarea id="pkn" name="note" rows="2" maxlength="300" required placeholder="For example: at the next Mehfil-e-Wiki"></textarea>
+                        <label class="ms-check"><input type="checkbox" name="confirm_share" value="1" required><span>I understand the holder and the collector will see each other&rsquo;s email address in the email.</span></label>
+                        <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Send one email to both members now?');">Save and email both</button></div>
+                    </form>
+                <?php endif; ?>
+            <?php endif; ?>
         <?php elseif ($loan['status'] === 'Active'): ?>
             <details class="edit">
                 <summary>Recall this gadget</summary>

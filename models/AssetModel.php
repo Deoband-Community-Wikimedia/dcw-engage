@@ -10,7 +10,7 @@
  *    keys (asset_loans.open_asset_id / open_member_id), so a double click or two staff at once cannot break them.
  *  - A loan to a MEMBER starts as "Awaiting acknowledgement" and becomes Active only when the member accepts the
  *    loan agreement in their dashboard. A loan to a TEAM account is Active at once. Staff can remind a member who
- *    has not accepted yet (remindToAcknowledge / remindManyToAcknowledge), at most once a day per loan.
+ *    has not accepted yet (remindToAcknowledge, or several at once with remindManyToAcknowledge).
  *  - Issuing locks the gadget row. Retiring a gadget hides it from the public register.
  *  - The owner exemption (no quarterly report) is worked out live from roles: holderIsExempt().
  *  - Every change writes asset_events (append-only) and, for staff actions, the audit log.
@@ -168,11 +168,8 @@ class AssetModel
     public function publicList(): array
     {
         $rows = $this->pdo->query(
-            "SELECT a.tag, a.type, a.make_model, a.acquired_on, a.status, a.images_json, l.holder_type, p.wikimedia_username
-               FROM assets a
-               LEFT JOIN asset_loans l ON l.open_asset_id = a.id
-               LEFT JOIN member_profile p ON p.member_id = l.holder_member_id AND p.username_verified_at IS NOT NULL
-              WHERE a.visibility = 'public' AND a.status NOT IN ('Retired','Lost') ORDER BY a.type, a.tag"
+            "SELECT tag, type, make_model, acquired_on, status, images_json FROM assets
+              WHERE visibility = 'public' AND status NOT IN ('Retired','Lost') ORDER BY type, tag"
         )->fetchAll(PDO::FETCH_ASSOC);
         return array_map([$this, 'publicRow'], $rows);
     }
@@ -180,25 +177,12 @@ class AssetModel
     public function publicOne(string $tag): ?array
     {
         $st = $this->pdo->prepare(
-            "SELECT a.tag, a.type, a.make_model, a.acquired_on, a.status, a.images_json, l.holder_type, p.wikimedia_username
-               FROM assets a
-               LEFT JOIN asset_loans l ON l.open_asset_id = a.id
-               LEFT JOIN member_profile p ON p.member_id = l.holder_member_id AND p.username_verified_at IS NOT NULL
-              WHERE a.tag = :t AND a.visibility = 'public' AND a.status NOT IN ('Retired','Lost')"
+            "SELECT tag, type, make_model, acquired_on, status, images_json FROM assets
+              WHERE tag = :t AND visibility = 'public' AND status NOT IN ('Retired','Lost')"
         );
         $st->execute([':t' => $tag]);
         $r = $st->fetch(PDO::FETCH_ASSOC);
         return $r ? $this->publicRow($r) : null;
-    }
-
-    /** The public "who has it" line: Wikimedia username only, never a name, email or Member ID. '' when nobody has it. */
-    private static function custodianLine(array $r): string
-    {
-        $type = $r['holder_type'] ?? null;
-        if ($type === 'team') return 'Held by DCW Team';
-        if ($type !== 'member') return '';
-        $username = trim(str_replace('_', ' ', (string) ($r['wikimedia_username'] ?? '')));
-        return $username !== '' ? 'Current custodian: ' . $username : 'Held by a member';
     }
 
     private function publicRow(array $r): array
@@ -208,7 +192,6 @@ class AssetModel
             'tag' => (string) $r['tag'], 'type' => (string) $r['type'], 'type_label' => self::typeLabel((string) $r['type']),
             'name' => (string) $r['make_model'], 'year' => $r['acquired_on'] ? substr((string) $r['acquired_on'], 0, 4) : '',
             'available' => $r['status'] === 'In stock',
-            'custodian' => self::custodianLine($r),
             'images' => $imgs, 'cover' => $imgs[0]['file'] ?? '',
         ];
     }
@@ -431,7 +414,9 @@ class AssetModel
         $st->execute([':a' => $assetId]);
         $l = $st->fetch(PDO::FETCH_ASSOC);
         if (!$l) return null;
-        $l['holder_name'] = $l['holder_member_id'] ? ($this->memberNames([$l['holder_member_id']])[$l['holder_member_id']] ?? '') : '';
+        $nm = $this->memberNames(array_filter([$l['holder_member_id'], $l['picker_member_id'] ?? null]));
+        $l['holder_name'] = $l['holder_member_id'] ? ($nm[$l['holder_member_id']] ?? '') : '';
+        $l['picker_name'] = !empty($l['picker_member_id']) ? ($nm[$l['picker_member_id']] ?? '') : '';
         $l['exempt'] = $this->holderIsExempt($l);
         return $l;
     }
@@ -471,7 +456,15 @@ class AssetModel
               WHERE l.holder_type = 'member' AND l.holder_member_id = :m ORDER BY l.id DESC"
         );
         $st->execute([':m' => strtoupper(trim($memberId))]);
-        return $st->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        $names = $this->memberNames(array_filter(array_column($rows, 'picker_member_id')));
+        foreach ($rows as &$r) {
+            $r['picker_name'] = $r['picker_member_id'] ? ($names[$r['picker_member_id']] ?? '') : '';
+            // The member only ever sees "DCW". Staff identities never leave this class for a member page.
+            unset($r['handover_by'], $r['recall_requested_by'], $r['received_by']);
+        }
+        unset($r);
+        return $rows;
     }
 
     /** True when this email belongs to a team account that holds the owner role (live from the role tables). */
@@ -633,81 +626,77 @@ class AssetModel
         return ['ok' => true];
     }
 
-    /** Most reminders to accept the agreement that staff can send in one go (the loans list "Remind" bar). */
-    public const ACK_REMIND_BULK_MAX = 100;
+    // ---- Reminders to accept the agreement ---------------------------------------------------------
+    //
+    // A member who was handed a gadget but has not accepted the loan agreement can be reminded by staff, one at a
+    // time (the gadget page) or several at once (ticked on the Loans list). The reminder email says only "DCW" and
+    // never names the staff member. Each reminder is written to asset_events ('ack_reminded', with the staff
+    // member as actor, for the audit trail) so the staff pages can show "Last reminded ...". The same member cannot be
+    // reminded again within ACK_REMIND_COOLDOWN_HOURS, which also stops a double click from sending two emails.
+
+    public const ACK_REMIND_BULK_MAX       = 25;   // most members one bulk action may remind (each is an email)
+    public const ACK_REMIND_COOLDOWN_HOURS = 24;
 
     /**
-     * Staff remind a member who has not yet accepted the loan agreement. Only a loan that is still
-     * "Awaiting acknowledgement" and held by a member; at most one reminder per loan per day (the unique key on
-     * asset_reminders: loan_id, kind, ref makes a double click, or two staff at once, safe). The email is a best
-     * effort: if it cannot be sent the day's claim is released so staff can try again. The email never names staff.
-     * @return array{ok:bool, error?:string, emailed?:bool}
-     */
-    public function remindToAcknowledge(int $loanId, string $actor): array
-    {
-        $loan = $this->getLoan($loanId);
-        if (!$loan || $loan['status'] !== 'Awaiting acknowledgement' || ($loan['holder_type'] ?? '') !== 'member') {
-            return ['ok' => false, 'error' => 'Not waiting for the member to accept the agreement.'];
-        }
-
-        $today = $this->today();
-        $claim = $this->pdo->prepare('INSERT IGNORE INTO asset_reminders (loan_id, kind, ref, sent_at) VALUES (:l, :k, :r, :n)');
-        $claim->execute([':l' => $loanId, ':k' => 'ack_reminder', ':r' => $today, ':n' => gmdate('Y-m-d H:i:s')]);
-        if ($claim->rowCount() !== 1) return ['ok' => false, 'error' => 'A reminder was already sent today.'];
-
-        $ok = $this->mailMember((string) $loan['holder_member_id'], 'sendAssetAckReminder',
-            [(string) $loan['tag'], (string) $loan['make_model'], date('j M Y', strtotime((string) $loan['issued_on']))]);
-        if (!$ok) {
-            $this->pdo->prepare('DELETE FROM asset_reminders WHERE loan_id = :l AND kind = :k AND ref = :r')
-                ->execute([':l' => $loanId, ':k' => 'ack_reminder', ':r' => $today]);
-            return ['ok' => false, 'error' => 'The email could not be sent. Please try again later.'];
-        }
-
-        $this->event((int) $loan['asset_id'], $loanId, 'ack_reminder', 'Reminder to accept the agreement', $actor);
-        $this->audit($actor, 'assets.ack_reminder', (string) $loan['tag'], (string) $loan['holder_member_id']);
-        return ['ok' => true, 'emailed' => true];
-    }
-
-    /**
-     * Remind several members at once (the bulk bar on the Loans list). Each loan is handled on its own: one
-     * failure never stops the rest. 'skipped' lines read "TAG: reason".
+     * When each of these loans was last reminded: [loan id => 'Y-m-d H:i:s' (UTC)]. Loans never reminded are absent.
      * @param list<int|string> $loanIds
-     * @return array{done:int, skipped:list<string>}
-     */
-    public function remindManyToAcknowledge(array $loanIds, string $actor): array
-    {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $loanIds))));
-        $out = ['done' => 0, 'skipped' => []];
-        foreach ($ids as $loanId) {
-            $loan = $this->getLoan($loanId);
-            $label = $loan ? (string) $loan['tag'] : '#' . $loanId;
-            $r = $this->remindToAcknowledge($loanId, $actor);
-            if ($r['ok']) {
-                $out['done']++;
-            } else {
-                $out['skipped'][] = $label . ': ' . $r['error'];
-            }
-        }
-        return $out;
-    }
-
-    /**
-     * When each of these loans was last reminded to accept the agreement (UTC, as stored).
-     * @param list<int|string> $loanIds
-     * @return array<int,string> [loan id => 'Y-m-d H:i:s'], only for loans that have been reminded
+     * @return array<int,string>
      */
     public function lastAckReminders(array $loanIds): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $loanIds))));
-        if (!$ids) return [];
         $out = [];
         foreach (array_chunk($ids, 500) as $chunk) {
             $in = implode(',', array_fill(0, count($chunk), '?'));
-            $st = $this->pdo->prepare("SELECT loan_id, MAX(sent_at) AS last_at FROM asset_reminders WHERE kind = 'ack_reminder' AND loan_id IN ($in) GROUP BY loan_id");
+            $st = $this->pdo->prepare("SELECT loan_id, MAX(created_at) AS last_at FROM asset_events WHERE event = 'ack_reminded' AND loan_id IN ($in) GROUP BY loan_id");
             $st->execute($chunk);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $out[(int) $r['loan_id']] = (string) $r['last_at'];
         }
         return $out;
+    }
+
+    /** Remind one member to accept the loan agreement. @return array{ok:bool, error?:string, emailed?:bool} */
+    public function remindToAcknowledge(int $loanId, string $actor): array
+    {
+        $l = $this->getLoan($loanId);
+        if (!$l) return ['ok' => false, 'error' => 'That loan no longer exists.'];
+        if ($l['holder_type'] !== 'member') return ['ok' => false, 'error' => 'A team account does not need to accept an agreement.'];
+        if ($l['status'] !== 'Awaiting acknowledgement') return ['ok' => false, 'error' => 'This loan is not waiting for the member to accept the agreement.'];
+
+        $last = $this->lastAckReminders([$loanId])[$loanId] ?? null;
+        if ($last !== null) {
+            $since = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->getTimestamp()
+                   - (new DateTimeImmutable($last, new DateTimeZone('UTC')))->getTimestamp();
+            if ($since < self::ACK_REMIND_COOLDOWN_HOURS * 3600) {
+                return ['ok' => false, 'error' => 'The member was already reminded in the last ' . self::ACK_REMIND_COOLDOWN_HOURS . ' hours.'];
+            }
+        }
+
+        $issued = date('j M Y', strtotime((string) $l['issued_on']));
+        $ok = $this->mailMember((string) $l['holder_member_id'], 'sendAssetAckReminder', [(string) $l['tag'], (string) $l['make_model'], $issued]);
+        if (!$ok) return ['ok' => false, 'error' => 'The email could not be sent. Please try again later.'];
+
+        $this->event((int) $l['asset_id'], $loanId, 'ack_reminded', 'Reminder to accept the agreement emailed to ' . $l['holder_member_id'], $actor);
+        $this->audit($actor, 'assets.remind_ack', (string) $l['tag'], (string) $l['holder_member_id']);
+        return ['ok' => true, 'emailed' => true];
+    }
+
+    /**
+     * Remind several members at once. Loans that cannot be reminded are skipped with a reason.
+     * @param list<int> $loanIds
+     * @return array{done:int, skipped:list<string>}
+     */
+    public function remindManyToAcknowledge(array $loanIds, string $actor): array
+    {
+        $done = 0; $skipped = [];
+        foreach (array_slice(array_values(array_unique(array_map('intval', $loanIds))), 0, self::ACK_REMIND_BULK_MAX) as $id) {
+            $l = $this->getLoan($id);
+            $label = $l ? (string) $l['tag'] : ('Loan #' . $id);
+            $r = $this->remindToAcknowledge($id, $actor);
+            if ($r['ok']) $done++;
+            else $skipped[] = $label . ': ' . $r['error'];
+        }
+        return ['done' => $done, 'skipped' => $skipped];
     }
 
     /**
@@ -816,7 +805,10 @@ class AssetModel
     {
         $st = $this->pdo->prepare('SELECT r.*, a.tag, a.make_model, a.type FROM asset_requests r JOIN assets a ON a.id = r.asset_id WHERE r.member_id = :m ORDER BY r.id DESC');
         $st->execute([':m' => strtoupper(trim($memberId))]);
-        return $st->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$r) unset($r['decided_by']);   // staff identity is for staff only
+        unset($r);
+        return $rows;
     }
 
     /** The approved request a Reserved gadget is waiting on, with the member's name, or null. */
@@ -828,11 +820,15 @@ class AssetModel
         return $id ? $this->getRequest((int) $id) : null;
     }
 
-    public function requestMessages(int $requestId): array
+    /** The conversation on a request. For a member ($forMember) the reviewer's name or email is removed. */
+    public function requestMessages(int $requestId, bool $forMember = false): array
     {
         $st = $this->pdo->prepare('SELECT sender, author, body, created_at FROM asset_request_messages WHERE request_id = :r ORDER BY id');
         $st->execute([':r' => $requestId]);
-        return $st->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        if ($forMember) foreach ($rows as &$r) unset($r['author']);
+        unset($r);
+        return $rows;
     }
 
     /** Staff list. $filter 'open' (default) or 'all'. */
@@ -1284,11 +1280,11 @@ class AssetModel
     // ======================================================================================================
     //
     // Staff recall a gadget (reason + due date, 7 days by default). The gadget becomes "Return requested". The member
-    // is emailed and sees a banner in My gadgets, where they say when and where they can hand it over (or, for a type
-    // that allows shipping, a courier and tracking number). Staff record the return with receive() as before.
+    // is emailed and sees a banner in My gadgets, where they exchange short messages with "the DCW team" about the
+    // handover. Staff record the return with receive() as before.
     // Reminders: 2 days before the due date, the day after, and 7 days after (that last one also alerts the owners).
-    // A recall can be cancelled. Laptops and every other type are handover-only today (TYPES[..]['ship'] = false).
-    // Shipping a return back is not paid through this module: the member claims it as an ordinary reimbursement.
+    // A recall can be cancelled. Every type is handover-only today (TYPES[..]['ship'] = false).
+    // DCW does not cover courier costs, so no type allows shipping today; handovers happen in person (at a Mehfil-e-Wiki, not at an online Conversation Hour).
 
     public const RECALL_REASONS = [
         'inactive'      => 'Not in active use',
@@ -1359,7 +1355,8 @@ class AssetModel
         try {
             $this->pdo->prepare('SELECT id FROM assets WHERE id = :id FOR UPDATE')->execute([':id' => $l0['asset_id']]);
             $u = $this->pdo->prepare("UPDATE asset_loans SET recall_reason = NULL, recall_requested_at = NULL, recall_requested_by = NULL, recall_due_on = NULL,
-                    return_method = NULL, return_tracking = NULL, handover_proposal = NULL WHERE id = :id AND status = 'Active' AND recall_requested_at IS NOT NULL");
+                    return_method = NULL, return_tracking = NULL, handover_proposal = NULL, picker_member_id = NULL, pickup_note = NULL, pickup_set_at = NULL
+                    WHERE id = :id AND status = 'Active' AND recall_requested_at IS NOT NULL");
             $u->execute([':id' => $loanId]);
             if ($u->rowCount() !== 1) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'There is no recall to cancel.']; }
             $this->pdo->prepare("UPDATE assets SET status = 'Issued' WHERE id = :id AND status = 'Return requested'")->execute([':id' => $l0['asset_id']]);
@@ -1372,30 +1369,6 @@ class AssetModel
             return ['ok' => false, 'error' => 'Could not cancel the recall.'];
         }
         $this->audit($actor, 'assets.recall_cancel', (string) $l0['tag'], '');
-        return ['ok' => true];
-    }
-
-    /**
-     * The member says how they will return a recalled gadget: when and where they can hand it over, or (only for a
-     * type that allows shipping) a courier and tracking number. Only their own active, recalled loan.
-     */
-    public function returnDetails(int $loanId, string $memberId, string $handoverNote, string $courierTracking): array
-    {
-        $mid = strtoupper(trim($memberId));
-        $loan = $this->getLoan($loanId);
-        if (!$loan || $loan['holder_type'] !== 'member' || strtoupper((string) $loan['holder_member_id']) !== $mid
-            || $loan['status'] !== 'Active' || $loan['recall_requested_at'] === null) {
-            return ['ok' => false, 'error' => 'This gadget has not been recalled.'];
-        }
-        $note = trim($handoverNote);
-        $track = trim($courierTracking);
-        if (mb_strlen($note) > 300 || mb_strlen($track) > 120) return ['ok' => false, 'error' => 'That is too long. Please shorten it.'];
-        if ($track !== '' && !self::allowsShipping((string) $loan['type'])) return ['ok' => false, 'error' => 'This gadget must be handed back in person.'];
-        if ($note === '' && $track === '') return ['ok' => false, 'error' => 'Say when and where you can hand it over.'];
-
-        $this->pdo->prepare('UPDATE asset_loans SET handover_proposal = :h, return_method = :m, return_tracking = :t WHERE id = :id')
-            ->execute([':h' => $note !== '' ? $note : null, ':m' => $track !== '' ? 'courier' : 'handover', ':t' => $track !== '' ? $track : null, ':id' => $loanId]);
-        $this->event((int) $loan['asset_id'], $loanId, 'return_details', $track !== '' ? 'Courier: ' . $track : 'Handover: ' . $note, $mid);
         return ['ok' => true];
     }
 
@@ -1496,6 +1469,140 @@ class AssetModel
                  OR (u.role = 'owner' AND NOT EXISTS (SELECT 1 FROM admin_user_roles r2 WHERE r2.admin_id = u.id))
               ORDER BY u.email"
         )->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+
+    // ---- Recall conversation and pickup ------------------------------------------------------------
+    //
+    // After a recall the holder and "the DCW team" can exchange short messages about the handover. Staff names and
+    // emails are stored (audit) but never returned for a member: recallMessages() removes the author unless $forMember
+    // is false, and every email says "the DCW team". Staff can also ask another member to collect the gadget (assignPickup):
+    // that sends ONE email to the holder and the collector together, so they can agree a time. Both then see each
+    // other's email address; staff must confirm this on the form.
+
+    public const RECALL_MSG_MAX = 40;
+
+    /** Messages about a recall. $forMember (default) removes the staff author. */
+    public function recallMessages(int $loanId, bool $forMember = true): array
+    {
+        $st = $this->pdo->prepare('SELECT sender, author, body, created_at FROM asset_loan_messages WHERE loan_id = :l ORDER BY id');
+        $st->execute([':l' => $loanId]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        if ($forMember) foreach ($rows as &$r) unset($r['author']);
+        unset($r);
+        return $rows;
+    }
+
+    /** An active, recalled loan to a member (with the gadget's tag and name), or null. */
+    private function recalledMemberLoan(int $loanId): ?array
+    {
+        $l = $this->getLoan($loanId);
+        return ($l && $l['status'] === 'Active' && $l['recall_requested_at'] !== null && $l['holder_type'] === 'member') ? $l : null;
+    }
+
+    /** The holder writes to the DCW team about the handover. Only their own recalled loan. */
+    public function memberRecallMessage(int $loanId, string $memberId, string $body): array
+    {
+        $mid = strtoupper(trim($memberId));
+        $body = trim($body);
+        if ($body === '' || mb_strlen($body) > 1000) return ['ok' => false, 'error' => 'Write your message (up to 1000 characters).'];
+        $l = $this->recalledMemberLoan($loanId);
+        if (!$l || strtoupper((string) $l['holder_member_id']) !== $mid) return ['ok' => false, 'error' => 'This gadget has not been recalled.'];
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM asset_loan_messages WHERE loan_id = :l');
+        $st->execute([':l' => $loanId]);
+        if ((int) $st->fetchColumn() >= self::RECALL_MSG_MAX) return ['ok' => false, 'error' => 'There are a lot of messages already. Please talk to DCW Support.'];
+
+        $this->pdo->prepare("INSERT INTO asset_loan_messages (loan_id, sender, author, body) VALUES (:l, 'member', :a, :b)")->execute([':l' => $loanId, ':a' => $mid, ':b' => $body]);
+        $this->pdo->prepare('UPDATE asset_loans SET handover_proposal = :h WHERE id = :id')->execute([':h' => mb_substr($body, 0, 300), ':id' => $loanId]);
+        $this->event((int) $l['asset_id'], $loanId, 'recall_message', 'The holder wrote', $mid);
+        return ['ok' => true];
+    }
+
+    /** Staff reply to the holder. The member is emailed that there is a reply (no text, no name). */
+    public function staffRecallMessage(int $loanId, string $body, string $actor): array
+    {
+        $body = trim($body);
+        if ($body === '' || mb_strlen($body) > 1000) return ['ok' => false, 'error' => 'Write your reply (up to 1000 characters).'];
+        $l = $this->recalledMemberLoan($loanId);
+        if (!$l) return ['ok' => false, 'error' => 'There is no recalled loan to a member here.'];
+        $this->pdo->prepare("INSERT INTO asset_loan_messages (loan_id, sender, author, body) VALUES (:l, 'staff', :a, :b)")->execute([':l' => $loanId, ':a' => $actor, ':b' => $body]);
+        $this->event((int) $l['asset_id'], $loanId, 'recall_reply', 'Staff replied', $actor);
+        $emailed = $this->mailMember((string) $l['holder_member_id'], 'sendAssetRecallReply', [(string) $l['tag']]);
+        return ['ok' => true, 'emailed' => $emailed];
+    }
+
+    /** Recalled loans where the holder wrote last and staff have not replied. For the staff badge. */
+    public function recallRepliesWaitingCount(): int
+    {
+        return (int) $this->pdo->query(
+            "SELECT COUNT(*) FROM asset_loans l WHERE l.status = 'Active' AND l.recall_requested_at IS NOT NULL
+                AND (SELECT m.sender FROM asset_loan_messages m WHERE m.loan_id = l.id ORDER BY m.id DESC LIMIT 1) = 'member'"
+        )->fetchColumn();
+    }
+
+    /**
+     * Staff ask another member to collect a recalled gadget. $note says when and where. One email goes to the holder
+     * and the collector TOGETHER (they can reply to all). The holder also sees the plan in My gadgets as a message from
+     * "the DCW team"; no staff identity is included anywhere.
+     * @return array{ok:bool, error?:string, emailed?:bool}
+     */
+    public function assignPickup(int $loanId, string $pickerId, string $note, string $actor): array
+    {
+        $pid = strtoupper(trim($pickerId));
+        $note = trim($note);
+        if (!MemberMessageModel::isMemberId($pid)) return ['ok' => false, 'error' => 'Enter the Member ID of the person who will collect it.'];
+        if ($note === '' || mb_strlen($note) > 300) return ['ok' => false, 'error' => 'Say when and where (up to 300 characters).'];
+        $l = $this->recalledMemberLoan($loanId);
+        if (!$l) return ['ok' => false, 'error' => 'There is no recalled loan to a member here.'];
+        if ($pid === strtoupper((string) $l['holder_member_id'])) return ['ok' => false, 'error' => 'The holder cannot collect their own gadget.'];
+
+        $mm = new MemberMessageModel();
+        $picker = $mm->recipientFor($pid);
+        $holder = $mm->recipientFor((string) $l['holder_member_id']);
+        if (!$picker || !$holder) return ['ok' => false, 'error' => 'No member has that Member ID.'];
+        if ($picker['struck']) return ['ok' => false, 'error' => 'That member is struck off and cannot be asked.'];
+        if (!filter_var($picker['email'], FILTER_VALIDATE_EMAIL) || !filter_var($holder['email'], FILTER_VALIDATE_EMAIL)) {
+            return ['ok' => false, 'error' => 'One of the two members has no valid email address on file.'];
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $u = $this->pdo->prepare("UPDATE asset_loans SET picker_member_id = :p, pickup_note = :n, pickup_set_at = :t
+                                       WHERE id = :id AND status = 'Active' AND recall_requested_at IS NOT NULL");
+            $u->execute([':p' => $pid, ':n' => $note, ':t' => gmdate('Y-m-d H:i:s'), ':id' => $loanId]);
+            if ($u->rowCount() < 1 && (string) ($l['picker_member_id'] ?? '') !== $pid) { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'Could not save the pickup.']; }
+            $this->pdo->prepare("INSERT INTO asset_loan_messages (loan_id, sender, author, body) VALUES (:l, 'staff', :a, :b)")
+                ->execute([':l' => $loanId, ':a' => $actor, ':b' => 'Pickup arranged. ' . ($picker['name'] !== '' ? $picker['name'] : 'A DCW member') . ' will collect it. ' . $note]);
+            $this->event((int) $l['asset_id'], $loanId, 'pickup_assigned', 'Collector ' . $pid . ': ' . mb_substr($note, 0, 200), $actor);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('assignPickup failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not save the pickup.'];
+        }
+        $this->audit($actor, 'assets.pickup', (string) $l['tag'], 'Collector ' . $pid);
+
+        $emailed = false;
+        try {
+            require_once __DIR__ . '/../includes/mailer.php';
+            $emailed = (bool) Mailer::sendAssetPickup($holder['email'], $holder['name'], $picker['email'], $picker['name'], (string) $l['tag'], (string) $l['make_model'],
+                $l['recall_due_on'] ? date('j M Y', strtotime((string) $l['recall_due_on'])) : '', $note);
+        } catch (Throwable $e) {
+            $this->log('pickup email failed: ' . $e->getMessage());
+        }
+        return ['ok' => true, 'emailed' => $emailed];
+    }
+
+    /** Staff remove the collector (the thread keeps the history). */
+    public function clearPickup(int $loanId, string $actor): array
+    {
+        $l = $this->getLoan($loanId);
+        if (!$l) return ['ok' => false, 'error' => 'That loan no longer exists.'];
+        $u = $this->pdo->prepare('UPDATE asset_loans SET picker_member_id = NULL, pickup_note = NULL, pickup_set_at = NULL WHERE id = :id AND picker_member_id IS NOT NULL');
+        $u->execute([':id' => $loanId]);
+        if ($u->rowCount() !== 1) return ['ok' => false, 'error' => 'There is no pickup to clear.'];
+        $this->event((int) $l['asset_id'], $loanId, 'pickup_cleared', '', $actor);
+        return ['ok' => true];
     }
 
     // ---- Export ----------------------------------------------------------------------------------

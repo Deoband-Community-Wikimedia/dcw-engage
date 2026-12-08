@@ -1325,6 +1325,9 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
   `return_method` enum('handover','courier') DEFAULT NULL,
   `return_tracking` varchar(120) DEFAULT NULL,      -- courier and tracking number, only for types that allow shipping
  `handover_proposal` varchar(300) DEFAULT NULL,    -- the member's note on when and where they can hand a recalled gadget over
+  `picker_member_id` varchar(40) DEFAULT NULL,       -- the member DCW asked to collect a recalled gadget
+  `pickup_note` varchar(300) DEFAULT NULL,           -- when and where, as arranged by staff
+  `pickup_set_at` datetime DEFAULT NULL,
   `returned_at` datetime DEFAULT NULL,
   `received_by` varchar(255) DEFAULT NULL,
   `condition_at_return` enum('New','Good','Fair','Needs repair','Damaged') DEFAULT NULL,

@@ -46,9 +46,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ms_flash('error', $r['error']);
             header('Location: ' . $back); exit;
 
-        case 'return_details':
-            $r = $model->returnDetails((int) ($_POST['loan_id'] ?? 0), $mid, (string) ($_POST['handover'] ?? ''), (string) ($_POST['courier_tracking'] ?? ''));
-            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. The DCW team can see your plan.' : $r['error']);
+        case 'recall_message':
+            $r = $model->memberRecallMessage((int) ($_POST['loan_id'] ?? 0), $mid, (string) ($_POST['body'] ?? ''));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Your message was sent to the DCW team.' : $r['error']);
+            if (!$r['ok']) { header('Location: ' . $self . '#recall'); exit; }
             break;
 
         case 'request_cancel':
@@ -124,24 +125,27 @@ echo ms_flash_html();
             <div class="pc-wide"><span>Purpose</span><?= ms_e($l['purpose'] ?: '—') ?></div>
         </div>
 
-        <?php if (!$waiting && !empty($l['recall_requested_at'])): $rl = $l['recall_due_on'] && $l['recall_due_on'] < $today; ?>
+        <?php if (!$waiting && !empty($l['recall_requested_at'])): $rl = $l['recall_due_on'] && $l['recall_due_on'] < $today; $thread = $model->recallMessages((int) $l['id']); ?>
             <div class="pc-banner <?= $rl ? 'bad' : 'wait' ?>" id="recall">
                 <strong>DCW has asked for this gadget back.</strong> Please hand it over, with all accessories, by <?= ms_e(ms_date($l['recall_due_on'])) ?><?= $rl ? ' (overdue)' : '' ?>.
                 Reason: <?= ms_e(AssetModel::RECALL_REASONS[$l['recall_reason']] ?? '') ?>.
             </div>
+            <?php if (!empty($l['picker_member_id'])): ?>
+                <div class="pc-banner ok"><strong>Pickup arranged.</strong> <?= ms_e($l['picker_name'] !== '' ? $l['picker_name'] : 'A DCW member') ?> will collect it on behalf of DCW. <?= ms_e($l['pickup_note']) ?>
+                    You have been emailed together with them, so you can agree a time. Reply to that email to coordinate.</div>
+            <?php endif; ?>
+            <h3>Messages with the DCW team</h3>
+            <?php if (!$thread): ?><p class="ms-meta">Tell us when and where you can hand it over. The handover happens in person, for example at a Mehfil-e-Wiki.</p><?php endif; ?>
+            <?php foreach ($thread as $m): ?>
+                <div class="pc-msg<?= $m['sender'] === 'member' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'member' ? 'You' : 'DCW team' ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small><?= ms_e($m['body']) ?></div>
+            <?php endforeach; ?>
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                 <?= ms_csrf_field() ?>
-                <input type="hidden" name="action" value="return_details"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
-                <label for="ho">When and where can you hand it over?</label>
-                <textarea id="ho" name="handover" rows="2" maxlength="300" placeholder="For example: Saturday after the Conversation Hour, at the usual place"><?= ms_e($l['handover_proposal'] ?? '') ?></textarea>
-                <?php if (AssetModel::allowsShipping($l['type'])): ?>
-                    <label for="ct">Or send it by courier: courier and tracking number</label>
-                    <input type="text" id="ct" name="courier_tracking" maxlength="120" value="<?= ms_e($l['return_tracking'] ?? '') ?>">
-                    <p class="ms-meta">Courier costs can be claimed as a reimbursement from Get support in your dashboard.</p>
-                <?php else: ?>
-                    <p class="ms-meta">This gadget is handed back in person.</p>
-                <?php endif; ?>
-                <div class="ms-actions"><button type="submit" class="btn-ok">Send my plan</button></div>
+                <input type="hidden" name="action" value="recall_message"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
+                <label for="rm">Your message</label>
+                <textarea id="rm" name="body" rows="3" maxlength="1000" required placeholder="For example: I can hand it over at the next Mehfil-e-Wiki"></textarea>
+                <p class="ms-meta">Conversation Hours are online, so they cannot be used for a handover. DCW does not cover courier costs.</p>
+                <div class="ms-actions"><button type="submit" class="btn-ok">Send message</button></div>
             </form>
         <?php endif; ?>
 
@@ -185,7 +189,7 @@ echo ms_flash_html();
     </section>
 <?php endforeach; ?>
 
-<?php if ($openReq): $msgs = $model->requestMessages((int) $openReq['id']); ?>
+<?php if ($openReq): $msgs = $model->requestMessages((int) $openReq['id'], true); ?>
     <section class="ms-card">
         <div class="panel-head">
             <h2>Your request: <?= ms_e($openReq['make_model']) ?></h2>
