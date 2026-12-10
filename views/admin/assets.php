@@ -269,11 +269,11 @@ if ($asset):
                 <p class="ms-meta">One thread for the holder<?= $pk ? ', the collector' : '' ?> and the DCW team. Members see every staff message as &ldquo;DCW team&rdquo;; your name is kept for the audit trail only. Internal notes are never shown to them. Chats are deleted 30 days after the recall closes.</p>
                 <?php if (!$thread): ?><p class="ms-meta">No messages yet.</p><?php endif; ?>
                 <?php foreach ($thread as $m): ?>
-                    <div class="ms-msg<?= $m['sender'] === 'staff' ? ' mine' : '' ?>"><small>
-                        <?php if ($m['sender'] === 'staff'): ?>DCW team · <?= ms_e($m['author']) ?> <?= $m['internal'] ? '<span class="ms-tag">Internal note</span>' : '(you and colleagues only)' ?>
+                    <div class="ms-msg<?= $m['sender'] === 'staff' ? ($m['internal'] ? ' note' : ' mine') : ($m['sender'] === 'system' ? ' sys' : ($m['sender'] === 'picker' ? ' picker' : '')) ?><?= $m['hidden'] ? ' hidden' : '' ?>"><small>
+                        <?php if ($m['sender'] === 'staff'): ?>DCW team · <?= ms_e($m['author']) ?> <?= $m['internal'] ? '<span class="ms-tag note">Internal note</span>' : '(you and colleagues only)' ?>
                         <?php elseif ($m['sender'] === 'system'): ?>System
                         <?php else: ?><?= $m['sender'] === 'picker' ? 'Collector' : 'Holder' ?>: <?= ms_e($m['name']) ?> (<?= ms_e($m['author']) ?>)<?php endif; ?>
-                        · <?= ms_e(ms_date($m['created_at'], true)) ?><?= $m['hidden'] ? ' <span class="ms-tag">Hidden from members</span>' : '' ?></small><?= ms_e($m['body']) ?>
+                        · <?= ms_e(ms_date($m['created_at'], true)) ?><?= $m['hidden'] ? ' <span class="ms-tag mute">Hidden from members</span>' : '' ?></small><?= ms_e($m['body']) ?>
                         <?php if (!$m['hidden'] && in_array($m['sender'], ['holder', 'picker'], true)): ?>
                             <form method="post" action="<?= ms_e($self) ?>" style="display:inline">
                                 <?= ms_csrf_field() ?>
