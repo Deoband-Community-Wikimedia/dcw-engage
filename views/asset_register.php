@@ -9,6 +9,7 @@ require_once __DIR__ . '/../models/AssetModel.php';
  * No sign-in. Shows what DCW holds and whether each gadget is available, and nothing else:
  * photo, type, make and model, tag, year acquired, Available or Unavailable,
  * and who holds it: a member's verified Wikimedia username, or "DCW Team" for a team account.
+ * While a member is collecting a recalled gadget on DCW's behalf it reads "Held by a member", with no username.
  * Never shown: serial numbers, cost, funding, a holder's name, email or Member ID, why one is unavailable, loan history.
  * Only gadgets set to Public, and not Retired or Lost, appear; a hidden or retired gadget's page is a 404.
  * The query comes from AssetModel::publicList() / publicOne(), which select only those fields.
