@@ -119,10 +119,12 @@ $tone = fn(string $s) => ['Pending' => 'var(--primary)', 'Needs info' => 'var(--
 $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
 $renderThread = function (array $thread, string $empty) {
     if (!$thread) { echo '<p class="ms-meta">' . ms_e($empty) . '</p>'; return; }
+    echo '<div class="ga-thread" role="log" aria-label="Messages">';
     foreach ($thread as $m) {
-        $cls = $m['sender'] === 'system' ? ' sys' : ($m['mine'] ? ' mine' : '');
+        $cls = $m['sender'] === 'system' ? ' sys' : ($m['mine'] ? ' mine' : ($m['sender'] === 'staff' ? ' staff' : ''));
         echo '<div class="pc-msg' . $cls . '"><small>' . ms_e($m['mine'] ? 'You' : $m['name']) . ' · ' . ms_e(ms_date($m['created_at'], true)) . '</small>' . ms_e($m['body']) . '</div>';
     }
+    echo '</div>';
 };
 $opts = function (array $list, string $sel = '') { $o = ''; foreach ($list as $v) $o .= '<option value="' . ms_e($v) . '"' . ($v === $sel ? ' selected' : '') . '>' . ms_e($v) . '</option>'; return $o; };
 
@@ -231,6 +233,7 @@ echo ms_flash_html();
     <section class="ms-card" id="pickups">
         <div class="panel-head"><h2>Pickups for you</h2><p>DCW asked you to collect a gadget from another member on its behalf.</p></div>
         <?php foreach ($pickups as $p): $pst = $p['pickup_status']; $model->markRead((int) $p['loan_id'], 'picker', $mid); ?>
+            <div class="ga-pickup">
             <div class="pc-facts">
                 <div><span>Gadget</span><?= ms_e($p['make_model']) ?> · <?= ms_e($p['tag']) ?></div>
                 <div><span>Collect from</span><?= ms_e($p['holder_name']) ?></div>
@@ -277,6 +280,7 @@ echo ms_flash_html();
                     <div class="pc-banner ok"><strong>You have it.</strong> Please hand it to the DCW team by <?= ms_e($p['due_on'] ? ms_date($p['due_on']) : 'the date DCW gives you') ?>. DCW will record it as received.</div>
                 <?php endif; ?>
             <?php endif; ?>
+            </div>
         <?php endforeach; ?>
     </section>
 <?php endif; ?>
