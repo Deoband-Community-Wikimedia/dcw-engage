@@ -3097,6 +3097,38 @@ body.pg-home .st-sub {
 .ga-body small { color: var(--muted); font-size: 13px; }
 .ga-body .pill { margin-top: 4px; }
 .ga-one { max-width: 760px; }
+/* ===== Gadget recall chat: member page (.pc-msg) and staff page (.ms-msg) =====
+   Paste right after the ".ga-one { max-width: 760px; }" line in the Gadgets section of engage.css.
+   Who wrote what is shown by shape and position, never by colour alone: your own messages sit to the right,
+   the DCW team has a blue edge, a system line is plain centred text. Every message also carries its author's name. */
+
+/* Member page */
+.ga-thread { margin: 10px 0 16px; }
+.pc-msg { max-width: 640px; }
+.pc-msg.mine { margin-left: auto; }
+.pc-msg.staff { background: #F6F9FB; border-left: 4px solid var(--primary); }
+.pc-msg.sys { max-width: none; padding: 2px 8px; background: none; border: 0; border-radius: 0; text-align: center; font-size: 13px; color: var(--muted); }
+.pc-msg.sys small { display: inline; margin: 0 6px 0 0; }
+
+/* One card per pickup when a member has more than one */
+.ga-pickup + .ga-pickup { margin-top: 24px; padding-top: 24px; border-top: 1.5px dashed var(--border); }
+
+/* Staff page */
+.ms-msg { margin: 0 0 10px; }
+.ms-msg.mine { margin-left: auto; }
+.ms-msg.picker { border-left: 4px solid var(--leaf); }
+.ms-msg.note { border-style: dashed; }
+.ms-msg.sys { max-width: none; padding: 2px 8px; background: none; border: 0; border-radius: 0; font-size: 13px; color: var(--muted); }
+.ms-msg.sys small { display: inline; margin: 0 6px 0 0; }
+.ms-msg.hidden { opacity: .7; border-style: dashed; }
+.ms-msg form { margin: 8px 0 0; }
+.ms-msg .btn-neutral { padding: 4px 12px; font-size: 13px; box-shadow: none; }
+.ms-tag.note { background: var(--gold-tint); color: var(--gold-dark); }
+.ms-tag.mute { background: #EEF2F6; color: var(--slate); }
+
+@media (max-width: 560px) {
+    .pc-msg, .ms-msg { max-width: none; }
+}
 .ga-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0 0 16px; }
 .ga-pics img { display: block; width: 100%; border-radius: 14px; background: #eef3f8; }
 .ga-note { color: var(--muted); font-size: 14.5px; }
