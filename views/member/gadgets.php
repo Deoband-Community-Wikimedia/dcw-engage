@@ -10,6 +10,8 @@ require_once __DIR__ . '/../../models/AssetModel.php';
  *   - the gadget they hold, its condition at handover, and the loan agreement they accept before the loan starts
  *   - the quarterly usage report, when one is open
  *   - borrowing: ask for an available gadget (?borrow=TAG opens the request form), follow a request, answer a question
+ *   - a recalled gadget: one message thread shared with the DCW team and, if DCW names one, the member collecting it
+ *   - "Pickups for you": gadgets this member was asked to collect on DCW's behalf (accept or decline, chat, confirm collection)
  * Everything is read by the Member ID from the session, never from the address, and every action re-checks it.
  */
 MemberSession::requireLogin();
@@ -46,11 +48,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ms_flash('error', $r['error']);
             header('Location: ' . $back); exit;
 
-        case 'recall_message':
-            $r = $model->memberRecallMessage((int) ($_POST['loan_id'] ?? 0), $mid, (string) ($_POST['body'] ?? ''));
-            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Your message was sent to the DCW team.' : $r['error']);
-            if (!$r['ok']) { header('Location: ' . $self . '#recall'); exit; }
-            break;
+        case 'recall_message':   // the holder writes in the shared thread
+        case 'picker_message':   // the member collecting writes in the same thread
+            $role = $act === 'picker_message' ? 'picker' : 'holder';
+            $r = $model->postMessage((int) ($_POST['loan_id'] ?? 0), $role, $mid, (string) ($_POST['body'] ?? ''));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Your message was sent.' : $r['error']);
+            header('Location: ' . $self . '#' . ($role === 'picker' ? 'pickups' : 'recall')); exit;
+
+        case 'picker_respond':
+            $accept = ($_POST['decision'] ?? '') === 'accept';
+            $r = $model->pickerRespond((int) ($_POST['loan_id'] ?? 0), $mid, $accept, (string) ($_POST['note'] ?? ''));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? ($accept ? 'Thank you. Please agree a time with the holder in the thread.' : 'Thank you. The DCW team has been told and will make another arrangement.') : $r['error']);
+            header('Location: ' . $self . '#pickups'); exit;
+
+        case 'picker_collect':
+            $r = $model->pickerCollect((int) ($_POST['loan_id'] ?? 0), $mid, (string) ($_POST['condition'] ?? ''), !empty($_POST['accept_ack']));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. You now have the gadget on behalf of DCW. Please hand it to the DCW team by the date shown.' : $r['error']);
+            header('Location: ' . $self . '#pickups'); exit;
+
+        case 'holder_handed_over':
+            $r = $model->holderHandedOver((int) ($_POST['loan_id'] ?? 0), $mid);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Noted. The collector will confirm once they have it.' : $r['error']);
+            header('Location: ' . $self . '#recall'); exit;
 
         case 'request_cancel':
             $r = $model->cancelRequest((int) ($_POST['request_id'] ?? 0), $mid);
@@ -66,11 +85,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ---------------------------------------------------------------- data
-$loans = $requests = $reports = [];
+$loans = $requests = $reports = $pickups = [];
 try {
     $loans    = $model->loansForMember($mid);
     $requests = $model->requestsForMember($mid);
     $reports  = $model->reportsForMember($mid);
+    $pickups  = $model->pickupsForPicker($mid);
 } catch (Throwable $e) { app_log_ignored('member/gadgets.php', $e); }
 
 $openLoans = array_values(array_filter($loans, fn($l) => $l['status'] !== 'Returned'));
@@ -80,7 +100,9 @@ foreach ($requests as $r) if (in_array($r['status'], AssetModel::REQUEST_OPEN, t
 $pastReqs  = array_values(array_filter($requests, fn($r) => !in_array($r['status'], AssetModel::REQUEST_OPEN, true) && $r['status'] !== 'Issued'));
 $doneReports = array_values(array_filter($reports, fn($r) => $r['submitted_at'] !== null));
 
-$canBorrow = !$openLoans && !$openReq;
+// A gadget already collected by someone on DCW's behalf no longer counts against the one-gadget rule.
+$holding   = array_values(array_filter($openLoans, fn($l) => empty($l['with_picker'])));
+$canBorrow = !$holding && !$openReq;
 $el = null; $borrowable = []; $pick = null;
 if ($canBorrow) {
     try {
@@ -95,6 +117,15 @@ if ($canBorrow) {
 
 $tone = fn(string $s) => ['Pending' => 'var(--primary)', 'Needs info' => 'var(--amber)', 'Approved' => 'var(--leaf-dark)', 'Rejected' => 'var(--accent)'][$s] ?? 'var(--slate)';
 $today = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+$renderThread = function (array $thread, string $empty) {
+    if (!$thread) { echo '<p class="ms-meta">' . ms_e($empty) . '</p>'; return; }
+    echo '<div class="ga-thread" role="log" aria-label="Messages">';
+    foreach ($thread as $m) {
+        $cls = $m['sender'] === 'system' ? ' sys' : ($m['mine'] ? ' mine' : ($m['sender'] === 'staff' ? ' staff' : ''));
+        echo '<div class="pc-msg' . $cls . '"><small>' . ms_e($m['mine'] ? 'You' : $m['name']) . ' · ' . ms_e(ms_date($m['created_at'], true)) . '</small>' . ms_e($m['body']) . '</div>';
+    }
+    echo '</div>';
+};
 $opts = function (array $list, string $sel = '') { $o = ''; foreach ($list as $v) $o .= '<option value="' . ms_e($v) . '"' . ($v === $sel ? ' selected' : '') . '>' . ms_e($v) . '</option>'; return $o; };
 
 engage_header([
@@ -125,26 +156,35 @@ echo ms_flash_html();
             <div class="pc-wide"><span>Purpose</span><?= ms_e($l['purpose'] ?: '—') ?></div>
         </div>
 
-        <?php if (!$waiting && !empty($l['recall_requested_at'])): $rl = $l['recall_due_on'] && $l['recall_due_on'] < $today; $thread = $model->recallMessages((int) $l['id']); ?>
-            <div class="pc-banner <?= $rl ? 'bad' : 'wait' ?>" id="recall">
-                <strong>DCW has asked for this gadget back.</strong> Please hand it over, with all accessories, by <?= ms_e(ms_date($l['recall_due_on'])) ?><?= $rl ? ' (overdue)' : '' ?>.
+        <?php if (!$waiting && !empty($l['recall_requested_at'])): $rl = $l['recall_due_on'] && $l['recall_due_on'] < $today;
+            $thread = $model->thread((int) $l['id'], 'holder', $mid); $model->markRead((int) $l['id'], 'holder', $mid); $pk = $l['pickup']; ?>
+            <div class="pc-banner <?= $rl && !$l['with_picker'] ? 'bad' : 'wait' ?>" id="recall">
+                <strong>DCW has asked for this gadget back.</strong> Please hand it over, with all accessories, by <?= ms_e(ms_date($l['recall_due_on'])) ?><?= $rl && !$l['with_picker'] ? ' (overdue)' : '' ?>.
                 Reason: <?= ms_e(AssetModel::RECALL_REASONS[$l['recall_reason']] ?? '') ?>.
             </div>
-            <?php if (!empty($l['picker_member_id'])): ?>
-                <div class="pc-banner ok"><strong>Pickup arranged.</strong> <?= ms_e($l['picker_name'] !== '' ? $l['picker_name'] : 'A DCW member') ?> will collect it on behalf of DCW. <?= ms_e($l['pickup_note']) ?>
-                    You have been emailed together with them, so you can agree a time. Reply to that email to coordinate.</div>
+            <?php if ($l['with_picker']): ?>
+                <div class="pc-banner ok"><strong>Collected.</strong> <?= ms_e($pk ? $pk['picker_name'] : 'A DCW member') ?> confirmed they collected it<?= !empty($l['custody_since']) ? ' on ' . ms_e(ms_date($l['custody_since'])) : '' ?>.
+                    They will hand it to DCW, and you do not need to do anything else. Quarterly reports have stopped for this gadget.</div>
+            <?php elseif ($pk && in_array($pk['status'], ['Assigned', 'Accepted'], true)): ?>
+                <div class="pc-banner ok"><strong>Collection arranged.</strong> <?= ms_e($pk['picker_name']) ?> has been asked to collect it on behalf of DCW<?= $pk['status'] === 'Assigned' ? ' and has not replied yet' : '' ?>. <?= ms_e($pk['note']) ?>
+                    Agree a time in the messages below. You stay responsible for the gadget until they confirm in the portal that they have it.</div>
+                <?php if (!$pk['handed_over']): ?>
+                    <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                        <?= ms_csrf_field() ?>
+                        <input type="hidden" name="action" value="holder_handed_over"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
+                        <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Only tap this once you have physically handed the gadget over.');">I handed it over</button></div>
+                    </form>
+                <?php else: ?><p class="ms-meta">You said you handed it over. Waiting for <?= ms_e($pk['picker_name']) ?> to confirm.</p><?php endif; ?>
             <?php endif; ?>
-            <h3>Messages with the DCW team</h3>
-            <?php if (!$thread): ?><p class="ms-meta">Tell us when and where you can hand it over. The handover happens in person, for example at a Mehfil-e-Wiki.</p><?php endif; ?>
-            <?php foreach ($thread as $m): ?>
-                <div class="pc-msg<?= $m['sender'] === 'member' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'member' ? 'You' : 'DCW team' ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small><?= ms_e($m['body']) ?></div>
-            <?php endforeach; ?>
+            <h3>Messages</h3>
+            <p class="ms-meta">Visible to you, the DCW team<?= $pk && in_array($pk['status'], ['Assigned', 'Accepted', 'Collected'], true) ? ' and ' . ms_e($pk['picker_name']) : '' ?>. Email addresses are never shared.</p>
+            <?php $renderThread($thread, 'Tell us when and where you can hand it over. The handover happens in person, for example at a Mehfil-e-Wiki.'); ?>
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                 <?= ms_csrf_field() ?>
                 <input type="hidden" name="action" value="recall_message"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
-                <label for="rm">Your message</label>
-                <textarea id="rm" name="body" rows="3" maxlength="1000" required placeholder="For example: I can hand it over at the next Mehfil-e-Wiki"></textarea>
-                <p class="ms-meta">Conversation Hours are online, so they cannot be used for a handover. DCW does not cover courier costs.</p>
+                <label for="rm<?= (int) $l['id'] ?>">Your message</label>
+                <textarea id="rm<?= (int) $l['id'] ?>" name="body" rows="3" maxlength="1000" required placeholder="For example: I can hand it over at the next Mehfil-e-Wiki"></textarea>
+                <p class="ms-meta">Conversation Hours are online, so they cannot be used for a handover. DCW does not cover courier costs. Messages are deleted 30 days after the return is closed.</p>
                 <div class="ms-actions"><button type="submit" class="btn-ok">Send message</button></div>
             </form>
         <?php endif; ?>
@@ -188,6 +228,62 @@ echo ms_flash_html();
         <?php endif; ?>
     </section>
 <?php endforeach; ?>
+
+<?php if ($pickups): ?>
+    <section class="ms-card" id="pickups">
+        <div class="panel-head"><h2>Pickups for you</h2><p>DCW asked you to collect a gadget from another member on its behalf.</p></div>
+        <?php foreach ($pickups as $p): $pst = $p['pickup_status']; $model->markRead((int) $p['loan_id'], 'picker', $mid); ?>
+            <div class="ga-pickup">
+            <div class="pc-facts">
+                <div><span>Gadget</span><?= ms_e($p['make_model']) ?> · <?= ms_e($p['tag']) ?></div>
+                <div><span>Collect from</span><?= ms_e($p['holder_name']) ?></div>
+                <div><span>Hand to DCW by</span><?= ms_e($p['due_on'] ? ms_date($p['due_on']) : '—') ?></div>
+                <div><span>Accessories</span><?= ms_e($p['accessories'] ?: '—') ?></div>
+                <div><span>Condition at handover</span><?= ms_e($p['condition_at_issue']) ?></div>
+                <?php if ($p['pickup_note'] !== ''): ?><div class="pc-wide"><span>Note from DCW</span><?= ms_e($p['pickup_note']) ?></div><?php endif; ?>
+            </div>
+            <?php if ($pst === 'Assigned'): ?>
+                <div class="pc-banner wait"><strong>Can you collect it?</strong> Please answer within 3 days. If you cannot, say so and DCW will ask someone else.</div>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="action" value="picker_respond"><input type="hidden" name="loan_id" value="<?= (int) $p['loan_id'] ?>">
+                    <label for="pn<?= (int) $p['pickup_id'] ?>">Note for the DCW team (optional)</label>
+                    <input type="text" id="pn<?= (int) $p['pickup_id'] ?>" name="note" maxlength="300">
+                    <div class="ms-actions">
+                        <button type="submit" name="decision" value="accept" class="btn-ok">Yes, I will collect it</button>
+                        <button type="submit" name="decision" value="decline" class="btn-neutral">I cannot</button>
+                    </div>
+                </form>
+            <?php else: ?>
+                <h3>Messages</h3>
+                <p class="ms-meta">Visible to you, <?= ms_e($p['holder_name']) ?> and the DCW team. Email addresses are never shared.</p>
+                <?php $renderThread($p['thread'], 'Say hello and agree a time and place with ' . $p['holder_name'] . '.'); ?>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="action" value="picker_message"><input type="hidden" name="loan_id" value="<?= (int) $p['loan_id'] ?>">
+                    <label for="pm<?= (int) $p['pickup_id'] ?>">Your message</label>
+                    <textarea id="pm<?= (int) $p['pickup_id'] ?>" name="body" rows="3" maxlength="1000" required></textarea>
+                    <div class="ms-actions"><button type="submit" class="btn-ok">Send message</button></div>
+                </form>
+                <?php if ($pst === 'Accepted'): ?>
+                    <h3>When you have the gadget</h3>
+                    <div class="ga-agree-box"><?= asset_picker_ack_html() ?></div>
+                    <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                        <?= ms_csrf_field() ?>
+                        <input type="hidden" name="action" value="picker_collect"><input type="hidden" name="loan_id" value="<?= (int) $p['loan_id'] ?>">
+                        <label for="pc<?= (int) $p['pickup_id'] ?>">Condition you found it in</label>
+                        <select id="pc<?= (int) $p['pickup_id'] ?>" name="condition" required><option value="">Choose…</option><?= $opts(AssetModel::CONDITIONS) ?></select>
+                        <label class="ms-check"><input type="checkbox" name="accept_ack" value="1" required><span>I have the gadget and its accessories, and I accept responsibility for it until DCW receives it.</span></label>
+                        <div class="ms-actions"><button type="submit" class="btn-ok">I have collected it</button></div>
+                    </form>
+                <?php else: ?>
+                    <div class="pc-banner ok"><strong>You have it.</strong> Please hand it to the DCW team by <?= ms_e($p['due_on'] ? ms_date($p['due_on']) : 'the date DCW gives you') ?>. DCW will record it as received.</div>
+                <?php endif; ?>
+            <?php endif; ?>
+            </div>
+        <?php endforeach; ?>
+    </section>
+<?php endif; ?>
 
 <?php if ($openReq): $msgs = $model->requestMessages((int) $openReq['id'], true); ?>
     <section class="ms-card">

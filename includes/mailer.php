@@ -17,9 +17,8 @@
 //                            ($lines). Never contains an address.
 //   AssetMail.php            Gadget loans (members): handed over, reminder to accept the agreement, returned,
 //                            request updates, quarterly report reminders, recall notice and reminders, "the DCW team
-//                            replied" notice, the pickup email to holder and collector together, plus alerts to staff
-//                            and owners. Never contains a staff member's name; only the pickup email shows addresses
-//                            (the holder's and the collector's, to each other).
+//                            new-message notice (generic, no text), pickup updates for the member collecting on DCW's behalf,
+//                            plus alerts to staff and owners. Never contains a staff member's name or any address.
 //   membership_mailer.php    membership emails (class MembershipMailer): club-specific wording, From name and reply-to
 //   feedback_mailer.php      feedback forms (class FeedbackMailer): receipt to the respondent, alert to organizers.
 //                            No tracking ID and no link in the receipt.
@@ -161,10 +160,10 @@ class Mailer {
     public static function sendAssetRecallReminder(...$a)    { return AssetMail::recallReminder(...$a); }
     // ($emails, $rows) owners only: recalls 7 days past their date.
     public static function sendAssetStaffRecallAlert(...$a)  { return AssetMail::staffRecallAlert(...$a); }
-    // ($email, $memberName, $tag). "The DCW team replied about the return": no text, no staff name; the member reads it signed in.
-    public static function sendAssetRecallReply(...$a)       { return AssetMail::recallReply(...$a); }
-    // ($holderEmail, $holderName, $pickerEmail, $pickerName, $tag, $gadgetName, $dueLabel, $note)
-    // ONE email to the member handing the gadget over and the member collecting it, so they can reply to all.
-    // They see each other's address. No staff name or address. $dueLabel may be ''.
-    public static function sendAssetPickup(...$a)            { return AssetMail::pickup(...$a); }
+    // ($email, $memberName, $tag). Generic "you have a new message" for a recall chat: no text, no names.
+    public static function sendAssetChatNotice(...$a)        { return AssetMail::chatNotice(...$a); }
+    // ($email, $memberName, $tag, $kind, $dueLabel) $kind = assigned | cleared | cancelled | delivered. To the member collecting.
+    public static function sendAssetPickupUpdate(...$a)      { return AssetMail::pickupUpdate(...$a); }
+    // ($emails, $rows) rows: tag, gadget, issue. Pickups that need the DCW team.
+    public static function sendAssetStaffChatAlert(...$a)    { return AssetMail::staffChatAlert(...$a); }
 }

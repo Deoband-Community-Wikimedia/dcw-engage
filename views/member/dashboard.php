@@ -345,7 +345,7 @@ foreach (($gd['claims'] ?? []) as $gc) {
                      'href' => '/member/goodies?claim=' . rawurlencode((string) $gc['tracking_id']), 'cta' => 'Reply'];
     }
 }
-// Gadgets: a handover to confirm, a question on a request, an approved request, a report to write.
+// Gadgets: a handover to confirm, a question on a request, an approved request, a report to write, recall messages and pickups.
 // The due date is formatted with dash_date() (already loaded from includes/member_requests.php), so this page
 // does not need includes/member_support_helpers.php.
 try {
@@ -356,6 +356,12 @@ try {
         } elseif ($gl['status'] === 'Active' && ($rep = $am->openReportForLoan((int) $gl['id']))) {
             $alerts[] = ['who' => 'Gadgets', 'text' => 'Your ' . $rep['period'] . ' report on ' . $gl['make_model'] . ' is due ' . dash_date($rep['due_on']), 'href' => '/member/gadgets#report', 'cta' => 'Write report'];
         }
+    }
+    // Recall chat: a pickup waiting for this member's answer, or messages they have not read.
+    foreach ($am->memberChatAlerts((string) $member['member_id']) as $ca) {
+        $alerts[] = $ca['kind'] === 'respond'
+            ? ['who' => 'Gadgets', 'text' => 'DCW asked you to collect ' . $ca['make_model'] . ' on its behalf. Can you?', 'href' => '/member/gadgets#pickups', 'cta' => 'Answer']
+            : ['who' => 'Gadgets', 'text' => 'You have ' . $ca['count'] . ' new message' . ($ca['count'] === 1 ? '' : 's') . ' about ' . $ca['make_model'], 'href' => '/member/gadgets#recall', 'cta' => 'Read'];
     }
     foreach ($am->requestsForMember((string) $member['member_id']) as $gr) {
         if ($gr['status'] === 'Needs info') {
