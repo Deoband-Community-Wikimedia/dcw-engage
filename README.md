@@ -13,16 +13,20 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Supports email verification, draft saving and resume links, file uploads, deadlines, and application tracking.
 - Provides staff queues for reviewing applications and feedback. Scholarship workflows include award/decline letters and private award-confirmation links; swag applications can be marked dispatched with courier tracking details.
 - Provides a public status lookup at `/track` for application tracking IDs.
+- Keeps application review history and status changes auditable, including internal organizer notes.
 
 ### Membership and member services
 
 - Accepts membership applications and renewals for DCW chapters and clubs; authorized coordinators review applications within their assigned scope.
 - Creates and manages member accounts, Member IDs, membership expiry, sign-in and password recovery.
+- Supports remembered sign-ins on trusted devices for up to six months, plus signing out one device or every device.
 - Provides a member dashboard for applications, profile details, certificates (when configured), and services.
 - Offers membership cards with QR verification and PDF downloads, along with a public member directory that members can opt out of.
 - Lets members earn and claim points, view the goodies catalogue, redeem points, and follow fulfilment.
 - Provides member-only Internet Support and reimbursement requests with follow-up conversations and receipt uploads. Staff have review and finance queues.
 - Includes member support tickets for questions, suggestions and complaints, as well as technical problem reporting.
+- Lets eligible members browse and request DCW gadgets, accept loan agreements, submit quarterly usage reports, and track handovers.
+- Supports recalled gadgets with private member/staff conversations and optional pickup assignments to another member.
 
 ### Staff and organizer workflows
 
@@ -30,6 +34,8 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Invitation-based team onboarding, role and chapter assignment, password recovery, and team administration.
 - Membership review and member-card management; community records for Conversation Hour attendance and technical contributors.
 - Goodies catalogue and points administration, event attendance and awards, and event participation cards.
+- Gadget inventory and status management, photos, loans, borrow requests, agreement reminders, recalls, return receipts, pickups and quarterly report review.
+- Public gadget register with availability and type filters; public pages expose only safe gadget and verified Wikimedia username information.
 - Technical issue diagnostics and triage.
 - Role-based access for owners, organizers, membership coordinators/reviewers, support reviewers, finance staff, and member-support staff. Access to each queue is limited by the role and, where applicable, assigned chapter.
 
@@ -120,6 +126,12 @@ Then visit `http://localhost:8000/`. Useful routes include:
 - `/track` — public application status lookup
 - `/membership` — membership landing page
 - `/members` — public member directory
+- `/asset_register` — public gadget register
+- `/member/gadgets` — member gadget loans, reports and pickups
+- `/admin/assets` — staff gadget inventory and loan management
+- `/admin/goodies` — staff points and goodies management
+- `/member/talk` — member support conversations
+- `/finance` — combined reimbursement and Internet Support finance queue
 
 For production, deploy behind a web server configured to use the repository's rewrite and access-control rules. Do not expose configuration, SQL files, internal PHP directories, or uploaded files directly. The `/file` route checks access before returning uploaded content.
 
@@ -133,6 +145,8 @@ These real configuration files are gitignored. Never commit credentials.
 ## Maintenance
 
 The `cron/` directory contains scheduled privacy and retention jobs, including `scrub_pii.php` and `scrub_feedback.php`; `bin/` also contains maintenance utilities such as receipt purging. Review each script and the deployment's retention requirements, then configure the appropriate jobs in the hosting environment. Do not run migration or data-maintenance scripts blindly against production.
+
+`cron/asset_daily.php` is the daily gadget-maintenance job. It closes stale borrow requests, opens and reminds members about quarterly usage reports, sends recall notices, flags unanswered recall conversations, and removes recalled-gadget chats after the retention period. Run it once daily from the CLI.
 
 GitHub Actions workflows are in `.github/workflows/` (`verify.yml` and `deploy.yml`). Review the deployment workflow and required repository secrets before using it for a deployment.
 
