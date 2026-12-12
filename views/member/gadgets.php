@@ -34,6 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. Your loan has started.' : $r['error']);
             break;
 
+        case 'agreement_update':
+            if (empty($_POST['agree'])) { ms_flash('error', 'Please tick the box to accept the updated agreement.'); break; }
+            $r = $model->reacceptAgreement((int) ($_POST['loan_id'] ?? 0), $mid);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. The updated agreement now applies to this loan.' : $r['error']);
+            break;
+
         case 'report':
             $r = $model->submitReport((int) ($_POST['report_id'] ?? 0), $mid, $_POST);
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. Your report was received.' . ($r['flagged'] ? ' The DCW team may get in touch about it.' : '') : $r['error']);
@@ -195,6 +201,20 @@ echo ms_flash_html();
                 <textarea id="rm<?= (int) $l['id'] ?>" name="body" rows="3" maxlength="1000" required placeholder="For example: I can hand it over at the next Mehfil-e-Wiki"></textarea>
                 <p class="ms-meta">Conversation Hours are online, so they cannot be used for a handover. DCW does not cover courier costs. Messages are deleted 30 days after the return is closed.</p>
                 <div class="ms-actions"><button type="submit" class="btn-ok">Send message</button></div>
+            </form>
+        <?php endif; ?>
+
+        <?php if (!$waiting && empty($l['recall_requested_at']) && (int) ($l['agreement_version'] ?? 0) < ASSET_AGREEMENT_VERSION): ?>
+            <div class="pc-banner wait" id="agreement-update">
+                <strong>The loan agreement has been updated.</strong> The main change is a new clause on overdue recalls and default (clause 11). Clauses 1, 8 and 10 were also clarified for handovers through another member and for what is shown publicly.
+                Please read it and accept. Until you do, the new clause does not apply to your loan, and nothing else about your loan changes.
+            </div>
+            <details class="ga-agree-more"><summary>Read the updated agreement</summary><div class="ga-agree-box"><?= asset_agreement_html() ?></div></details>
+            <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                <?= ms_csrf_field() ?>
+                <input type="hidden" name="action" value="agreement_update"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
+                <label class="ms-check"><input type="checkbox" name="agree" value="1" required><span>I have read and accept the updated loan agreement.</span></label>
+                <div class="ms-actions"><button type="submit" class="btn-ok">Accept the updated agreement</button></div>
             </form>
         <?php endif; ?>
 
