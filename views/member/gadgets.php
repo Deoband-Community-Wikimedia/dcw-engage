@@ -85,12 +85,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ---------------------------------------------------------------- data
-$loans = $requests = $reports = $pickups = [];
+$loans = $requests = $reports = $pickups = $inDefault = [];
 try {
     $loans    = $model->loansForMember($mid);
     $requests = $model->requestsForMember($mid);
     $reports  = $model->reportsForMember($mid);
     $pickups  = $model->pickupsForPicker($mid);
+    $inDefault = $model->memberDefaultState($mid);
 } catch (Throwable $e) { app_log_ignored('member/gadgets.php', $e); }
 
 $openLoans = array_values(array_filter($loans, fn($l) => $l['status'] !== 'Returned'));
@@ -102,7 +103,7 @@ $doneReports = array_values(array_filter($reports, fn($r) => $r['submitted_at'] 
 
 // A gadget already collected by someone on DCW's behalf no longer counts against the one-gadget rule.
 $holding   = array_values(array_filter($openLoans, fn($l) => empty($l['with_picker'])));
-$canBorrow = !$holding && !$openReq;
+$canBorrow = !$holding && !$openReq && !$inDefault;   // a default blocks new loans until the DCW team lifts it
 $el = null; $borrowable = []; $pick = null;
 if ($canBorrow) {
     try {
@@ -140,6 +141,14 @@ engage_header([
 ]);
 echo ms_flash_html();
 ?>
+
+<?php if ($inDefault): ?>
+    <div class="pc-banner bad" role="alert">
+        <strong>A gadget loan is recorded as in default.</strong>
+        <?= ms_e(implode(', ', array_map(fn($d) => $d['tag'], $inDefault))) ?> was not handed over in time after DCW asked for it back, so you cannot request or collect gadgets for now.
+        It does not lapse by itself: please <a href="/member/talk">write to DCW Support</a>, explain what happened, and hand the gadget over if you still have it. The DCW team will lift it once they have heard from you.
+    </div>
+<?php endif; ?>
 
 <?php foreach ($openLoans as $l): $waiting = $l['status'] === 'Awaiting acknowledgement'; ?>
     <section class="ms-card">
