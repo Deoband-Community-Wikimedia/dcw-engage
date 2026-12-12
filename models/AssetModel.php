@@ -1415,6 +1415,7 @@ class AssetModel
         $chat = $this->chatEscalations();
         $flags = $this->defaultFlags();
         $out['default_flags'] = count($flags);
+        $out['agreement_notices'] = $this->agreementUpdateNotices();
         $chat = array_merge($chat, $flags);
         $out['chat_alerts'] = count($chat);
         $out['chats_purged'] = $this->purgeChats();
@@ -1682,6 +1683,65 @@ class AssetModel
         return ['sent' => $sent, 'final' => $final];
     }
 
+    // ---- Moving existing loans to the current agreement -------------------------------------------------
+    //
+    // A member's loan keeps the agreement version they accepted. A newer version binds them only if they accept it, so the
+    // member gets a banner, a dashboard alert and one email, and accepts in one tap. Not accepting changes nothing about the
+    // loan, except that clauses added since (the default clause) do not apply to it. A loan with an open recall is left alone:
+    // accepting then would make the default clause apply to a recall that was already under way.
+    // Accepting overwrites the loan's version and time, so the earlier acceptance is kept in asset_events.
+
+    /** Active member loans still on an older agreement, with no recall open. Each row: id, tag, make_model, agreement_version. */
+    public function agreementUpdateDue(string $memberId = ''): array
+    {
+        try {
+            $sql = "SELECT l.id, l.holder_member_id, l.agreement_version, a.tag, a.make_model
+                      FROM asset_loans l JOIN assets a ON a.id = l.asset_id
+                     WHERE l.status = 'Active' AND l.holder_type = 'member' AND l.recall_requested_at IS NULL
+                       AND COALESCE(l.agreement_version, 0) < :v";
+            $args = [':v' => ASSET_AGREEMENT_VERSION];
+            if ($memberId !== '') { $sql .= ' AND l.holder_member_id = :m'; $args[':m'] = strtoupper(trim($memberId)); }
+            $st = $this->pdo->prepare($sql . ' ORDER BY l.id');
+            $st->execute($args);
+            return $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $this->log('agreementUpdateDue failed: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** The holder accepts the current agreement for their own open loan (no recall open, older version). */
+    public function reacceptAgreement(int $loanId, string $memberId): array
+    {
+        $mid = strtoupper(trim($memberId));
+        $st = $this->pdo->prepare('SELECT agreement_version FROM asset_loans WHERE id = :id');
+        $st->execute([':id' => $loanId]);
+        $old = $st->fetchColumn();
+        $st = $this->pdo->prepare(
+            "UPDATE asset_loans SET agreement_version = :v, agreement_ack_at = :n
+              WHERE id = :id AND holder_type = 'member' AND holder_member_id = :m AND status = 'Active'
+                AND recall_requested_at IS NULL AND COALESCE(agreement_version, 0) < :v2"
+        );
+        $st->execute([':v' => ASSET_AGREEMENT_VERSION, ':v2' => ASSET_AGREEMENT_VERSION, ':n' => gmdate('Y-m-d H:i:s'), ':id' => $loanId, ':m' => $mid]);
+        if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'There is no updated agreement to accept for this loan.'];
+        $loan = $this->getLoan($loanId);
+        if ($loan) $this->event((int) $loan['asset_id'], $loanId, 'agreement_updated', 'Agreement v' . (int) $old . ' replaced by v' . ASSET_AGREEMENT_VERSION . ', accepted by the holder', $mid);
+        return ['ok' => true];
+    }
+
+    /** Daily: one email per loan per agreement version asking the holder to review and accept. Retried next day if the send fails. */
+    public function agreementUpdateNotices(): int
+    {
+        $sent = 0;
+        foreach ($this->agreementUpdateDue() as $l) {
+            $ref = 'v' . ASSET_AGREEMENT_VERSION;
+            if (!$this->claimOnce((int) $l['id'], 'agreement_update', $ref)) continue;
+            if ($this->mailMember((string) $l['holder_member_id'], 'sendAssetAgreementUpdate', [(string) $l['tag']])) { $sent++; continue; }
+            $this->pdo->prepare("DELETE FROM asset_reminders WHERE loan_id = :l AND kind = 'agreement_update' AND ref = :r")->execute([':l' => $l['id'], ':r' => $ref]);
+        }
+        return $sent;
+    }
+
     // ======================================================================================================
     // Phase 3d: overdue recalls, reminders and default
     // ======================================================================================================
@@ -1690,7 +1750,8 @@ class AssetModel
     // job FLAGS the loan for staff (it never decides). A staff member then confirms the default (reason required) or
     // dismisses the flag. A default blocks new loans, approvals and pickups for that member, is recorded on their profile
     // (staff only) and never expires on its own: staff lift it after the member writes to DCW Support. Only loans accepted
-    // under agreement version DEFAULT_MIN_AGREEMENT or later can be flagged: an older agreement has no such clause.
+    // under agreement version DEFAULT_MIN_AGREEMENT or later can be flagged: an older agreement has no such clause. The recall must also have been
+    // made AFTER the holder accepted that agreement, so accepting v3 late never makes an earlier recall count.
     // A gadget a collector has confirmed is no longer the holder's, so it is never flagged.
 
     public const DEFAULT_AFTER_DAYS      = 3;
@@ -1799,7 +1860,7 @@ class AssetModel
                         EXISTS(SELECT 1 FROM asset_loan_messages m WHERE m.recall_id = r.id AND m.sender IN ('holder','member') AND m.hidden_at IS NULL) AS replied
                    FROM asset_recalls r JOIN asset_loans l ON l.id = r.loan_id JOIN assets a ON a.id = l.asset_id
                   WHERE r.status = 'Open' AND l.status = 'Active' AND l.holder_type = 'member' AND l.custodian_member_id IS NULL
-                    AND l.agreement_version >= :v AND r.due_on <= :cut"
+                    AND l.agreement_version >= :v AND l.agreement_ack_at IS NOT NULL AND r.requested_at > l.agreement_ack_at AND r.due_on <= :cut"
             );
             $st->execute([':v' => self::DEFAULT_MIN_AGREEMENT, ':cut' => $today->modify('-' . self::DEFAULT_AFTER_DAYS . ' days')->format('Y-m-d')]);
             $ins = $this->pdo->prepare("INSERT IGNORE INTO asset_defaults (loan_id, recall_id, member_id, status, flagged_at) VALUES (:l, :r, :m, 'Flagged', :n)");
