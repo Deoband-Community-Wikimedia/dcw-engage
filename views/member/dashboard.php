@@ -357,6 +357,10 @@ try {
             $alerts[] = ['who' => 'Gadgets', 'text' => 'Your ' . $rep['period'] . ' report on ' . $gl['make_model'] . ' is due ' . dash_date($rep['due_on']), 'href' => '/member/gadgets#report', 'cta' => 'Write report'];
         }
     }
+    // A confirmed default blocks new gadget loans; the member's way out is to write to DCW Support.
+    foreach ($am->memberDefaultState((string) $member['member_id']) as $df) {
+        $alerts[] = ['who' => 'Gadgets', 'text' => $df['tag'] . ' is recorded as in default, so you cannot request gadgets. Please write to DCW Support and explain what happened.', 'href' => '/member/talk', 'cta' => 'Write to Support'];
+    }
     // Recall chat: a pickup waiting for this member's answer, or messages they have not read.
     foreach ($am->memberChatAlerts((string) $member['member_id']) as $ca) {
         $alerts[] = $ca['kind'] === 'respond'
