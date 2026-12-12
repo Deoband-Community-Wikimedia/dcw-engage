@@ -61,7 +61,7 @@
 --                                               asset_request_messages,
 --                                               asset_loans, asset_loan_messages,
 --                                               asset_recalls, asset_pickups,
---                                               asset_message_reads, asset_reports,
+--                                               asset_message_reads, asset_defaults, asset_reports,
 --                                               asset_reminders, asset_events
 --
 -- Tables are ordered so that every foreign key points at a table created
@@ -1347,8 +1347,6 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Gadgets: recalls, pickups and the recall chat (one shared thread per recall; see migrations/assets_chat.sql).
--- Timestamps are UTC, shown in IST.
--- ============================================================
 
 -- One row per recall. Cancel a recall and start another and you get two rows, so a chat never leaks across them.
 --   status     Open -> Completed (the gadget was received) or Cancelled.
@@ -1449,6 +1447,31 @@ CREATE TABLE IF NOT EXISTS `asset_message_reads` (
 -- asset_reminders.kind additionally holds (comment only, the column is a varchar):
 --   'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final',
 --   'pickup_unanswered', 'holder_unanswered', 'pickup_uncollected'   (staff escalations, one per recall)
+
+-- Overdue recalls and "default" (see migrations/assets_default.sql). One row per loan at most.
+--   Flagged   the daily job found the recalled gadget still with its holder 3 days after the due date (agreement v3+ only)
+--   Defaulted a staff member confirmed it: blocks new loans, approvals and pickups; noted on the member's profile
+--   Dismissed staff decided it was not a default
+--   Cleared   staff lifted a default after the member wrote to DCW Support. A default never expires by itself.
+CREATE TABLE IF NOT EXISTS `asset_defaults` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `loan_id` int(11) NOT NULL,
+  `recall_id` int(11) DEFAULT NULL,
+  `member_id` varchar(40) NOT NULL,
+  `status` enum('Flagged','Defaulted','Dismissed','Cleared') NOT NULL DEFAULT 'Flagged',
+  `flagged_at` datetime NOT NULL,
+  `decided_at` datetime DEFAULT NULL,
+  `decided_by` varchar(255) DEFAULT NULL,
+  `reason` varchar(500) DEFAULT NULL,
+  `cleared_at` datetime DEFAULT NULL,
+  `cleared_by` varchar(255) DEFAULT NULL,
+  `clear_note` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_default_loan` (`loan_id`),
+  KEY `idx_default_member` (`member_id`,`status`),
+  KEY `idx_default_status` (`status`),
+  CONSTRAINT `fk_asset_defaults_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- One row per loan per quarter (Phase 2). Made by the daily job; never made for an owner-held loan.
 --   period       '2027-Q1' (calendar quarters). The unique key makes the job safe to run twice.

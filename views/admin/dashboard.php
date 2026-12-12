@@ -95,7 +95,7 @@ $goodiesWaiting = (int) $goodiesAwards + (int) $goodiesOrders + (int) $goodiesCl
 // for an answer. A count that cannot be read (tables not created yet) stays null and is left out. Requests, reports,
 // overdue recalls and recall replies are the reviewer's move, so those make up the tab badge; loans waiting for the
 // member to accept the agreement are the member's move.
-$assetsAwaiting = $assetsOpen = $assetRequests = $assetReports = $assetRecalls = $assetReplies = $assetPickups = null;
+$assetsAwaiting = $assetsOpen = $assetRequests = $assetReports = $assetRecalls = $assetReplies = $assetPickups = $assetDefaults = null;
 if ($canManageAssets) {
     $assetsAwaiting = dash_count(fn() => (new AssetModel())->awaitingAckCount());
     $assetsOpen     = dash_count(fn() => (new AssetModel())->openLoanCount());
@@ -103,9 +103,10 @@ if ($canManageAssets) {
     $assetReports   = dash_count(fn() => (new AssetModel())->reportAttentionCount());    // flagged, or overdue
     $assetRecalls   = dash_count(fn() => (new AssetModel())->overdueRecallCount());      // recalls past their date
     $assetReplies   = dash_count(fn() => (new AssetModel())->recallRepliesWaitingCount());   // replies to answer
+    $assetDefaults  = dash_count(fn() => (new AssetModel())->defaultsAwaitingStaffCount());   // overdue recalls flagged for a default: decide
     $assetPickups   = dash_count(fn() => (new AssetModel())->pickupsNeedingStaffCount());    // a collector declined or was struck off: reassign
 }
-$assetsWaiting = (int) $assetRequests + (int) $assetReports + (int) $assetRecalls + (int) $assetReplies + (int) $assetPickups;
+$assetsWaiting = (int) $assetRequests + (int) $assetReports + (int) $assetRecalls + (int) $assetReplies + (int) $assetPickups + (int) $assetDefaults;
 
 // Volunteer support, finance side: approved claims awaiting payment, recharges to do, receipts to check. The same
 // lists the finance queue shows, so the numbers here always match it.
@@ -303,6 +304,7 @@ if ($canManageAssets) {
     $addAttention('gadget report needs attention', 'gadget reports need attention', $assetReports, '/admin/asset-reports');
     $addAttention('recalled gadget not returned', 'recalled gadgets not returned', $assetRecalls, '/admin/assets?view=loans');
     $addAttention('recall reply to answer', 'recall replies to answer', $assetReplies, '/admin/assets?view=loans');
+    $addAttention('gadget flagged for a default', 'gadgets flagged for a default', $assetDefaults, '/admin/assets?view=loans#defaults');
     $addAttention('recalled gadget needs a new collector', 'recalled gadgets need a new collector', $assetPickups, '/admin/assets?view=loans');
 }
 if ($canWorkMemberSupport)    $addAttention('member conversation', 'member conversations', $ticketsOpen, '/admin/member-support');
@@ -612,7 +614,7 @@ engage_header([
                         lrow($icons, 'var(--leaf-dark)', 'check', 'Quarterly reports',
                             'Where each gadget was used. Flagged and overdue reports come first.', '/admin/asset-reports', $assetReports);
                         lrow($icons, 'var(--leaf-dark)', 'card', 'Loans',
-                            'Who holds what, loans waiting for the member to accept the agreement, recall messages, collectors to reassign, and recalled gadgets not yet returned.', '/admin/assets?view=loans', (int) $assetsAwaiting + (int) $assetRecalls + (int) $assetReplies + (int) $assetPickups);
+                            'Who holds what, loans waiting for the member to accept the agreement, recall messages, collectors to reassign, and recalled gadgets not yet returned.', '/admin/assets?view=loans', (int) $assetsAwaiting + (int) $assetRecalls + (int) $assetReplies + (int) $assetPickups + (int) $assetDefaults);
                         lrow($icons, 'var(--leaf-dark)', 'people', 'Public register',
                             'The page everyone can see: only gadgets you have made public, with no serial numbers or holders.', '/asset_register');
                         ?>

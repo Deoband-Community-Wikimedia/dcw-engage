@@ -131,6 +131,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Collector asked.' . (!empty($r['emailed']) ? ' They have been emailed.' : ' The email could not be sent; tell them directly.') : $r['error']);
             break;
 
+        case 'remind_holder':
+            $r = $model->remindHolder((int) ($_POST['loan_id'] ?? 0), $actor);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'The holder has been sent a reminder.' : $r['error']);
+            break;
+
+        case 'default_confirm':
+            $r = $model->confirmDefault((int) ($_POST['loan_id'] ?? 0), $actor, (string) ($_POST['reason'] ?? ''));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Default recorded on the member\'s profile. New loans are on hold.' . (empty($r['emailed']) ? ' The email could not be sent; tell them directly.' : ' The member has been emailed.') : $r['error']);
+            break;
+
+        case 'default_dismiss':
+            $r = $model->dismissDefault((int) ($_POST['loan_id'] ?? 0), $actor, (string) ($_POST['reason'] ?? ''));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Flag dismissed. Nothing was recorded against the member.' : $r['error']);
+            break;
+
+        case 'default_clear':
+            $r = $model->clearDefault((int) ($_POST['loan_id'] ?? 0), $actor, (string) ($_POST['reason'] ?? ''));
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Default lifted.' . (empty($r['emailed']) ? ' The email could not be sent; tell them directly.' : ' The member has been emailed.') : $r['error']);
+            break;
+
         case 'reverse_collection':
             $r = $model->reverseCollection((int) ($_POST['loan_id'] ?? 0), $actor);
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Collection reversed. The gadget is shown as with the holder again.' : $r['error']);
@@ -170,6 +190,9 @@ $rupees = fn($p) => $p === null || $p === '' ? '' : rtrim(rtrim(number_format(((
 $holder = function (array $r): string {
     if (($r['holder_type'] ?? '') === 'member') {
         $h = ms_e(($r['holder_name'] ?? '') !== '' ? $r['holder_name'] . ' (' . $r['holder_member_id'] . ')' : $r['holder_member_id']);
+        $ds = $r['default_status'] ?? ($r['default']['status'] ?? null);
+        if ($ds === 'Defaulted') $h .= '<small class="ms-waiting"><span class="tag bad">In default</span></small>';
+        elseif ($ds === 'Flagged') $h .= '<small class="ms-waiting"><span class="tag bad">Default flagged: decide</span></small>';
         if (!empty($r['custodian_member_id']) && ($r['status'] ?? '') !== 'Returned') {
             $h .= '<small class="ms-waiting">Now with the collector: ' . ms_e(($r['custodian_name'] ?? '') !== '' ? $r['custodian_name'] . ' (' . $r['custodian_member_id'] . ')' : $r['custodian_member_id']) . '</small>';
         }
@@ -248,6 +271,36 @@ if ($asset):
             </form>
         <?php endif; ?>
         <?php $todayIst = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); ?>
+        <?php if (!empty($loan['default'])): $df = $loan['default']; ?>
+            <h3 id="default">Default</h3>
+            <?php if ($df['status'] === 'Flagged'): ?>
+                <div class="pc-banner bad"><strong>Flagged for a default.</strong> The recall is more than <?= (int) AssetModel::DEFAULT_AFTER_DAYS ?> days past its date and the gadget is still with the holder. Check the messages below (has the holder replied? is a handover arranged?), then decide. Nothing is recorded until you confirm.</div>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                    <label for="dfr">Reason (kept on the member&rsquo;s profile, not shown to them)</label>
+                    <textarea id="dfr" name="reason" rows="2" maxlength="500" required></textarea>
+                    <div class="ms-actions">
+                        <button type="submit" name="action" value="default_confirm" class="btn-ok" onclick="return confirm('Record this default? The member is emailed, cannot borrow other gadgets, and it stays until you lift it.');">Confirm default</button>
+                        <button type="submit" name="action" value="default_dismiss" class="btn-neutral" onclick="return confirm('Dismiss the flag? Nothing is recorded against the member.');">Dismiss</button>
+                    </div>
+                </form>
+            <?php elseif ($df['status'] === 'Defaulted'): ?>
+                <div class="pc-banner bad"><strong>In default</strong> since <?= ms_e(ms_date($df['decided_at'], true)) ?>, confirmed by <?= ms_e($df['decided_by']) ?>. Reason: <?= ms_e($df['reason']) ?>.
+                    The member cannot request, be issued or collect a gadget. Returning the gadget does not lift it<?= $loan['status'] === 'Returned' ? ' (it has been returned)' : ' (it is still out)' ?>.</div>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="action" value="default_clear"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                    <label for="dfc">Lift the default: what did the member tell DCW Support?</label>
+                    <textarea id="dfc" name="reason" rows="2" maxlength="500" required></textarea>
+                    <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Lift this default? The member is emailed and can borrow gadgets again.');">Lift the default</button></div>
+                </form>
+            <?php else: ?>
+                <p class="ms-meta"><?= $df['status'] === 'Cleared'
+                    ? 'A default was recorded and lifted ' . ms_e(ms_date($df['cleared_at'], true)) . ' by ' . ms_e($df['cleared_by']) . '. ' . ms_e($df['clear_note'])
+                    : 'A flag was dismissed ' . ms_e(ms_date($df['decided_at'], true)) . ' by ' . ms_e($df['decided_by']) . '. ' . ms_e($df['reason']) ?></p>
+            <?php endif; ?>
+        <?php endif; ?>
         <?php if ($loan['recall_requested_at']): $rlate = $loan['recall_due_on'] && $loan['recall_due_on'] < $todayIst; ?>
             <div class="pc-banner <?= $rlate ? 'bad' : 'wait' ?>">
                 <strong>Recall requested</strong> on <?= ms_e(ms_date($loan['recall_requested_at'])) ?> by <?= ms_e($loan['recall_requested_by']) ?>.
@@ -260,6 +313,14 @@ if ($asset):
                 <input type="hidden" name="action" value="cancel_recall"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
                 <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Cancel this recall? The gadget goes back to Issued.');">Cancel the recall</button></div>
             </form>
+            <?php if ($rlate && $loan['holder_type'] === 'member' && empty($loan['custodian_member_id'])): ?>
+                <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                    <?= ms_csrf_field() ?>
+                    <input type="hidden" name="action" value="remind_holder"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
+                    <p class="ms-meta">The recall is overdue. A reminder is emailed to the holder (no more than one every 24 hours) and noted in the thread.<?= (int) $loan['agreement_version'] >= AssetModel::DEFAULT_MIN_AGREEMENT ? ' It includes the default warning.' : ' This loan is under an older agreement, so it carries no default warning and cannot be flagged as a default.' ?></p>
+                    <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Email the holder a reminder now?');">Remind the holder</button></div>
+                </form>
+            <?php endif; ?>
             <?php if ($loan['holder_type'] === 'member'):
                 $thread = $model->thread((int) $loan['id'], 'staff');
                 $pk = $loan['pickup']; $lp = $loan['last_pickup'];
@@ -585,6 +646,37 @@ if ($view === 'loans'):
     $canRemind = $waitingCount > 0 && (bool) array_filter($loans, $waits);
     $lastRem   = $canRemind ? $model->lastAckReminders(array_column(array_filter($loans, $waits), 'id')) : [];
     ?>
+    <?php $oldAg = $model->agreementUpdateDue(); if ($oldAg): ?>
+        <p class="ms-meta"><?= count($oldAg) ?> active loan<?= count($oldAg) === 1 ? ' is' : 's are' ?> still on an older agreement (<?= ms_e(implode(', ', array_map(fn($x) => $x['tag'], array_slice($oldAg, 0, 12)))) ?><?= count($oldAg) > 12 ? ' and more' : '' ?>). Those members have been emailed once and see a banner. Until they accept version <?= (int) ASSET_AGREEMENT_VERSION ?>, a late recall on their loan cannot be flagged as a default.</p>
+    <?php endif; ?>
+    <?php $defs = $model->defaultsToAct(); if ($defs): ?>
+    <section class="sect" id="defaults">
+        <h3>Defaults (<?= count($defs) ?>)</h3>
+        <p class="ms-meta">Flagged: a recalled gadget is still with the holder more than <?= (int) AssetModel::DEFAULT_AFTER_DAYS ?> days after its date. Nothing is recorded until a staff member confirms. A confirmed default blocks new loans and stays until you lift it, after the member has written to DCW Support.</p>
+        <?php foreach ($defs as $d): $flag = $d['status'] === 'Flagged'; ?>
+            <div class="pc-banner <?= $flag ? 'wait' : 'bad' ?>">
+                <strong><?= $flag ? 'Decide' : 'In default' ?>:</strong> <?= ms_e($d['member_name'] !== '' ? $d['member_name'] . ' (' . $d['member_id'] . ')' : $d['member_id']) ?>,
+                <a href="<?= ms_e($self . '?id=' . (int) $d['asset_id']) ?>"><?= ms_e($d['tag']) ?></a> <?= ms_e($d['make_model']) ?>.
+                Loan <?= ms_e(strtolower($d['loan_status'])) ?>.
+                <?= $flag ? 'Flagged ' . ms_e(ms_date($d['flagged_at'], true)) . '.' : 'Confirmed ' . ms_e(ms_date($d['decided_at'], true)) . ' by ' . ms_e($d['decided_by']) . '. Reason: ' . ms_e($d['reason']) . '.' ?>
+            </div>
+            <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                <?= ms_csrf_field() ?>
+                <input type="hidden" name="id" value="<?= (int) $d['asset_id'] ?>"><input type="hidden" name="loan_id" value="<?= (int) $d['loan_id'] ?>">
+                <label for="dr<?= (int) $d['id'] ?>"><?= $flag ? 'Reason (kept on the member&rsquo;s profile, not shown to them)' : 'Lift it: what did the member tell DCW Support?' ?></label>
+                <textarea id="dr<?= (int) $d['id'] ?>" name="reason" rows="2" maxlength="500" required></textarea>
+                <div class="ms-actions">
+                    <?php if ($flag): ?>
+                        <button type="submit" name="action" value="default_confirm" class="btn-ok" onclick="return confirm('Record this default? The member is emailed and cannot borrow other gadgets until you lift it.');">Confirm default</button>
+                        <button type="submit" name="action" value="default_dismiss" class="btn-neutral">Dismiss</button>
+                    <?php else: ?>
+                        <button type="submit" name="action" value="default_clear" class="btn-neutral" onclick="return confirm('Lift this default? The member is emailed and can borrow gadgets again.');">Lift the default</button>
+                    <?php endif; ?>
+                </div>
+            </form>
+        <?php endforeach; ?>
+    </section>
+    <?php endif; ?>
     <section class="sect">
         <p class="ms-meta"><?= $all ? 'All loans.' : ($waitOnly ? 'Loans waiting for the member to accept the agreement.' : 'Open loans.') ?>
             <a href="<?= ms_e($self . '?view=loans' . ($all ? '' : '&all=1')) ?>"><?= $all ? 'Show open only' : 'Show all, including returned' ?></a>

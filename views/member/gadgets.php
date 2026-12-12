@@ -34,6 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. Your loan has started.' : $r['error']);
             break;
 
+        case 'agreement_update':
+            if (empty($_POST['agree'])) { ms_flash('error', 'Please tick the box to accept the updated agreement.'); break; }
+            $r = $model->reacceptAgreement((int) ($_POST['loan_id'] ?? 0), $mid);
+            ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. The updated agreement now applies to this loan.' : $r['error']);
+            break;
+
         case 'report':
             $r = $model->submitReport((int) ($_POST['report_id'] ?? 0), $mid, $_POST);
             ms_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Thank you. Your report was received.' . ($r['flagged'] ? ' The DCW team may get in touch about it.' : '') : $r['error']);
@@ -85,12 +91,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ---------------------------------------------------------------- data
-$loans = $requests = $reports = $pickups = [];
+$loans = $requests = $reports = $pickups = $inDefault = [];
 try {
     $loans    = $model->loansForMember($mid);
     $requests = $model->requestsForMember($mid);
     $reports  = $model->reportsForMember($mid);
     $pickups  = $model->pickupsForPicker($mid);
+    $inDefault = $model->memberDefaultState($mid);
 } catch (Throwable $e) { app_log_ignored('member/gadgets.php', $e); }
 
 $openLoans = array_values(array_filter($loans, fn($l) => $l['status'] !== 'Returned'));
@@ -102,7 +109,7 @@ $doneReports = array_values(array_filter($reports, fn($r) => $r['submitted_at'] 
 
 // A gadget already collected by someone on DCW's behalf no longer counts against the one-gadget rule.
 $holding   = array_values(array_filter($openLoans, fn($l) => empty($l['with_picker'])));
-$canBorrow = !$holding && !$openReq;
+$canBorrow = !$holding && !$openReq && !$inDefault;   // a default blocks new loans until the DCW team lifts it
 $el = null; $borrowable = []; $pick = null;
 if ($canBorrow) {
     try {
@@ -140,6 +147,14 @@ engage_header([
 ]);
 echo ms_flash_html();
 ?>
+
+<?php if ($inDefault): ?>
+    <div class="pc-banner bad" role="alert">
+        <strong>A gadget loan is recorded as in default.</strong>
+        <?= ms_e(implode(', ', array_map(fn($d) => $d['tag'], $inDefault))) ?> was not handed over in time after DCW asked for it back, so you cannot request or collect gadgets for now.
+        It does not lapse by itself: please <a href="/member/talk">write to DCW Support</a>, explain what happened, and hand the gadget over if you still have it. The DCW team will lift it once they have heard from you.
+    </div>
+<?php endif; ?>
 
 <?php foreach ($openLoans as $l): $waiting = $l['status'] === 'Awaiting acknowledgement'; ?>
     <section class="ms-card">
@@ -186,6 +201,20 @@ echo ms_flash_html();
                 <textarea id="rm<?= (int) $l['id'] ?>" name="body" rows="3" maxlength="1000" required placeholder="For example: I can hand it over at the next Mehfil-e-Wiki"></textarea>
                 <p class="ms-meta">Conversation Hours are online, so they cannot be used for a handover. DCW does not cover courier costs. Messages are deleted 30 days after the return is closed.</p>
                 <div class="ms-actions"><button type="submit" class="btn-ok">Send message</button></div>
+            </form>
+        <?php endif; ?>
+
+        <?php if (!$waiting && empty($l['recall_requested_at']) && (int) ($l['agreement_version'] ?? 0) < ASSET_AGREEMENT_VERSION): ?>
+            <div class="pc-banner wait" id="agreement-update">
+                <strong>The loan agreement has been updated.</strong> The main change is a new clause on overdue recalls and default (clause 11). Clauses 1, 8 and 10 were also clarified for handovers through another member and for what is shown publicly.
+                Please read it and accept. Until you do, the new clause does not apply to your loan, and nothing else about your loan changes.
+            </div>
+            <details class="ga-agree-more"><summary>Read the updated agreement</summary><div class="ga-agree-box"><?= asset_agreement_html() ?></div></details>
+            <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
+                <?= ms_csrf_field() ?>
+                <input type="hidden" name="action" value="agreement_update"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
+                <label class="ms-check"><input type="checkbox" name="agree" value="1" required><span>I have read and accept the updated loan agreement.</span></label>
+                <div class="ms-actions"><button type="submit" class="btn-ok">Accept the updated agreement</button></div>
             </form>
         <?php endif; ?>
 

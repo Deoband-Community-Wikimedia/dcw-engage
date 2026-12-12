@@ -2,6 +2,12 @@
 /**
  * DCW Engage - gadgets (assets): inventory, loans, borrowing eligibility.
  *
+ * Phase 1: inventory, issue (handover), member acknowledgement, return, public register.
+ * Phase 2: borrow requests, quarterly reports, the daily job.
+ * Phase 3: recalls, lost on loan, export.
+ * Phase 3c (this file): the recall chat and pickups. Holder, picker and "the DCW team" share one thread per recall,
+ *   custody can move from the holder to a picker, and no address is ever shared.
+ *
  * Rules this class enforces:
  *  - A gadget is on at most one open loan, and a member holds at most one gadget. Both are enforced by unique
  *    keys (asset_loans.open_asset_id / open_member_id), so a double click or two staff at once cannot break them.
@@ -431,13 +437,15 @@ class AssetModel
     public function memberEligibility(string $memberId): array
     {
         $mid = strtoupper(trim($memberId));
-        $out = ['basis' => null, 'struck' => false, 'holds' => false, 'reasons' => []];
+        $out = ['basis' => null, 'struck' => false, 'defaulted' => false, 'holds' => false, 'reasons' => []];
 
         $out['struck'] = (new MemberStrikeModel($this->pdo))->isStruck($mid);
         $st = $this->pdo->prepare('SELECT 1 FROM asset_loans WHERE open_member_id = :m LIMIT 1');
         $st->execute([':m' => $mid]);
         $out['holds'] = $st->fetchColumn() !== false;
+        $out['defaulted'] = $this->isDefaulted($mid);
         if ($out['struck']) $out['reasons'][] = 'This member is struck off.';
+        if ($out['defaulted']) $out['reasons'][] = 'This member has a gadget in default, so no new loan can be made until the DCW team lifts it.';
         if ($out['holds']) $out['reasons'][] = 'This member already holds a gadget (one per member).';
 
         try {
@@ -498,6 +506,7 @@ class AssetModel
         $l['holder_name'] = $l['holder_member_id'] ? ($nm[$l['holder_member_id']] ?? '') : '';
         $l['custodian_name'] = !empty($l['custodian_member_id']) ? ($nm[$l['custodian_member_id']] ?? '') : '';
         $l['recall'] = $rc;
+        $l['default'] = $this->defaultFor((int) $l['id']);
         $l['pickup'] = $pk;
         $l['last_pickup'] = $last;
         $l['last_pickup_name'] = $last ? ($nm[$last['picker_member_id']] ?? '') : '';
@@ -523,7 +532,7 @@ class AssetModel
     /** All loans (or only open ones) for the staff "Loans" list. Rows also carry 'custodian_name' when a picker has the gadget. */
     public function loansList(bool $openOnly = true): array
     {
-        $sql = 'SELECT l.*, a.tag, a.make_model, a.type FROM asset_loans l JOIN assets a ON a.id = l.asset_id'
+        $sql = 'SELECT l.*, a.tag, a.make_model, a.type, (SELECT d.status FROM asset_defaults d WHERE d.loan_id = l.id) AS default_status FROM asset_loans l JOIN assets a ON a.id = l.asset_id'
              . ($openOnly ? " WHERE l.status <> 'Returned'" : '') . ' ORDER BY l.id DESC LIMIT 500';
         $rows = $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
         $names = $this->memberNames(array_filter(array_merge(array_column($rows, 'holder_member_id'), array_column($rows, 'custodian_member_id'))));
@@ -650,6 +659,7 @@ class AssetModel
             if (!$recipient) return ['ok' => false, 'error' => 'No member has that Member ID.'];
             $el = $this->memberEligibility($mid);
             if ($el['struck']) return ['ok' => false, 'error' => 'This member is struck off, so no gadget can be issued.'];
+            if ($el['defaulted']) return ['ok' => false, 'error' => 'This member has a gadget in default, so no gadget can be issued until the default is lifted.'];
             if ($el['holds']) return ['ok' => false, 'error' => 'This member already holds a gadget. A member can hold one at a time.'];
             if ($el['basis'] === null && !$override) {
                 return ['ok' => false, 'error' => 'This member does not meet a borrowing rule. Tick "Issue anyway" if you are sure.'];
@@ -1003,6 +1013,7 @@ class AssetModel
 
         $el = $this->memberEligibility($mid);
         if ($el['struck']) return ['ok' => false, 'error' => 'Gadgets cannot be requested from this account right now. Please talk to DCW Support.'];
+        if ($el['defaulted']) return ['ok' => false, 'error' => 'You cannot request a gadget while an earlier gadget is in default. Please write to DCW Support using Talk to DCW Support and explain what happened.'];
         if ($el['holds']) return ['ok' => false, 'error' => 'You already hold a gadget. One gadget at a time.'];
         if ($el['basis'] === null) return ['ok' => false, 'error' => 'You do not meet a borrowing rule yet. ' . implode(' ', $el['reasons'])];
 
@@ -1111,6 +1122,7 @@ class AssetModel
         if ($decision === 'approve') {
             $el = $this->memberEligibility($mid);
             if ($el['struck']) return ['ok' => false, 'error' => 'This member is struck off, so the request cannot be approved.'];
+            if ($el['defaulted']) return ['ok' => false, 'error' => 'This member has a gadget in default, so the request cannot be approved.'];
             if ($el['basis'] === null && !$override) return ['ok' => false, 'error' => 'This member no longer meets a borrowing rule. Tick "Approve anyway" if you are sure.'];
             $u = $this->pdo->prepare("UPDATE asset_requests SET status = 'Approved', decided_by = :by, decided_at = :at, decision_note = :n WHERE id = :id AND status IN ('Pending','Needs info')");
             $u->execute([':by' => $actor, ':at' => gmdate('Y-m-d H:i:s'), ':n' => $note !== '' ? mb_substr($note, 0, 1000) : null, ':id' => $reqId]);
@@ -1401,6 +1413,10 @@ class AssetModel
         $out['recall_reminders'] = $rr['sent'];
         $out['recall_final'] = count($rr['final']);
         $chat = $this->chatEscalations();
+        $flags = $this->defaultFlags();
+        $out['default_flags'] = count($flags);
+        $out['agreement_notices'] = $this->agreementUpdateNotices();
+        $chat = array_merge($chat, $flags);
         $out['chat_alerts'] = count($chat);
         $out['chats_purged'] = $this->purgeChats();
         if ($rr['final']) {
@@ -1518,7 +1534,7 @@ class AssetModel
         $emailed = null;
         if ($l0['holder_type'] === 'member') {
             $emailed = $this->mailMember((string) $l0['holder_member_id'], 'sendAssetRecall',
-                [(string) $l0['tag'], (string) $l0['make_model'], date('j M Y', strtotime($dueOn)), self::RECALL_REASONS[$reason]]);
+                [(string) $l0['tag'], (string) $l0['make_model'], date('j M Y', strtotime($dueOn)), self::RECALL_REASONS[$reason], (int) ($l0['agreement_version'] ?? 0) >= self::DEFAULT_MIN_AGREEMENT]);
         }
         return ['ok' => true, 'emailed' => $emailed];
     }
@@ -1614,7 +1630,7 @@ class AssetModel
     {
         $today = new DateTimeImmutable($this->today());
         $rows = $this->pdo->query(
-            "SELECT l.id, l.holder_member_id, l.custodian_member_id, l.recall_due_on, l.recall_reason, l.recall_requested_at, a.tag, a.make_model
+            "SELECT l.id, l.holder_member_id, l.custodian_member_id, l.recall_due_on, l.recall_reason, l.recall_requested_at, l.agreement_version, a.tag, a.make_model
                FROM asset_loans l JOIN assets a ON a.id = l.asset_id
               WHERE l.status = 'Active' AND l.recall_requested_at IS NOT NULL AND l.holder_type = 'member'"
         )->fetchAll(PDO::FETCH_ASSOC);
@@ -1656,7 +1672,7 @@ class AssetModel
             }
             if (!$topClaimed) continue;
 
-            $ok = $this->mailMember($target, 'sendAssetRecallReminder', [(string) $r['tag'], self::RECALL_MAIL[$top], date('j M Y', strtotime($ref))]);
+            $ok = $this->mailMember($target, 'sendAssetRecallReminder', [(string) $r['tag'], self::RECALL_MAIL[$top], date('j M Y', strtotime($ref)), empty($r['custodian_member_id']) && (int) $r['agreement_version'] >= self::DEFAULT_MIN_AGREEMENT]);
             if ($ok) { $sent++; continue; }
             if ($idx < 2 || $today < $due->modify('+10 days')) {
                 $drop->execute([':l' => $r['id'], ':k' => $top, ':r' => $ref]);   // try again tomorrow
@@ -1665,6 +1681,312 @@ class AssetModel
             }
         }
         return ['sent' => $sent, 'final' => $final];
+    }
+
+    // ---- Moving existing loans to the current agreement -------------------------------------------------
+    //
+    // A member's loan keeps the agreement version they accepted. A newer version binds them only if they accept it, so the
+    // member gets a banner, a dashboard alert and one email, and accepts in one tap. Not accepting changes nothing about the
+    // loan, except that clauses added since (the default clause) do not apply to it. A loan with an open recall is left alone:
+    // accepting then would make the default clause apply to a recall that was already under way.
+    // Accepting overwrites the loan's version and time, so the earlier acceptance is kept in asset_events.
+
+    /** Active member loans still on an older agreement, with no recall open. Each row: id, tag, make_model, agreement_version. */
+    public function agreementUpdateDue(string $memberId = ''): array
+    {
+        try {
+            $sql = "SELECT l.id, l.holder_member_id, l.agreement_version, a.tag, a.make_model
+                      FROM asset_loans l JOIN assets a ON a.id = l.asset_id
+                     WHERE l.status = 'Active' AND l.holder_type = 'member' AND l.recall_requested_at IS NULL
+                       AND COALESCE(l.agreement_version, 0) < :v";
+            $args = [':v' => ASSET_AGREEMENT_VERSION];
+            if ($memberId !== '') { $sql .= ' AND l.holder_member_id = :m'; $args[':m'] = strtoupper(trim($memberId)); }
+            $st = $this->pdo->prepare($sql . ' ORDER BY l.id');
+            $st->execute($args);
+            return $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $this->log('agreementUpdateDue failed: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** The holder accepts the current agreement for their own open loan (no recall open, older version). */
+    public function reacceptAgreement(int $loanId, string $memberId): array
+    {
+        $mid = strtoupper(trim($memberId));
+        $st = $this->pdo->prepare('SELECT agreement_version FROM asset_loans WHERE id = :id');
+        $st->execute([':id' => $loanId]);
+        $old = $st->fetchColumn();
+        $st = $this->pdo->prepare(
+            "UPDATE asset_loans SET agreement_version = :v, agreement_ack_at = :n
+              WHERE id = :id AND holder_type = 'member' AND holder_member_id = :m AND status = 'Active'
+                AND recall_requested_at IS NULL AND COALESCE(agreement_version, 0) < :v2"
+        );
+        $st->execute([':v' => ASSET_AGREEMENT_VERSION, ':v2' => ASSET_AGREEMENT_VERSION, ':n' => gmdate('Y-m-d H:i:s'), ':id' => $loanId, ':m' => $mid]);
+        if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'There is no updated agreement to accept for this loan.'];
+        $loan = $this->getLoan($loanId);
+        if ($loan) $this->event((int) $loan['asset_id'], $loanId, 'agreement_updated', 'Agreement v' . (int) $old . ' replaced by v' . ASSET_AGREEMENT_VERSION . ', accepted by the holder', $mid);
+        return ['ok' => true];
+    }
+
+    /** Daily: one email per loan per agreement version asking the holder to review and accept. Retried next day if the send fails. */
+    public function agreementUpdateNotices(): int
+    {
+        $sent = 0;
+        foreach ($this->agreementUpdateDue() as $l) {
+            $ref = 'v' . ASSET_AGREEMENT_VERSION;
+            if (!$this->claimOnce((int) $l['id'], 'agreement_update', $ref)) continue;
+            if ($this->mailMember((string) $l['holder_member_id'], 'sendAssetAgreementUpdate', [(string) $l['tag']])) { $sent++; continue; }
+            $this->pdo->prepare("DELETE FROM asset_reminders WHERE loan_id = :l AND kind = 'agreement_update' AND ref = :r")->execute([':l' => $l['id'], ':r' => $ref]);
+        }
+        return $sent;
+    }
+
+    // ======================================================================================================
+    // Phase 3d: overdue recalls, reminders and default
+    // ======================================================================================================
+    //
+    // Staff can remind a holder whose recalled gadget is overdue (once per 24 hours). 3 days after the due date the daily
+    // job FLAGS the loan for staff (it never decides). A staff member then confirms the default (reason required) or
+    // dismisses the flag. A default blocks new loans, approvals and pickups for that member, is recorded on their profile
+    // (staff only) and never expires on its own: staff lift it after the member writes to DCW Support. Only loans accepted
+    // under agreement version DEFAULT_MIN_AGREEMENT or later can be flagged: an older agreement has no such clause. The recall must also have been
+    // made AFTER the holder accepted that agreement, so accepting v3 late never makes an earlier recall count.
+    // A gadget a collector has confirmed is no longer the holder's, so it is never flagged.
+
+    public const DEFAULT_AFTER_DAYS      = 3;
+    public const DEFAULT_MIN_AGREEMENT   = 3;
+    public const REMIND_COOLDOWN_HOURS   = 24;
+
+    /** True while the member has a confirmed, unlifted default. Fails OPEN if the table is missing (logged), so a missed migration cannot lock everyone out. */
+    public function isDefaulted(string $memberId): bool
+    {
+        try {
+            $st = $this->pdo->prepare("SELECT 1 FROM asset_defaults WHERE member_id = :m AND status = 'Defaulted' LIMIT 1");
+            $st->execute([':m' => strtoupper(trim($memberId))]);
+            return $st->fetchColumn() !== false;
+        } catch (Throwable $e) {
+            $this->log('isDefaulted failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /** The default record of one loan, or null. */
+    public function defaultFor(int $loanId): ?array
+    {
+        try {
+            $st = $this->pdo->prepare('SELECT * FROM asset_defaults WHERE loan_id = :l');
+            $st->execute([':l' => $loanId]);
+            return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Throwable $e) {
+            $this->log('defaultFor failed: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /** Every default record of one member, newest first, for the member's profile (staff only). */
+    public function defaultsForMember(string $memberId): array
+    {
+        try {
+            $st = $this->pdo->prepare(
+                'SELECT d.*, a.tag, a.make_model FROM asset_defaults d JOIN asset_loans l ON l.id = d.loan_id JOIN assets a ON a.id = l.asset_id
+                  WHERE d.member_id = :m ORDER BY d.id DESC'
+            );
+            $st->execute([':m' => strtoupper(trim($memberId))]);
+            return $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $this->log('defaultsForMember failed: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** What the MEMBER may see about their own defaults: only confirmed, unlifted ones (tag, gadget, since). */
+    public function memberDefaultState(string $memberId): array
+    {
+        try {
+            $st = $this->pdo->prepare(
+                "SELECT a.tag, a.make_model, d.decided_at FROM asset_defaults d JOIN asset_loans l ON l.id = d.loan_id JOIN assets a ON a.id = l.asset_id
+                  WHERE d.member_id = :m AND d.status = 'Defaulted' ORDER BY d.id DESC"
+            );
+            $st->execute([':m' => strtoupper(trim($memberId))]);
+            return $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $this->log('memberDefaultState failed: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** Flagged and confirmed defaults, oldest first, for the staff Loans view. Each row: default fields, tag, make_model, asset_id, loan_status, member_name. */
+    public function defaultsToAct(): array
+    {
+        try {
+            $rows = $this->pdo->query(
+                "SELECT d.*, a.tag, a.make_model, a.id AS asset_id, l.status AS loan_status
+                   FROM asset_defaults d JOIN asset_loans l ON l.id = d.loan_id JOIN assets a ON a.id = l.asset_id
+                  WHERE d.status IN ('Flagged','Defaulted') ORDER BY (d.status = 'Flagged') DESC, d.id ASC LIMIT 200"
+            )->fetchAll(PDO::FETCH_ASSOC);
+            $names = $this->memberNames(array_column($rows, 'member_id'));
+            foreach ($rows as &$r) $r['member_name'] = $names[$r['member_id']] ?? '';
+            unset($r);
+            return $rows;
+        } catch (Throwable $e) {
+            $this->log('defaultsToAct failed: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** Flags waiting for a staff decision, for the staff attention badge. */
+    public function defaultsAwaitingStaffCount(): int
+    {
+        try {
+            return (int) $this->pdo->query("SELECT COUNT(*) FROM asset_defaults WHERE status = 'Flagged'")->fetchColumn();
+        } catch (Throwable $e) {
+            $this->log('defaultsAwaitingStaffCount failed: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Daily: flag recalled loans still with their holder DEFAULT_AFTER_DAYS after the due date. Once per loan. Returns the staff
+     * alert rows (tag, gadget, issue) for the loans flagged now.
+     */
+    public function defaultFlags(): array
+    {
+        $out = [];
+        try {
+            $today = new DateTimeImmutable($this->today());
+            $st = $this->pdo->prepare(
+                "SELECT r.id AS recall_id, l.id AS loan_id, l.holder_member_id, r.due_on, a.tag, a.make_model,
+                        EXISTS(SELECT 1 FROM asset_loan_messages m WHERE m.recall_id = r.id AND m.sender IN ('holder','member') AND m.hidden_at IS NULL) AS replied
+                   FROM asset_recalls r JOIN asset_loans l ON l.id = r.loan_id JOIN assets a ON a.id = l.asset_id
+                  WHERE r.status = 'Open' AND l.status = 'Active' AND l.holder_type = 'member' AND l.custodian_member_id IS NULL
+                    AND l.agreement_version >= :v AND l.agreement_ack_at IS NOT NULL AND r.requested_at > l.agreement_ack_at AND r.due_on <= :cut"
+            );
+            $st->execute([':v' => self::DEFAULT_MIN_AGREEMENT, ':cut' => $today->modify('-' . self::DEFAULT_AFTER_DAYS . ' days')->format('Y-m-d')]);
+            $ins = $this->pdo->prepare("INSERT IGNORE INTO asset_defaults (loan_id, recall_id, member_id, status, flagged_at) VALUES (:l, :r, :m, 'Flagged', :n)");
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $ins->execute([':l' => $r['loan_id'], ':r' => $r['recall_id'], ':m' => $r['holder_member_id'], ':n' => gmdate('Y-m-d H:i:s')]);
+                if ($ins->rowCount() !== 1) continue;
+                $late = (int) $today->diff(new DateTimeImmutable((string) $r['due_on']))->days;
+                $out[] = ['tag' => (string) $r['tag'], 'gadget' => (string) $r['make_model'],
+                          'issue' => 'Overdue by ' . $late . ' days and ' . ($r['replied'] ? 'the holder has written in the thread' : 'the holder has not replied') . '. Confirm or dismiss the default'];
+            }
+        } catch (Throwable $e) {
+            $this->log('defaultFlags failed: ' . $e->getMessage());
+        }
+        return $out;
+    }
+
+    /** Load a default row and its gadget for a decision, locked. Caller owns the transaction. */
+    private function lockedDefault(int $loanId): ?array
+    {
+        $st = $this->pdo->prepare(
+            'SELECT d.*, l.asset_id, a.tag FROM asset_defaults d JOIN asset_loans l ON l.id = d.loan_id JOIN assets a ON a.id = l.asset_id WHERE d.loan_id = :l FOR UPDATE'
+        );
+        $st->execute([':l' => $loanId]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /** Staff confirm a flagged default. $reason is internal (recorded on the profile) and required. */
+    public function confirmDefault(int $loanId, string $actor, string $reason): array
+    {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 500) return ['ok' => false, 'error' => 'Say why you are recording this default (up to 500 characters). It is kept on the member\'s profile.'];
+        $this->pdo->beginTransaction();
+        try {
+            $d = $this->lockedDefault($loanId);
+            if (!$d || $d['status'] !== 'Flagged') { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'There is no flagged default on this loan waiting for a decision.']; }
+            $this->pdo->prepare("UPDATE asset_defaults SET status = 'Defaulted', decided_at = :n, decided_by = :a, reason = :r WHERE id = :id")
+                ->execute([':n' => gmdate('Y-m-d H:i:s'), ':a' => mb_substr($actor, 0, 255), ':r' => $reason, ':id' => $d['id']]);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('confirmDefault failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not save that. Please try again.'];
+        }
+        $this->event((int) $d['asset_id'], $loanId, 'default_confirmed', $reason, $actor);
+        $this->audit($actor, 'asset_default_confirmed', (string) $d['tag'], $reason);
+        if ($rc = $this->openRecallRow($loanId)) $this->systemMessage($loanId, (int) $rc['id'], null, 'The DCW team has recorded this loan as in default. New gadget loans are on hold until the DCW team lifts it.');
+        $emailed = $this->mailMember((string) $d['member_id'], 'sendAssetDefaultNotice', [(string) $d['tag']]);
+        return ['ok' => true, 'emailed' => $emailed];
+    }
+
+    /** Staff decide a flag is not a default. */
+    public function dismissDefault(int $loanId, string $actor, string $note): array
+    {
+        $note = trim($note);
+        if ($note === '' || mb_strlen($note) > 500) return ['ok' => false, 'error' => 'Say why this is not a default (up to 500 characters).'];
+        $this->pdo->beginTransaction();
+        try {
+            $d = $this->lockedDefault($loanId);
+            if (!$d || $d['status'] !== 'Flagged') { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'There is no flagged default on this loan waiting for a decision.']; }
+            $this->pdo->prepare("UPDATE asset_defaults SET status = 'Dismissed', decided_at = :n, decided_by = :a, reason = :r WHERE id = :id")
+                ->execute([':n' => gmdate('Y-m-d H:i:s'), ':a' => mb_substr($actor, 0, 255), ':r' => $note, ':id' => $d['id']]);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('dismissDefault failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not save that. Please try again.'];
+        }
+        $this->event((int) $d['asset_id'], $loanId, 'default_dismissed', $note, $actor);
+        $this->audit($actor, 'asset_default_dismissed', (string) $d['tag'], $note);
+        return ['ok' => true];
+    }
+
+    /**
+     * Staff lift a confirmed default. A default never expires by itself: the member writes to DCW Support first, and $note
+     * records what they said or what staff decided. Returning the gadget does NOT lift it.
+     */
+    public function clearDefault(int $loanId, string $actor, string $note): array
+    {
+        $note = trim($note);
+        if ($note === '' || mb_strlen($note) > 500) return ['ok' => false, 'error' => 'Record what the member told DCW Support, or why you are lifting it (up to 500 characters).'];
+        $this->pdo->beginTransaction();
+        try {
+            $d = $this->lockedDefault($loanId);
+            if (!$d || $d['status'] !== 'Defaulted') { $this->pdo->rollBack(); return ['ok' => false, 'error' => 'This loan has no default to lift.']; }
+            $this->pdo->prepare("UPDATE asset_defaults SET status = 'Cleared', cleared_at = :n, cleared_by = :a, clear_note = :c WHERE id = :id")
+                ->execute([':n' => gmdate('Y-m-d H:i:s'), ':a' => mb_substr($actor, 0, 255), ':c' => $note, ':id' => $d['id']]);
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            $this->log('clearDefault failed: ' . $e->getMessage());
+            return ['ok' => false, 'error' => 'Could not save that. Please try again.'];
+        }
+        $this->event((int) $d['asset_id'], $loanId, 'default_cleared', $note, $actor);
+        $this->audit($actor, 'asset_default_cleared', (string) $d['tag'], $note);
+        $emailed = $this->mailMember((string) $d['member_id'], 'sendAssetDefaultCleared', [(string) $d['tag']]);
+        return ['ok' => true, 'emailed' => $emailed];
+    }
+
+    /** Staff remind the holder of an overdue recall. Once per REMIND_COOLDOWN_HOURS. @return array{ok:bool, error?:string} */
+    public function remindHolder(int $loanId, string $actor): array
+    {
+        $l = $this->recalledMemberLoan($loanId);
+        if (!$l) return ['ok' => false, 'error' => 'There is no recalled loan to a member here.'];
+        if (!empty($l['custodian_member_id'])) return ['ok' => false, 'error' => 'The collector has the gadget now, so the holder is no longer the one to remind.'];
+        $due = (string) $l['recall_due_on'];
+        $today = $this->today();
+        if ($due === '' || $due >= $today) return ['ok' => false, 'error' => 'This recall is not overdue yet.'];
+
+        // The database's own clock does the sums, so a server time zone cannot skew the cooldown.
+        $st = $this->pdo->prepare("SELECT TIMESTAMPDIFF(SECOND, MAX(created_at), NOW()) FROM asset_events WHERE loan_id = :l AND event = 'holder_reminded'");
+        $st->execute([':l' => $loanId]);
+        $ago = $st->fetchColumn();
+        if ($ago !== false && $ago !== null) {
+            $wait = self::REMIND_COOLDOWN_HOURS * 3600 - (int) $ago;
+            if ($wait > 0) return ['ok' => false, 'error' => 'The holder was reminded recently. You can remind them again in about ' . max(1, (int) ceil($wait / 3600)) . ' hour(s).'];
+        }
+        $ts = $this->pdo->prepare('SELECT tag FROM assets WHERE id = :a');
+        $ts->execute([':a' => $l['asset_id']]);
+        $tag = (string) $ts->fetchColumn();
+        $daysLate = (int) (new DateTimeImmutable($today))->diff(new DateTimeImmutable($due))->days;
+        $policy = (int) ($l['agreement_version'] ?? 0) >= self::DEFAULT_MIN_AGREEMENT;
+        $ok = $this->mailMember((string) $l['holder_member_id'], 'sendAssetOverdueReminder', [$tag, date('j M Y', strtotime($due)), $daysLate, $policy]);
+        if (!$ok) return ['ok' => false, 'error' => 'The reminder email could not be sent. Please try again later or tell the holder directly.'];
+        $this->event((int) $l['asset_id'], $loanId, 'holder_reminded', $daysLate . ' days overdue', $actor);
+        if ($rc = $this->openRecallRow($loanId)) $this->systemMessage($loanId, (int) $rc['id'], null, 'The DCW team sent the holder a reminder that the gadget is overdue.');
+        return ['ok' => true];
     }
 
     /** Emails of owners only (the final recall notice). */
@@ -1926,6 +2248,7 @@ class AssetModel
         $st = $this->pdo->prepare("SELECT 1 FROM member_profile WHERE member_id = :m AND username_verified_at IS NOT NULL AND wikimedia_username <> '' LIMIT 1");
         $st->execute([':m' => $pid]);
         if ($st->fetchColumn() === false) return 'That member has no verified Wikimedia username yet.';
+        if ($this->isDefaulted($pid)) return 'That member has a gadget in default and cannot be asked.';
         return null;
     }
 
