@@ -646,6 +646,9 @@ if ($view === 'loans'):
     $canRemind = $waitingCount > 0 && (bool) array_filter($loans, $waits);
     $lastRem   = $canRemind ? $model->lastAckReminders(array_column(array_filter($loans, $waits), 'id')) : [];
     ?>
+    <?php $oldAg = $model->agreementUpdateDue(); if ($oldAg): ?>
+        <p class="ms-meta"><?= count($oldAg) ?> active loan<?= count($oldAg) === 1 ? ' is' : 's are' ?> still on an older agreement (<?= ms_e(implode(', ', array_map(fn($x) => $x['tag'], array_slice($oldAg, 0, 12)))) ?><?= count($oldAg) > 12 ? ' and more' : '' ?>). Those members have been emailed once and see a banner. Until they accept version <?= (int) ASSET_AGREEMENT_VERSION ?>, a late recall on their loan cannot be flagged as a default.</p>
+    <?php endif; ?>
     <?php $defs = $model->defaultsToAct(); if ($defs): ?>
     <section class="sect" id="defaults">
         <h3>Defaults (<?= count($defs) ?>)</h3>
