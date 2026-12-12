@@ -154,9 +154,9 @@ class Mailer {
     public static function sendAssetStaffAlert(...$a)        { return AssetMail::staffAlert(...$a); }
     // ($email, $memberName, $tag, $gadgetName). The gadget was received back.
     public static function sendAssetReturned(...$a)          { return AssetMail::returned(...$a); }
-    // ($email, $memberName, $tag, $gadgetName, $dueLabel, $reasonLabel). DCW asked for the gadget back.
+    // ($email, $memberName, $tag, $gadgetName, $dueLabel, $reasonLabel, $policy). DCW asked for the gadget back.
     public static function sendAssetRecall(...$a)            { return AssetMail::recallNotice(...$a); }
-    // ($email, $memberName, $tag, $kind, $dueLabel) $kind = soon | late | final.
+    // ($email, $memberName, $tag, $kind, $dueLabel, $policy) $kind = soon | late | final. $policy = the default warning applies.
     public static function sendAssetRecallReminder(...$a)    { return AssetMail::recallReminder(...$a); }
     // ($emails, $rows) owners only: recalls 7 days past their date.
     public static function sendAssetStaffRecallAlert(...$a)  { return AssetMail::staffRecallAlert(...$a); }
@@ -164,6 +164,11 @@ class Mailer {
     public static function sendAssetChatNotice(...$a)        { return AssetMail::chatNotice(...$a); }
     // ($email, $memberName, $tag, $kind, $dueLabel) $kind = assigned | cleared | cancelled | delivered. To the member collecting.
     public static function sendAssetPickupUpdate(...$a)      { return AssetMail::pickupUpdate(...$a); }
+    // ($email, $memberName, $tag, $dueLabel, $daysLate, $policy) staff reminded a holder of an overdue recall.
+    public static function sendAssetOverdueReminder(...$a)   { return AssetMail::overdueReminder(...$a); }
+    // ($email, $memberName, $tag) a default was recorded / lifted.
+    public static function sendAssetDefaultNotice(...$a)     { return AssetMail::defaultNotice(...$a); }
+    public static function sendAssetDefaultCleared(...$a)    { return AssetMail::defaultCleared(...$a); }
     // ($emails, $rows) rows: tag, gadget, issue. Pickups that need the DCW team.
     public static function sendAssetStaffChatAlert(...$a)    { return AssetMail::staffChatAlert(...$a); }
 }
