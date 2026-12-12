@@ -7,8 +7,11 @@
  *   - at 14 days late, one alert to support reviewers and owners
  *   - recall reminders, once each: on the recall, 2 days before the date (skipped if the recall was that short), on the day after, and a final notice
  *     7 days late (with an alert to owners). They go to the holder, or to the member who collected it. A failed final email is retried for 3 days.
+ *   - agreement: one email per loan per agreement version to holders still on an older agreement (a newer one binds them only if they accept it)
  *   - chat: one alert to support reviewers and owners for a collector or holder who has not answered in 3 days, or a pickup not collected by the
  *     day after the date
+ *   - default: flags a recalled gadget still with its holder 3 days after the date (agreement v3 or later, recall made after they accepted it) and
+ *     adds it to the same staff alert. Staff then confirm or dismiss; the job never records a default itself.
  *   - privacy: deletes chats and pickup notes 30 days after a recall closes (completed, cancelled or lost)
  *
  * Run once a day from cron. It is safe to run twice: nothing is created, emailed or deleted a second time.
