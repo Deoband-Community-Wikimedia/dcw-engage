@@ -166,6 +166,8 @@ class Mailer {
     public static function sendAssetPickupUpdate(...$a)      { return AssetMail::pickupUpdate(...$a); }
     // ($email, $memberName, $tag, $dueLabel, $daysLate, $policy) staff reminded a holder of an overdue recall.
     public static function sendAssetOverdueReminder(...$a)   { return AssetMail::overdueReminder(...$a); }
+    // ($email, $memberName, $tag) the loan agreement was updated: please review and accept.
+    public static function sendAssetAgreementUpdate(...$a)   { return AssetMail::agreementUpdate(...$a); }
     // ($email, $memberName, $tag) a default was recorded / lifted.
     public static function sendAssetDefaultNotice(...$a)     { return AssetMail::defaultNotice(...$a); }
     public static function sendAssetDefaultCleared(...$a)    { return AssetMail::defaultCleared(...$a); }
