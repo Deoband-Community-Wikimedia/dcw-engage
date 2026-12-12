@@ -97,18 +97,19 @@ class Remember {
             // Housekeeping, so no cron job is needed.
             $db->prepare('DELETE FROM remember_tokens WHERE expires_at < :n')->execute(['n' => $now]);
 
-            $db->prepare('INSERT INTO remember_tokens
-                    (user_type, user_id, selector, validator_hash, pw_stamp, created_at, last_used_at, expires_at)
-                VALUES (:t, :u, :s, :h, :p, :c, :c, :x)')
-               ->execute([
-                   't' => $type,
-                   'u' => $userId,
-                   's' => $selector,
-                   'h' => hash('sha256', $validator),
-                   'p' => $pwStamp === null ? null : (string) $pwStamp,
-                   'c' => $now,
-                   'x' => gmdate('Y-m-d H:i:s', $expires),
-               ]);
+$db->prepare('INSERT INTO remember_tokens
+        (user_type, user_id, selector, validator_hash, pw_stamp, created_at, last_used_at, expires_at)
+    VALUES (:t, :u, :s, :h, :p, :c, :l, :x)')
+   ->execute([
+       't' => $type,
+       'u' => $userId,
+       's' => $selector,
+       'h' => hash('sha256', $validator),
+       'p' => $pwStamp === null ? null : (string) $pwStamp,
+       'c' => $now,
+       'l' => $now,
+       'x' => gmdate('Y-m-d H:i:s', $expires),
+   ]);
 
             // Keep only the newest few devices for this person.
             $st = $db->prepare('SELECT id FROM remember_tokens WHERE user_type = :t AND user_id = :u
