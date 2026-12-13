@@ -339,6 +339,7 @@ engage_header([
             <a class="vsub" href="#recharge"><span>To recharge</span><span><?= count($rechargeQueue) ?></span></a>
             <a class="vsub" href="#receipts"><span>Receipts to check</span><span><?= count($receiptQueue) ?></span></a>
         <?php endif; ?>
+        <a class="vtab" href="/finance/contest-prizes"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $ico['card'] ?></svg><span>Contest prizes</span></a>
         <div class="vsep"></div>
         <a class="vtab" href="/finance/closed?tab=<?= $e($tab) ?>">
             <svg viewBox="0 0 24 24" aria-hidden="true"><?= $ico['archive'] ?></svg>
