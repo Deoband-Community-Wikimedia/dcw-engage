@@ -584,6 +584,8 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
     </section>
     <?php endif; ?>
 
+    <?php require __DIR__ . '/wiki_activity.php'; ?>
+
     <!-- My certificates: the latest few. Everything else is on /member/certificates -->
     <section class="panel" id="certificates">
         <div class="panel-head">
