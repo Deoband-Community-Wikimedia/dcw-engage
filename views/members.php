@@ -92,6 +92,7 @@ engage_header([
                 <button type="button" class="tab<?= $k === $club ? ' on' : '' ?>" data-club="<?= $h($k) ?>"><?= $h($label) ?> <span class="count"><?= (int) ($perClub[$k] ?? 0) ?></span></button>
             <?php endforeach; ?>
         </div>
+        <p><a href="/members/activity">See members' Wikimedia activity &rarr;</a></p>
     </section>
 
     <section class="pm-card" aria-label="Current members" data-kind="current">
