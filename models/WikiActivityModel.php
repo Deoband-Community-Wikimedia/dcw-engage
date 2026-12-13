@@ -164,7 +164,7 @@ class WikiActivityModel
     }
 
     /** One polite, serial API GET. Retries when Wikimedia asks us to slow down. */
-    private function api(string $url, array $params): array
+    public function api(string $url, array $params): array
     {
         $query = http_build_query($params + ['format' => 'json', 'formatversion' => 2, 'maxlag' => 5]);
         for ($try = 1; $try <= 3; $try++) {
