@@ -1,11 +1,12 @@
 <?php
 require_once __DIR__ . '/WikiActivityModel.php';
+require_once __DIR__ . '/../includes/wiki_words.php';
 require_once __DIR__ . '/../includes/audit.php';
 
 class ContestModel
 {
     /** A page counts when it meets the contest's size rule. */
-    private const ELIGIBLE = '((p.is_new = 1 AND p.bytes >= c.min_new_bytes) OR (p.is_new = 0 AND p.bytes >= c.min_expand_bytes))';
+    private const ELIGIBLE = '((p.is_new = 1 AND p.words >= c.min_new_words) OR (p.is_new = 0 AND p.words >= c.min_expand_words))';
     private PDO $db;
 
     public function __construct(?PDO $db = null) { $this->db = $db ?? DB::getInstance()->getConnection(); }
@@ -46,10 +47,10 @@ class ContestModel
         if (!$wikis || !$start || !$end || $end <= $start) throw new InvalidArgumentException('Check the wikis and dates.');
 
         $num = fn($k) => max(0, min(60000, (int) ($in[$k] ?? 0)));
-        $this->q('INSERT INTO contests (slug, name, rules, wikis, starts_at, ends_at, min_new_bytes, min_expand_bytes, points_new, points_expand, created_by)
+        $this->q('INSERT INTO contests (slug, name, rules, wikis, starts_at, ends_at, min_new_words, min_expand_words, points_new, points_expand, created_by)
                   VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$slug, $name, trim((string) ($in['rules'] ?? '')), implode(' ', $wikis),
                   gmdate('Y-m-d H:i:s', $start), gmdate('Y-m-d H:i:s', $end),
-                  $num('min_new_bytes'), $num('min_expand_bytes'), $num('points_new'), $num('points_expand'), $by]);
+                  $num('min_new_words'), $num('min_expand_words'), $num('points_new'), $num('points_expand'), $by]);
         AuditLog::activity('contest.created', $slug, $name, $by);
     }
 
@@ -84,20 +85,29 @@ class ContestModel
         $pages = [];
         foreach (explode(' ', $c['wikis']) as $wiki) {
             $params = ['action' => 'query', 'list' => 'usercontribs', 'ucuser' => $p['username'], 'ucnamespace' => 0,
-                'ucprop' => 'ids|title|sizediff|flags|tags', 'uclimit' => 'max', 'ucdir' => 'newer',
+                'ucprop' => 'ids|title|tags', 'uclimit' => 'max', 'ucdir' => 'newer',
                 'ucstart' => $iso($c['starts_at']), 'ucend' => $iso($c['ends_at'])];
-            $next = [];
+            $next = []; $edits = [];
             do {
                 $data = $api->api('https://' . $wiki . '/w/api.php', $params + $next);
                 foreach ($data['query']['usercontribs'] ?? [] as $e) {
-                    if (in_array('mw-reverted', $e['tags'] ?? [], true)) continue;
-                    $k = $wiki . '|' . $e['pageid'];
-                    $pages[$k] ??= ['wiki' => $wiki, 'id' => $e['pageid'], 'title' => $e['title'], 'new' => 0, 'bytes' => 0];
-                    $pages[$k]['bytes'] += (int) ($e['sizediff'] ?? 0);
-                    if (!empty($e['new'])) $pages[$k]['new'] = 1;
+                    // Reverted edits don't count, and nor does restoring text by undo or rollback.
+                    if (array_intersect(['mw-reverted', 'mw-rollback', 'mw-undo', 'mw-manual-revert'], $e['tags'] ?? [])) continue;
+                    $edits[] = $e;
                 }
                 $next = $data['continue'] ?? [];
             } while ($next);
+
+            $words = $this->wordsFor($api, $wiki, array_merge(array_column($edits, 'revid'), array_column($edits, 'parentid')));
+            foreach ($edits as $e) {
+                $new = empty($e['parentid']);
+                // A hidden or deleted revision cannot be measured, so that edit is skipped.
+                if (!isset($words[$e['revid']]) || (!$new && !isset($words[$e['parentid']]))) continue;
+                $k = $wiki . '|' . $e['pageid'];
+                $pages[$k] ??= ['wiki' => $wiki, 'id' => $e['pageid'], 'title' => $e['title'], 'new' => 0, 'words' => 0];
+                $pages[$k]['words'] += $words[$e['revid']] - ($new ? 0 : $words[$e['parentid']]);
+                if ($new) $pages[$k]['new'] = 1;
+            }
         }
 
         $key = [$c['id'], $p['member_id']];
@@ -107,11 +117,11 @@ class ContestModel
                 if (!isset($pages[$old['wiki'] . '|' . $old['page_id']])) $this->q('DELETE FROM contest_pages WHERE id = ?', [$old['id']]);
             }
             foreach ($pages as $pg) {
-                // A page that changed after review goes back to pending. Order matters: bytes is updated last.
-                $this->q("INSERT INTO contest_pages (contest_id, member_id, wiki, page_id, title, is_new, bytes) VALUES (?,?,?,?,?,?,?)
-                          ON DUPLICATE KEY UPDATE decision = IF(bytes = VALUES(bytes), decision, 'pending'),
-                          title = VALUES(title), is_new = VALUES(is_new), bytes = VALUES(bytes)",
-                    [...$key, $pg['wiki'], $pg['id'], $pg['title'], $pg['new'], $pg['bytes']]);
+                // A page that changed after review goes back to pending. Order matters: words is updated last.
+                $this->q("INSERT INTO contest_pages (contest_id, member_id, wiki, page_id, title, is_new, words) VALUES (?,?,?,?,?,?,?)
+                          ON DUPLICATE KEY UPDATE decision = IF(words = VALUES(words), decision, 'pending'),
+                          title = VALUES(title), is_new = VALUES(is_new), words = VALUES(words)",
+                    [...$key, $pg['wiki'], $pg['id'], $pg['title'], $pg['new'], $pg['words']]);
             }
             $this->q('UPDATE contest_participants SET fetched_at = UTC_TIMESTAMP() WHERE contest_id = ? AND member_id = ?', $key);
             $this->db->commit();
@@ -119,6 +129,33 @@ class ContestModel
             $this->db->rollBack();
             throw $e;
         }
+    }
+
+    /** [revision id => word count], from the cache or from the wiki. */
+    private function wordsFor(WikiActivityModel $api, string $wiki, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids)));
+        $out = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $in = implode(',', array_fill(0, count($chunk), '?'));
+            $out += $this->q("SELECT rev_id, words FROM contest_revision_words WHERE wiki = ? AND rev_id IN ($in)", [$wiki, ...$chunk])->fetchAll(PDO::FETCH_KEY_PAIR);
+        }
+        foreach (array_chunk(array_values(array_diff($ids, array_keys($out))), 50) as $chunk) {
+            $params = ['action' => 'query', 'prop' => 'revisions', 'revids' => implode('|', $chunk), 'rvprop' => 'ids|content', 'rvslots' => 'main'];
+            $next = [];
+            do {
+                $data = $api->api('https://' . $wiki . '/w/api.php', $params + $next);
+                foreach ($data['query']['pages'] ?? [] as $page) {
+                    foreach ($page['revisions'] ?? [] as $r) {
+                        if (!isset($r['slots']['main']['content'])) continue;
+                        $out[$r['revid']] = wiki_word_count($r['slots']['main']['content']);
+                        $this->q('INSERT IGNORE INTO contest_revision_words (wiki, rev_id, words) VALUES (?,?,?)', [$wiki, $r['revid'], $out[$r['revid']]]);
+                    }
+                }
+                $next = $data['continue'] ?? [];
+            } while ($next);
+        }
+        return $out;
     }
 
     /** Eligible pages, for one member or everyone (jury). */
