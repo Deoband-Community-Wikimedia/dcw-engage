@@ -13,6 +13,7 @@ require_once __DIR__ . '/../../models/ReimbursementModel.php';
 require_once __DIR__ . '/../../models/InternetSupportModel.php';
 require_once __DIR__ . '/../../models/MemberTicketModel.php';
 require_once __DIR__ . '/../../models/AssetModel.php';
+require_once __DIR__ . '/../../models/WikiActivityModel.php';
 
 Auth::requireLogin();
 
@@ -534,6 +535,19 @@ engage_header([
                             lrow($icons, 'var(--leaf-dark)', 'people', 'Public members list',
                                 'Who appears on the public members page: current members, alumni and earlier-list names. See opt-outs and remove entries.',
                                 '/admin/public-directory');
+                        }
+                        if ($canManageDirectory) {   // same roles as activity.php
+                            $activityDesc = 'Global edits and edits in the last 30 days for members with a verified username.';
+                            try {
+                                $activity = (new WikiActivityModel())->overview();
+                                if ($activity) {
+                                    $editing = count(array_filter($activity, fn($r) => (int) $r['recent'] > 0));
+                                    $activityDesc = $editing . ' of ' . count($activity) . ' members edited in the last 30 days.';
+                                }
+                            } catch (Throwable $e) {
+                                app_log_ignored('dashboard.php:activity', $e);   // migration not run yet
+                            }
+                            lrow($icons, 'var(--leaf-dark)', 'pulse', 'Member activity', $activityDesc, '/admin/activity');
                         }
                         ?>
                     </div>
