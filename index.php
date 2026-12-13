@@ -90,6 +90,9 @@ if ($route === '/' || $route === '/index.php') {
 } elseif ($route === '/members') {
     require __DIR__ . '/views/members.php';
 
+    // Member activities
+    } elseif ($route === '/members/activity') {
+    require __DIR__ . '/views/member_activity.php';
 // Organisers' view of the public members list: counts, and who opted out. Read-only. Role check is
 // inside the view: requireRole(['membership_reviewer', 'organizer', 'owner']). Under /admin so
 // Auth::isSafeNext() lets the login redirect bring people back.
