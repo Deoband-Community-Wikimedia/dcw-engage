@@ -49,8 +49,8 @@ if (!$c): ?>
     <div class="row"><?= $field('starts_at', 'Starts (UTC)', 'datetime-local') . $field('ends_at', 'Ends (UTC)', 'datetime-local') ?></div>
     <div class="field"><label>Rules</label><textarea name="rules" rows="5"><?= $h($_POST['rules'] ?? '') ?></textarea></div>
     <h3>Scoring</h3>
-    <div class="row"><?= $field('min_new_bytes', 'Minimum bytes, new page', 'number', '2000') . $field('points_new', 'Score, new page', 'number', '3') ?></div>
-    <div class="row"><?= $field('min_expand_bytes', 'Minimum bytes, expanded', 'number', '1000') . $field('points_expand', 'Score, expanded', 'number', '1') ?></div>
+    <div class="row"><?= $field('min_new_words', 'Minimum words, new page', 'number', '300') . $field('points_new', 'Score, new page', 'number', '3') ?></div>
+    <div class="row"><?= $field('min_expand_words', 'Minimum words, expanded', 'number', '150') . $field('points_expand', 'Score, expanded', 'number', '1') ?></div>
     <h3>Rewards</h3><?php reward_fields([]); ?>
     <button type="submit">Save as draft</button>
 </form>
@@ -63,7 +63,7 @@ if (!$c): ?>
 <?php if (empty($count[$f])): ?><div class="empty-note">Nothing here.</div><?php endif; ?>
 <?php foreach ($pages as $p): if ($p['decision'] !== $f) continue; ?>
     <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>">
-        <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['bytes']) ?> bytes</span></div>
+        <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['words']) ?> words</span></div>
         <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?></p>
         <div class="qform"><input type="text" name="comment" placeholder="Comment (the participant sees it)" value="<?= $h($p['comment']) ?>"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div>
     </form>
