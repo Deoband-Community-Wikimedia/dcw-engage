@@ -33,16 +33,16 @@ engage_header(['page' => 'admin-activity', 'title' => 'Member activity', 'headin
         <p>Active members with a verified Wikimedia username, updated nightly. Edit counts do not measure the value of someone's work.</p>
     </div>
     <p><a href="/admin/activity?export=csv">Download CSV</a></p>
-    <div style="overflow-x:auto">
-        <table style="width:100%">
-            <thead><tr><th align="left">Member</th><th align="left">Username</th><th align="right">Global edits</th><th align="right">Last 30 days</th></tr></thead>
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead><tr><th>Member</th><th>Username</th><th class="num">Global edits</th><th class="num">Last 30 days</th></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): ?>
                 <tr>
                     <td><?= htmlspecialchars((string) $r['full_name']) ?></td>
                     <td><?= htmlspecialchars($r['username']) ?></td>
-                    <td align="right"><?= number_format((int) $r['global_edits']) ?></td>
-                    <td align="right"><?= number_format((int) $r['recent']) ?><?= $r['complete'] ? '' : ' (partial)' ?></td>
+                    <td class="num"><?= number_format((int) $r['global_edits']) ?></td>
+                    <td class="num"><?= number_format((int) $r['recent']) ?><?= $r['complete'] ? '' : ' (partial)' ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$rows): ?><tr><td colspan="4">Nothing fetched yet. Run cron/fetch_wiki_activity.php once.</td></tr><?php endif; ?>
