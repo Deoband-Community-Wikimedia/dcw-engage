@@ -1,60 +1,79 @@
 <?php
-/** /admin/contests: create, open, close and judge. */
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
-require_once __DIR__ . '/../../models/ContestModel.php';
+require_once __DIR__ . '/../../includes/amount_helpers.php';
+require_once __DIR__ . '/../../models/ContestRewardModel.php';
 requireRole(['organizer', 'owner']);
-
-$m = new ContestModel();
-$by = currentAdminIdentifier();
+$m = new ContestModel(); $rm = new ContestRewardModel(); $by = currentAdminIdentifier();
 $c = isset($_GET['c']) ? $m->find((string) $_GET['c']) : null;
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
     try {
         $a = $_POST['action'] ?? '';
-        if ($a === 'create') $m->create($_POST, $by);
-        if ($a === 'status' && $c) $m->setStatus((int) $c['id'], (string) $_POST['status'], $by);
-        if ($a === 'review') $m->review((int) $_POST['page_id'], (string) $_POST['decision'], (string) $_POST['comment'], $by);
+        if ($a === 'create') { $m->create($_POST, $by); $c = $m->find(trim($_POST['slug'])); }
+        if ($c && ($a === 'create' || $a === 'rewards')) $rm->save((int) $c['id'], (string) $_POST['mode'], (array) ($_POST['r'] ?? []));
+        if ($c && $a === 'status') $m->setStatus((int) $c['id'], (string) $_POST['status'], $by);
+        if ($c && $a === 'review') $m->review((int) $_POST['page_id'], (string) $_POST['decision'], (string) $_POST['comment'], $by);
+        if ($c && $a === 'publish') $rm->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
         header('Location: /admin/contests' . ($c ? '?c=' . rawurlencode($c['slug']) : ''));
         exit;
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
 }
 $h = fn($v) => htmlspecialchars((string) $v);
-engage_header(['title' => 'Contests', 'heading' => $c['name'] ?? 'Contests', 'wide' => true]);
-?>
-<?php if ($error): ?><div class="alert error"><?= $h($error) ?></div><?php endif; ?>
-<?php if (!$c): ?>
-<section class="panel"><ul>
-    <?php foreach ($m->all(true) as $x): ?><li><a href="/admin/contests?c=<?= $h($x['slug']) ?>"><?= $h($x['name']) ?></a> (<?= $h($x['status']) ?>)</li><?php endforeach; ?>
-</ul></section>
-<section class="panel"><h2>New contest</h2>
-<form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="create">
-    <?php foreach (['name' => ['Name', 'text', ''], 'slug' => ['Slug', 'text', ''], 'wikis' => ['Wikis', 'text', 'ur.wikipedia.org'],
-        'starts_at' => ['Starts (UTC)', 'datetime-local', ''], 'ends_at' => ['Ends (UTC)', 'datetime-local', ''],
-        'min_new_bytes' => ['Minimum bytes, new page', 'number', '2000'], 'min_expand_bytes' => ['Minimum bytes, expanded page', 'number', '1000'],
-        'points_new' => ['Points, new page', 'number', '3'], 'points_expand' => ['Points, expanded page', 'number', '1']] as $n => [$label, $type, $val]): ?>
-        <p><label><?= $label ?><br><input name="<?= $n ?>" type="<?= $type ?>" value="<?= $h($_POST[$n] ?? $val) ?>" required></label></p>
-    <?php endforeach; ?>
-    <p><label>Rules<br><textarea name="rules" rows="5"><?= $h($_POST['rules'] ?? '') ?></textarea></label></p>
-    <button class="btn-ghost">Save as draft</button>
-</form></section>
+$field = fn($n, $l, $t, $v = '') => '<div class="field"><label>' . $l . '</label><input name="' . $n . '" type="' . $t . '" value="' . $h($_POST[$n] ?? $v) . '" required></div>';
+function reward_fields(array $saved): void {
+    $amt = (bool) array_filter(array_column($saved, 'amount_paise')); $pts = (bool) array_filter(array_column($saved, 'points'));
+    $mode = $amt && $pts ? 'both' : ($amt ? 'prizes' : ($pts ? 'points' : 'none'));
+    echo '<div class="field"><label>Rewards</label><select name="mode">';
+    foreach (['none' => 'No rewards', 'prizes' => 'Prizes (voucher or cash)', 'points' => 'Goodies points', 'both' => 'Prizes and points'] as $k => $l) echo "<option value=\"$k\"" . ($k === $mode ? ' selected' : '') . ">$l</option>";
+    echo '</select><span class="hint">Leave a place blank if it has no reward.</span></div>';
+    foreach (ContestRewardModel::PLACES as $i => $label) {
+        $r = $saved[$i + 1] ?? [];
+        echo '<div class="row"><div class="field"><label>' . $label . ' (&#8377;)</label><input type="text" inputmode="decimal" name="r[' . $i . '][amount]" value="' . (!empty($r['amount_paise']) ? htmlspecialchars((string) paise_to_rupees((int) $r['amount_paise'])) : '') . '"></div>'
+           . '<div class="field"><label>Paid as</label><select name="r[' . $i . '][type]"><option value="voucher">Voucher</option><option value="cash"' . (($r['prize_type'] ?? '') === 'cash' ? ' selected' : '') . '>Cash (UPI)</option></select></div>'
+           . '<div class="field"><label>Goodies points</label><input type="number" min="0" name="r[' . $i . '][points]" value="' . (int) ($r['points'] ?? 0) . '"></div></div>';
+    }
+}
+engage_header(['page' => 'contests', 'title' => 'Contests', 'heading' => $c['name'] ?? 'Contests', 'wide' => true,
+    'back' => $c ? ['All contests', '/admin/contests'] : ['Workspace', '/admin/dashboard']]);
+if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
+if (!$c): ?>
+<div class="tiles"><?php foreach ($m->all(true) as $x): ?>
+    <a class="tile has-pill" href="?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span><span><h3><?= $h($x['name']) ?></h3><p>Ends <?= date('j M Y', strtotime($x['ends_at'])) ?></p></span><span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
+<?php endforeach; ?></div>
+<form method="POST" class="fcard" style="margin-top:24px"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="create">
+    <h3>Basics</h3>
+    <?= $field('name', 'Name', 'text') . $field('slug', 'Slug (web address)', 'text') . $field('wikis', 'Wikis', 'text', 'ur.wikipedia.org') ?>
+    <div class="row"><?= $field('starts_at', 'Starts (UTC)', 'datetime-local') . $field('ends_at', 'Ends (UTC)', 'datetime-local') ?></div>
+    <div class="field"><label>Rules</label><textarea name="rules" rows="5"><?= $h($_POST['rules'] ?? '') ?></textarea></div>
+    <h3>Scoring</h3>
+    <div class="row"><?= $field('min_new_bytes', 'Minimum bytes, new page', 'number', '2000') . $field('points_new', 'Score, new page', 'number', '3') ?></div>
+    <div class="row"><?= $field('min_expand_bytes', 'Minimum bytes, expanded', 'number', '1000') . $field('points_expand', 'Score, expanded', 'number', '1') ?></div>
+    <h3>Rewards</h3><?php reward_fields([]); ?>
+    <button type="submit">Save as draft</button>
+</form>
+<?php else: $id = (int) $c['id']; $pages = $m->pages($id); $winners = $rm->winners($id); $rewards = $rm->rewards($id);
+    $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
+    $count = array_count_values(array_column($pages, 'decision')); ?>
+<form method="POST" class="mstrip"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status"><span class="pill"><?= $h(ucfirst($c['status'])) ?></span>
+    <div><?php foreach (['draft' => 'Move to draft', 'open' => 'Open', 'closed' => 'Close'] as $k => $l): if ($k !== $c['status']): ?><button class="btn-ghost" name="status" value="<?= $k ?>"><?= $l ?></button> <?php endif; endforeach; ?></div></form>
+<nav class="tabs"><?php foreach (['pending', 'accepted', 'rejected'] as $k): ?><a class="tab<?= $k === $f ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;f=<?= $k ?>"><?= ucfirst($k) ?> <span class="count"><?= $count[$k] ?? 0 ?></span></a><?php endforeach; ?></nav>
+<?php if (empty($count[$f])): ?><div class="empty-note">Nothing here.</div><?php endif; ?>
+<?php foreach ($pages as $p): if ($p['decision'] !== $f) continue; ?>
+    <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>">
+        <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['bytes']) ?> bytes</span></div>
+        <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?></p>
+        <div class="qform"><input type="text" name="comment" placeholder="Comment (the participant sees it)" value="<?= $h($p['comment']) ?>"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div>
+    </form>
+<?php endforeach; ?>
+<?php if ($winners): ?><h2 class="sec-title">Results</h2><div class="kv"><?php foreach ($winners as $w): ?><div><span><?= $h($w['label']) ?></span><strong><?= $h($w['username']) ?></strong> <?= $h(str_replace('_', ' ', $w['status'])) ?></div><?php endforeach; ?></div>
 <?php else: ?>
-<section class="panel">
-    <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status">
-        <select name="status"><?php foreach (['draft', 'open', 'closed'] as $s): ?><option<?= $s === $c['status'] ? ' selected' : '' ?>><?= $s ?></option><?php endforeach; ?></select>
-        <button class="btn-ghost">Change status</button></form>
-</section>
-<section class="panel"><h2>Jury review</h2>
-    <?php foreach ($m->pages((int) $c['id']) as $p): ?>
-        <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>">
-            <p><?= $h($p['username']) ?>: <a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a>
-               (<?= $p['is_new'] ? 'new' : 'expanded' ?>, <?= number_format((int) $p['bytes']) ?> bytes, <?= $h($p['decision']) ?>)
-               <input name="comment" placeholder="Comment" value="<?= $h($p['comment']) ?>">
-               <button name="decision" value="accepted">Accept</button> <button name="decision" value="rejected">Reject</button></p>
-        </form>
-    <?php endforeach; ?>
-</section>
-<?php endif; ?>
-<?php engage_footer(); ?>
+    <form method="POST" class="fcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="rewards"><h3>Rewards</h3><?php reward_fields($rewards); ?><button type="submit">Save rewards</button></form>
+    <?php if ($c['status'] === 'closed' && $rewards): $board = $rm->standings($id); $n = 0; ?>
+    <form method="POST" class="fcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="publish"><h3>Publish results</h3><p class="intro">Filled in by score. Change a name to settle a tie. This cannot be undone.</p>
+        <?php foreach ($rewards as $pos => $r): $pick = $board[$n++]['member_id'] ?? ''; ?>
+            <div class="field"><label><?= $h($r['label']) ?></label><select name="win[<?= $pos ?>]"><option value="">Nobody</option><?php foreach ($board as $b): ?><option value="<?= $h($b['member_id']) ?>"<?= $b['member_id'] === $pick ? ' selected' : '' ?>><?= $h($b['username']) ?> (<?= (int) $b['score'] ?>)</option><?php endforeach; ?></select></div>
+        <?php endforeach; ?><button type="submit">Publish results</button></form>
+<?php endif; endif; endif; engage_footer(); ?>
