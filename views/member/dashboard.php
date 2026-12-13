@@ -391,6 +391,16 @@ if ($memberActive && $internetOpen) {
     }
 }
 
+// A cash prize waiting for the member's UPI ID.
+try {
+    require_once __DIR__ . '/../../models/ContestRewardModel.php';
+    foreach ((new ContestRewardModel())->financeQueue() as $w) {
+        if ($w['member_id'] === $member['member_id'] && $w['status'] === 'awaiting_details') {
+            $alerts[] = ['who' => 'Contest', 'text' => 'You won a prize. Add your UPI ID.', 'href' => '/member/contests', 'cta' => 'Open contests'];
+        }
+    }
+} catch (Throwable $e) { app_log_ignored('dashboard.php:contest', $e); }
+
 $icons = [
     'doc'      => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
     'wifi'     => '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
@@ -772,6 +782,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             <?php
             dash_tile($icons, '#106b9a', 'search', 'Track an application', 'Check the status of a public application (ID begins with DCW-).', '/track');
             dash_tile($icons, '#97161b', 'people', $memberActive ? 'Membership' : 'Renew membership', 'Join a club or renew your membership.', '/membership');
+            dash_tile($icons, '#106b9a', 'star', 'Contests', 'Join a contest and track your entries.', '/member/contests');
             foreach ($programs as $p) {
                 $title = $p['title'] ?: ucwords(str_replace(['-', '_'], ' ', $p['form_type']));
                 $desc = !empty($p['description']) ? MiniWikiText::stripToPlainText($p['description']) : 'Currently open for applications.';
