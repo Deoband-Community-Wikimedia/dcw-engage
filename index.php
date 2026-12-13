@@ -166,6 +166,9 @@ if ($route === '/' || $route === '/index.php') {
     global $memberSetToken;
     $memberSetToken = $matches[1];
     require __DIR__ . '/views/member/set_password.php';
+// Wiki activities
+    } elseif ($route === '/admin/activity') {
+    require __DIR__ . '/views/admin/activity.php';
 
     // --- Gadgets ----------------------------------------------------------
 // Public register: no sign-in. /gadgets/<tag> shows one gadget (tag like DCW-LAP-008). A hidden or retired
