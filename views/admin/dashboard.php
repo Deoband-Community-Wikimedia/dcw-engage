@@ -549,6 +549,9 @@ engage_header([
                             }
                             lrow($icons, 'var(--leaf-dark)', 'pulse', 'Member activity', $activityDesc, '/admin/activity');
                         }
+                        if (Auth::hasAnyRole(['organizer', 'owner'])) {
+                            lrow($icons, 'var(--primary)', 'star', 'Contests', 'Create contests and judge entries.', '/admin/contests');
+                        }
                         ?>
                     </div>
                 </section>
