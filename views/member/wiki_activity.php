@@ -20,7 +20,7 @@ if ($wa && $wa['username'] !== $wmName) $wa = null;   // username changed since 
         <p><strong><?= number_format((int) $wa['global_edits']) ?></strong> global edits.
            <strong><?= number_format($wa['recent']) ?></strong> edits in the last 30 days.</p>
         <?php if ($wa['wikis']): ?>
-            <ul>
+            <ul class="pc-more">
                 <?php foreach ($wa['wikis'] as $wiki => $n): ?>
                     <li><?= htmlspecialchars((string) $wiki) ?>: <?= number_format((int) $n) ?></li>
                 <?php endforeach; ?>
