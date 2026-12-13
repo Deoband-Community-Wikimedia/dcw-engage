@@ -63,6 +63,9 @@
 --                                               asset_recalls, asset_pickups,
 --                                               asset_message_reads, asset_defaults, asset_reports,
 --                                               asset_reminders, asset_events
+--  13. Wikimedia activity                       wiki_activity_members,
+--                                               wiki_activity_wikis,
+--                                               wiki_activity_daily
 --
 -- Tables are ordered so that every foreign key points at a table created
 -- earlier in the file.
@@ -1526,4 +1529,37 @@ CREATE TABLE IF NOT EXISTS `asset_events` (
   PRIMARY KEY (`id`),
   KEY `idx_asset_events_asset` (`asset_id`,`id`),
   CONSTRAINT `fk_asset_events_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- Wikimedia activity (members with a verified Wikimedia username)
+--
+-- Filled by cron/fetch_wiki_activity.php; pages only read it.
+-- Days are UTC. Rows are deleted once a member is no longer eligible.
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS `wiki_activity_members` (
+  `member_id` varchar(32) NOT NULL,
+  `username` varchar(255) NOT NULL,
+  `global_edits` int(10) UNSIGNED NOT NULL DEFAULT 0,
+  `complete` tinyint(1) NOT NULL DEFAULT 0,   -- 0 = at least one wiki failed on the last run
+  `fetched_at` datetime NOT NULL,
+  PRIMARY KEY (`member_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Edit count per wiki at the last successful fetch: unchanged means nothing new to fetch.
+CREATE TABLE IF NOT EXISTS `wiki_activity_wikis` (
+  `member_id` varchar(32) NOT NULL,
+  `wiki` varchar(64) NOT NULL,
+  `editcount` int(10) UNSIGNED NOT NULL,
+  PRIMARY KEY (`member_id`,`wiki`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `wiki_activity_daily` (
+  `member_id` varchar(32) NOT NULL,
+  `wiki` varchar(64) NOT NULL,
+  `day` date NOT NULL,
+  `edits` int(10) UNSIGNED NOT NULL,
+  PRIMARY KEY (`member_id`,`wiki`,`day`),
+  KEY `idx_wad_day` (`day`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
