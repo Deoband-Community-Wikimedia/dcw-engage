@@ -6,8 +6,8 @@ require_once __DIR__ . '/../models/WikiActivityModel.php';
 
 header('X-Robots-Tag: noindex');   // same as /members
 $rows = (new WikiActivityModel())->publicList();
+$rows = array_values(array_filter($rows, fn($r) => (int) $r['recent'] > 0));   // only those who edited in the last 30 days
 usort($rows, fn($a, $b) => (int) $b['recent'] <=> (int) $a['recent']);   // ranked by last 30 days
-$editing = count(array_filter($rows, fn($r) => (int) $r['recent'] > 0));
 $updated = $rows ? max(array_column($rows, 'fetched_at')) : null;
 $h = fn($v) => htmlspecialchars((string) $v);
 $user = trim((string) ($_GET['user'] ?? ''));
@@ -30,9 +30,9 @@ engage_header(['title' => 'Member activity', 'heading' => 'Member activity', 'no
             &middot; <a href="/members/activity">All members</a></p>
     </div>
 <?php elseif (!$rows): ?>
-    <div class="empty-note">No activity to show yet.</div>
+    <div class="empty-note">No edits in the last 30 days to show.</div>
 <?php else: ?>
-    <p class="note"><?= $editing ?> of <?= count($rows) ?> listed members edited in the last 30 days.
+    <p class="note">Members who edited in the last 30 days: <?= count($rows) ?>.
         Ranked by edits in the last 30 days.
         Updated <?= $h(date('j M Y', strtotime($updated))) ?>. Edit counts do not measure the value of someone's work.</p>
     <div class="tbl-wrap"><table class="tbl">
