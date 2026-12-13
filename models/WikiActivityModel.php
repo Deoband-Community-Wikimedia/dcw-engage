@@ -6,7 +6,11 @@
 class WikiActivityModel
 {
     private const META = 'https://meta.wikimedia.org/w/api.php';
-    private const UA   = 'DCWEngage/1.0 (https://engage.dcwwiki.org/)';
+    // Wikimedia User-Agent policy: client/version (contact) library/version.
+    private const UA   = 'DCWEngageBot/1.1 (https://dcwwiki.org/Contact; meta; User:Aafi_(DCW)) PHP/' . PHP_VERSION;
+
+    /** True when a person is waiting for the page, so maxlag is not sent. */
+    public bool $interactive = false;
 
     private PDO $db;
 
@@ -51,6 +55,30 @@ class WikiActivityModel
                       WHERE d.member_id = a.member_id AND d.day >= ?) AS recent
                FROM wiki_activity_members a
               ORDER BY recent DESC, a.global_edits DESC'
+        );
+        $st->execute([self::since()]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * For the public page: usernames and counts only. Same exclusions as the public members list
+     * (opted out, struck off), checked live, so opting out takes effect at once. Lapsed or
+     * unverified members are left out without waiting for the nightly purge.
+     */
+    public function publicList(): array
+    {
+        $st = $this->db->prepare(
+            "SELECT a.username, a.global_edits, a.complete, a.fetched_at,
+                    (SELECT COALESCE(SUM(d.edits), 0) FROM wiki_activity_daily d
+                      WHERE d.member_id = a.member_id AND d.day >= ?) AS recent
+               FROM wiki_activity_members a
+               JOIN member_profile p ON p.member_id = a.member_id AND p.wikimedia_username = a.username
+                    AND p.username_verified_at IS NOT NULL
+              WHERE EXISTS (SELECT 1 FROM members m WHERE m.member_id = a.member_id
+                             AND m.status = 'active' AND m.expires_at > UTC_TIMESTAMP())
+                AND NOT EXISTS (SELECT 1 FROM member_directory_optout o WHERE o.member_id = a.member_id)
+                AND NOT EXISTS (SELECT 1 FROM member_strikes s WHERE s.member_id = a.member_id AND s.lifted_at IS NULL)
+              ORDER BY a.username"
         );
         $st->execute([self::since()]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
@@ -166,7 +194,12 @@ class WikiActivityModel
     /** One polite, serial API GET. Retries when Wikimedia asks us to slow down. */
     public function api(string $url, array $params): array
     {
-        $query = http_build_query($params + ['format' => 'json', 'formatversion' => 2, 'maxlag' => 5]);
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $params += ['format' => 'json', 'formatversion' => 2];
+        // Wikidata's maxlag also counts query service and dispatch lag, which these reads don't touch.
+        if (!$this->interactive && $host !== 'www.wikidata.org') $params['maxlag'] = 5;
+        $query = http_build_query($params);
+
         for ($try = 1; $try <= 3; $try++) {
             $wait = 5;
             $ch = curl_init($url . '?' . $query);
@@ -174,20 +207,30 @@ class WikiActivityModel
                 CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
                 CURLOPT_USERAGENT => self::UA, CURLOPT_ENCODING => '',
                 CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$wait) {
-                    if (stripos($line, 'Retry-After:') === 0) $wait = max(1, min(60, (int) substr($line, 12)));
+                    if (stripos($line, 'Retry-After:') === 0) $wait = max(1, (int) trim(substr($line, 12)));
                     return strlen($line);
                 },
             ]);
             $body = curl_exec($ch);
             $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
             curl_close($ch);
 
-            $data = is_string($body) ? json_decode($body, true) : null;
-            $code = $data['error']['code'] ?? '';
-            if ($http === 200 && is_array($data) && $code === '') return $data;
-            if ($http !== 429 && $http !== 503 && !in_array($code, ['maxlag', 'ratelimited'], true)) break;
+            $data  = is_string($body) ? json_decode($body, true) : null;
+            $error = is_array($data) ? ($data['error'] ?? []) : [];
+            if ($http === 200 && is_array($data) && !$error) return $data;
+
+            $slowDown = $http === 429 || $http === 503 || in_array($error['code'] ?? '', ['maxlag', 'ratelimited'], true);
+            // Never retry sooner than asked: a long wait is left for the next run.
+            if (!$slowDown || $try === 3 || $wait > 60) break;
             sleep($wait);
         }
-        throw new RuntimeException('API request failed (HTTP ' . $http . ($code !== '' ? ", $code" : '') . ')');
+
+        $detail = ['HTTP ' . $http];
+        foreach (['code' => 'code', 'type' => 'lag type', 'lag' => 'lag', 'info' => 'message'] as $key => $label) {
+            if (isset($error[$key])) $detail[] = $label . ': ' . $error[$key];
+        }
+        if ($curlError !== '') $detail[] = 'curl: ' . $curlError;
+        throw new RuntimeException('API request to ' . $host . ' failed (' . implode('; ', $detail) . ')');
     }
 }

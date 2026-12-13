@@ -81,6 +81,7 @@ class ContestModel
     public function refresh(array $c, array $p): void
     {
         $api = new WikiActivityModel($this->db);
+        $api->interactive = PHP_SAPI !== 'cli';   // "Update my edits" has someone waiting
         $iso = fn($t) => str_replace(' ', 'T', $t) . 'Z';
         $pages = [];
         foreach (explode(' ', $c['wikis']) as $wiki) {
