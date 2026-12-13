@@ -6,6 +6,7 @@ require_once __DIR__ . '/../models/WikiActivityModel.php';
 
 header('X-Robots-Tag: noindex');   // same as /members
 $rows = (new WikiActivityModel())->publicList();
+usort($rows, fn($a, $b) => (int) $b['recent'] <=> (int) $a['recent']);   // ranked by last 30 days
 $editing = count(array_filter($rows, fn($r) => (int) $r['recent'] > 0));
 $updated = $rows ? max(array_column($rows, 'fetched_at')) : null;
 $h = fn($v) => htmlspecialchars((string) $v);
@@ -32,11 +33,15 @@ engage_header(['title' => 'Member activity', 'heading' => 'Member activity', 'no
     <div class="empty-note">No activity to show yet.</div>
 <?php else: ?>
     <p class="note"><?= $editing ?> of <?= count($rows) ?> listed members edited in the last 30 days.
+        Ranked by edits in the last 30 days.
         Updated <?= $h(date('j M Y', strtotime($updated))) ?>. Edit counts do not measure the value of someone's work.</p>
     <div class="tbl-wrap"><table class="tbl">
-        <tr><th>Username</th><th class="num">Global edits</th><th class="num">Last 30 days</th></tr>
-        <?php foreach ($rows as $r): ?>
+        <tr><th class="num">Rank</th><th>Username</th><th class="num">Global edits</th><th class="num">Last 30 days</th></tr>
+        <?php $rank = 0; $prev = null; ?>
+        <?php foreach ($rows as $i => $r):
+            if ((int) $r['recent'] !== $prev) { $rank = $i + 1; $prev = (int) $r['recent']; } ?>
             <tr>
+                <td class="num"><?= $rank ?></td>
                 <td><a href="/members/activity?user=<?= $h(rawurlencode($r['username'])) ?>"><?= $h($r['username']) ?></a></td>
                 <td class="num"><?= number_format((int) $r['global_edits']) ?></td>
                 <td class="num"><?= number_format((int) $r['recent']) ?><?= $r['complete'] ? '' : ' (partial)' ?></td>
