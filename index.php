@@ -261,6 +261,13 @@ if ($route === '/' || $route === '/index.php') {
 } elseif ($route === '/admin/member-support') {
     require __DIR__ . '/views/admin/member_support.php';
 
+// Contests. Members join and track entries; staff create contests and judge. Literal routes, so they come
+// before the catch-all dynamic form route below.
+} elseif ($route === '/member/contests') {
+    require __DIR__ . '/views/member/contests.php';
+} elseif ($route === '/admin/contests') {
+    require __DIR__ . '/views/admin/contests.php';
+
 } elseif ($route === '/track') {
     // Public "check my application status" lookup (see #32) — a form's
     // slug is matched by the catch-all below, so this has to come before it.
