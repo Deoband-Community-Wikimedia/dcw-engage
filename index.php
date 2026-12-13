@@ -330,6 +330,10 @@ if ($route === '/' || $route === '/index.php') {
 } elseif ($route === '/finance/closed') {
     require __DIR__ . '/views/finance/closed.php';
 
+// Contest prizes
+    } elseif ($route === '/finance/contest-prizes') {
+    require __DIR__ . '/views/finance/contest_prizes.php';
+
 // Legacy finance URLs. The view files behind these are now thin stubs that
 // set $financeDefaultTab and include queue.php / closed.php, so old
 // bookmarks and links keep landing on the right tab.

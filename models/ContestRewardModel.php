@@ -1,0 +1,115 @@
+<?php
+require_once __DIR__ . '/ContestModel.php';
+require_once __DIR__ . '/PointsModel.php';
+
+class ContestRewardModel
+{
+    public const PLACES = ['1st prize', '2nd prize', '3rd prize', 'Consolation 1', 'Consolation 2', 'Consolation 3'];
+    private PDO $db;
+    public function __construct() { $this->db = DB::getInstance()->getConnection(); }
+
+    private function q(string $sql, array $a = []): PDOStatement { $s = $this->db->prepare($sql); $s->execute($a); return $s; }
+
+    public function rewards(int $c): array
+    {
+        $out = [];
+        foreach ($this->q('SELECT * FROM contest_rewards WHERE contest_id = ?', [$c])->fetchAll(PDO::FETCH_ASSOC) as $r) $out[(int) $r['position']] = $r;
+        ksort($out);
+        return $out;
+    }
+
+    public function winners(int $c): array
+    {
+        return $this->q('SELECT * FROM contest_winners WHERE contest_id = ? ORDER BY position', [$c])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** $mode: none | prizes | points | both */
+    public function save(int $c, string $mode, array $rows): void
+    {
+        if ($this->winners($c)) throw new InvalidArgumentException('Results are published, so rewards are locked.');
+        $this->q('DELETE FROM contest_rewards WHERE contest_id = ?', [$c]);
+        foreach (self::PLACES as $i => $label) {
+            $r = $rows[$i] ?? [];
+            $paise = in_array($mode, ['prizes', 'both'], true) ? (int) (rupees_to_paise($r['amount'] ?? '') ?? 0) : 0;
+            $points = in_array($mode, ['points', 'both'], true) ? max(0, min(10000, (int) ($r['points'] ?? 0))) : 0;
+            if (!$paise && !$points) continue;
+            $type = $paise ? (($r['type'] ?? '') === 'cash' ? 'cash' : 'voucher') : 'none';
+            $this->q('INSERT INTO contest_rewards VALUES (?,?,?,?,?,?)', [$c, $i + 1, $label, $paise, $type, $points]);
+        }
+    }
+
+    public function standings(int $c): array
+    {
+        return $this->q("SELECT cp.member_id, cp.username, SUM(IF(p.is_new=1, c.points_new, c.points_expand)) AS score, SUM(p.is_new) AS new_pages
+              FROM contest_pages p JOIN contests c ON c.id = p.contest_id
+              JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
+             WHERE p.contest_id = ? AND p.decision = 'accepted'
+               AND ((p.is_new=1 AND p.bytes >= c.min_new_bytes) OR (p.is_new=0 AND p.bytes >= c.min_expand_bytes))
+             GROUP BY cp.member_id, cp.username ORDER BY score DESC, new_pages DESC, cp.username", [$c])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** $picks: [position => member_id], as confirmed by the organiser. */
+    public function publish(array $contest, array $picks, string $by, bool $isOwner): void
+    {
+        $c = (int) $contest['id'];
+        if ($contest['status'] !== 'closed' || strtotime($contest['ends_at'] . ' UTC') > time()) throw new InvalidArgumentException('Close the contest after its end date first.');
+        if ($this->winners($c)) throw new InvalidArgumentException('Results are already published.');
+        foreach ((new ContestModel())->pages($c) as $p) {
+            if ($p['decision'] === 'pending') throw new InvalidArgumentException('Review every pending entry first.');
+        }
+        $by_id = array_column($this->standings($c), null, 'member_id');
+        $picks = array_filter($picks);
+        if (!$picks || count($picks) !== count(array_unique($picks))) throw new InvalidArgumentException('Pick a different winner for each place.');
+        $rewards = $this->rewards($c);
+        foreach ($picks as $pos => $mid) {
+            if (!isset($rewards[$pos], $by_id[$mid])) throw new InvalidArgumentException('Invalid winner.');
+            $email = $this->q('SELECT email FROM members WHERE member_id = ? LIMIT 1', [$mid])->fetchColumn();
+            if (!$isOwner && strcasecmp((string) $email, $by) === 0) throw new InvalidArgumentException('You are a winner, so an owner must publish these results.');
+        }
+        $this->db->beginTransaction();
+        try {
+            foreach ($picks as $pos => $mid) {
+                $r = $rewards[$pos];
+                $status = ['cash' => 'awaiting_details', 'voucher' => 'ready', 'none' => 'no_payment'][$r['prize_type']];
+                $this->q('INSERT INTO contest_winners (contest_id, position, label, member_id, username, amount_paise, prize_type, points, status) VALUES (?,?,?,?,?,?,?,?,?)',
+                    [$c, $pos, $r['label'], $mid, $by_id[$mid]['username'], $r['amount_paise'], $r['prize_type'], $r['points'], $status]);
+            }
+            $this->db->commit();
+        } catch (Throwable $e) { $this->db->rollBack(); throw $e; }
+
+        // Points go through the normal award rules (second approval at 150+ unless an owner).
+        $pm = new PointsModel();
+        $type = $pm->activityTypeByCode('contest_prize');
+        foreach ($this->winners($c) as $w) {
+            if ($type && $w['points'] > 0 && !(new MemberStrikeModel())->isStruck($w['member_id'])) {
+                $pm->insertSourceAward($w['member_id'], $type, (int) $w['points'], 'standard', 'contest-' . $c, ' (' . $contest['name'] . ', ' . $w['label'] . ')', $by, $isOwner);
+            }
+        }
+        AuditLog::activity('contest.published', $contest['slug'], count($picks) . ' winner(s)', $by);
+    }
+
+    public function saveUpi(int $id, string $memberId, string $upi): void
+    {
+        $upi = trim($upi);
+        if (!preg_match('/^[\w.\-]{2,60}@[A-Za-z0-9.\-]{2,30}$/', $upi)) throw new InvalidArgumentException('Enter a valid UPI ID, like name@bank.');
+        $this->q("UPDATE contest_winners SET upi_id = ?, status = 'ready' WHERE id = ? AND member_id = ? AND status IN ('awaiting_details','ready') AND prize_type = 'cash'", [$upi, $id, $memberId]);
+    }
+
+    public function financeQueue(): array
+    {
+        return $this->q("SELECT w.*, c.name AS contest, (SELECT email FROM members m WHERE m.member_id = w.member_id LIMIT 1) AS email,
+                    (SELECT full_name FROM members m WHERE m.member_id = w.member_id LIMIT 1) AS full_name
+              FROM contest_winners w JOIN contests c ON c.id = w.contest_id
+             WHERE w.status IN ('ready','awaiting_details') ORDER BY w.status = 'ready' DESC, c.ends_at, w.position")->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function markPaid(int $id, string $ref, string $by): bool
+    {
+        if (trim($ref) === '') throw new InvalidArgumentException('Enter the UTR or voucher order reference. Never the voucher code.');
+        // The UPI ID is deleted as soon as the prize is paid.
+        $ok = $this->q("UPDATE contest_winners SET status = 'paid', reference = ?, upi_id = NULL, paid_by = ?, paid_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'ready'",
+            [mb_substr(trim($ref), 0, 255), $by, $id])->rowCount() > 0;
+        if ($ok) AuditLog::activity('contest.prize_paid', (string) $id, $ref, $by);
+        return $ok;
+    }
+}
