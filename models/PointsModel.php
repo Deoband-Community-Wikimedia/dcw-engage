@@ -70,7 +70,7 @@ class PointsModel
      * can rename them, change their points or switch them off, but not delete them.
      * Whether an activity can be awarded only once is the activity's own one_time setting.
      */
-    public const BUILT_IN_CODES = ['ch_attend', 'ch_host', 'taw_graduate'];
+    public const BUILT_IN_CODES = ['ch_attend', 'ch_host', 'taw_graduate', 'contest_prize'];
 
     public const CATEGORIES = ['learn' => 'Learning', 'contribute' => 'Contributing', 'community' => 'Community', 'organisation' => 'Organising'];
 
@@ -1041,7 +1041,7 @@ class PointsModel
             if ($below !== null && ($below < 0 || $below >= $points)) { $out['errors'][] = $name . ': points under the minimum must be less than the full points.'; continue; }
             if ($points === $oldPoints && $below === $oldBelow) continue;
 
-            $st = $this->pdo->prepare("SELECT member_id, points, tier, status FROM point_awards WHERE activity_type_id = :t AND status <> 'Rejected'");
+            $st = $this->pdo->prepare("SELECT member_id, points, tier, status FROM point_awards WHERE activity_type_id = :t AND status <> 'Rejected' AND (source_ref IS NULL OR source_ref NOT LIKE 'contest-%')");
             $st->execute([':t' => (int) $id]);
             $revised = 0; $net = 0; $mem = [];
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $a) {
@@ -1126,7 +1126,7 @@ class PointsModel
     private function revalue(int $typeId, string $name, int $points, ?int $below, string $actorEmail): array
     {
         $st = $this->pdo->prepare("SELECT id, member_id, points, tier, status FROM point_awards
-                                    WHERE activity_type_id = :t AND status <> 'Rejected' FOR UPDATE");
+                                    WHERE activity_type_id = :t AND status <> 'Rejected' AND (source_ref IS NULL OR source_ref NOT LIKE 'contest-%') FOR UPDATE");
         $st->execute([':t' => $typeId]);
         $up = $this->pdo->prepare('UPDATE point_awards SET points = :p WHERE id = :id');
         $lg = $this->pdo->prepare("INSERT INTO points_ledger (member_id, points, entry_type, reason, actor_email)
