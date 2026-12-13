@@ -68,6 +68,6 @@ if (!$c): $list = $m->all(); ?>
     <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; else: $mine = $me ? $m->pages((int) $c['id'], $mid) : []; if (!$mine): ?><div class="empty-note">No eligible entries yet.</div><?php else: ?>
-    <div class="tbl-wrap"><table class="tbl"><tr><th>Page</th><th>Type</th><th class="num">Bytes</th><th>Status</th></tr>
-    <?php foreach ($mine as $p): ?><tr><td><a dir="auto" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a><span class="sub"><?= $h($p['comment']) ?></span></td><td><?= $p['is_new'] ? 'New' : 'Expanded' ?></td><td class="num"><?= number_format((int) $p['bytes']) ?></td><td><?= $h(ucfirst($p['decision'])) ?></td></tr><?php endforeach; ?></table></div>
+    <div class="tbl-wrap"><table class="tbl"><tr><th>Page</th><th>Type</th><th class="num">Words</th><th>Status</th></tr>
+    <?php foreach ($mine as $p): ?><tr><td><a dir="auto" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a><span class="sub"><?= $h($p['comment']) ?></span></td><td><?= $p['is_new'] ? 'New' : 'Expanded' ?></td><td class="num"><?= number_format((int) $p['words']) ?></td><td><?= $h(ucfirst($p['decision'])) ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; endif; endif; engage_footer(); ?>
