@@ -12,7 +12,7 @@ if ($wa && $wa['username'] !== $wmName) $wa = null;   // username changed since 
 <section class="panel" id="activity">
     <div class="panel-head">
         <h2>My Wikimedia activity</h2>
-        <p>From your public edits as <?= htmlspecialchars($wmName) ?>. DCW organisers can see these figures too.</p>
+        <p>From your public edits as <?= htmlspecialchars($wmName) ?>. Your username and totals appear on the public <a href="/members/activity">member activity</a> page, unless you opt out of the members list on your profile.</p>
     </div>
     <?php if (!$wa): ?>
         <div class="d-empty"><strong>Not fetched yet</strong><p>Your figures will appear after the next nightly update.</p></div>
