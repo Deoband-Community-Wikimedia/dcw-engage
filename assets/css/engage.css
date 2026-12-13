@@ -3132,3 +3132,8 @@ body.pg-home .st-sub {
 .ga-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0 0 16px; }
 .ga-pics img { display: block; width: 100%; border-radius: 14px; background: #eef3f8; }
 .ga-note { color: var(--muted); font-size: 14.5px; }
+
+.field input[type=datetime-local] { width: 100%; min-height: 46px; padding: 12px 14px; border: 1.5px solid #C5D3DE; border-radius: 10px; font: inherit; }
+body.pg-contests .row .field { flex: 1 1 150px; }
+body.pg-contests .fcard.wide, body.pg-contests .kv { margin-bottom: 22px; }
+body.pg-contests .tile .tick { font-size: 20px; color: var(--primary); }
