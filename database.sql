@@ -68,8 +68,8 @@
 --                                               wiki_activity_daily
 --
 --  14. Contests                                 contests, contest_participants,
---                                               contest_pages, contest_rewards,
---                                               contest_winners
+--                                               contest_pages, contest_revision_words,
+--                                               contest_rewards, contest_winners
 
 -- Tables are ordered so that every foreign key points at a table created
 -- earlier in the file.
@@ -1585,8 +1585,8 @@ CREATE TABLE IF NOT EXISTS `contests` (
   `wikis` varchar(500) NOT NULL,               -- domains, space separated
   `starts_at` datetime NOT NULL,
   `ends_at` datetime NOT NULL,
-  `min_new_bytes` int(10) UNSIGNED NOT NULL,
-  `min_expand_bytes` int(10) UNSIGNED NOT NULL,
+  `min_new_words` int(10) UNSIGNED NOT NULL,
+  `min_expand_words` int(10) UNSIGNED NOT NULL,
   `points_new` smallint(5) UNSIGNED NOT NULL,
   `points_expand` smallint(5) UNSIGNED NOT NULL,
   `status` enum('draft','open','closed') NOT NULL DEFAULT 'draft',
@@ -1612,13 +1612,21 @@ CREATE TABLE IF NOT EXISTS `contest_pages` (
   `page_id` int(10) UNSIGNED NOT NULL,
   `title` varchar(500) NOT NULL,
   `is_new` tinyint(1) NOT NULL,
-  `bytes` int(11) NOT NULL,
+  `words` int(11) NOT NULL,
   `decision` enum('pending','accepted','rejected') NOT NULL DEFAULT 'pending',
   `comment` varchar(500) DEFAULT NULL,
   `reviewed_by` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_contest_page` (`contest_id`,`member_id`,`wiki`,`page_id`),
   CONSTRAINT `fk_cpg_contest` FOREIGN KEY (`contest_id`) REFERENCES `contests` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Word count of a revision never changes, so each one is fetched only once.
+CREATE TABLE IF NOT EXISTS `contest_revision_words` (
+  `wiki` varchar(80) NOT NULL,
+  `rev_id` bigint UNSIGNED NOT NULL,
+  `words` int(10) UNSIGNED NOT NULL,
+  PRIMARY KEY (`wiki`,`rev_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Contest rewards: what each place wins.
@@ -1654,3 +1662,4 @@ CREATE TABLE IF NOT EXISTS `contest_winners` (
   UNIQUE KEY `uq_winner_member` (`contest_id`,`member_id`),
   CONSTRAINT `fk_cw_contest` FOREIGN KEY (`contest_id`) REFERENCES `contests` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
