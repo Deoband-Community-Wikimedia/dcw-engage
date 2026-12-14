@@ -9,6 +9,19 @@ class ContestModel
     private const ELIGIBLE = '((p.is_new = 1 AND p.words >= c.min_new_words) OR (p.is_new = 0 AND p.words >= c.min_expand_words))';
     private PDO $db;
 
+    /** The database holds UTC; people type and read IST. */
+    public static function ist(string $utc, string $format = 'j M Y, g:i a'): string
+    {
+        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format($format);
+    }
+
+    /** A datetime-local value typed in IST, or null if it is not one. */
+    private static function fromIst(string $typed): ?DateTimeImmutable
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $typed, new DateTimeZone('Asia/Kolkata'));
+        return $d ? $d->setTimezone(new DateTimeZone('UTC')) : null;
+    }
+
     public function __construct(?PDO $db = null) { $this->db = $db ?? DB::getInstance()->getConnection(); }
 
     private function q(string $sql, array $args = []): PDOStatement
@@ -42,14 +55,14 @@ class ContestModel
                 throw new InvalidArgumentException('Not a supported wiki: ' . $w);
             }
         }
-        $start = strtotime(($in['starts_at'] ?? '') . ' UTC');
-        $end   = strtotime(($in['ends_at'] ?? '') . ' UTC');
+        $start = self::fromIst((string) ($in['starts_at'] ?? ''));
+        $end   = self::fromIst((string) ($in['ends_at'] ?? ''))?->modify('+59 seconds');   // the whole last minute counts
         if (!$wikis || !$start || !$end || $end <= $start) throw new InvalidArgumentException('Check the wikis and dates.');
 
         $num = fn($k) => max(0, min(60000, (int) ($in[$k] ?? 0)));
         $this->q('INSERT INTO contests (slug, name, rules, wikis, starts_at, ends_at, min_new_words, min_expand_words, points_new, points_expand, created_by)
                   VALUES (?,?,?,?,?,?,?,?,?,?,?)', [$slug, $name, trim((string) ($in['rules'] ?? '')), implode(' ', $wikis),
-                  gmdate('Y-m-d H:i:s', $start), gmdate('Y-m-d H:i:s', $end),
+                  $start->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s'),
                   $num('min_new_words'), $num('min_expand_words'), $num('points_new'), $num('points_expand'), $by]);
         AuditLog::activity('contest.created', $slug, $name, $by);
     }
