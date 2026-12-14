@@ -30,7 +30,7 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
     catch (Throwable $e) { app_log('Contest: ' . $e->getMessage()); $error = 'Something went wrong. Please try again.'; }
 }
 $h = fn($v) => htmlspecialchars((string) $v);
-$date = fn($v) => date('j M Y', strtotime($v));
+$date = fn($v) => ContestModel::ist($v);
 $prize = fn($r) => implode(' + ', array_filter([$r['amount_paise'] ? rupees_label((int) $r['amount_paise']) . ' ' . $r['prize_type'] : '', $r['points'] ? $r['points'] . ' points' : '']));
 engage_header(['page' => 'contests', 'title' => $c['name'] ?? 'Contests', 'member' => $member, 'wide' => true,
     'back' => $c ? ['All contests', '/member/contests'] : ['Dashboard', '/member/dashboard'],
@@ -40,7 +40,7 @@ if (!$c): $list = $m->all(); ?>
 <?php if (!$list): ?><div class="empty-note">No contests yet.</div><?php else: ?><div class="tiles">
 <?php foreach ($list as $x): ?>
     <a class="tile has-pill" href="/member/contests?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span>
-        <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?></p></span>
+        <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?> IST</p></span>
         <span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
 <?php endforeach; ?></div><?php endif; ?>
 <?php else:
@@ -49,7 +49,7 @@ if (!$c): $list = $m->all(); ?>
     $winners = $rm->winners((int) $c['id']); ?>
 <div class="mstrip">
     <div><span class="pill"><?= $c['status'] === 'open' && $left > 0 ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Closed' ?></span>
-        <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> (UTC) &middot; <?= $h($c['wikis']) ?></p></div>
+        <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> IST &middot; <?= $h($c['wikis']) ?></p></div>
     <?php if ($c['status'] === 'open' && $left > 0): ?><form method="POST"><?= CSRF::getInputField() ?><button class="btn-pill" style="border:0;cursor:pointer"><?= $me ? 'Update my edits' : 'Join contest' ?></button></form><?php endif; ?>
 </div>
 <?php foreach ($winners as $w): if ($w['member_id'] !== $mid || $w['status'] === 'no_payment') continue; ?>

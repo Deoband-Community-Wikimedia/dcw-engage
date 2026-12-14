@@ -41,12 +41,12 @@ engage_header(['page' => 'contests', 'title' => 'Contests', 'heading' => $c['nam
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!$c): ?>
 <div class="tiles"><?php foreach ($m->all(true) as $x): ?>
-    <a class="tile has-pill" href="?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span><span><h3><?= $h($x['name']) ?></h3><p>Ends <?= date('j M Y', strtotime($x['ends_at'])) ?></p></span><span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
+    <a class="tile has-pill" href="?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span><span><h3><?= $h($x['name']) ?></h3><p>Ends <?= ContestModel::ist($x['ends_at']) ?></p></span><span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
 <?php endforeach; ?></div>
 <form method="POST" class="fcard" style="margin-top:24px"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="create">
     <h3>Basics</h3>
     <?= $field('name', 'Name', 'text') . $field('slug', 'Slug (web address)', 'text') . $field('wikis', 'Wikis', 'text', 'ur.wikipedia.org') ?>
-    <div class="row"><?= $field('starts_at', 'Starts (UTC)', 'datetime-local') . $field('ends_at', 'Ends (UTC)', 'datetime-local') ?></div>
+    <div class="row"><?= $field('starts_at', 'Starts (IST)', 'datetime-local') . $field('ends_at', 'Ends (IST)', 'datetime-local') ?></div>
     <div class="field"><label>Rules</label><textarea name="rules" rows="5"><?= $h($_POST['rules'] ?? '') ?></textarea></div>
     <h3>Scoring</h3>
     <div class="row"><?= $field('min_new_words', 'Minimum words, new page', 'number', '300') . $field('points_new', 'Score, new page', 'number', '3') ?></div>
@@ -58,6 +58,7 @@ if (!$c): ?>
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
     $count = array_count_values(array_column($pages, 'decision')); ?>
 <form method="POST" class="mstrip"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status"><span class="pill"><?= $h(ucfirst($c['status'])) ?></span>
+    <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
     <div><?php foreach (['draft' => 'Move to draft', 'open' => 'Open', 'closed' => 'Close'] as $k => $l): if ($k !== $c['status']): ?><button class="btn-ghost" name="status" value="<?= $k ?>"><?= $l ?></button> <?php endif; endforeach; ?></div></form>
 <nav class="tabs"><?php foreach (['pending', 'accepted', 'rejected'] as $k): ?><a class="tab<?= $k === $f ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;f=<?= $k ?>"><?= ucfirst($k) ?> <span class="count"><?= $count[$k] ?? 0 ?></span></a><?php endforeach; ?></nav>
 <?php if (empty($count[$f])): ?><div class="empty-note">Nothing here.</div><?php endif; ?>
