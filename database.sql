@@ -1582,7 +1582,8 @@ CREATE TABLE IF NOT EXISTS `contests` (
   `slug` varchar(60) NOT NULL,
   `name` varchar(160) NOT NULL,
   `rules` text NOT NULL,
-  `wikis` varchar(500) NOT NULL,               -- domains, space separated
+  `wikis` varchar(500) NOT NULL,               -- ONE domain, fixed by the organiser (e.g. ur.wikipedia.org)
+  `jurors` varchar(1000) NOT NULL DEFAULT '',  -- Wikimedia usernames, one per line; jury cannot enter
   `starts_at` datetime NOT NULL,
   `ends_at` datetime NOT NULL,
   `min_new_words` int(10) UNSIGNED NOT NULL,
@@ -1654,6 +1655,7 @@ CREATE TABLE IF NOT EXISTS `contest_winners` (
   `points` int(10) UNSIGNED NOT NULL,
   `status` enum('awaiting_details','ready','paid','no_payment') NOT NULL,
   `upi_id` varchar(100) DEFAULT NULL,
+  `email` varchar(255) DEFAULT NULL,           -- voucher email for non-members; cleared when paid
   `reference` varchar(255) DEFAULT NULL,
   `paid_by` varchar(255) DEFAULT NULL,
   `paid_at` datetime DEFAULT NULL,

@@ -45,8 +45,9 @@ if (!$c): ?>
 <?php endforeach; ?></div>
 <form method="POST" class="fcard" style="margin-top:24px"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="create">
     <h3>Basics</h3>
-    <?= $field('name', 'Name', 'text') . $field('slug', 'Slug (web address)', 'text') . $field('wikis', 'Wikis', 'text', 'ur.wikipedia.org') ?>
+    <?= $field('name', 'Name', 'text') . $field('slug', 'Slug (web address)', 'text') . $field('wiki', 'Wiki (one, fixed for this contest)', 'text', 'ur.wikipedia.org') ?>
     <div class="row"><?= $field('starts_at', 'Starts (IST)', 'datetime-local') . $field('ends_at', 'Ends (IST)', 'datetime-local') ?></div>
+    <div class="field"><label>Jury usernames (one per line)</label><textarea name="jurors" rows="3"><?= $h($_POST['jurors'] ?? '') ?></textarea><span class="hint">They cannot enter this contest.</span></div>
     <div class="field"><label>Rules</label><textarea name="rules" rows="5"><?= $h($_POST['rules'] ?? '') ?></textarea></div>
     <h3>Scoring</h3>
     <div class="row"><?= $field('min_new_words', 'Minimum words, new page', 'number', '300') . $field('points_new', 'Score, new page', 'number', '3') ?></div>

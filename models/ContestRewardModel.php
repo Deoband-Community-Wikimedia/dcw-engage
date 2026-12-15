@@ -81,7 +81,8 @@ class ContestRewardModel
         $pm = new PointsModel();
         $type = $pm->activityTypeByCode('contest_prize');
         foreach ($this->winners($c) as $w) {
-            if ($type && $w['points'] > 0 && !(new MemberStrikeModel())->isStruck($w['member_id'])) {
+            // Points are for DCW members only (their key is a Member ID, not wm-<id>).
+            if ($type && $w['points'] > 0 && strncmp($w['member_id'], 'wm-', 3) !== 0 && !(new MemberStrikeModel())->isStruck($w['member_id'])) {
                 $pm->insertSourceAward($w['member_id'], $type, (int) $w['points'], 'standard', 'contest-' . $c, ' (' . $contest['name'] . ', ' . $w['label'] . ')', $by, $isOwner);
             }
         }
@@ -95,10 +96,19 @@ class ContestRewardModel
         $this->q("UPDATE contest_winners SET upi_id = ?, status = 'ready' WHERE id = ? AND member_id = ? AND status IN ('awaiting_details','ready') AND prize_type = 'cash'", [$upi, $id, $memberId]);
     }
 
+    /** A winner's email for a voucher, kept only until the prize is sent. */
+    public function saveEmail(int $id, string $memberId, string $email): void
+    {
+        $email = trim($email);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) throw new InvalidArgumentException('Enter a valid email address.');
+        $this->q("UPDATE contest_winners SET email = ? WHERE id = ? AND member_id = ? AND prize_type = 'voucher' AND status = 'ready'", [$email, $id, $memberId]);
+    }
+
     public function financeQueue(): array
     {
-        return $this->q("SELECT w.*, c.name AS contest, (SELECT email FROM members m WHERE m.member_id = w.member_id LIMIT 1) AS email,
-                    (SELECT full_name FROM members m WHERE m.member_id = w.member_id LIMIT 1) AS full_name
+        return $this->q("SELECT w.*, c.name AS contest,
+                    COALESCE(w.email, (SELECT email FROM members m WHERE m.member_id = w.member_id LIMIT 1)) AS email,
+                    COALESCE((SELECT full_name FROM members m WHERE m.member_id = w.member_id LIMIT 1), w.username) AS full_name
               FROM contest_winners w JOIN contests c ON c.id = w.contest_id
              WHERE w.status IN ('ready','awaiting_details') ORDER BY w.status = 'ready' DESC, c.ends_at, w.position")->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -107,7 +117,7 @@ class ContestRewardModel
     {
         if (trim($ref) === '') throw new InvalidArgumentException('Enter the UTR or voucher order reference. Never the voucher code.');
         // The UPI ID is deleted as soon as the prize is paid.
-        $ok = $this->q("UPDATE contest_winners SET status = 'paid', reference = ?, upi_id = NULL, paid_by = ?, paid_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'ready'",
+        $ok = $this->q("UPDATE contest_winners SET status = 'paid', reference = ?, upi_id = NULL, email = NULL, paid_by = ?, paid_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'ready'",
             [mb_substr(trim($ref), 0, 255), $by, $id])->rowCount() > 0;
         if ($ok) AuditLog::activity('contest.prize_paid', (string) $id, $ref, $by);
         return $ok;

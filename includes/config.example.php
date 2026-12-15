@@ -1,23 +1,17 @@
 <?php
 /**
  * DCW Engage - Configuration Template
- * 
- * Duplicate this file to `config.php` and update the values.
+ *
+ * Duplicate this file to `includes/config.php` and update the values.
  * NEVER COMMIT `config.php` TO VERSION CONTROL.
  */
 
 return [
     'app' => [
         'name' => 'DCW Engage',
-        'url'  => 'http://localhost:8000', // Update for production
+        'url'  => 'http://localhost:8000', // Update for production. The contest sign-in callback is built from this.
         'env'  => 'development', // 'development' or 'production'
-        // Developer machines only. When true and no mail server is set up, the full text of every email
-        // that would have been sent (recipient, codes, links) is written UNREDACTED to app_errors.log, so you can
-        // test sign-up and verification flows. Never set this to true on the live server.
         'debug' => false,
-        // Where errors are logged. An absolute path OUTSIDE public_html is safest, e.g.
-        // '/home/<user>/logs/engage_errors.log' (create the folder first). Empty: app_errors.log in the app folder,
-        // which .htaccess refuses to serve.
         'log_file' => '',
     ],
     'db' => [
@@ -32,13 +26,7 @@ return [
         'user' => 'no-reply@dcwwiki.org',
         'pass' => 'your_password',
         'port' => 587,
-
-        // Scholarship letters (award / decline emails written by the committee).
-        // REQUIRED to switch letters on: replies to these emails go to the committee,
-        // since the sending address (above) is a no-reply mailbox.
-        'src_reply_to' => 'scholarships@dcwwiki.org', // committee address
-        // OPTIONAL: display name shown to recipients and used on the Reply-To header.
-        // If omitted or empty, the address alone is used.
+        'src_reply_to' => 'scholarships@dcwwiki.org',
         'src_name'     => 'DCW Scholarship Review Committee',
     ],
     'security' => [
@@ -50,16 +38,19 @@ return [
         'otp_secret'              => 'replace-with-a-long-random-string',
         'feedback_retention_months' => 12
     ],
- 
+
     'card' => [
        'signer_name'    => 'XYZ',
        'signer_title'   => 'Designation',
        'signature_file' => 'svg file path',
-   ],
-    // Public WhatsApp group invite link per chapter, shared with new members in their approval email
-    // and shown on their dashboard. Joining is optional: members are never added automatically.
-    // Leave a value as '' to send no link for that chapter. A value must start with
-    // https://chat.whatsapp.com/ or it is ignored (and a warning is logged).
+    ],
+
+    'wikimedia_oauth' => [
+        'client_id'     => '',
+        'client_secret' => '',
+        'redirect'      => '',
+    ],
+
     'whatsapp' => [
         'generic'       => '',   // DCW Generic Community
         'amu'           => '',   // Wiki Club AMU

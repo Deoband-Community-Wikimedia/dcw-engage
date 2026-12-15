@@ -264,8 +264,15 @@ if ($route === '/' || $route === '/index.php') {
 } elseif ($route === '/admin/member-support') {
     require __DIR__ . '/views/admin/member_support.php';
 
-// Contests. Members join and track entries; staff create contests and judge. Literal routes, so they come
-// before the catch-all dynamic form route below.
+// Contests. Public to read; adding entries needs "Log in with Wikimedia" (OAuth), not a member login.
+// /contests/login, /contests/callback and /contests/logout are all handled by views/contests/auth.php, which
+// reads the last part of $route. Staff create contests and judge under /admin/contests. Literal routes, so
+// they come before the catch-all dynamic form route below.
+} elseif ($route === '/contests') {
+    require __DIR__ . '/views/contests.php';
+} elseif ($route === '/contests/login' || $route === '/contests/callback' || $route === '/contests/logout') {
+    require __DIR__ . '/views/contests/auth.php';
+// Old address (and the dashboard tile): the view only redirects to /contests.
 } elseif ($route === '/member/contests') {
     require __DIR__ . '/views/member/contests.php';
 } elseif ($route === '/admin/contests') {
