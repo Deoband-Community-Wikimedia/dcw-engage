@@ -7,7 +7,7 @@ class WikiActivityModel
 {
     private const META = 'https://meta.wikimedia.org/w/api.php';
     // Wikimedia User-Agent policy: client/version (contact) library/version.
-    private const UA   = 'DCWEngageBot/1.1 (https://dcwwiki.org/Contact; meta; User:Aafi_(DCW)) PHP/' . PHP_VERSION;
+    public const UA   = 'DCWEngageBot/1.1 (https://dcwwiki.org/Contact; meta; User:Aafi_(DCW)) PHP/' . PHP_VERSION;
 
     /** True when a person is waiting for the page, so maxlag is not sent. */
     public bool $interactive = false;
