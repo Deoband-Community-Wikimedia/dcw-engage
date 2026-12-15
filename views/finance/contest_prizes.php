@@ -29,9 +29,9 @@ foreach ($queue as $w): ?>
 <div class="qcard pay">
     <div class="qhead"><h3><?= $h($w['full_name']) ?></h3><span class="qamount"><?= $h(rupees_label((int) $w['amount_paise'])) ?></span></div>
     <div class="kv"><div><span>Contest</span><strong><?= $h($w['contest']) ?>, <?= $h($w['label']) ?></strong></div>
-        <?php if ($w['prize_type'] === 'voucher'): ?><div><span>Send voucher to</span><strong><?= $h($w['email']) ?></strong></div>
+        <?php if ($w['prize_type'] === 'voucher'): ?><div><span>Send voucher to</span><strong><?= $h($w['email'] ?: 'Waiting for the winner to add an email') ?></strong></div>
         <?php else: ?><div><span>UPI ID</span><strong><?= $h($w['upi_id'] ?: 'Waiting for the winner') ?></strong></div><?php endif; ?></div>
-    <?php if ($w['status'] === 'ready'): ?>
+    <?php if ($w['status'] === 'ready' && ($w['prize_type'] === 'cash' || $w['email'])): ?>
     <form method="POST" class="qform"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="winner_id" value="<?= (int) $w['id'] ?>">
         <input type="text" name="reference" required maxlength="255" placeholder="<?= $w['prize_type'] === 'cash' ? 'UTR / transaction ID' : 'Voucher order reference (never the code)' ?>">
         <button class="btn-ok">Mark sent</button></form>
