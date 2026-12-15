@@ -2,8 +2,12 @@
 # DCW Engage Portal - Secure .gitignore
 # ----------------------------------------------------------------------
 
-# Security: Never commit environment variables or configuration files
+# Security: Never commit environment variables or configuration files.
+# config.php holds the DB and SMTP passwords, field_encryption_key, otp_secret
+# and the Wikimedia OAuth client_id / client_secret (wikimedia_oauth section).
+# The committed template is config.example.php.
 config.php
+includes/config.php
 .env
 .env.*
 !.env.example
@@ -15,11 +19,14 @@ includes/certs_db.php
 # Optional events settings (the real file stays local; the committed template is includes/events_db.example.php)
 includes/events_db.php
 
-# Security: Ignore all log files (prevents leaking sensitive errors/PII)
+# Security: Ignore all log files (prevents leaking sensitive errors/PII).
+# With app.debug on, app_errors.log holds unredacted emails, codes and sign-in links.
 *.log
 logs/
 error_log
 php_errors.log
+app_errors.log
+engage_errors.log
 
 # Security: Database dumps and backups can contain applicant/member PII
 *.sql.gz
@@ -56,21 +63,31 @@ uploads/*
 ehthumbs.db
 Thumbs.db
 
-# Participant lists (names) and downloaded card PDFs (names + live QR tokens)
+# Participant lists (names), contest winner / prize exports (names, UPI IDs, emails)
+# and downloaded card PDFs (names + live QR tokens)
 *.csv
 *.xlsx
 Event-Cards-*.pdf
 DCW-Membership-Card-*.pdf
 
 # Plain SQL dumps can contain PII. The schema and migrations are the only .sql files that belong in git.
+# (A stray file such as contests_oauth.sql in the project root is ignored: put it in migrations/.)
 *.sql
 !database.sql
 !migrations/*.sql
 
-# Membership card private data: titles per Member ID, and the Board's signature image
+# Membership card private data: titles per Member ID, and the Board's signature image.
+# The card.signature_file in config.php must point inside config/ so this rule covers it.
 config/card_titles.php
 config/board_signature.*
+*signature*.svg
+*signature*.png
 
-# Keys and certificates
+# Keys and certificates (includes the Wikimedia OAuth secret if saved as a file)
 *.pem
 *.key
+*.crt
+*.p12
+*.pfx
+*secret*
+!*secret*.example.*
