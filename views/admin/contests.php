@@ -36,14 +36,18 @@ function reward_fields(array $saved): void {
            . '<div class="field"><label>Goodies points</label><input type="number" min="0" name="r[' . $i . '][points]" value="' . (int) ($r['points'] ?? 0) . '"></div></div>';
     }
 }
-engage_header(['page' => 'contests', 'title' => 'Contests', 'heading' => $c['name'] ?? 'Contests', 'wide' => true,
+engage_header(['page' => 'admin-contests', 'title' => 'Contests', 'heading' => $c['name'] ?? 'Contests', 'wide' => true,
+    'lead' => $c ? 'Review entries, then close the contest and publish the results.' : 'Create contests, review entries and publish results.',
     'back' => $c ? ['All contests', '/admin/contests'] : ['Workspace', '/admin/dashboard']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!$c): ?>
+<h2 class="sec-title">All contests</h2>
+<?php if (!$m->all(true)): ?><div class="empty-note">No contests yet. Create the first one below.</div><?php endif; ?>
 <div class="tiles"><?php foreach ($m->all(true) as $x): ?>
     <a class="tile has-pill" href="?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span><span><h3><?= $h($x['name']) ?></h3><p>Ends <?= ContestModel::ist($x['ends_at']) ?></p></span><span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
 <?php endforeach; ?></div>
-<form method="POST" class="fcard" style="margin-top:24px"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="create">
+<h2 class="sec-title">New contest</h2>
+<form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="create">
     <h3>Basics</h3>
     <?= $field('name', 'Name', 'text') . $field('slug', 'Slug (web address)', 'text') . $field('wiki', 'Wiki (one, fixed for this contest)', 'text', 'ur.wikipedia.org') ?>
     <div class="row"><?= $field('starts_at', 'Starts (IST)', 'datetime-local') . $field('ends_at', 'Ends (IST)', 'datetime-local') ?></div>
@@ -58,7 +62,7 @@ if (!$c): ?>
 <?php else: $id = (int) $c['id']; $pages = $m->pages($id); $winners = $rm->winners($id); $rewards = $rm->rewards($id);
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
     $count = array_count_values(array_column($pages, 'decision')); ?>
-<form method="POST" class="mstrip"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status"><span class="pill"><?= $h(ucfirst($c['status'])) ?></span>
+<form method="POST" class="mstrip" style="--tone: <?= $c['status'] === 'open' ? 'var(--leaf-dark)' : ($c['status'] === 'closed' ? 'var(--accent)' : 'var(--slate)') ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status"><span class="pill"><?= $h(ucfirst($c['status'])) ?></span>
     <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
     <div><?php foreach (['draft' => 'Move to draft', 'open' => 'Open', 'closed' => 'Close'] as $k => $l): if ($k !== $c['status']): ?><button class="btn-ghost" name="status" value="<?= $k ?>"><?= $l ?></button> <?php endif; endforeach; ?></div></form>
 <nav class="tabs"><?php foreach (['pending', 'accepted', 'rejected'] as $k): ?><a class="tab<?= $k === $f ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;f=<?= $k ?>"><?= ucfirst($k) ?> <span class="count"><?= $count[$k] ?? 0 ?></span></a><?php endforeach; ?></nav>
@@ -67,14 +71,15 @@ if (!$c): ?>
     <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>">
         <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['words']) ?> words</span></div>
         <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?></p>
-        <div class="qform"><input type="text" name="comment" placeholder="Comment (the participant sees it)" value="<?= $h($p['comment']) ?>"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div>
+        <div class="qform"><textarea name="comment" rows="2" maxlength="500" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
+            <div class="qactions"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div></div>
     </form>
 <?php endforeach; ?>
 <?php if ($winners): ?><h2 class="sec-title">Results</h2><div class="kv"><?php foreach ($winners as $w): ?><div><span><?= $h($w['label']) ?></span><strong><?= $h($w['username']) ?></strong> <?= $h(str_replace('_', ' ', $w['status'])) ?></div><?php endforeach; ?></div>
 <?php else: ?>
-    <form method="POST" class="fcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="rewards"><h3>Rewards</h3><?php reward_fields($rewards); ?><button type="submit">Save rewards</button></form>
+    <form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="rewards"><h3>Rewards</h3><?php reward_fields($rewards); ?><button type="submit">Save rewards</button></form>
     <?php if ($c['status'] === 'closed' && $rewards): $board = $rm->standings($id); $n = 0; ?>
-    <form method="POST" class="fcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="publish"><h3>Publish results</h3><p class="intro">Filled in by score. Change a name to settle a tie. This cannot be undone.</p>
+    <form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="publish"><h3>Publish results</h3><p class="intro">Filled in by score. Change a name to settle a tie. This cannot be undone.</p>
         <?php foreach ($rewards as $pos => $r): $pick = $board[$n++]['member_id'] ?? ''; ?>
             <div class="field"><label><?= $h($r['label']) ?></label><select name="win[<?= $pos ?>]"><option value="">Nobody</option><?php foreach ($board as $b): ?><option value="<?= $h($b['member_id']) ?>"<?= $b['member_id'] === $pick ? ' selected' : '' ?>><?= $h($b['username']) ?> (<?= (int) $b['score'] ?>)</option><?php endforeach; ?></select></div>
         <?php endforeach; ?><button type="submit">Publish results</button></form>
