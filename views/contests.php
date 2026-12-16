@@ -21,7 +21,8 @@ function contest_review_nav(string $base, string $f, array $count, array $extra 
 }
 
 /**
- * One card per entry, with a comment box and Accept / Reject. $locked = results published (no buttons).
+ * One card per entry, with a comment box and Accept / Reject for pending entries only.
+ * $locked = results published (no buttons). A decided entry (accepted or rejected) shows no buttons either.
  * $blocked($row) = true when this viewer may not review that entry (their own).
  * $rows must already be filtered to the queue being shown.
  */
@@ -37,7 +38,7 @@ function contest_review_cards(array $rows, string $f, bool $locked = false, ?cal
     <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
         <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="<?= $page ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['words']) ?> words</span></div>
         <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?> &middot; <a target="_blank" rel="noopener" href="<?= $hist ?>">History</a></p>
-        <?php if ($locked): ?>
+        <?php if ($locked || $p['decision'] !== 'pending'): ?>
             <?php if ($p['comment']): ?><p class="qmeta">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
         <?php elseif ($blocked && $blocked($p)): ?>
             <p class="qmeta">Your entry. Someone else has to review it.</p>
@@ -110,11 +111,12 @@ engage_header(['page' => 'contests', 'title' => $c['name'] ?? 'Contests', 'wide'
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if ($ok) echo '<div class="alert ok">' . $h($ok) . '</div>';
 
-if (!$c): $list = $m->all(); ?>
+if (!$c): $list = $m->all(); $tot = $m->decisionTotals(); ?>
 <?php if (!$list): ?><div class="empty-note">No contests yet.</div><?php else: ?><div class="tiles">
-<?php foreach ($list as $x): ?>
+<?php foreach ($list as $x): $t = $tot[(int) $x['id']] ?? ['accepted' => 0, 'rejected' => 0]; ?>
     <a class="tile has-pill" href="/contests?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span>
-        <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?> IST</p></span>
+        <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?> IST</p>
+        <p>Accepted <?= (int) $t['accepted'] ?> &middot; Rejected <?= (int) $t['rejected'] ?> articles</p></span>
         <span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
 <?php endforeach; ?></div><?php endif; ?>
 <?php else:
