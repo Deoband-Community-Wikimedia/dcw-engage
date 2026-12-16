@@ -218,6 +218,6 @@ class MemberSession {
         if (strpos($next, '\\') !== false) return false;          // /\evil.com is treated as //evil.com by browsers
         if (strpos($next, '//') === 0) return false;
         if (preg_match('#^/member/(login|logout)(/|\?|$)#', $next) === 1) return false;
-        return preg_match('#^/(support|member(/[A-Za-z0-9_\-]+)*)(/|\?|$)#', $next) === 1;
+        return preg_match('#^/(support|contests|member(/[A-Za-z0-9_\-]+)*)(/|\?|$)#', $next) === 1;
     }
 }
