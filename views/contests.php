@@ -1,5 +1,5 @@
 <?php
-/** /contests and /contests?c=slug. Public to read; adding entries needs Wikimedia sign-in. Jurors review entries here. */
+/** /contests and /contests?c=slug. Public to read; joining needs a member or Wikimedia sign-in. Jurors review entries here. */
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/engage_page.php';
 require_once __DIR__ . '/../includes/amount_helpers.php';
@@ -22,9 +22,10 @@ function contest_review_nav(string $base, string $f, array $count, array $extra 
 
 /**
  * One card per entry, with a comment box and Accept / Reject. $locked = results published (no buttons).
+ * $blocked($row) = true when this viewer may not review that entry (their own).
  * $rows must already be filtered to the queue being shown.
  */
-function contest_review_cards(array $rows, string $f, bool $locked = false): void
+function contest_review_cards(array $rows, string $f, bool $locked = false, ?callable $blocked = null): void
 {
     $h = fn($v) => htmlspecialchars((string) $v);
     if (!$rows) { echo '<div class="empty-note">Nothing here.</div>'; return; }
@@ -38,6 +39,8 @@ function contest_review_cards(array $rows, string $f, bool $locked = false): voi
         <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?> &middot; <a target="_blank" rel="noopener" href="<?= $hist ?>">History</a></p>
         <?php if ($locked): ?>
             <?php if ($p['comment']): ?><p class="qmeta">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
+        <?php elseif ($blocked && $blocked($p)): ?>
+            <p class="qmeta">Your entry. Someone else has to review it.</p>
         <?php else: ?>
         <div class="qform"><textarea name="comment" rows="2" maxlength="500" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
             <div class="qactions"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div></div>
@@ -52,6 +55,10 @@ $m = new ContestModel(); $rm = new ContestRewardModel();
 $c = isset($_GET['c']) ? $m->find((string) $_GET['c']) : null;
 if ($c && $c['status'] === 'draft') $c = null;
 $isJuror = $c && $m->isJuror($c, $u);
+if ($c && $u) {
+    try { $m->mergeIdentity($c, $u); }
+    catch (Throwable $e) { app_log('Contest merge: ' . $e->getMessage()); }
+}
 $self = '/contests' . ($c ? '?c=' . rawurlencode($c['slug']) : '');
 $ok = (string) ($_SESSION['cflash'] ?? ''); unset($_SESSION['cflash']);
 $error = isset($_GET['login']) ? 'Sign-in did not work. Please try again.' : '';
@@ -77,7 +84,8 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')));
             exit;
         }
-        if ($a === 'add') $_SESSION['cflash'] = 'Added. ' . $say($m->submit($c, $u, (string) ($_POST['entry'] ?? '')));
+        if ($a === 'join') { $m->join($c, $u['key'], $u['username']); $_SESSION['cflash'] = 'You have joined the contest.'; }
+        elseif ($a === 'add') $_SESSION['cflash'] = 'Added. ' . $say($m->submit($c, $u, (string) ($_POST['entry'] ?? '')));
         elseif ($a === 'recheck') $_SESSION['cflash'] = 'Checked again. ' . $say($m->recheck($c, $u, (int) $_POST['page_id']));
         elseif ($a === 'withdraw') { $m->withdraw($c, $u, (int) $_POST['page_id']); $_SESSION['cflash'] = 'Entry removed.'; }
         elseif ($a === 'upi') $rm->saveUpi((int) $_POST['winner_id'], $u['key'], (string) $_POST['upi']);
@@ -111,17 +119,28 @@ if (!$c): $list = $m->all(); ?>
 <?php endforeach; ?></div><?php endif; ?>
 <?php else:
     $running = $c['status'] === 'open' && time() >= strtotime($c['starts_at'] . ' UTC') && time() <= strtotime($c['ends_at'] . ' UTC');
+    $open = $c['status'] === 'open' && time() <= strtotime($c['ends_at'] . ' UTC');   // joining is allowed before the start too
     $left = (int) ceil((strtotime($c['ends_at'] . ' UTC') - time()) / 86400);
     $tabs = ['board' => 'Leaderboard', 'mine' => 'My entries', 'rules' => 'Rules'] + ($isJuror ? ['review' => 'Jury review'] : []);
     $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'board';
     $winners = $rm->winners((int) $c['id']);
+    $joined = $u && $m->participant((int) $c['id'], (string) $u['key']);
+    $people = $m->participation((int) $c['id']);
     $pending = 0;
-    if ($isJuror) { $cnt = $m->counts((int) $c['id']); $pending = $cnt['pending']; } ?>
+    if ($isJuror) {
+        $cnt = $m->counts((int) $c['id']);
+        $owner = ContestModel::isOwner();
+        $blocked = fn($e) => !$owner && $m->isOwnEntry($e, $u);
+        $all = array_values(array_filter($m->entries((int) $c['id']), fn($e) => $e['eligible']));
+        $pending = count(array_filter($all, fn($e) => $e['decision'] === 'pending' && !$blocked($e)));
+    } ?>
 <div class="mstrip">
     <div><span class="pill"><?= $running ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Not running' ?></span>
-        <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> IST &middot; <?= $h($c['wikis']) ?></p></div>
+        <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> IST &middot; <?= $h($c['wikis']) ?> &middot; <?= $people['joined'] ?> joined &middot; <?= $people['submitted'] ?> submitted</p></div>
+    <?php if ($joined): ?><span class="pill">Joined</span>
+    <?php elseif ($u && $open): ?><form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="join"><button class="btn-ok">Join contest</button></form><?php endif; ?>
     <?php if (!$u && $mrow): ?><a class="btn-pill" href="/member/profile#wikimedia">Verify your Wikimedia username to join</a>
-    <?php elseif (!$u): ?><a class="btn-pill" href="<?= $h($memberLogin) ?>">Member login</a> <a class="btn-pill" href="<?= $h($login) ?>">Log in with Wikimedia</a><?php endif; ?>
+    <?php elseif (!$u): ?><a class="btn-pill" href="<?= $h($memberLogin) ?>"><?= $open ? 'Join as member' : 'Member login' ?></a> <a class="btn-pill" href="<?= $h($login) ?>"><?= $open ? 'Join with Wikimedia' : 'Log in with Wikimedia' ?></a><?php endif; ?>
 </div>
 <?php foreach ($winners as $w): if (!$u || $w['member_id'] !== $u['key'] || $w['status'] === 'no_payment') continue; ?>
     <div class="action-banner"><strong><?= $h($w['label']) ?>: <?= $h($prize($w)) ?></strong>
@@ -144,14 +163,13 @@ if (!$c): $list = $m->all(); ?>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; elseif ($tab === 'review'):
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
-    $all = array_values(array_filter($m->entries((int) $c['id']), fn($e) => $e['eligible']));
     contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected']]);
-    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, (bool) $winners);
+    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, (bool) $winners, $blocked);
 else: ?>
-    <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to add entries.<?php endif; ?></div>
+    <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to join and add entries.<?php endif; ?></div>
     <?php else: ?>
-        <?php if ($isJuror): ?><div class="empty-note">You are on the jury of this contest, so you cannot add entries. Use the Jury review tab.</div>
-        <?php elseif ($running): ?><form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add">
+        <?php if ($open && !$joined): ?><div class="empty-note">Press Join contest above to add entries.</div>
+        <?php elseif ($running && $joined): ?><form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add">
             <div class="field"><label>Page title</label>
                 <input type="text" name="entry" required placeholder="Page title or address"><span class="hint">Wiki: <?= $h($c['wikis']) ?> (set for this contest). We check it straight away against the contest rules.</span></div>
             <button type="submit">Add entry</button></form><?php endif; ?>
