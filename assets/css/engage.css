@@ -3137,3 +3137,49 @@ body.pg-home .st-sub {
 body.pg-contests .row .field { flex: 1 1 150px; }
 body.pg-contests .fcard.wide, body.pg-contests .kv { margin-bottom: 22px; }
 body.pg-contests .tile .tick { font-size: 20px; color: var(--primary); }
+/* ===== Page: admin/contests.php =====
+   APPEND to the end of assets/css/engage.css. Plain selectors (no nesting). */
+
+/* The first heading in a form card sits at the top: hidden inputs come before it, so :first-child never matched */
+body.pg-admin-contests .fcard > h3:first-of-type { margin-top: 0; }
+body.pg-admin-contests .fcard.wide, body.pg-admin-contests .kv { margin-bottom: 22px; }
+body.pg-admin-contests .row .field { flex: 1 1 160px; }
+body.pg-admin-contests .row .field.wide-field { flex: 2 1 280px; }
+body.pg-admin-contests .mstrip.is-draft { --tone: var(--slate); }
+body.pg-admin-contests .mstrip.is-open { --tone: var(--leaf-dark); }
+body.pg-admin-contests .mstrip.is-closed { --tone: var(--accent); }
+body.pg-admin-contests .row .field[hidden] { display: none; }
+body.pg-admin-contests .field textarea { min-height: 110px; resize: vertical; }
+body.pg-admin-contests .hint { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+body.pg-admin-contests .field .hint { margin: 5px 0 0; }
+
+/* Public link row */
+body.pg-admin-contests .copy-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+body.pg-admin-contests .copy-row input {
+    flex: 1 1 280px; min-width: 0; padding: 10px 14px; background: #F6F9FB; color: var(--ink);
+    border: 1.5px solid #C5D3DE; border-radius: 10px; font: inherit; font-size: 14.5px;
+}
+body.pg-admin-contests .copy-row a.btn-ghost { text-decoration: none; }
+
+/* "Before you open it" checklist */
+body.pg-admin-contests .cl { list-style: none; margin: 0; padding: 0; }
+body.pg-admin-contests .cl li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 15px; }
+body.pg-admin-contests .cl li:first-child { border-top: 0; }
+body.pg-admin-contests .cl .mark { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; font-size: 14px; font-weight: 800; }
+body.pg-admin-contests .cl .done .mark { color: #fff; background: var(--leaf-dark); }
+body.pg-admin-contests .cl .todo .mark { color: var(--amber); background: var(--gold-tint); }
+body.pg-admin-contests .cl a { font-weight: 700; }
+
+/* Detail actions */
+body.pg-admin-contests .actrow { align-items: center; margin-top: 8px; }
+body.pg-admin-contests .actrow form { margin: 0; }
+body.pg-admin-contests a.btn-ghost { display: inline-block; text-decoration: none; }
+
+/* Participants list */
+body.pg-admin-contests details.ppl { margin-top: 4px; }
+body.pg-admin-contests details.ppl summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--primary); }
+body.pg-admin-contests details.ppl ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); }
+body.pg-admin-contests details.ppl li { margin: 3px 0; }
+
+/* Public page (jury tab uses the same cards) */
+body.pg-contests .qcard .qmeta a { font-weight: 600; }
