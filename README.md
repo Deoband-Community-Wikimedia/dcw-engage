@@ -5,39 +5,119 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - **Live portal:** <https://engage.dcwwiki.org/>
 - **License:** MIT
 
+## Contents
+
+- [What the portal does](#what-the-portal-does)
+- [Roles and access](#roles-and-access)
+- [Technology](#technology)
+- [Repository layout](#repository-layout)
+- [Local setup](#local-setup)
+- [Optional integrations](#optional-integrations)
+- [Scheduled jobs and maintenance](#scheduled-jobs-and-maintenance)
+- [Security and contributing](#security-and-contributing)
+
 ## What the portal does
 
-### Public forms and applications
+### Public site
 
-- Serves configurable program and opportunity forms from the form builder, including scholarship and other application forms, plus feedback forms.
-- Supports email verification, draft saving and resume links, file uploads, deadlines, and application tracking.
-- Provides staff queues for reviewing applications and feedback. Scholarship workflows include award/decline letters and private award-confirmation links; swag applications can be marked dispatched with courier tracking details.
-- Provides a public status lookup at `/track` for application tracking IDs.
-- Keeps application review history and status changes auditable, including internal organizer notes.
+- **Home page:** open programs, feedback forms, membership, upcoming events from dcwwiki.org, latest DCW YouTube videos, member counts and a random selection of members.
+- **Status tracking (`/track`):** look up an application by tracking ID. It also shows award-confirmation status and swag courier details where relevant.
+- **Member directory (`/members`):** verified Wikimedia usernames and clubs of current members and alumni. It is not indexed by search engines, and members can opt out.
+- **Member Wikimedia activity (`/members/activity`):** public activity figures by username, never real names.
+- **Gadget register (`/asset_register`):** DCW gadgets with availability and type filters, and a page for each gadget.
+- **Card checks:** QR codes on membership cards (`/card/{token}`) and event participation cards (`/event-card/{token}`) open a verification page with limited details.
 
-### Membership and member services
+### Forms and applications
 
-- Accepts membership applications and renewals for DCW chapters and clubs; authorized coordinators review applications within their assigned scope.
-- Creates and manages member accounts, Member IDs, membership expiry, sign-in and password recovery.
-- Supports remembered sign-ins on trusted devices for up to six months, plus signing out one device or every device.
-- Provides a member dashboard for applications, profile details, certificates (when configured), and services.
-- Offers membership cards with QR verification and PDF downloads, along with a public member directory that members can opt out of.
-- Lets members earn and claim points, view the goodies catalogue, redeem points, and follow fulfilment.
-- Provides member-only Internet Support and reimbursement requests with follow-up conversations and receipt uploads. Staff have review and finance queues.
-- Includes member support tickets for questions, suggestions and complaints, as well as technical problem reporting.
-- Lets eligible members browse and request DCW gadgets, accept loan agreements, submit quarterly usage reports, and track handovers.
-- Supports recalled gadgets with private member/staff conversations and optional pickup assignments to another member.
+- Form builder with short text, paragraph, email, dropdown, checkbox and file upload questions, grouped into optional sections. A section can be shown only when a dropdown answer matches.
+- Form kinds: program application, scholarship or fellowship, swag, and feedback. Membership forms are identified by their URL slug.
+- Per-form description, banner image, success message, deadline, notification addresses, on/off switch and "link only" (unlisted) option, with preview before publishing.
+- Guests verify their email before submitting; signed-in members skip this step.
+- Drafts and emailed resume/edit links, with one application per email address per form.
+- File uploads (PDF, JPG, PNG, DOC, DOCX; up to 10 MB each), served only after an access check.
+- Feedback forms have no drafts or tracking IDs. Staff can read responses, reply by email and delete them.
 
-### Staff and organizer workflows
+### Application review
 
-- Form management, previews, application and feedback review, internal notes, and audit history.
-- Invitation-based team onboarding, role and chapter assignment, password recovery, and team administration.
-- Membership review and member-card management; community records for Conversation Hour attendance and technical contributors.
-- Goodies catalogue and points administration, event attendance and awards, and event participation cards.
-- Gadget inventory and status management, photos, loans, borrow requests, agreement reminders, recalls, return receipts, pickups and quarterly report review.
-- Public gadget register with availability and type filters; public pages expose only safe gadget and verified Wikimedia username information.
-- Technical issue diagnostics and triage.
-- Role-based access for owners, organizers, membership coordinators/reviewers, support reviewers, finance staff, and member-support staff. Access to each queue is limited by the role and, where applicable, assigned chapter.
+- One queue for program, scholarship and swag applications: mark under review, accept, reject, send back as a draft, discard or restore, including in bulk.
+- Status emails, internal organizer notes, history and CSV export.
+- **Scholarships and fellowships:** preview and send award and decline letters. Awardees use a private `/confirm/{token}` link to accept or decline and answer logistics questions (answers are encrypted). Staff can send reminders and record declines.
+- **Swag:** mark accepted applications dispatched with courier and consignment details, and email the applicant.
+
+### Membership
+
+- Join and renewal forms for the DCW community, Wiki Club AMU, Wiki Club Jamia and the Photographers Club, starting at `/membership`.
+- Review queue scoped to a coordinator's chapters: approve, reject, ask for more information, resend emails, and link or correct Member IDs.
+- One Member ID per person across chapters, with one-year membership terms.
+- Wikimedia username verification, profile titles, and striking off or reinstating members.
+- Membership cards with QR verification and PDF download.
+- Public directory overview for staff, including who has opted out.
+
+### Member portal
+
+- Sign in with Member ID and password, recover a forgotten password or Member ID, and stay signed in on trusted devices for up to six months (sign out one device or all).
+- Dashboard with memberships, draft and past applications, open programs, points and services.
+- Profile and Wikimedia username, "My Wikimedia activity", membership card, certificates (if configured) and applications history.
+- Points, goodies, Internet Support, reimbursements, gadgets, contests, support conversations and technical problem reports (below).
+
+### Points and goodies
+
+- Members earn non-expiring points. They can claim points for activities (within 30 days, up to 5 open claims) and view their points history.
+- Staff award points singly or in bulk (including Conversation Hour awards), review claims, correct or take back points, and manage activities.
+- Awards of 150 points or more by a non-owner need a second reviewer. Nobody can decide their own claim.
+- Goodies catalogue with pictures, sizes, optional stock and order limits; cart-based redemption; fulfilment, dispatch, cancellation and partial refunds.
+
+### Internet Support
+
+- Members request help paying for a data pack. Eligibility uses either technical-contributor status, or attendance at the last 3 Conversation Hours together with 80+ manual edits in the past month.
+- Reviewers approve (optionally a different amount), reject, discard or ask for more information.
+- Finance records the recharge or its failure, and the member uploads a receipt, which finance accepts or returns.
+- Receipt PDFs for closed requests.
+
+### Reimbursements
+
+- Members file itemised claims with receipts, within 5 days of the event. UPI is available for claims up to ₹800; bank details are encrypted.
+- Reviewers approve (with a reason if the amount differs), reject, discard or send the claim back. Unanswered send-backs close after 7 days.
+- Finance marks claims paid or failed and generates payment-confirmation PDFs.
+
+### Gadgets
+
+- Inventory with photos, status, history, reports and CSV export.
+- Members request to borrow, accept the loan agreement, and submit quarterly usage reports.
+- Staff approve requests, hand over, receive returns, send agreement reminders, review reports and handle defaults or losses.
+- Recalls with reminders, private member/staff conversations, and optional pickup by another member.
+
+### Contests
+
+- Organizers create contests for supported Wikimedia wikis, with size rules, scoring and a jury (`/admin/contests`).
+- Anyone can read `/contests`. Participants join as verified members or through Wikimedia sign-in, add pages, and follow the results.
+- Jurors accept or reject entries.
+- Organizers publish winners with cash, voucher and/or points rewards. Finance handles prizes at `/finance/contest-prizes`.
+
+### Events, community records and support
+
+- **Event cards:** create events, add or import participants with roles, preview cards and download a print file.
+- **Community records:** Conversation Hour attendance and the technical contributors list.
+- **Member support:** members raise questions, suggestions and complaints; DCW Support replies, assigns and sets status.
+- **Email a member:** send a message with an optional PDF without revealing the member's address.
+- **Technical issues:** staff and members report problems; the technical team triages them and runs portal diagnostics.
+
+## Roles and access
+
+An account can hold several roles. Owners can reach every staff area (some self-review restrictions still apply).
+
+| Role | Main areas |
+| --- | --- |
+| `owner` | Everything, plus team management, audit log and chapter theme preview |
+| `organizer` | Forms, application and feedback review, contests, event cards, member activity |
+| `finance` | Payment queue, closed requests, receipts, contest prizes |
+| `support_reviewer` | Reimbursement and Internet Support review, goodies, gadgets, email a member |
+| `member_support` ("DCW Support") | Member support conversations |
+| `membership_reviewer` | Membership review, cards, forms, public directory, community records, member activity |
+| `membership_coordinator` | Membership review and forms for assigned chapters |
+| `technical_manager` | Technical issues and diagnostics |
+
+Staff join by emailed invitation. Owners manage roles and chapter assignments at `/admin/team`.
 
 ## Technology
 
@@ -70,7 +150,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 
 ### Requirements
 
-Install PHP 8.2+, Composer, and MySQL 8.0+ or MariaDB 10.4+. PHP must have the PDO MySQL driver enabled. For Apache deployments, enable `mod_rewrite` and allow the repository's `.htaccess` rules to run.
+Install PHP 8.2+, Composer, and MySQL 8.0+ or MariaDB 10.4+. PHP needs the `pdo_mysql`, `mbstring`, `gd`, `curl`, `openssl`, `fileinfo` and `simplexml` extensions. For Apache deployments, enable `mod_rewrite` and allow the repository's `.htaccess` rules to run.
 
 ### 1. Install dependencies
 
@@ -88,7 +168,7 @@ Copy the configuration template and edit it for your environment:
 cp includes/config.example.php includes/config.php
 ```
 
-Set the application URL and environment, database credentials, SMTP settings, and security secrets in `includes/config.php`. Use strong, unique secrets for `field_encryption_key` and `otp_secret`; configure the field-encryption key as a base64-encoded 32-byte key. Keep `config.php` private and never commit it. The example configuration is not suitable for production unchanged.
+Set the application URL and environment, database credentials, SMTP settings, and security secrets in `includes/config.php`. The same file holds the membership card signer, Wikimedia OAuth and WhatsApp group link settings. Use strong, unique secrets for `field_encryption_key` and `otp_secret`; configure the field-encryption key as a base64-encoded 32-byte key. Keep `config.php` private and never commit it. The example configuration is not suitable for production unchanged.
 
 Email-dependent features—including verification, invitations, password recovery, and notifications—require working SMTP settings.
 
@@ -120,33 +200,50 @@ php -S localhost:8000 index.php
 
 Then visit `http://localhost:8000/`. Useful routes include:
 
-- `/admin/login` — organizer sign-in
-- `/member/login` — member sign-in
-- `/member/dashboard` — member dashboard (sign-in required)
-- `/track` — public application status lookup
-- `/membership` — membership landing page
-- `/members` — public member directory
-- `/asset_register` — public gadget register
-- `/member/gadgets` — member gadget loans, reports and pickups
-- `/admin/assets` — staff gadget inventory and loan management
-- `/admin/goodies` — staff points and goodies management
-- `/member/talk` — member support conversations
-- `/finance` — combined reimbursement and Internet Support finance queue
+| Route | Purpose |
+| --- | --- |
+| `/membership`, `/members`, `/members/activity` | Membership, directory, public activity |
+| `/track`, `/contests`, `/asset_register` | Status lookup, contests, gadget register |
+| `/{form-slug}` | A published form |
+| `/member/login`, `/member/dashboard` | Member sign-in and dashboard |
+| `/member/support`, `/member/talk` | Internet Support and reimbursement; support conversations |
+| `/member/goodies`, `/member/gadgets` | Points and goodies; gadget loans |
+| `/admin/login`, `/admin/dashboard` | Staff sign-in and dashboard |
+| `/admin/form_manager`, `/admin/builder` | Forms |
+| `/admin/application-review`, `/admin/membership-review`, `/admin/feedback-review` | Review queues |
+| `/admin/reimbursements/review`, `/admin/internet-review` | Support request review |
+| `/admin/goodies`, `/admin/assets`, `/admin/contests`, `/admin/event-cards` | Program administration |
+| `/finance` | Combined payment queue |
+
+The full route list is in `index.php`.
 
 For production, deploy behind a web server configured to use the repository's rewrite and access-control rules. Do not expose configuration, SQL files, internal PHP directories, or uploaded files directly. The `/file` route checks access before returning uploaded content.
 
 ## Optional integrations
 
-- **Certificates:** copy `includes/certs_db.example.php` to `includes/certs_db.php` and configure read-only credentials for the certificates database. Without it, the member certificates section has no external certificate data.
-- **What's on events:** the portal can read public event data from the DCW wiki API. Defaults are documented in `includes/events_db.example.php`; copy it to `includes/events_db.php` only if you need to change the API URL or Cargo table.
+- **Certificates:** copy `includes/certs_db.example.php` to `includes/certs_db.php` and configure read-only credentials for the certificates database (view definition in `docs/member_certificates_view.sql`). Without it, the member certificates section has no data.
+- **What's on events:** read from the public DCW wiki API. Copy `includes/events_db.example.php` to `includes/events_db.php` only to change the API URL or Cargo table.
+- **Wikimedia sign-in for contests:** set `wikimedia_oauth` `client_id` and `client_secret` in `config.php`. The callback defaults to `<app.url>/contests/callback`.
 
 These real configuration files are gitignored. Never commit credentials.
 
-## Maintenance
+## Scheduled jobs and maintenance
 
-The `cron/` directory contains scheduled privacy and retention jobs, including `scrub_pii.php` and `scrub_feedback.php`; `bin/` also contains maintenance utilities such as receipt purging. Review each script and the deployment's retention requirements, then configure the appropriate jobs in the hosting environment. Do not run migration or data-maintenance scripts blindly against production.
+Run these from the CLI through the host's scheduler, after reviewing each script and your retention requirements.
 
-`cron/asset_daily.php` is the daily gadget-maintenance job. It closes stale borrow requests, opens and reminds members about quarterly usage reports, sends recall notices, flags unanswered recall conversations, and removes recalled-gadget chats after the retention period. Run it once daily from the CLI.
+| Script | Suggested frequency | What it does |
+| --- | --- | --- |
+| `cron/asset_daily.php` | Daily | Closes stale borrow requests, handles usage reports, recall reminders and alerts, and deletes old recall chats |
+| `cron/fetch_wiki_activity.php` | Nightly | Refreshes activity for members with verified usernames |
+| `cron/fetch_contests.php` | Regularly while contests run | Refreshes participants' contest pages |
+| `cron/scrub_pii.php` | Daily | Scrubs aged applications, removes orphaned uploads and clears old goodies delivery details |
+| `cron/scrub_feedback.php` | Daily | Anonymises old feedback and clears its verification records |
+| `bin/expire_info_requests.php` | Daily | Closes unanswered sent-back reimbursements |
+| `bin/purge_receipts.php` | Hourly | Deletes receipts of paid claims after finance confirms download |
+
+Other tools: `bin/create_admin.php` (create an owner or reset a password), `bin/backfill_tracking_ids.php` and `bin/backfill_applicant_names.php` (one-off data repairs; the latter supports `--dry-run`).
+
+Do not run migration or data-maintenance scripts blindly against production.
 
 GitHub Actions workflows are in `.github/workflows/` (`verify.yml` and `deploy.yml`). Review the deployment workflow and required repository secrets before using it for a deployment.
 
@@ -160,4 +257,4 @@ A PHP syntax check for the repository can be run with:
 find . -type f -name '*.php' -not -path './vendor/*' -exec php -l {} \;
 ```
 
-See [docs/STATUS.md](docs/STATUS.md) for additional project notes; feature status can change as development continues.
+Page layout and styling conventions are in [docs/UI.md](docs/UI.md).
