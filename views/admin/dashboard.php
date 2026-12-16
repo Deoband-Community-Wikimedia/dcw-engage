@@ -14,6 +14,7 @@ require_once __DIR__ . '/../../models/InternetSupportModel.php';
 require_once __DIR__ . '/../../models/MemberTicketModel.php';
 require_once __DIR__ . '/../../models/AssetModel.php';
 require_once __DIR__ . '/../../models/WikiActivityModel.php';
+require_once __DIR__ . '/../../models/ContestRewardModel.php';
 
 Auth::requireLogin();
 
@@ -120,6 +121,16 @@ if ($canProcessFinance) {
 $financeKnown = array_filter([$financeReimb, $financeRecharge, $financeReceipts], fn($v) => $v !== null);
 $financeTotal = $financeKnown ? (int) array_sum($financeKnown) : null;
 
+// Contest prizes ready to pay: cash prizes with a UPI ID, and vouchers that have an email (the same rule the
+// /finance/contest-prizes page uses to show "Mark sent"). Winners still to add their details are not counted.
+$contestPrizes = null;
+if ($canProcessFinance) {
+    $contestPrizes = dash_count(fn() => count(array_filter(
+        (new ContestRewardModel())->financeQueue(),
+        fn($w) => $w['status'] === 'ready' && ($w['prize_type'] === 'cash' || !empty($w['email']))
+    )));
+}
+
 // Volunteer support, reviewer side, and DCW Support conversations. Each number mirrors what the matching page lists
 // as needing someone right now, so the badge here always matches that page:
 //   reimbursements   Submitted, Under Review and Payment Failed (ReimbursementModel::countAwaitingReview). Claims sent
@@ -144,7 +155,7 @@ if ($canWorkMemberSupport) {
     $ticketsOpen = dash_count(fn() => (new MemberTicketModel())->countAwaitingStaff(Auth::isOwner()));
 }
 
-$supportWaiting = (int) $financeTotal + (int) $reimbReview + (int) $internetReview;
+$supportWaiting = (int) $financeTotal + (int) $reimbReview + (int) $internetReview + (int) $contestPrizes;
 $techTabWaiting = (int) $techOpen + (int) $ticketsOpen;
 
 // Who gets which forms. Mirrors FormModel::userCanOpen(), which form_manager.php enforces:
@@ -295,6 +306,7 @@ if ($canReviewMembership)     $addAttention('membership request', 'membership re
 if ($canReviewReimbursements) $addAttention('reimbursement to review', 'reimbursements to review', $reimbReview, '/admin/reimbursements/review');
 if ($canReviewInternet)       $addAttention('internet request to review', 'internet requests to review', $internetReview, '/admin/internet-review');
 if ($canProcessFinance)       $addAttention('payment or receipt in finance', 'payments and receipts in finance', $financeTotal, '/finance');
+if ($canProcessFinance)       $addAttention('contest prize to pay', 'contest prizes to pay', $contestPrizes, '/finance/contest-prizes');
 if ($canManageGoodies) {
     $addAttention('award needs a second reviewer', 'awards need a second reviewer', $goodiesAwards, '/admin/goodies?tab=award');
     $addAttention('points claim', 'points claims', $goodiesClaims, '/admin/goodies?tab=claims');
@@ -550,7 +562,7 @@ engage_header([
                             lrow($icons, 'var(--leaf-dark)', 'pulse', 'Member activity', $activityDesc, '/admin/activity');
                         }
                         if (Auth::hasAnyRole(['organizer', 'owner'])) {
-                            lrow($icons, 'var(--primary)', 'star', 'Contests', 'Create contests and judge entries.', '/admin/contests');
+                            lrow($icons, 'var(--primary)', 'star', 'Contests', 'Create contests, judge entries and publish results.', '/admin/contests');
                         }
                         ?>
                     </div>
@@ -587,6 +599,8 @@ engage_header([
                                 'Pay claims, recharge numbers and check receipts, one tab for each.', '/finance', $financeTotal);
                             lrow($icons, 'var(--amber)', 'archive', 'Closed requests',
                                 'Paid and closed requests, with a receipt PDF for each.', '/finance/closed');
+                            lrow($icons, 'var(--amber)', 'star', 'Contest prizes',
+                                'Pay cash prizes by UPI and send vouchers to contest winners.', '/finance/contest-prizes', $contestPrizes);
                         }
                         ?>
                     </div>
