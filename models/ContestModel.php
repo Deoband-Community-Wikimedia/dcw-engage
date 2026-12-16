@@ -7,6 +7,17 @@ class ContestModel
 {
     /** A page counts when it meets the contest's size rule. */
     private const ELIGIBLE = '((p.is_new = 1 AND p.words >= c.min_new_words) OR (p.is_new = 0 AND p.words >= c.min_expand_words))';
+
+    /** Wikis offered in the dropdown. "Other" still accepts any supported Wikimedia host (see parseWiki). */
+    public const WIKIS = [
+        'ur.wikipedia.org'  => 'Urdu Wikipedia',
+        'hi.wikipedia.org'  => 'Hindi Wikipedia',
+        'en.wikipedia.org'  => 'English Wikipedia',
+        'ur.wikisource.org' => 'Urdu Wikisource',
+        'ur.wikiquote.org'  => 'Urdu Wikiquote',
+        'ur.wiktionary.org' => 'Urdu Wiktionary',
+    ];
+
     private PDO $db;
 
     /** The database holds UTC; people type and read IST. */
@@ -20,6 +31,30 @@ class ContestModel
     {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $typed, new DateTimeZone('Asia/Kolkata'));
         return $d ? $d->setTimezone(new DateTimeZone('UTC')) : null;
+    }
+
+    /** One Wikimedia username, compared the way MediaWiki does: case-insensitive, "_" = space. */
+    public static function userKey(string $name): string
+    {
+        return mb_strtolower(trim(str_replace('_', ' ', $name)));
+    }
+
+    /** The jury list (one username per line) as a clean array. */
+    public static function jurorList(?string $raw): array
+    {
+        $out = [];
+        foreach (preg_split('/\R/', (string) $raw) as $line) {
+            $line = trim($line);
+            if ($line !== '') $out[self::userKey($line)] = $line;
+        }
+        return array_values($out);
+    }
+
+    /** Is this signed-in person on the jury of this contest? */
+    public function isJuror(array $c, ?array $u): bool
+    {
+        if (!$u || empty($u['username'])) return false;
+        return in_array(self::userKey($u['username']), array_map([self::class, 'userKey'], self::jurorList($c['jurors'] ?? '')), true);
     }
 
     public function __construct(?PDO $db = null) { $this->db = $db ?? DB::getInstance()->getConnection(); }
@@ -41,37 +76,146 @@ class ContestModel
         return $this->q('SELECT * FROM contests WHERE slug = ?', [$slug])->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
-    public function create(array $in, string $by): void
+    public function findById(int $id): ?array
     {
-        $slug = trim((string) ($in['slug'] ?? ''));
-        $name = trim((string) ($in['name'] ?? ''));
-        if (!preg_match('/^[a-z0-9-]{3,60}$/', $slug) || $name === '') throw new InvalidArgumentException('Enter a name and a slug (a-z, 0-9, hyphens).');
-        if ($this->find($slug)) throw new InvalidArgumentException('That slug is already used.');
+        return $this->q('SELECT * FROM contests WHERE id = ?', [$id])->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
 
-        // One wiki, fixed by the organiser when the contest is created. Participants never choose it.
-        // Only Wikimedia hosts: the server sends requests to this host.
-        $wikis = preg_split('/[\s,]+/', strtolower(trim((string) ($in['wiki'] ?? ''))), -1, PREG_SPLIT_NO_EMPTY);
+    /** One Wikimedia host. Only Wikimedia hosts: the server sends requests to this host. */
+    private static function parseWiki(string $raw): string
+    {
+        $wikis = preg_split('/[\s,]+/', strtolower(trim($raw)), -1, PREG_SPLIT_NO_EMPTY);
         if (count($wikis) !== 1) throw new InvalidArgumentException('Enter exactly one wiki, for example ur.wikipedia.org.');
         if (!preg_match('/^[a-z0-9-]+\.(wikipedia|wikiquote|wiktionary|wikisource|wikibooks|wikivoyage)\.org$/', $wikis[0])) {
             throw new InvalidArgumentException('Not a supported wiki: ' . $wikis[0]);
         }
-        $start = self::fromIst((string) ($in['starts_at'] ?? ''));
-        $end   = self::fromIst((string) ($in['ends_at'] ?? ''))?->modify('+59 seconds');   // the whole last minute counts
-        if (!$wikis || !$start || !$end || $end <= $start) throw new InvalidArgumentException('Check the wikis and dates.');
+        return $wikis[0];
+    }
+
+    /**
+     * Checks the typed details and returns them ready for the database (dates in UTC).
+     * $c = the contest being edited, or null for a new one. Once a contest is open, the slug, wiki and start date
+     * are taken from $c and anything typed for them is ignored: entries depend on them.
+     */
+    private function clean(array $in, ?array $c = null): array
+    {
+        $locked = $c !== null && $c['status'] !== 'draft';
+        $name = trim((string) ($in['name'] ?? ''));
+        if ($name === '' || mb_strlen($name) > 160) throw new InvalidArgumentException('Enter a name (up to 160 characters).');
+
+        if ($locked) {
+            $slug = $c['slug'];
+            $wiki = $c['wikis'];
+            $start = new DateTimeImmutable($c['starts_at'], new DateTimeZone('UTC'));
+        } else {
+            $slug = trim((string) ($in['slug'] ?? ''));
+            if (!preg_match('/^[a-z0-9-]{3,60}$/', $slug)) throw new InvalidArgumentException('Enter a slug of 3 to 60 characters (a-z, 0-9, hyphens).');
+            $other = $this->find($slug);
+            if ($other && (!$c || (int) $other['id'] !== (int) $c['id'])) throw new InvalidArgumentException('That slug is already used.');
+            $wiki = self::parseWiki((string) ($in['wiki'] ?? ''));
+            $start = self::fromIst((string) ($in['starts_at'] ?? ''));
+        }
+        $end = self::fromIst((string) ($in['ends_at'] ?? ''))?->modify('+59 seconds');   // the whole last minute counts
+        if (!$start || !$end || $end <= $start) throw new InvalidArgumentException('Check the dates: the end must be after the start.');
+
+        $jurors = implode("\n", self::jurorList((string) ($in['jurors'] ?? '')));
+        if (mb_strlen($jurors) > 1000) throw new InvalidArgumentException('The jury list is too long.');
 
         $num = fn($k) => max(0, min(60000, (int) ($in[$k] ?? 0)));
+        return [
+            'slug' => $slug, 'name' => $name, 'rules' => trim((string) ($in['rules'] ?? '')), 'wikis' => $wiki, 'jurors' => $jurors,
+            'starts_at' => $start->format('Y-m-d H:i:s'), 'ends_at' => $end->format('Y-m-d H:i:s'),
+            'min_new_words' => $num('min_new_words'), 'min_expand_words' => $num('min_expand_words'),
+            'points_new' => $num('points_new'), 'points_expand' => $num('points_expand'),
+        ];
+    }
+
+    /** Creates a draft and returns its slug. */
+    public function create(array $in, string $by): string
+    {
+        $v = $this->clean($in);
         $this->q('INSERT INTO contests (slug, name, rules, wikis, jurors, starts_at, ends_at, min_new_words, min_expand_words, points_new, points_expand, created_by)
-                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$slug, $name, trim((string) ($in['rules'] ?? '')), implode(' ', $wikis), mb_substr(trim((string) ($in['jurors'] ?? '')), 0, 1000),
-                  $start->format('Y-m-d H:i:s'), $end->format('Y-m-d H:i:s'),
-                  $num('min_new_words'), $num('min_expand_words'), $num('points_new'), $num('points_expand'), $by]);
-        AuditLog::activity('contest.created', $slug, $name, $by);
+                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$v['slug'], $v['name'], $v['rules'], $v['wikis'], $v['jurors'], $v['starts_at'], $v['ends_at'],
+             $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $by]);
+        AuditLog::activity('contest.created', $v['slug'], $v['name'], $by);
+        return $v['slug'];
+    }
+
+    /**
+     * Edits a contest. Draft: everything. Open: everything except slug, wiki and start date (kept as they are).
+     * Closed: nothing. What changed is written to the audit log.
+     */
+    public function update(array $c, array $in, string $by): void
+    {
+        if ($c['status'] === 'closed') throw new InvalidArgumentException('A closed contest cannot be edited.');
+        $v = $this->clean($in, $c);
+        if ($c['status'] === 'open' && $v['ends_at'] <= gmdate('Y-m-d H:i:s')) {
+            throw new InvalidArgumentException('The end date must be in the future while the contest is open. Close it instead.');
+        }
+        // Someone who already has entries cannot be put on the jury.
+        $jurors = array_map([self::class, 'userKey'], self::jurorList($v['jurors']));
+        foreach ($this->participantsOf((int) $c['id']) as $p) {
+            if (in_array(self::userKey((string) $p['username']), $jurors, true)) {
+                throw new InvalidArgumentException($p['username'] . ' has joined this contest, so cannot be on the jury.');
+            }
+        }
+        $changed = [];
+        foreach (['name', 'slug', 'rules', 'wikis', 'jurors', 'starts_at', 'ends_at', 'min_new_words', 'min_expand_words', 'points_new', 'points_expand'] as $k) {
+            if ((string) $c[$k] !== (string) $v[$k]) $changed[] = $k;
+        }
+        if (!$changed) return;
+        $this->q('UPDATE contests SET slug = ?, name = ?, rules = ?, wikis = ?, jurors = ?, starts_at = ?, ends_at = ?,
+                  min_new_words = ?, min_expand_words = ?, points_new = ?, points_expand = ? WHERE id = ?',
+            [$v['slug'], $v['name'], $v['rules'], $v['wikis'], $v['jurors'], $v['starts_at'], $v['ends_at'],
+             $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $c['id']]);
+        $detail = implode(', ', $changed);
+        foreach (['starts_at', 'ends_at'] as $k) {
+            if (in_array($k, $changed, true)) $detail .= ' (' . $k . ' ' . self::ist($c[$k]) . ' -> ' . self::ist($v[$k]) . ')';
+        }
+        AuditLog::activity('contest.updated', $v['slug'], mb_substr($detail, 0, 480), $by);
     }
 
     public function setStatus(int $id, string $status, string $by): void
     {
         if (!in_array($status, ['draft', 'open', 'closed'], true)) return;
+        $c = $this->findById($id);
+        if (!$c || $c['status'] === $status) return;
+        $joined = (int) $this->q('SELECT COUNT(*) FROM contest_participants WHERE contest_id = ?', [$id])->fetchColumn();
+        $won    = (int) $this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$id])->fetchColumn();
+        if ($status === 'draft' && $joined) throw new InvalidArgumentException('People have already joined, so it cannot go back to draft. Close it instead.');
+        if ($status === 'open' && $c['status'] === 'closed' && $won) throw new InvalidArgumentException('Results are published, so it cannot be reopened.');
         $this->q('UPDATE contests SET status = ? WHERE id = ?', [$status, $id]);
-        AuditLog::activity('contest.status', (string) $id, $status, $by);
+        AuditLog::activity('contest.status', (string) $id, $c['status'] . ' -> ' . $status, $by);
+    }
+
+    /** Deletes a draft (its rewards go with it). */
+    public function deleteDraft(array $c, string $by): void
+    {
+        if ($c['status'] !== 'draft') throw new InvalidArgumentException('Only a draft can be deleted.');
+        try {
+            $this->q('DELETE FROM contests WHERE id = ? AND status = ?', [$c['id'], 'draft']);
+        } catch (PDOException $e) {
+            throw new InvalidArgumentException('This draft cannot be deleted because other records depend on it.');
+        }
+        AuditLog::activity('contest.deleted', $c['slug'], $c['name'], $by);
+    }
+
+    /** A new draft with the same details and rewards. Returns its slug. */
+    public function duplicate(array $c, string $by): string
+    {
+        $base = substr(preg_replace('/-copy(-\d+)?$/', '', $c['slug']), 0, 50);
+        $i = 1;
+        do { $slug = $base . '-copy' . ($i > 1 ? '-' . $i : ''); $i++; } while ($this->find($slug));
+        $this->q('INSERT INTO contests (slug, name, rules, wikis, jurors, starts_at, ends_at, min_new_words, min_expand_words, points_new, points_expand, created_by)
+                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$slug, mb_substr($c['name'], 0, 150) . ' (copy)', $c['rules'], $c['wikis'], $c['jurors'], $c['starts_at'], $c['ends_at'],
+             $c['min_new_words'], $c['min_expand_words'], $c['points_new'], $c['points_expand'], $by]);
+        $new = $this->find($slug);
+        $this->q('INSERT INTO contest_rewards (contest_id, position, label, amount_paise, prize_type, points)
+                  SELECT ?, position, label, amount_paise, prize_type, points FROM contest_rewards WHERE contest_id = ?', [$new['id'], $c['id']]);
+        AuditLog::activity('contest.duplicated', $slug, 'from ' . $c['slug'], $by);
+        return $slug;
     }
 
     public function participant(int $id, string $memberId): ?array
@@ -88,6 +232,40 @@ class ContestModel
     public function participantsOf(int $id): array
     {
         return $this->q('SELECT * FROM contest_participants WHERE contest_id = ?', [$id])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Numbers for the Overview tab. "below" = saved entries under the word minimum (they cannot be reviewed). */
+    public function counts(int $id): array
+    {
+        $e = self::ELIGIBLE;
+        $r = $this->q("SELECT COUNT(*) AS entries,
+                   COALESCE(SUM($e), 0) AS eligible,
+                   COALESCE(SUM($e AND p.decision = 'pending'), 0) AS pending,
+                   COALESCE(SUM($e AND p.decision = 'accepted'), 0) AS accepted,
+                   COALESCE(SUM($e AND p.decision = 'rejected'), 0) AS rejected
+              FROM contest_pages p JOIN contests c ON c.id = p.contest_id WHERE p.contest_id = ?", [$id])->fetch(PDO::FETCH_ASSOC);
+        $r['participants'] = $this->q('SELECT COUNT(*) FROM contest_participants WHERE contest_id = ?', [$id])->fetchColumn();
+        $r['below'] = (int) $r['entries'] - (int) $r['eligible'];
+        return array_map('intval', $r);
+    }
+
+    /** Every saved entry, eligible or not (eligible = 1 or 0), for the Entries tab and the jury. */
+    public function entries(int $id): array
+    {
+        return $this->q('SELECT p.*, cp.username, (' . self::ELIGIBLE . ') AS eligible
+              FROM contest_pages p JOIN contests c ON c.id = p.contest_id
+              JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
+             WHERE p.contest_id = ? ORDER BY cp.username, p.title', [$id])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Everyone who joined, with their entry and word totals (including people with no entries). */
+    public function people(int $id): array
+    {
+        return $this->q('SELECT cp.member_id, cp.username, COUNT(p.id) AS entries, COALESCE(SUM(p.words), 0) AS words,
+                   COALESCE(SUM(CASE WHEN p.id IS NOT NULL AND ' . self::ELIGIBLE . ' THEN 1 ELSE 0 END), 0) AS ok
+              FROM contest_participants cp JOIN contests c ON c.id = cp.contest_id
+              LEFT JOIN contest_pages p ON p.contest_id = cp.contest_id AND p.member_id = cp.member_id
+             WHERE cp.contest_id = ? GROUP BY cp.member_id, cp.username ORDER BY cp.username', [$id])->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /** A page URL, or a bare title, as [wiki, title]. The wiki is always the contest's own, set by the organiser. */
@@ -123,8 +301,7 @@ class ContestModel
         if ($c['status'] !== 'open' || $now < strtotime($c['starts_at'] . ' UTC') || $now > strtotime($c['ends_at'] . ' UTC')) {
             throw new InvalidArgumentException('Entries can only be added while the contest is running.');
         }
-        $jurors = array_filter(array_map('trim', explode("\n", mb_strtolower($c['jurors'] ?? ''))));
-        if (in_array(mb_strtolower($u['username']), $jurors, true)) throw new InvalidArgumentException('Jury members cannot enter this contest.');
+        if ($this->isJuror($c, $u)) throw new InvalidArgumentException('Jury members cannot enter this contest.');
         [$wiki, $title] = $this->parseTarget($c, $input);
 
         $api = new WikiActivityModel($this->db);
@@ -233,14 +410,29 @@ class ContestModel
              GROUP BY cp.member_id, cp.username ORDER BY points DESC, pages DESC', [$contestId])->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function review(int $pageId, string $decision, string $comment, string $by): void
+    /**
+     * Accept or reject one entry. Used by staff (organiser, owner) and by the jury.
+     * $selfKey: the reviewer's own contest key when it is a juror, so they can never review their own entry.
+     * Staff are checked by email instead, as before. Review stops once the results are published.
+     */
+    public function review(array $c, int $pageId, string $decision, string $comment, string $by, ?string $selfKey = null): void
     {
         if (!in_array($decision, ['accepted', 'rejected'], true)) return;
-        $own = $this->q('SELECT 1 FROM contest_pages p JOIN members m ON m.member_id = p.member_id
-                          WHERE p.id = ? AND LOWER(m.email) = LOWER(?)', [$pageId, $by])->fetchColumn();
+        if ($c['status'] === 'draft') throw new InvalidArgumentException('The contest has not opened yet.');
+        if ($this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$c['id']])->fetchColumn()) {
+            throw new InvalidArgumentException('Results are published, so entries can no longer be reviewed.');
+        }
+        $entry = $this->q('SELECT member_id FROM contest_pages WHERE id = ? AND contest_id = ?', [$pageId, $c['id']])->fetch(PDO::FETCH_ASSOC);
+        if (!$entry) throw new InvalidArgumentException('That entry no longer exists.');
+        if ($selfKey !== null) {
+            $own = $entry['member_id'] === $selfKey;
+        } else {
+            $own = (bool) $this->q('SELECT 1 FROM contest_pages p JOIN members m ON m.member_id = p.member_id
+                              WHERE p.id = ? AND LOWER(m.email) = LOWER(?)', [$pageId, $by])->fetchColumn();
+        }
         if ($own) throw new InvalidArgumentException('You cannot review your own entry.');
-        $this->q('UPDATE contest_pages SET decision = ?, comment = ?, reviewed_by = ? WHERE id = ?',
-            [$decision, mb_substr(trim($comment), 0, 500) ?: null, $by, $pageId]);
+        $this->q('UPDATE contest_pages SET decision = ?, comment = ?, reviewed_by = ? WHERE id = ? AND contest_id = ?',
+            [$decision, mb_substr(trim($comment), 0, 500) ?: null, $by, $pageId, $c['id']]);
         AuditLog::activity('contest.review', (string) $pageId, $decision, $by);
     }
 }
