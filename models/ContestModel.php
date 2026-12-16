@@ -57,6 +57,20 @@ class ContestModel
         return in_array(self::userKey($u['username']), array_map([self::class, 'userKey'], self::jurorList($c['jurors'] ?? '')), true);
     }
 
+    /** Is the person signed in to the admin area an Engage owner? */
+    public static function isOwner(): bool
+    {
+        require_once __DIR__ . '/../includes/auth.php';
+        return Auth::check() && Auth::hasAnyRole('owner');
+    }
+
+    /** Same key, or the same Wikimedia account under another key (Member ID vs wm-<id>). */
+    public function isOwnEntry(array $entry, array $u): bool
+    {
+        return (string) $entry['member_id'] === (string) $u['key']
+            || self::userKey((string) $entry['username']) === self::userKey($u['username']);
+    }
+
     public function __construct(?PDO $db = null) { $this->db = $db ?? DB::getInstance()->getConnection(); }
 
     private function q(string $sql, array $args = []): PDOStatement
@@ -153,13 +167,6 @@ class ContestModel
         if ($c['status'] === 'open' && $v['ends_at'] <= gmdate('Y-m-d H:i:s')) {
             throw new InvalidArgumentException('The end date must be in the future while the contest is open. Close it instead.');
         }
-        // Someone who already has entries cannot be put on the jury.
-        $jurors = array_map([self::class, 'userKey'], self::jurorList($v['jurors']));
-        foreach ($this->participantsOf((int) $c['id']) as $p) {
-            if (in_array(self::userKey((string) $p['username']), $jurors, true)) {
-                throw new InvalidArgumentException($p['username'] . ' has joined this contest, so cannot be on the jury.');
-            }
-        }
         $changed = [];
         foreach (['name', 'slug', 'rules', 'wikis', 'jurors', 'starts_at', 'ends_at', 'min_new_words', 'min_expand_words', 'points_new', 'points_expand'] as $k) {
             if ((string) $c[$k] !== (string) $v[$k]) $changed[] = $k;
@@ -223,15 +230,72 @@ class ContestModel
         return $this->q('SELECT * FROM contest_participants WHERE contest_id = ? AND member_id = ?', [$id, $memberId])->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
+    /** Keys starting wm- are Wikimedia-only sign-ins; anything else is a Member ID. */
+    private static function isGuestKey(string $key): bool
+    {
+        return strncmp($key, 'wm-', 3) === 0;
+    }
+
+    /** Participant keys in this contest that carry this Wikimedia username. */
+    private function keysFor(int $id, string $username): array
+    {
+        $keys = [];
+        foreach ($this->participantsOf($id) as $p) {
+            if (self::userKey((string) $p['username']) === self::userKey($username)) $keys[] = (string) $p['member_id'];
+        }
+        return $keys;
+    }
+
+    /** Moves a member's earlier Wikimedia-only (wm-) entries to their Member ID. Published contests stay frozen. */
+    public function mergeIdentity(array $c, array $u): void
+    {
+        $id = (int) $c['id'];
+        $key = (string) $u['key'];
+        if (self::isGuestKey($key)) return;
+        $guests = array_filter($this->keysFor($id, $u['username']), fn($k) => self::isGuestKey($k));
+        if (!$guests || $this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$id])->fetchColumn()) return;
+
+        $this->db->beginTransaction();
+        try {
+            $this->q('INSERT IGNORE INTO contest_participants (contest_id, member_id, username) VALUES (?,?,?)', [$id, $key, $u['username']]);
+            foreach ($guests as $g) {
+                // Same page under both: a reviewed copy wins over a pending one, otherwise the member's stays.
+                $this->q("DELETE m FROM contest_pages m JOIN contest_pages g ON g.contest_id = m.contest_id AND g.wiki = m.wiki AND g.page_id = m.page_id AND g.member_id = ?
+                          WHERE m.contest_id = ? AND m.member_id = ? AND m.decision = 'pending' AND g.decision <> 'pending'", [$g, $id, $key]);
+                $this->q('DELETE g FROM contest_pages g JOIN contest_pages m ON m.contest_id = g.contest_id AND m.wiki = g.wiki AND m.page_id = g.page_id AND m.member_id = ?
+                          WHERE g.contest_id = ? AND g.member_id = ?', [$key, $id, $g]);
+                $this->q('UPDATE contest_pages SET member_id = ? WHERE contest_id = ? AND member_id = ?', [$key, $id, $g]);
+                $this->q('DELETE FROM contest_participants WHERE contest_id = ? AND member_id = ?', [$id, $g]);
+            }
+            $this->db->commit();
+        } catch (Throwable $e) { $this->db->rollBack(); throw $e; }
+        AuditLog::activity('contest.merged', $c['slug'], $u['username'] . ' -> ' . $key, $key);
+    }
+
     public function join(array $contest, string $memberId, string $username): void
     {
         if ($contest['status'] !== 'open' || strtotime($contest['ends_at'] . ' UTC') < time()) throw new InvalidArgumentException('This contest is not open.');
+        if (self::isGuestKey($memberId)) {
+            foreach ($this->keysFor((int) $contest['id'], $username) as $k) {
+                if (!self::isGuestKey($k)) throw new InvalidArgumentException('You are an Engage member. Sign in with your Member ID to continue.');
+            }
+        }
         $this->q('INSERT IGNORE INTO contest_participants (contest_id, member_id, username) VALUES (?,?,?)', [$contest['id'], $memberId, $username]);
     }
 
     public function participantsOf(int $id): array
     {
         return $this->q('SELECT * FROM contest_participants WHERE contest_id = ?', [$id])->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** How many people joined, and how many of them have a saved entry. */
+    public function participation(int $id): array
+    {
+        return array_map('intval', $this->q('SELECT COUNT(DISTINCT cp.username) AS joined,
+                   COUNT(DISTINCT IF(p.id IS NULL, NULL, cp.username)) AS submitted
+              FROM contest_participants cp
+              LEFT JOIN contest_pages p ON p.contest_id = cp.contest_id AND p.member_id = cp.member_id
+             WHERE cp.contest_id = ?', [$id])->fetch(PDO::FETCH_ASSOC));
     }
 
     /** Numbers for the Overview tab. "below" = saved entries under the word minimum (they cannot be reviewed). */
@@ -301,7 +365,7 @@ class ContestModel
         if ($c['status'] !== 'open' || $now < strtotime($c['starts_at'] . ' UTC') || $now > strtotime($c['ends_at'] . ' UTC')) {
             throw new InvalidArgumentException('Entries can only be added while the contest is running.');
         }
-        if ($this->isJuror($c, $u)) throw new InvalidArgumentException('Jury members cannot enter this contest.');
+        if (!$this->participant((int) $c['id'], (string) $u['key'])) throw new InvalidArgumentException('Join the contest first.');
         [$wiki, $title] = $this->parseTarget($c, $input);
 
         $api = new WikiActivityModel($this->db);
@@ -412,7 +476,7 @@ class ContestModel
 
     /**
      * Accept or reject one entry. Used by staff (organiser, owner) and by the jury.
-     * $selfKey: the reviewer's own contest key when it is a juror, so they can never review their own entry.
+     * $selfKey: the reviewer's own contest key when it is a juror. Only an Engage owner may review their own entry.
      * Staff are checked by email instead, as before. Review stops once the results are published.
      */
     public function review(array $c, int $pageId, string $decision, string $comment, string $by, ?string $selfKey = null): void
@@ -422,17 +486,19 @@ class ContestModel
         if ($this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$c['id']])->fetchColumn()) {
             throw new InvalidArgumentException('Results are published, so entries can no longer be reviewed.');
         }
-        $entry = $this->q('SELECT member_id FROM contest_pages WHERE id = ? AND contest_id = ?', [$pageId, $c['id']])->fetch(PDO::FETCH_ASSOC);
+        $entry = $this->q('SELECT p.member_id, cp.username FROM contest_pages p
+                  JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
+                 WHERE p.id = ? AND p.contest_id = ?', [$pageId, $c['id']])->fetch(PDO::FETCH_ASSOC);
         if (!$entry) throw new InvalidArgumentException('That entry no longer exists.');
         if ($selfKey !== null) {
-            $own = $entry['member_id'] === $selfKey;
+            $own = $this->isOwnEntry($entry, ['key' => $selfKey, 'username' => preg_replace('/^jury:/', '', $by)]);
         } else {
             $own = (bool) $this->q('SELECT 1 FROM contest_pages p JOIN members m ON m.member_id = p.member_id
                               WHERE p.id = ? AND LOWER(m.email) = LOWER(?)', [$pageId, $by])->fetchColumn();
         }
-        if ($own) throw new InvalidArgumentException('You cannot review your own entry.');
+        if ($own && !self::isOwner()) throw new InvalidArgumentException('You cannot review your own entry.');
         $this->q('UPDATE contest_pages SET decision = ?, comment = ?, reviewed_by = ? WHERE id = ? AND contest_id = ?',
             [$decision, mb_substr(trim($comment), 0, 500) ?: null, $by, $pageId, $c['id']]);
-        AuditLog::activity('contest.review', (string) $pageId, $decision, $by);
+        AuditLog::activity('contest.review', (string) $pageId, $decision . ($own ? ' (own entry, as owner)' : ''), $by);
     }
 }
