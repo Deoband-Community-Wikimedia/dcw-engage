@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../models/WikiActivityModel.php';
+require_once __DIR__ . '/../models/MemberProfileModel.php';
+require_once __DIR__ . '/member_session.php';
 
 /**
  * Wikimedia OAuth 2.0 sign-in, identity only. Settings come from the 'wikimedia_oauth' section of includes/config.php
@@ -62,6 +64,28 @@ class WmOAuth
 
 class ContestAuth
 {
-    /** The signed-in participant: ['key', 'username', 'email', 'member'], or null. */
-    public static function user(): ?array { return $_SESSION['contest_user'] ?? null; }
+    private static bool $done = false;
+    private static ?array $user = null;
+
+    /**
+     * The signed-in participant: ['key', 'username', 'email', 'member', 'portal'], or null.
+     *
+     * A member who is signed in to the portal (Member ID + password) needs no Wikimedia login: their Member ID and
+     * their VERIFIED Wikimedia username are used. Verified matters: entries are counted by username, so the portal
+     * must know the member owns that account. Everyone else signs in with Wikimedia (session key contest_user).
+     */
+    public static function user(): ?array
+    {
+        if (self::$done) return self::$user;
+        self::$done = true;
+        try {
+            $m = MemberSession::current();
+            $name = $m ? (new MemberProfileModel())->verifiedUsername((string) $m['member_id']) : '';
+            if ($m && $name !== '') {
+                return self::$user = ['key' => (string) $m['member_id'], 'username' => $name,
+                    'email' => strtolower((string) ($m['email'] ?? '')), 'member' => true, 'portal' => true];
+            }
+        } catch (Throwable $e) { app_log('Contest member lookup failed: ' . $e->getMessage()); }
+        return self::$user = $_SESSION['contest_user'] ?? null;
+    }
 }
