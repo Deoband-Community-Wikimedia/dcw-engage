@@ -396,7 +396,7 @@ try {
     require_once __DIR__ . '/../../models/ContestRewardModel.php';
     foreach ((new ContestRewardModel())->financeQueue() as $w) {
         if ($w['member_id'] === $member['member_id'] && $w['status'] === 'awaiting_details') {
-            $alerts[] = ['who' => 'Contest', 'text' => 'You won a prize. Add your UPI ID.', 'href' => '/member/contests', 'cta' => 'Open contests'];
+            $alerts[] = ['who' => 'Contest', 'text' => 'You won a prize. Add your UPI ID.', 'href' => '/contests', 'cta' => 'Open contests'];
         }
     }
 } catch (Throwable $e) { app_log_ignored('dashboard.php:contest', $e); }
@@ -782,7 +782,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             <?php
             dash_tile($icons, '#106b9a', 'search', 'Track an application', 'Check the status of a public application (ID begins with DCW-).', '/track');
             dash_tile($icons, '#97161b', 'people', $memberActive ? 'Membership' : 'Renew membership', 'Join a club or renew your membership.', '/membership');
-            dash_tile($icons, '#106b9a', 'star', 'Contests', 'Join a contest and track your entries.', '/member/contests');
+            dash_tile($icons, '#106b9a', 'star', 'Contests', 'Join a contest and track your entries.', '/contests');
             foreach ($programs as $p) {
                 $title = $p['title'] ?: ucwords(str_replace(['-', '_'], ' ', $p['form_type']));
                 $desc = !empty($p['description']) ? MiniWikiText::stripToPlainText($p['description']) : 'Currently open for applications.';
