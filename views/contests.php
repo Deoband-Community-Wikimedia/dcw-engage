@@ -39,11 +39,14 @@ $h = fn($v) => htmlspecialchars((string) $v);
 $date = fn($v) => ContestModel::ist($v);
 $prize = fn($r) => implode(' + ', array_filter([$r['amount_paise'] ? rupees_label((int) $r['amount_paise']) . ' ' . $r['prize_type'] : '', ($r['points'] && strncmp($r['member_id'] ?? 'x', 'wm-', 3) !== 0) ? $r['points'] . ' points' : '']));
 $login = '/contests/login?next=' . rawurlencode($self);
-engage_header(['page' => 'contests', 'title' => $c['name'] ?? 'Contests', 'wide' => true,
+$memberLogin = '/member/login?next=' . rawurlencode($self);
+$mrow = MemberSession::current();   // a member signed in to the portal gets the member look and menu
+$wmChip = ($u && empty($u['portal'])) ? '<a class="chip-btn" href="/contests/logout">Sign out ' . $h($u['username']) . '</a>' : '';
+engage_header(['page' => 'contests', 'title' => $c['name'] ?? 'Contests', 'wide' => true, 'member' => $mrow,
     'lead' => $c ? '' : 'Join a Wikimedia contest, add your entries and follow the leaderboard.',
     'description' => $c ? mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) $c['rules'])), 0, 160, '...') : 'Wikimedia contests by Deoband Community Wikimedia.',
-    'back' => $c ? ['All contests', '/contests'] : ['Home', '/'],
-    'tools' => $u ? '<a class="chip-btn" href="/contests/logout">Sign out ' . $h($u['username']) . '</a>' : '']);
+    'back' => $c ? ['All contests', '/contests'] : ($mrow ? ['Dashboard', '/member/dashboard'] : ['Home', '/']),
+    'tools' => $wmChip . ($mrow ? engage_member_menu($mrow, ['current' => '/contests']) : '')]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if ($ok) echo '<div class="alert ok">' . $h($ok) . '</div>';
 
@@ -62,7 +65,8 @@ if (!$c): $list = $m->all(); ?>
 <div class="mstrip">
     <div><span class="pill"><?= $running ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Not running' ?></span>
         <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> IST &middot; <?= $h($c['wikis']) ?></p></div>
-    <?php if (!$u): ?><a class="btn-pill" href="<?= $h($login) ?>">Log in with Wikimedia</a><?php endif; ?>
+    <?php if (!$u && $mrow): ?><a class="btn-pill" href="/member/profile#wikimedia">Verify your Wikimedia username to join</a>
+    <?php elseif (!$u): ?><a class="btn-pill" href="<?= $h($memberLogin) ?>">Member login</a> <a class="btn-pill" href="<?= $h($login) ?>">Log in with Wikimedia</a><?php endif; ?>
 </div>
 <?php foreach ($winners as $w): if (!$u || $w['member_id'] !== $u['key'] || $w['status'] === 'no_payment') continue; ?>
     <div class="action-banner"><strong><?= $h($w['label']) ?>: <?= $h($prize($w)) ?></strong>
@@ -84,7 +88,7 @@ if (!$c): $list = $m->all(); ?>
     <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; else: ?>
-    <?php if (!$u): ?><div class="empty-note"><a href="<?= $h($login) ?>">Log in with Wikimedia</a> to add entries.</div>
+    <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to add entries.<?php endif; ?></div>
     <?php else: ?>
         <?php if ($running): ?><form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add">
             <div class="field"><label>Page title</label>
