@@ -1,15 +1,57 @@
 <?php
-/** /contests and /contests?c=slug. Public to read; adding entries needs Wikimedia sign-in. */
+/** /contests and /contests?c=slug. Public to read; adding entries needs Wikimedia sign-in. Jurors review entries here. */
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/engage_page.php';
 require_once __DIR__ . '/../includes/amount_helpers.php';
 require_once __DIR__ . '/../includes/wm_oauth.php';
 require_once __DIR__ . '/../models/ContestRewardModel.php';
 
+
+// Review queue pieces (cards with Accept / Reject), used by the Entries tab and the jury tab.
+/** The Pending / Accepted / Rejected pills. $base is the page address up to and including "?c=slug&tab=...". */
+function contest_review_nav(string $base, string $f, array $count, array $extra = []): void
+{
+    $h = fn($v) => htmlspecialchars((string) $v);
+    echo '<nav class="tabs">';
+    foreach (['pending' => 'Pending', 'accepted' => 'Accepted', 'rejected' => 'Rejected'] + $extra as $k => $label) {
+        echo '<a class="tab' . ($k === $f ? ' on' : '') . '" href="' . $h($base . '&f=' . $k) . '">' . $h($label)
+           . ' <span class="count">' . (int) ($count[$k] ?? 0) . '</span></a>';
+    }
+    echo '</nav>';
+}
+
+/**
+ * One card per entry, with a comment box and Accept / Reject. $locked = results published (no buttons).
+ * $rows must already be filtered to the queue being shown.
+ */
+function contest_review_cards(array $rows, string $f, bool $locked = false): void
+{
+    $h = fn($v) => htmlspecialchars((string) $v);
+    if (!$rows) { echo '<div class="empty-note">Nothing here.</div>'; return; }
+    foreach ($rows as $p) {
+        $title = rawurlencode(str_replace(' ', '_', $p['title']));
+        $page  = 'https://' . $h($p['wiki']) . '/wiki/' . $title;
+        $hist  = 'https://' . $h($p['wiki']) . '/w/index.php?title=' . $title . '&amp;action=history';
+        ?>
+    <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
+        <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="<?= $page ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['words']) ?> words</span></div>
+        <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?> &middot; <a target="_blank" rel="noopener" href="<?= $hist ?>">History</a></p>
+        <?php if ($locked): ?>
+            <?php if ($p['comment']): ?><p class="qmeta">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
+        <?php else: ?>
+        <div class="qform"><textarea name="comment" rows="2" maxlength="500" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
+            <div class="qactions"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div></div>
+        <?php endif; ?>
+    </form>
+<?php
+    }
+}
+
 $u = ContestAuth::user();
 $m = new ContestModel(); $rm = new ContestRewardModel();
 $c = isset($_GET['c']) ? $m->find((string) $_GET['c']) : null;
 if ($c && $c['status'] === 'draft') $c = null;
+$isJuror = $c && $m->isJuror($c, $u);
 $self = '/contests' . ($c ? '?c=' . rawurlencode($c['slug']) : '');
 $ok = (string) ($_SESSION['cflash'] ?? ''); unset($_SESSION['cflash']);
 $error = isset($_GET['login']) ? 'Sign-in did not work. Please try again.' : '';
@@ -18,13 +60,23 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
     try {
         if (!$u) throw new InvalidArgumentException('Please log in first.');
-        if (time() - (int) ($_SESSION['cs_last'] ?? 0) < 3) throw new InvalidArgumentException('Please wait a few seconds between requests.');
-        $_SESSION['cs_last'] = time();
         $a = (string) ($_POST['action'] ?? '');
+        // The pause protects the Wikimedia API, so it applies to adding and re-checking only, not to reviewing.
+        if (in_array($a, ['add', 'recheck'], true)) {
+            if (time() - (int) ($_SESSION['cs_last'] ?? 0) < 3) throw new InvalidArgumentException('Please wait a few seconds between requests.');
+            $_SESSION['cs_last'] = time();
+        }
         $say = function (array $r) {
             return $r['eligible'] ? $r['title'] . ': ' . $r['words'] . ' words (' . ($r['new'] ? 'new page' : 'expanded') . '). The jury will review it.'
                                   : $r['title'] . ' is saved, but it is below the minimum: ' . $r['words'] . ' of ' . $r['min'] . ' words.';
         };
+        if ($a === 'review') {
+            if (!$isJuror) throw new InvalidArgumentException('Only jury members can review entries.');
+            $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), 'jury:' . $u['username'], $u['key']);
+            $_SESSION['cflash'] = 'Saved.';
+            header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')));
+            exit;
+        }
         if ($a === 'add') $_SESSION['cflash'] = 'Added. ' . $say($m->submit($c, $u, (string) ($_POST['entry'] ?? '')));
         elseif ($a === 'recheck') $_SESSION['cflash'] = 'Checked again. ' . $say($m->recheck($c, $u, (int) $_POST['page_id']));
         elseif ($a === 'withdraw') { $m->withdraw($c, $u, (int) $_POST['page_id']); $_SESSION['cflash'] = 'Entry removed.'; }
@@ -60,8 +112,11 @@ if (!$c): $list = $m->all(); ?>
 <?php else:
     $running = $c['status'] === 'open' && time() >= strtotime($c['starts_at'] . ' UTC') && time() <= strtotime($c['ends_at'] . ' UTC');
     $left = (int) ceil((strtotime($c['ends_at'] . ' UTC') - time()) / 86400);
-    $tab = in_array($_GET['tab'] ?? '', ['mine', 'rules'], true) ? $_GET['tab'] : 'board';
-    $winners = $rm->winners((int) $c['id']); ?>
+    $tabs = ['board' => 'Leaderboard', 'mine' => 'My entries', 'rules' => 'Rules'] + ($isJuror ? ['review' => 'Jury review'] : []);
+    $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'board';
+    $winners = $rm->winners((int) $c['id']);
+    $pending = 0;
+    if ($isJuror) { $cnt = $m->counts((int) $c['id']); $pending = $cnt['pending']; } ?>
 <div class="mstrip">
     <div><span class="pill"><?= $running ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Not running' ?></span>
         <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> IST &middot; <?= $h($c['wikis']) ?></p></div>
@@ -80,17 +135,23 @@ if (!$c): $list = $m->all(); ?>
 <?php $show = $winners ?: $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
     <?php foreach ($show as $r): ?><div><span><?= $h($r['label']) ?></span><strong><?= isset($r['username']) ? $h($r['username']) . ' &middot; ' : '' ?><?= $h($prize($r)) ?></strong></div><?php endforeach; ?>
 </div><?php endif; ?>
-<nav class="tabs"><?php foreach (['board' => 'Leaderboard', 'mine' => 'My entries', 'rules' => 'Rules'] as $k => $l): ?>
-    <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?></a><?php endforeach; ?></nav>
+<nav class="tabs"><?php foreach ($tabs as $k => $l): ?>
+    <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?><?php if ($k === 'review' && $pending): ?> <span class="count"><?= (int) $pending ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 <?php if ($tab === 'rules'): ?><div class="fcard wide"><?= nl2br($h($c['rules'])) ?>
     <p class="hint">Entries need at least <?= (int) $c['min_new_words'] ?> words added for a new page, or <?= (int) $c['min_expand_words'] ?> for an expanded one, from your own edits made during the contest.</p></div>
 <?php elseif ($tab === 'board'): $board = $m->leaderboard((int) $c['id']); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: ?>
     <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
-<?php endif; else: ?>
+<?php endif; elseif ($tab === 'review'):
+    $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
+    $all = array_values(array_filter($m->entries((int) $c['id']), fn($e) => $e['eligible']));
+    contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected']]);
+    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, (bool) $winners);
+else: ?>
     <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to add entries.<?php endif; ?></div>
     <?php else: ?>
-        <?php if ($running): ?><form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add">
+        <?php if ($isJuror): ?><div class="empty-note">You are on the jury of this contest, so you cannot add entries. Use the Jury review tab.</div>
+        <?php elseif ($running): ?><form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add">
             <div class="field"><label>Page title</label>
                 <input type="text" name="entry" required placeholder="Page title or address"><span class="hint">Wiki: <?= $h($c['wikis']) ?> (set for this contest). We check it straight away against the contest rules.</span></div>
             <button type="submit">Add entry</button></form><?php endif; ?>
