@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
 }
 $h = fn($v) => htmlspecialchars((string) $v);
-engage_header(['title' => 'Contest prizes', 'lead' => 'Pay cash prizes and send vouchers.', 'wide' => true, 'back' => ['Finance queue', '/finance']]);
+engage_header(['page' => 'contest-prizes', 'title' => 'Contest prizes', 'lead' => 'Pay cash prizes and send vouchers.', 'wide' => true, 'back' => ['Finance queue', '/finance']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 $queue = $rm->financeQueue();
 if (!$queue) echo '<div class="empty-note">No prizes awaiting payment.</div>';
@@ -34,7 +34,7 @@ foreach ($queue as $w): ?>
     <?php if ($w['status'] === 'ready' && ($w['prize_type'] === 'cash' || $w['email'])): ?>
     <form method="POST" class="qform"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="winner_id" value="<?= (int) $w['id'] ?>">
         <input type="text" name="reference" required maxlength="255" placeholder="<?= $w['prize_type'] === 'cash' ? 'UTR / transaction ID' : 'Voucher order reference (never the code)' ?>">
-        <button class="btn-ok">Mark sent</button></form>
+        <div class="qactions"><button class="btn-ok">Mark sent</button></div></form>
     <?php endif; ?>
 </div>
 <?php endforeach; engage_footer(); ?>
