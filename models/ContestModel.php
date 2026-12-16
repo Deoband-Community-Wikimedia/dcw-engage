@@ -298,6 +298,20 @@ class ContestModel
              WHERE cp.contest_id = ?', [$id])->fetch(PDO::FETCH_ASSOC));
     }
 
+    /** Accepted and rejected article counts for every contest, keyed by contest id (eligible entries only). */
+    public function decisionTotals(): array
+    {
+        $e = self::ELIGIBLE;
+        $rows = $this->q("SELECT p.contest_id,
+                   COALESCE(SUM($e AND p.decision = 'accepted'), 0) AS accepted,
+                   COALESCE(SUM($e AND p.decision = 'rejected'), 0) AS rejected
+              FROM contest_pages p JOIN contests c ON c.id = p.contest_id
+             GROUP BY p.contest_id")->fetchAll(PDO::FETCH_ASSOC);
+        $out = [];
+        foreach ($rows as $r) $out[(int) $r['contest_id']] = ['accepted' => (int) $r['accepted'], 'rejected' => (int) $r['rejected']];
+        return $out;
+    }
+
     /** Numbers for the Overview tab. "below" = saved entries under the word minimum (they cannot be reviewed). */
     public function counts(int $id): array
     {
@@ -477,6 +491,7 @@ class ContestModel
     /**
      * Accept or reject one entry. Used by staff (organiser, owner) and by the jury.
      * $selfKey: the reviewer's own contest key when it is a juror. Only an Engage owner may review their own entry.
+     * A jury decision is final: once an entry is accepted or rejected, only staff can change it.
      * Staff are checked by email instead, as before. Review stops once the results are published.
      */
     public function review(array $c, int $pageId, string $decision, string $comment, string $by, ?string $selfKey = null): void
@@ -486,10 +501,13 @@ class ContestModel
         if ($this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$c['id']])->fetchColumn()) {
             throw new InvalidArgumentException('Results are published, so entries can no longer be reviewed.');
         }
-        $entry = $this->q('SELECT p.member_id, cp.username FROM contest_pages p
+        $entry = $this->q('SELECT p.member_id, p.decision, cp.username FROM contest_pages p
                   JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
                  WHERE p.id = ? AND p.contest_id = ?', [$pageId, $c['id']])->fetch(PDO::FETCH_ASSOC);
         if (!$entry) throw new InvalidArgumentException('That entry no longer exists.');
+        if ($selfKey !== null && $entry['decision'] !== 'pending') {
+            throw new InvalidArgumentException('This entry has already been reviewed.');
+        }
         if ($selfKey !== null) {
             $own = $this->isOwnEntry($entry, ['key' => $selfKey, 'username' => preg_replace('/^jury:/', '', $by)]);
         } else {

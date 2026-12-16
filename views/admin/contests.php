@@ -153,7 +153,7 @@ function contest_form(array $v, ?array $c, string $action): void
         <div class="field"><label>Ends (IST)</label><input name="ends_at" type="datetime-local" value="<?= $h($v['ends_at']) ?>" required></div>
     </div>
     <div class="row">
-        <div class="field"><label>Jury usernames (one per line)</label><textarea name="jurors" rows="4"><?= $h($v['jurors']) ?></textarea><span class="hint">Jurors review entries from the public contest page after signing in with Wikimedia. They cannot enter this contest.</span></div>
+        <div class="field"><label>Jury usernames (one per line)</label><textarea name="jurors" rows="4"><?= $h($v['jurors']) ?></textarea><span class="hint">Jurors review entries from the public contest page after signing in. They can enter the contest too, but cannot review their own entries. A jury decision is final; only organisers and owners can change it here.</span></div>
         <div class="field wide-field"><label>Rules</label><textarea name="rules" rows="4"><?= $h($v['rules']) ?></textarea></div>
     </div>
     <h3>Scoring</h3>
