@@ -122,7 +122,7 @@ class ContestRewardModel
 
     public function financeQueue(): array
     {
-        return $this->q("SELECT w.*, c.name AS contest,
+        return $this->q("SELECT w.*, c.name AS contest, c.slug AS contest_slug,
                     COALESCE(w.email, (SELECT email FROM members m WHERE m.member_id = w.member_id LIMIT 1)) AS email,
                     COALESCE((SELECT full_name FROM members m WHERE m.member_id = w.member_id LIMIT 1), w.username) AS full_name
               FROM contest_winners w JOIN contests c ON c.id = w.contest_id
