@@ -193,27 +193,10 @@ $roleCounts = [];
 foreach ($people as $p) $roleCounts[$p['role']] = ($roleCounts[$p['role']] ?? 0) + 1;
 $initial = fn(string $s): string => mb_strtoupper(mb_substr(trim($s), 0, 1)) ?: '?';
 
-engage_header([
-    'page'    => 'event-cards',
-    'title'   => 'Event cards',
-    'heading' => $event !== null ? trim($event['name'] . ' ' . $event['edition']) : 'Event cards',
-    'lead'    => $event !== null ? 'Add people, check their cards, then download the print file.' : 'Set up an event, add its people and print their cards.',
-    'slim'    => true,
-    'wide'    => true,
-    'crumbs'  => [],
-    'tools'   => '',
-]);
-?>
-<div class="ec">
-
-<?php if ($okText !== ''): ?><div class="msg ok" role="status"><?= $h($okText) ?></div><?php endif; ?>
-<?php if ($error !== ''): ?><div class="msg bad" role="alert"><?= $h($error) ?></div><?php endif; ?>
-<?php foreach ($notes as $n): ?><div class="msg ok"><?= $h($n) ?></div><?php endforeach; ?>
-
-<?php if ($event === null): ?>
-
-    <div class="top">
-        <h2 style="margin:0">Events <small><?= count($events) ?></small></h2>
+$newEvent = '';
+if ($event === null) {
+    ob_start(); ?>
+    <div class="ec">
         <details class="ec-new" <?= !$events ? 'open' : '' ?>>
             <summary class="b">＋ New event</summary>
             <form method="post" class="panel">
@@ -231,6 +214,31 @@ engage_header([
                 </div>
             </form>
         </details>
+    </div>
+<?php $newEvent = ob_get_clean();
+}
+engage_header([
+    'page'    => 'event-cards',
+    'title'   => 'Event cards',
+    'heading' => $event !== null ? trim($event['name'] . ' ' . $event['edition']) : 'Event cards',
+    'lead'    => $event !== null ? 'Add people, check their cards, then download the print file.' : 'Set up an event, add its people and print their cards.',
+    'slim'    => true,
+    'wide'    => true,
+    'crumbs'  => [],
+    'tools'   => '',
+    'action_html' => $newEvent,
+]);
+?>
+<div class="ec">
+
+<?php if ($okText !== ''): ?><div class="msg ok" role="status"><?= $h($okText) ?></div><?php endif; ?>
+<?php if ($error !== ''): ?><div class="msg bad" role="alert"><?= $h($error) ?></div><?php endif; ?>
+<?php foreach ($notes as $n): ?><div class="msg ok"><?= $h($n) ?></div><?php endforeach; ?>
+
+<?php if ($event === null): ?>
+
+    <div class="top">
+        <h2 style="margin:0 0 14px">Events <small><?= count($events) ?></small></h2>
     </div>
 
     <?php if (!$events): ?>
