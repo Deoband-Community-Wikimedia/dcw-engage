@@ -3236,3 +3236,8 @@ body.pg-contests .photo-large { width: 100%; object-fit: contain; padding: 12px;
 body.pg-contests .fcard .qactions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 body.pg-contests .fcard .qactions button { min-width: 72px; min-height: 48px; border: 1.5px solid #0D6D9E; border-radius: 10px; background: #fff; color: #08507A; font: inherit; font-weight: 700; cursor: pointer; }
 body.pg-contests .fcard .qactions button[aria-pressed=true] { background: #23744C; border-color: #23744C; color: #fff; }
+
+.jcard { scroll-margin-top: 16px; }
+.jact .yes:not(.cur) { background: #fff; color: #23744C; }
+.jact .yes:not(.cur):hover { background: #E6F5EC; }
+.jact .no.cur { background: #9B0202; color: #fff; }
