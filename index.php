@@ -275,6 +275,8 @@ if ($route === '/' || $route === '/index.php') {
 // Old address (and the dashboard tile): the view only redirects to /contests.
 } elseif ($route === '/member/contests') {
     require __DIR__ . '/views/member/contests.php';
+} elseif ($route === '/admin/photo-contests') {
+    require __DIR__ . '/views/admin/photo_contests.php';
 } elseif ($route === '/admin/contests') {
     require __DIR__ . '/views/admin/contests.php';
 
