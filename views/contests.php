@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/engage_page.php';
 require_once __DIR__ . '/../includes/amount_helpers.php';
+require_once __DIR__ . '/../includes/wikitext.php';
 require_once __DIR__ . '/../includes/wm_oauth.php';
 require_once __DIR__ . '/../models/ContestRewardModel.php';
 
@@ -41,7 +42,7 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$isJuror) throw new InvalidArgumentException('Only jury members can review entries.');
             $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), 'jury:' . $u['username'], $u['key']);
             $_SESSION['cflash'] = 'Saved.';
-            header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')));
+            header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')) . '#e' . (int) ($_POST['next'] ?? 0));
             exit;
         }
         if ($a === 'join') { $m->join($c, $u['key'], $u['username']); $_SESSION['cflash'] = 'You have joined the contest.'; }
@@ -64,26 +65,23 @@ $mrow = MemberSession::current();   // a member signed in to the portal gets the
 $wmChip = ($u && empty($u['portal'])) ? '<a class="chip-btn" href="/contests/logout">Sign out ' . $h($u['username']) . '</a>' : '';
 engage_header(['page' => 'contests', 'title' => $c['name'] ?? 'Contests', 'wide' => true, 'member' => $mrow,
     'lead' => $c ? '' : 'Join a Wikimedia contest, add your entries and follow the leaderboard.',
-    'description' => $c ? mb_strimwidth(trim(preg_replace('/\s+/', ' ', (string) $c['rules'])), 0, 160, '...') : 'Wikimedia contests by Deoband Community Wikimedia.',
+    'description' => $c ? mb_strimwidth(trim(preg_replace('/\s+/', ' ', MiniWikiText::stripToPlainText($c['rules']))), 0, 160, '...') : 'Wikimedia contests by Deoband Community Wikimedia.',
     'back' => $c ? ['All contests', '/contests'] : ($mrow ? ['Dashboard', '/member/dashboard'] : ['Home', '/']),
     'tools' => $wmChip . ($mrow ? engage_member_menu($mrow, ['current' => '/contests']) : '')]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if ($ok) echo '<div class="alert ok">' . $h($ok) . '</div>';
 
-if (!$c): $list = $m->all(); $tot = $m->decisionTotals(); ?>
-<?php require_once __DIR__ . '/../models/PhotoContestModel.php';
-$photoList = array_filter((new PhotoContestModel())->all(), fn($x) => $x['status'] !== 'draft');
-if ($photoList): ?><div class="tiles"><?php foreach ($photoList as $x): ?>
-    <a class="tile has-pill" href="/contests?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span>
-        <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?> IST</p><p>Photo contest</p></span>
-        <span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
-<?php endforeach; ?></div><?php endif; ?>
-<?php if (!$list && !$photoList): ?><div class="empty-note">No contests yet.</div><?php elseif ($list): ?><div class="tiles">
-<?php foreach ($list as $x): $t = $tot[(int) $x['id']] ?? ['accepted' => 0, 'rejected' => 0]; ?>
-    <a class="tile has-pill" href="/contests?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span>
-        <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?> IST</p>
-        <p>Accepted <?= (int) $t['accepted'] ?> &middot; Rejected <?= (int) $t['rejected'] ?> articles</p></span>
-        <span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
+if (!$c):
+require_once __DIR__ . '/../models/PhotoContestModel.php';
+$tot = $m->decisionTotals(); $pm = new PhotoContestModel(); $list = $m->all();
+foreach ($pm->all() as $x) if ($x['status'] !== 'draft') $list[] = $x;
+usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['status'] === 'open', $a['starts_at']]); ?>
+<?php if (!$list): ?><div class="empty-note">No contests yet.</div><?php else: ?><div class="cgrid">
+<?php foreach ($list as $x): $photo = $x['type'] === 'photo'; $t = $tot[(int) $x['id']] ?? ['accepted' => 0]; ?>
+    <a class="ccard<?= $photo ? ' photo' : '' ?>" href="/contests?c=<?= $h($x['slug']) ?>">
+        <div><span><?= $photo ? 'Photo contest' : 'Writing contest' ?></span><span class="st <?= $h($x['status']) ?>"><?= $h(ucfirst($x['status'])) ?></span></div>
+        <h3 dir="auto"><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?><br>to <?= $date($x['ends_at']) ?> IST</p>
+        <p><b><?= $photo ? count($pm->photos((int) $x['id'])) : (int) $t['accepted'] ?></b> <?= $photo ? 'images received' : 'articles accepted' ?></p></a>
 <?php endforeach; ?></div><?php endif; ?>
 <?php else:
     $running = $c['status'] === 'open' && time() >= strtotime($c['starts_at'] . ' UTC') && time() <= strtotime($c['ends_at'] . ' UTC');
@@ -124,14 +122,15 @@ if ($photoList): ?><div class="tiles"><?php foreach ($photoList as $x): ?>
 </div><?php endif; ?>
 <nav class="tabs"><?php foreach ($tabs as $k => $l): ?>
     <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?><?php if ($k === 'review' && $pending): ?> <span class="count"><?= (int) $pending ?></span><?php endif; ?></a><?php endforeach; ?></nav>
-<?php if ($tab === 'rules'): ?><div class="fcard wide"><?= nl2br($h($c['rules'])) ?>
+<?php if ($tab === 'rules'): ?><div class="fcard wide" dir="auto"><?= MiniWikiText::render($c['rules']) ?>
     <p class="hint">Entries need at least <?= (int) $c['min_new_words'] ?> words added for a new page, or <?= (int) $c['min_expand_words'] ?> for an expanded one, from your own edits made during the contest.</p></div>
 <?php elseif ($tab === 'board'): $board = $m->leaderboard((int) $c['id']); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: ?>
     <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; elseif ($tab === 'review'):
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
-    contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected']]);
+    contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected'],
+        'own' => count(array_filter($all, fn($e) => $e['decision'] === 'pending' && $blocked($e)))]);
     contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked]);
 else: ?>
     <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to join and add entries.<?php endif; ?></div>

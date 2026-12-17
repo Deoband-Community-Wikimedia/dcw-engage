@@ -14,6 +14,7 @@ $all = $m->all();
 $c = null;
 foreach ($all as $x) if ((int) $x['id'] === (int) ($_GET['c'] ?? 0)) $c = $x;
 $f = in_array($_GET['f'] ?? '', ['in', 'out'], true) ? $_GET['f'] : 'flagged';
+$tab = in_array($_GET['tab'] ?? '', ['overview', 'images', 'jury', 'rewards', 'results'], true) ? $_GET['tab'] : 'overview';
 $error = '';
 $ok = (string) ($_SESSION['aflash'] ?? ''); unset($_SESSION['aflash']);
 
@@ -41,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (empty($_POST['checked'])) throw new InvalidArgumentException('Confirm the copyright check first.');
             $m->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
         }
-        header('Location: /admin/photo-contests?c=' . $id . '&f=' . $f); exit;
+        header('Location: /admin/photo-contests?c=' . $id . '&tab=' . $tab . '&f=' . $f); exit;
     } catch (InvalidArgumentException $e) {
         $error = $e->getMessage();
     } catch (RuntimeException $e) {
@@ -72,7 +73,7 @@ if (!$c): ?>
     $photos = $m->photos((int) $c['id']);
     $count = ['flagged' => 0, 'in' => 0, 'out' => 0];
     foreach ($photos as $p) $count[PhotoContestModel::bucket($p)]++;
-    $base = '/admin/photo-contests?c=' . (int) $c['id'] . '&f=';
+    $base = '/admin/photo-contests?c=' . (int) $c['id'] . '&tab=' . $tab . '&f=';
 ?>
 <?php
     $rounds = $m->rounds((int) $c['id']);
@@ -86,15 +87,28 @@ if (!$c): ?>
 <form method="POST" action="<?= $h($base . $f) ?>" class="mstrip"><?= $csrf ?><input type="hidden" name="action" value="status">
     <span class="tag st-<?= $h($c['status']) ?>"><?= $h(ucfirst($c['status'])) ?></span>
     <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
-    <?php if ($c['status'] !== 'open' && !$results): ?><button class="btn-solid sm" name="status" value="open">Open (show publicly)</button><?php endif; ?>
+    <?php if ($c['status'] !== 'open' && !$results): ?><button class="<?= $c['status'] === 'closed' ? 'btn-ghost' : 'btn-solid sm' ?>" name="status" value="open"><?= $c['status'] === 'closed' ? 'Reopen' : 'Open contest' ?></button><?php endif; ?>
     <?php if ($c['status'] === 'open'): ?><button class="btn-danger-ghost caution" name="status" value="closed" onclick="return confirm('Close this contest? Nobody can add entries after this.')">Close</button><?php endif; ?>
 </form>
+<nav class="tabs"><?php foreach (['overview' => 'Overview', 'images' => 'Images', 'jury' => 'Jury rounds', 'rewards' => 'Rewards', 'results' => 'Results'] as $k => $l): ?>
+    <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="<?= $h('/admin/photo-contests?c=' . (int) $c['id'] . '&tab=' . $k) ?>"><?= $l ?><?php if ($k === 'images' && $count['flagged']): ?> <span class="count"><?= $count['flagged'] ?></span><?php endif; ?></a>
+<?php endforeach; ?></nav>
+<?php if ($tab === 'overview'):
+    $to = fn($t) => '/admin/photo-contests?c=' . (int) $c['id'] . '&tab=' . $t;
+    [$next, $where] = $results ? ['Results are published.', 'results'] : (!$photos ? ['Import the images after the deadline.', 'images']
+        : ($count['flagged'] && !$rounds ? ['Check the flagged images.', 'images'] : ($finalists ? ['Publish the results.', 'results'] : ['Run the jury rounds.', 'jury'])));
+    $public = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'engage.dcwwiki.org') . '/contests?c=' . rawurlencode($c['slug']); ?>
+<div class="kv"><div><span>Images</span><strong class="big"><?= count($photos) ?></strong></div><div><span>Flagged</span><strong class="big"><?= $count['flagged'] ?></strong></div>
+    <div><span>Going to jury</span><strong class="big"><?= $count['in'] ?></strong></div><div><span>Rounds</span><strong class="big"><?= count($rounds) ?></strong></div></div>
+<div class="mstrip"><strong>Next step</strong><span><?= $next ?></span><a class="btn-solid sm" href="<?= $h($to($where)) ?>">Go</a></div>
+<?php if ($c['status'] !== 'draft'): ?><div class="mstrip"><strong>Public page</strong><span dir="ltr"><?= $h($public) ?></span><a class="btn-ghost" href="<?= $h($public) ?>" target="_blank" rel="noopener">View</a></div><?php endif; ?>
 <?= $post ?><input type="hidden" name="action" value="jurors">
     <h2>Jury and rules</h2>
     <div class="field"><label>Jury Wikimedia usernames, one per line <textarea name="jurors" rows="4"><?= $h($c['jurors']) ?></textarea></label></div>
-    <div class="field"><label>Rules <textarea name="rules" rows="5"><?= $h($c['rules']) ?></textarea></label></div>
+    <div class="field"><label>Rules <textarea name="rules" rows="5" dir="auto"><?= $h($c['rules']) ?></textarea></label><span class="hint">Wikitext: '''bold''', == heading ==, * list, [https://… link text]</span></div>
     <button class="btn-solid sm">Save</button>
 </form>
+<?php elseif ($tab === 'rewards'): ?>
 <?php if (!$results): ?>
 <?= $post ?><input type="hidden" name="action" value="rewards">
     <h2>Rewards</h2>
@@ -106,6 +120,8 @@ if (!$c): ?>
     <button class="btn-solid sm">Save rewards</button>
 </form>
 <?php endif; ?>
+<?php if ($results): ?><div class="empty-note">Results are published, so rewards are fixed.</div><?php endif; ?>
+<?php elseif ($tab === 'jury'): ?>
 <?= $post ?>
     <h2>Rounds</h2>
     <?php foreach ($rounds as $n => $r): $entries = $m->entries((int) $r['id']); ?>
@@ -124,6 +140,7 @@ if (!$c): ?>
         <?php endif; ?>
     <?php endif; ?>
 </form>
+<?php elseif ($tab === 'results'): ?>
 <?php if ($results): ?>
 <div class="fcard wide"><h2>Published results</h2><?php foreach ($results as $w): ?><p><?= $h($w['label']) ?>: <?= $h($w['username']) ?></p><?php endforeach; ?></div>
 <?php elseif ($finalists): $places = array_keys($rewards); $pick = PhotoContestModel::suggest($finalists, $places); ?>
@@ -142,7 +159,8 @@ if (!$c): ?>
     <button class="btn-solid sm">Publish</button>
 </form>
 <?php endif; ?>
-<h2 class="sec-title">Images</h2>
+<?php if (!$results && !$finalists): ?><div class="empty-note">Results appear here after the final ranking round.</div><?php endif; ?>
+<?php else: ?>
 <?php if (!$rounds): ?><form method="POST" action="<?= $h($base . $f) ?>"><?= $csrf ?><button class="btn-ghost" name="action" value="import">Import from Commons</button></form><?php endif; ?>
 <nav class="tabs"><?php foreach (['flagged' => 'Flagged', 'in' => 'Going to jury', 'out' => 'Removed'] as $k => $label): ?>
     <a class="tab<?= $k === $f ? ' on' : '' ?>" href="<?= $h($base . $k) ?>"><?= $label ?> <span class="count"><?= $count[$k] ?></span></a>
@@ -164,5 +182,6 @@ if (!$c): ?>
         </div>
     </form>
 <?php endforeach; ?></div>
+<?php endif; ?>
 <?php endif;
 engage_footer();

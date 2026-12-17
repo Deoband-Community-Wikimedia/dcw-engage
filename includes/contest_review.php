@@ -8,7 +8,7 @@ function contest_review_nav(string $base, string $f, array $count, array $extra 
     $a = (int) ($count['accepted'] ?? 0); $r = (int) ($count['rejected'] ?? 0); $p = (int) ($count['pending'] ?? 0);
     $all = $a + $r + $p;
     if ($all) {
-        echo '<div class="jprog"><strong>' . ($a + $r) . ' of ' . $all . ' reviewed</strong><span>' . $p . ' waiting</span>'
+        echo '<div class="jprog"><strong>' . ($a + $r) . ' of ' . $all . ' reviewed</strong><span>' . $p . ' waiting' . (!empty($count['own']) ? ', ' . (int) $count['own'] . ' of them yours' : '') . '</span>'
            . '<div class="jbar" aria-hidden="true"><i class="ok" style="flex:' . $a . '"></i><i class="no" style="flex:' . $r . '"></i><i style="flex:' . $p . '"></i></div></div>';
     }
     echo '<nav class="jfilter">';
@@ -34,7 +34,10 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
     }
     $locked = !empty($opt['locked']); $redecide = !empty($opt['redecide']); $blocked = $opt['blocked'] ?? null;
     echo '<div class="jlist">';
-    foreach ($rows as $p) {
+    $rows = array_values($rows);
+    foreach ($rows as $i => $p) {
+        // Where to land after deciding: the next card, or the previous one for the last.
+        $next = (int) ($rows[$i + 1]['id'] ?? $rows[$i - 1]['id'] ?? 0);
         $title = rawurlencode(str_replace(' ', '_', $p['title']));
         $page  = 'https://' . $h($p['wiki']) . '/wiki/' . $title;
         $hist  = 'https://' . $h($p['wiki']) . '/w/index.php?title=' . $title . '&amp;action=history';
@@ -42,18 +45,20 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
         $act   = !$locked && ($redecide || $d === 'pending');
         $own   = $act && $blocked && $blocked($p);
         ?>
-    <form method="POST" class="jcard is-<?= $d ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
+    <form method="POST" id="e<?= (int) $p['id'] ?>" class="jcard is-<?= $d ?>"><input type="hidden" name="next" value="<?= $next ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
         <header>
             <div><h3><a dir="auto" target="_blank" rel="noopener" href="<?= $page ?>"><?= $h($p['title']) ?></a></h3>
                 <p>by <strong><?= $h($p['username']) ?></strong> on <?= $h($p['wiki']) ?></p></div>
             <div class="jwords"><b><?= number_format((int) $p['words']) ?></b> words</div>
         </header>
         <div class="jmeta"><span><?= $p['is_new'] ? 'New page' : 'Expanded' ?></span><span class="st"><?= ucfirst($d) ?></span>
-            <a target="_blank" rel="noopener" href="<?= $page ?>">Read article</a><a target="_blank" rel="noopener" href="<?= $hist ?>">Edit history</a></div>
+            <a target="_blank" rel="noopener" href="<?= $hist ?>">Edit history</a></div>
         <?php if ($own): ?><p class="jnote">This is your entry, so someone else has to review it.</p>
         <?php elseif ($act): ?>
         <div class="jact"><textarea name="comment" rows="2" maxlength="500" aria-label="Comment" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
-            <button class="yes" name="decision" value="accepted">Accept</button><button class="no" name="decision" value="rejected">Reject</button></div>
+            <?php foreach (['accepted' => ['yes', 'Accept'], 'rejected' => ['no', 'Reject']] as $v => [$cls, $label]): ?>
+            <button class="<?= $cls . ($d === $v ? ' cur' : '') ?>" name="decision" value="<?= $v ?>" aria-pressed="<?= $d === $v ? 'true' : 'false' ?>"<?php if ($d !== 'pending' && $d !== $v): ?> onclick="return confirm('This entry is <?= $d ?>. Change it to <?= $v ?>?')"<?php endif; ?>><?= $d === $v ? ucfirst($v) : $label ?></button>
+            <?php endforeach; ?></div>
         <?php elseif ($p['comment']): ?><p class="jnote">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
     </form>
 <?php

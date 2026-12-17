@@ -298,8 +298,8 @@ if ($canReviewMembership) {
 // so nothing waiting is out of sight on a tab that is not open. [label, count, link].
 // Gadget loans waiting for the member to accept the agreement are the member's move, so they are not listed here.
 $attention = [];
-$addAttention = function (string $one, string $many, ?int $n, string $href) use (&$attention): void {
-    if ($n !== null && $n > 0) $attention[] = [$n === 1 ? $one : $many, $n, $href];
+$addAttention = function (string $one, string $many, ?int $n, string $href, bool $late = false) use (&$attention): void {
+    if ($n !== null && $n > 0) $attention[] = [$n === 1 ? $one : $many, $n, $href, $late];
 };
 if ($canReviewApplications)   $addAttention('application to review', 'applications to review', $appsWaiting, '/admin/application-review');
 if ($canReviewMembership)     $addAttention('membership request', 'membership requests', $membershipWaiting, '/admin/membership-review');
@@ -315,16 +315,16 @@ if ($canManageGoodies) {
 if ($canManageAssets) {
     $addAttention('gadget request to decide', 'gadget requests to decide', $assetRequests, '/admin/asset-requests');
     $addAttention('gadget report needs attention', 'gadget reports need attention', $assetReports, '/admin/asset-reports');
-    $addAttention('recalled gadget not returned', 'recalled gadgets not returned', $assetRecalls, '/admin/assets?view=loans');
+    $addAttention('recalled gadget not returned', 'recalled gadgets not returned', $assetRecalls, '/admin/assets?view=loans', true);
     $addAttention('recall reply to answer', 'recall replies to answer', $assetReplies, '/admin/assets?view=loans');
-    $addAttention('gadget flagged for a default', 'gadgets flagged for a default', $assetDefaults, '/admin/assets?view=loans#defaults');
+    $addAttention('gadget flagged for a default', 'gadgets flagged for a default', $assetDefaults, '/admin/assets?view=loans#defaults', true);
     $addAttention('recalled gadget needs a new collector', 'recalled gadgets need a new collector', $assetPickups, '/admin/assets?view=loans');
 }
 if ($canWorkMemberSupport)    $addAttention('member conversation', 'member conversations', $ticketsOpen, '/admin/member-support');
 if ($canWorkTech)             $addAttention('open problem report', 'open problem reports', $techOpen, '/admin/tech-issues');
 
-// The "Review" tab holds the review queues: applications, membership, community records and the public
-// members list. Feedback is read, not decided on, so it has its own tab. Everything else is its own tab too.
+// The "Review" tab holds the application and membership queues; records and lists are under "Members and records".
+// Feedback is read, not decided on, so it has its own tab. Everything else is its own tab too.
 $showReviewPanel = $canReviewApplications || $canReviewMembership;
 $showPeoplePanel = $canManageRecords || $canManageDirectory;
 $canRunContests  = Auth::hasAnyRole(['organizer', 'owner']);
@@ -358,7 +358,7 @@ $icons = [
     'laptop' => '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>',
 ];
 
-// The vertical tabs, in order: [id, label, icon, number shown in a coral badge (0 = none)].
+// The vertical tabs, in order: [id, label, icon, number shown in an amber badge (0 = none)].
 $vtabs = [];
 if ($showReviewPanel) $vtabs[] = ['review',   'Review',               'inbox', (int) $appsWaiting + (int) $membershipWaiting];
 if ($canSeeSupport)   $vtabs[] = ['support',  'Volunteer support',    'card',  $supportWaiting];
@@ -372,6 +372,9 @@ foreach ($formKindOrder as $k) {
 if ($canManageEventCards) $vtabs[] = ['events', 'Events',             'calendar', 0];
 if ($kindTabs['feedback']['show']) $vtabs[] = [$kindTabs['feedback']['id'], $kindTabs['feedback']['label'], $kindTabs['feedback']['icon'], 0];
 if ($showSupportTech) $vtabs[] = ['tech',     'Support & technical',  'chat',  $techTabWaiting];
+
+// Entries that open their own page instead of a panel.
+$links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards'];
 
 // Sidebar groups, in order. Each entry of $vtabs lands in one of them.
 if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
@@ -393,8 +396,8 @@ foreach ($groups as $name => $ids) {
 }
 
 /**
- * Renders one list row (one per line). $count: a number > 0 shows a coral "7 waiting" chip, 0 shows a green
- * "All clear" chip, null shows nothing. $badge (optional text, e.g. "5 open") shows a coral chip instead.
+ * Renders one list row (one per line). $count: a number > 0 shows an amber "7 waiting" chip, 0 shows a green
+ * "All clear" chip, null shows nothing. $badge (optional text, e.g. "5 open") shows an amber chip instead.
  */
 function lrow(array $icons, string $tone, string $icon, string $title, string $desc, string $href, ?int $count = null, string $badge = ''): void
 {
@@ -512,7 +515,7 @@ engage_header([
 
         <?php if ($attention): ?>
             <section class="needs"><h2>Needs action</h2><ul>
-                <?php foreach ($attention as [$label, $n, $href]): $late = (bool) preg_match('/not returned|default|needs attention|need attention/', $label); ?>
+                <?php foreach ($attention as [$label, $n, $href, $late]): ?>
                     <li<?= $late ? ' class="late"' : '' ?>><a href="<?= htmlspecialchars($href) ?>"><b><?= (int) $n ?></b> <?= htmlspecialchars($label) ?></a></li>
                 <?php endforeach; ?>
             </ul></section>
@@ -534,16 +537,21 @@ engage_header([
             <nav class="vtabs" role="tablist" aria-label="Workspace sections" aria-orientation="vertical">
                 <?php foreach ($vtabs as $i => [$id, $label, $icon, $num]): ?>
                     <?php if (isset($groupStart[$id])): ?><span class="vgroup" role="presentation"><?= $groupStart[$id] ?></span><?php endif; ?>
+                    <?php if (isset($links[$id])): ?>
+                    <a class="vtab" href="<?= $links[$id] ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg><span><?= htmlspecialchars($label) ?></span></a>
+                    <?php else: ?>
                     <button type="button" class="vtab" role="tab" id="t-<?= $id ?>" data-tab="<?= $id ?>"
                             aria-controls="p-<?= $id ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>" tabindex="<?= $i === 0 ? '0' : '-1' ?>">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg>
                         <span><?= htmlspecialchars($label) ?></span>
                         <?php if ($num > 0): ?><span class="vcount"><?= (int) $num ?></span><?php endif; ?>
                     </button>
+                    <?php endif; ?>
                 <?php endforeach; ?>
             </nav>
 
             <div class="adm-main">
+                <noscript><style>.vpanel[hidden] { display: block; margin-bottom: 24px; }</style></noscript>
 
                 <?php if ($showReviewPanel): ?>
                 <section class="vpanel" id="p-review" role="tabpanel" aria-labelledby="t-review" hidden>
@@ -598,13 +606,6 @@ engage_header([
                         }
                         ?>
                     </div>
-                </section>
-                <?php endif; ?>
-
-                <?php if ($canRunContests): ?>
-                <section class="vpanel" id="p-contests" role="tabpanel" aria-labelledby="t-contests" hidden>
-                    <div class="panel-head"><h2>Contests</h2><p>Writing and photo contests.</p></div>
-                    <div class="lrows"><?php lrow($icons, 'var(--primary)', 'trophy', 'All contests', 'Create contests, review entries and publish results.', '/admin/contests'); ?></div>
                 </section>
                 <?php endif; ?>
 
@@ -684,7 +685,7 @@ engage_header([
                         lrow($icons, 'var(--leaf-dark)', 'check', 'Quarterly reports',
                             'Where each gadget was used. Flagged and overdue reports come first.', '/admin/asset-reports', $assetReports);
                         lrow($icons, 'var(--leaf-dark)', 'card', 'Loans',
-                            'Who holds what, loans waiting for the member to accept the agreement, recall messages, collectors to reassign, and recalled gadgets not yet returned.', '/admin/assets?view=loans', (int) $assetsAwaiting + (int) $assetRecalls + (int) $assetReplies + (int) $assetPickups + (int) $assetDefaults);
+                            'Who holds what, loans waiting for the member to accept the agreement, recall messages, collectors to reassign, and recalled gadgets not yet returned.', '/admin/assets?view=loans', (int) $assetRecalls + (int) $assetReplies + (int) $assetPickups + (int) $assetDefaults);
                         lrow($icons, 'var(--leaf-dark)', 'people', 'Public register',
                             'The page everyone can see: only gadgets you have made public, with no serial numbers or holders.', '/asset_register');
                         ?>
@@ -700,22 +701,6 @@ engage_header([
                     }
                 }
                 ?>
-
-                <?php if ($canManageEventCards): ?>
-                <section class="vpanel" id="p-events" role="tabpanel" aria-labelledby="t-events" hidden>
-                    <div class="panel-head">
-                        <h2>Events</h2>
-                        <p>Set up an event, add its people and print their cards.</p>
-                    </div>
-                    <div class="lrows">
-                        <?php
-                        lrow($icons, 'var(--primary)', 'badge', 'Event cards',
-                            'Pick an event, import confirmed scholarship awardees, add organisers and facilitators, and download the print file.',
-                            '/admin/event-cards');
-                        ?>
-                    </div>
-                </section>
-                <?php endif; ?>
 
                 <?php if ($kindTabs['feedback']['show']) forms_panel($icons, $kindTabs['feedback'], $openByKind['feedback'], $closedByKind['feedback'], $feedbackCounts); ?>
 
@@ -751,7 +736,7 @@ engage_header([
 // Vertical tabs: show one section at a time. The section is remembered in the address (#forms) so a
 // refresh or a shared link opens the same tab. Arrow keys move between tabs.
 (function () {
-    var tabs = [].slice.call(document.querySelectorAll('.vtab'));
+    var tabs = [].slice.call(document.querySelectorAll('button.vtab'));
     var panels = [].slice.call(document.querySelectorAll('.vpanel'));
     if (!tabs.length) return;
     function show(id, focus) {

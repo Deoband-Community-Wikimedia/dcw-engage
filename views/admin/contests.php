@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/amount_helpers.php';
+require_once __DIR__ . '/../../includes/wikitext.php';
 require_once __DIR__ . '/../../models/ContestRewardModel.php';
 requireRole(['organizer', 'owner']);
 
@@ -50,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($a === 'review') {
                 $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), $by);
-                header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')))); exit;
+                header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending'))) . '#e' . (int) ($_POST['next'] ?? 0)); exit;
             }
             if ($a === 'publish') {
                 $rm->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
@@ -245,7 +246,7 @@ if (!$c):
             <div><span>Created by</span><strong><?= $h($c['created_by']) ?></strong></div>
         </div>
         <p><strong>Rules</strong></p>
-        <p><?= trim($c['rules']) !== '' ? nl2br($h($c['rules'])) : '<em>No rules yet.</em>' ?></p>
+        <p><?= trim($c['rules']) !== '' ? MiniWikiText::render($c['rules']) : '<em>No rules yet.</em>' ?></p>
         <div class="actrow">
             <?php if ($c['status'] !== 'closed'): ?><a class="btn-ghost" href="<?= $h($url($slug, 'overview', '&edit=1')) ?>">Edit details</a><?php endif; ?>
             <form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="duplicate"><button class="btn-ghost">Duplicate</button></form>

@@ -98,6 +98,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
     }
     $targetId = (int) ($_POST['application_id'] ?? 0);
     $sent = false;
+    // One link per draft every two minutes, so repeated clicks do not send repeated emails.
+    if (time() - (int) ($_SESSION['draft_link'][$targetId] ?? 0) < 120) {
+        header('Location: /member/dashboard?draft=sent');
+        exit;
+    }
     foreach ($drafts as $d) {
         if ((int) $d['id'] !== $targetId) continue;
         try {
@@ -106,6 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_
             $token = (new ApplicationModel())->generateMagicLink($targetId, true);
             Mailer::sendMagicLink($email, $fullName !== '' ? $fullName : 'Member', $token);
             $sent = true;
+            $_SESSION['draft_link'][$targetId] = time();
         } catch (Throwable $e) {
             app_log('Member dashboard: resume link failed: ' . $e->getMessage());
         }
@@ -396,7 +402,7 @@ try {
     require_once __DIR__ . '/../../models/ContestRewardModel.php';
     foreach ((new ContestRewardModel())->financeQueue() as $w) {
         if ($w['member_id'] === $member['member_id'] && $w['status'] === 'awaiting_details') {
-            $alerts[] = ['who' => 'Contest', 'text' => 'You won a prize. Add your UPI ID.', 'href' => '/contests', 'cta' => 'Open contests'];
+            $alerts[] = ['who' => 'Contest', 'text' => 'You won a prize in ' . $w['contest'] . '. Add your UPI ID.', 'href' => '/contests?c=' . rawurlencode((string) $w['contest_slug']), 'cta' => 'Add UPI ID'];
         }
     }
 } catch (Throwable $e) { app_log_ignored('dashboard.php:contest', $e); }
@@ -411,6 +417,8 @@ $icons = [
     'alert'    => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
     'bell'     => '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
     'user'     => '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    'gift'     => '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8C9 8 7 3 10 3s2 5 2 5 -1-5 2-5 1 5-2 5"/>',
+    'trophy'   => '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H3a4 4 0 0 0 4 5M17 6h4a4 4 0 0 1-4 5"/>',
     'star'     => '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
 ];
 
@@ -507,14 +515,22 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
         </ul>
 
         <nav class="d-glance" aria-label="Jump to a section">
+            <?php if ($certCount): ?>
             <a class="d-chip" style="--tone: var(--leaf-dark);" href="#certificates"><?= cert_icon('award') ?><b><?= (int) $certCount ?></b> certificate<?= $certCount === 1 ? '' : 's' ?></a>
+            <?php endif; ?>
+            <?php if ($totalApplications): ?>
             <a class="d-chip" style="--tone: var(--primary);" href="/member/applications"><?= dash_svg($icons, 'doc') ?><b><?= (int) $totalApplications ?></b> application<?= $totalApplications === 1 ? '' : 's' ?></a>
+            <?php endif; ?>
+            <?php if ($totalRequests): ?>
             <a class="d-chip" style="--tone: var(--primary);" href="#requests"><?= dash_svg($icons, 'card') ?><b><?= (int) $totalRequests ?></b> request<?= $totalRequests === 1 ? '' : 's' ?></a>
+            <?php endif; ?>
             <?php if ($pointsBalance !== null): ?>
-                <a class="d-chip" style="--tone: var(--accent);" href="<?= $gd !== null ? '#goodies' : '/member/goodies' ?>"><?= dash_svg($icons, 'star') ?><b><?= number_format($pointsBalance) ?></b> point<?= $pointsBalance === 1 ? '' : 's' ?></a>
+                <a class="d-chip" style="--tone: var(--accent);" href="<?= $gd !== null ? '#goodies' : '/member/goodies' ?>"><?= dash_svg($icons, 'gift') ?><b><?= number_format($pointsBalance) ?></b> point<?= $pointsBalance === 1 ? '' : 's' ?></a>
             <?php endif; ?>
             <a class="d-chip" style="--tone: <?= $wmName === '' ? 'var(--muted)' : ($wmOk ? 'var(--leaf-dark)' : '#b45309') ?>;" href="/member/profile#wikimedia"><?= dash_svg($icons, 'user') ?><?php if ($wmName === ''): ?>Add Wikimedia username<?php else: ?><b><?= htmlspecialchars($wmName) ?></b> <?= $wmOk ? 'Verified' : 'Not verified' ?><?php endif; ?></a>
+            <?php if (count($tickets)): ?>
             <a class="d-chip" style="--tone: var(--accent);" href="#conversations"><?= dash_svg($icons, 'chat') ?><b><?= count($tickets) ?></b> conversation<?= count($tickets) === 1 ? '' : 's' ?></a>
+            <?php endif; ?>
         </nav>
     </section>
 
@@ -550,99 +566,6 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             <?php endforeach; ?>
         </section>
     <?php endif; ?>
-
-    <!-- Goodies: balance, next goal, latest activity -->
-    <?php if ($gd !== null): $gdNext = $gd['goal']['next']; $gdAff = (int) $gd['goal']['affordable']; ?>
-    <section class="d-gd" id="goodies" aria-label="My goodies">
-        <div>
-            <p class="d-gd-k">My goodies</p>
-            <div class="d-gd-big"><b><?= number_format($pointsBalance) ?></b><span>points</span>
-                <?php if ($gd['pendingSum'] > 0): ?><em>+<?= number_format($gd['pendingSum']) ?> waiting for approval</em><?php endif; ?></div>
-            <?php if ($gdNext): $gdCost = (int) $gdNext['points_cost']; $gdPct = max(3, min(100, (int) floor($pointsBalance / $gdCost * 100))); ?>
-                <p class="d-gd-goal"><strong><?= number_format($gdCost - $pointsBalance) ?> more points</strong> to get <?= htmlspecialchars((string) $gdNext['name']) ?></p>
-                <div class="d-gd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $gdCost ?>" aria-valuenow="<?= max(0, $pointsBalance) ?>"><i style="width:<?= $gdPct ?>%"></i></div>
-            <?php elseif ($gdAff > 0): ?>
-                <p class="d-gd-goal">You have enough points for every goody on offer.</p>
-            <?php endif; ?>
-            <div class="d-gd-acts">
-                <a class="d-btn fill" href="/member/goodies#catalogue"><?= $gdAff > 0 ? 'Redeem (' . $gdAff . ' available)' : 'See goodies' ?></a>
-                <?php if ($gd['claims'] !== null): $gdOpen = count(array_filter($gd['claims'], fn($c) => in_array($c['status'], PointClaimModel::OPEN, true))); ?>
-                    <a class="d-btn line" href="/member/goodies?view=claim">Claim points<?= $gdOpen ? ' (' . $gdOpen . ' open)' : '' ?></a>
-                <?php endif; ?>
-                <a class="d-btn line" href="/member/goodies?view=history">Points history</a>
-            </div>
-        </div>
-        <div class="d-gd-side">
-            <h3>Recent activity</h3>
-            <?php if (empty($gd['recent'])): ?>
-                <p class="d-more" style="text-align:left;margin:0">No points yet. They are awarded for attending sessions, mentoring and contributing.</p>
-            <?php else: ?>
-                <ul>
-                    <?php foreach ($gd['recent'] as $gr): $gv = points_entry_view($gr); ?>
-                        <li class="<?= $gv['kind'] ?>">
-                            <span><?= points_h($gv['title']) ?></span>
-                            <small><?= points_h($gv['sub'] !== '' ? $gv['sub'] . ' · ' : '') ?><?= points_h(points_date((string) $gr['created_at'], 'j M')) ?></small>
-                            <strong><?= $gv['points'] >= 0 ? '+' : '−' ?><?= number_format(abs($gv['points'])) ?></strong>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-            <?php foreach ($gd['orders'] as $go): ?>
-                <p class="d-gd-ord"><?= points_h($go['status'] === 'Shipped' ? 'Shipped' : 'Order placed') ?>: <?= points_h($go['goody_name']) ?> &middot; <a href="/member/goodies#orders"><?= points_h($go['tracking_id']) ?></a></p>
-            <?php endforeach; ?>
-        </div>
-    </section>
-    <?php endif; ?>
-
-    <?php require __DIR__ . '/wiki_activity.php'; ?>
-
-    <!-- My certificates: the latest few. Everything else is on /member/certificates -->
-    <section class="panel" id="certificates">
-        <div class="panel-head">
-            <div class="c-head">
-                <h2>My certificates<?php if ($certCount > 0): ?><span class="c-count"><?= (int) $certCount ?></span><?php endif; ?></h2>
-                <?php if ($certCount > count($certLatest)): ?>
-                    <a class="c-all" href="/member/certificates">View all <?= (int) $certCount ?> &rarr;</a>
-                <?php endif; ?>
-            </div>
-            <p>Issued to you for DCW events. Download the PDF, or open the menu to verify or copy a link.</p>
-        </div>
-        <?php if (empty($certLatest)): ?>
-            <div class="d-empty">
-                <strong>No certificates issued yet</strong>
-                <p>Certificates appear here after an event team issues them against <?= htmlspecialchars($email) ?>. If you attended an event and cannot find your certificate, please inform DCW Support regarding the email address used.</p>
-                <a class="d-btn line" href="/member/talk">Contact DCW Support</a>
-            </div>
-        <?php else: ?>
-            <div class="c-list">
-                <?php foreach ($certLatest as $c) cert_row($c, $certBase); ?>
-            </div>
-        <?php endif; ?>
-    </section>
-
-    <!-- Get support -->
-    <section class="panel" id="support">
-        <div class="panel-head">
-            <h2>Get support</h2>
-            <p>Request data pack assistance, claim event expenses, reach out to <?= htmlspecialchars(MemberTicketModel::SUPPORT_LABEL) ?>, or report a technical issue.</p>
-        </div>
-        <div class="tiles">
-            <?php
-            $l = $lock($internetOpen);
-            dash_tile($icons, '#0f766e', 'wifi', 'Internet support', 'Financial assistance for a data pack to facilitate your continued contributions.',
-                $l === '' ? '/member/support?type=internet' : null, $l);
-            $l = $lock($reimbursementOpen);
-            dash_tile($icons, '#0f766e', 'card', 'Reimbursement', 'Claim reimbursement for expenses incurred toward a DCW-aligned event.',
-                $l === '' ? '/member/support?type=reimbursement' : null, $l);
-            // Open to every signed-in member, including expired ones: someone may need to state the reason.
-            dash_tile($icons, '#106b9a', 'chat', 'Talk to ' . MemberTicketModel::SUPPORT_LABEL,
-                'Raise a query, lodge a grievance, or share a suggestion.', '/member/talk');
-            // Also open to every signed-in member, including expired ones.
-            dash_tile($icons, '#0e7490', 'alert', 'Report a problem',
-                'Encountered an issue on this portal? Notify the technical team.', '/member/report-problem');
-            ?>
-        </div>
-    </section>
 
     <!-- My applications: the latest few. Drafts to finish come first. Everything else is on /member/applications -->
     <section class="panel" id="applications">
@@ -772,6 +695,99 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
         </section>
     </div>
 
+    <!-- Get support -->
+    <section class="panel" id="support">
+        <div class="panel-head">
+            <h2>Get support</h2>
+            <p>Request data pack assistance, claim event expenses, reach out to <?= htmlspecialchars(MemberTicketModel::SUPPORT_LABEL) ?>, or report a technical issue.</p>
+        </div>
+        <div class="tiles">
+            <?php
+            $l = $lock($internetOpen);
+            dash_tile($icons, '#0f766e', 'wifi', 'Internet support', 'Financial assistance for a data pack to facilitate your continued contributions.',
+                $l === '' ? '/member/support?type=internet' : null, $l);
+            $l = $lock($reimbursementOpen);
+            dash_tile($icons, '#0f766e', 'card', 'Reimbursement', 'Claim reimbursement for expenses incurred toward a DCW-aligned event.',
+                $l === '' ? '/member/support?type=reimbursement' : null, $l);
+            // Open to every signed-in member, including expired ones: someone may need to state the reason.
+            dash_tile($icons, '#106b9a', 'chat', 'Talk to ' . MemberTicketModel::SUPPORT_LABEL,
+                'Raise a query, lodge a grievance, or share a suggestion.', '/member/talk');
+            // Also open to every signed-in member, including expired ones.
+            dash_tile($icons, '#0e7490', 'alert', 'Report a problem',
+                'Encountered an issue on this portal? Notify the technical team.', '/member/report-problem');
+            ?>
+        </div>
+    </section>
+
+    <!-- Goodies: balance, next goal, latest activity -->
+    <?php if ($gd !== null): $gdNext = $gd['goal']['next']; $gdAff = (int) $gd['goal']['affordable']; ?>
+    <section class="d-gd" id="goodies" aria-label="My goodies">
+        <div>
+            <p class="d-gd-k">My goodies</p>
+            <div class="d-gd-big"><b><?= number_format($pointsBalance) ?></b><span>points</span>
+                <?php if ($gd['pendingSum'] > 0): ?><em>+<?= number_format($gd['pendingSum']) ?> waiting for approval</em><?php endif; ?></div>
+            <?php if ($gdNext): $gdCost = (int) $gdNext['points_cost']; $gdPct = max(3, min(100, (int) floor($pointsBalance / $gdCost * 100))); ?>
+                <p class="d-gd-goal"><strong><?= number_format($gdCost - $pointsBalance) ?> more points</strong> to get <?= htmlspecialchars((string) $gdNext['name']) ?></p>
+                <div class="d-gd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $gdCost ?>" aria-valuenow="<?= max(0, $pointsBalance) ?>"><i style="width:<?= $gdPct ?>%"></i></div>
+            <?php elseif ($gdAff > 0): ?>
+                <p class="d-gd-goal">You have enough points for every goody on offer.</p>
+            <?php endif; ?>
+            <div class="d-gd-acts">
+                <a class="d-btn fill" href="/member/goodies#catalogue"><?= $gdAff > 0 ? 'Redeem (' . $gdAff . ' available)' : 'See goodies' ?></a>
+                <?php if ($gd['claims'] !== null): $gdOpen = count(array_filter($gd['claims'], fn($c) => in_array($c['status'], PointClaimModel::OPEN, true))); ?>
+                    <a class="d-btn line" href="/member/goodies?view=claim">Claim points<?= $gdOpen ? ' (' . $gdOpen . ' open)' : '' ?></a>
+                <?php endif; ?>
+                <a class="d-btn line" href="/member/goodies?view=history">Points history</a>
+            </div>
+        </div>
+        <div class="d-gd-side">
+            <h3>Recent activity</h3>
+            <?php if (empty($gd['recent'])): ?>
+                <p class="d-more" style="text-align:left;margin:0">No points yet. They are awarded for attending sessions, mentoring and contributing.</p>
+            <?php else: ?>
+                <ul>
+                    <?php foreach ($gd['recent'] as $gr): $gv = points_entry_view($gr); ?>
+                        <li class="<?= $gv['kind'] ?>">
+                            <span><?= points_h($gv['title']) ?></span>
+                            <small><?= points_h($gv['sub'] !== '' ? $gv['sub'] . ' · ' : '') ?><?= points_h(points_date((string) $gr['created_at'], 'j M')) ?></small>
+                            <strong><?= $gv['points'] >= 0 ? '+' : '−' ?><?= number_format(abs($gv['points'])) ?></strong>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+            <?php foreach ($gd['orders'] as $go): ?>
+                <p class="d-gd-ord"><?= points_h($go['status'] === 'Shipped' ? 'Shipped' : 'Order placed') ?>: <?= points_h($go['goody_name']) ?> &middot; <a href="/member/goodies#orders"><?= points_h($go['tracking_id']) ?></a></p>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <?php endif; ?>
+
+    <?php require __DIR__ . '/wiki_activity.php'; ?>
+
+    <!-- My certificates: the latest few. Everything else is on /member/certificates -->
+    <section class="panel" id="certificates">
+        <div class="panel-head">
+            <div class="c-head">
+                <h2>My certificates<?php if ($certCount > 0): ?><span class="c-count"><?= (int) $certCount ?></span><?php endif; ?></h2>
+                <?php if ($certCount > count($certLatest)): ?>
+                    <a class="c-all" href="/member/certificates">View all <?= (int) $certCount ?> &rarr;</a>
+                <?php endif; ?>
+            </div>
+            <p>Issued to you for DCW events. Download the PDF, or open the menu to verify or copy a link.</p>
+        </div>
+        <?php if (empty($certLatest)): ?>
+            <div class="d-empty">
+                <strong>No certificates issued yet</strong>
+                <p>Certificates appear here after an event team issues them against <?= htmlspecialchars($email) ?>. If you attended an event and cannot find your certificate, please inform DCW Support regarding the email address used.</p>
+                <a class="d-btn line" href="/member/talk">Contact DCW Support</a>
+            </div>
+        <?php else: ?>
+            <div class="c-list">
+                <?php foreach ($certLatest as $c) cert_row($c, $certBase); ?>
+            </div>
+        <?php endif; ?>
+    </section>
+
     <!-- More from DCW -->
     <section class="panel">
         <div class="panel-head">
@@ -782,7 +798,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             <?php
             dash_tile($icons, '#106b9a', 'search', 'Track an application', 'Check the status of a public application (ID begins with DCW-).', '/track');
             dash_tile($icons, '#97161b', 'people', $memberActive ? 'Membership' : 'Renew membership', 'Join a club or renew your membership.', '/membership');
-            dash_tile($icons, '#106b9a', 'star', 'Contests', 'Join a contest and track your entries.', '/contests');
+            dash_tile($icons, '#106b9a', 'trophy', 'Contests', 'Join a contest and track your entries.', '/contests');
             foreach ($programs as $p) {
                 $title = $p['title'] ?: ucwords(str_replace(['-', '_'], ' ', $p['form_type']));
                 $desc = !empty($p['description']) ? MiniWikiText::stripToPlainText($p['description']) : 'Currently open for applications.';
@@ -804,7 +820,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             foreach ($feedbackPrograms as $p) {
                 $title = $p['title'] ?: ucwords(str_replace(['-', '_'], ' ', $p['form_type']));
                 $desc = !empty($p['description']) ? MiniWikiText::stripToPlainText($p['description']) : 'Tell us what you think.';
-                dash_tile($icons, '#97161b', 'star', $title, mb_strimwidth($desc, 0, 90, '…'), '/' . $p['form_type'], 'Give feedback');
+                dash_tile($icons, '#97161b', 'chat', $title, mb_strimwidth($desc, 0, 90, '…'), '/' . $p['form_type'], 'Give feedback');
             }
             ?>
         </div>
