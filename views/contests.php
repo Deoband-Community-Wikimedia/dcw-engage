@@ -55,6 +55,7 @@ $u = ContestAuth::user();
 $m = new ContestModel(); $rm = new ContestRewardModel();
 $c = isset($_GET['c']) ? $m->find((string) $_GET['c']) : null;
 if ($c && $c['status'] === 'draft') $c = null;
+if ($c && $c['type'] === 'photo') { require __DIR__ . '/contests_photo.php'; return; }
 $isJuror = $c && $m->isJuror($c, $u);
 if ($c && $u) {
     try { $m->mergeIdentity($c, $u); }
@@ -112,7 +113,14 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if ($ok) echo '<div class="alert ok">' . $h($ok) . '</div>';
 
 if (!$c): $list = $m->all(); $tot = $m->decisionTotals(); ?>
-<?php if (!$list): ?><div class="empty-note">No contests yet.</div><?php else: ?><div class="tiles">
+<?php require_once __DIR__ . '/../models/PhotoContestModel.php';
+$photoList = array_filter((new PhotoContestModel())->all(), fn($x) => $x['status'] !== 'draft');
+if ($photoList): ?><div class="tiles"><?php foreach ($photoList as $x): ?>
+    <a class="tile has-pill" href="/contests?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span>
+        <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?> IST</p><p>Photo contest</p></span>
+        <span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
+<?php endforeach; ?></div><?php endif; ?>
+<?php if (!$list && !$photoList): ?><div class="empty-note">No contests yet.</div><?php elseif ($list): ?><div class="tiles">
 <?php foreach ($list as $x): $t = $tot[(int) $x['id']] ?? ['accepted' => 0, 'rejected' => 0]; ?>
     <a class="tile has-pill" href="/contests?c=<?= $h($x['slug']) ?>"><span class="tick">&#9733;</span>
         <span><h3><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?> to <?= $date($x['ends_at']) ?> IST</p>

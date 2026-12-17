@@ -1592,6 +1592,7 @@ CREATE TABLE IF NOT EXISTS `contests` (
   `points_expand` smallint(5) UNSIGNED NOT NULL,
   `status` enum('draft','open','closed') NOT NULL DEFAULT 'draft',
   `created_by` varchar(255) NOT NULL,
+  `type` enum('article','photo') NOT NULL DEFAULT 'article',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_contest_slug` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1659,9 +1660,69 @@ CREATE TABLE IF NOT EXISTS `contest_winners` (
   `reference` varchar(255) DEFAULT NULL,
   `paid_by` varchar(255) DEFAULT NULL,
   `paid_at` datetime DEFAULT NULL,
+  `photo_id` int(10) UNSIGNED DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_winner_place` (`contest_id`,`position`),
   UNIQUE KEY `uq_winner_member` (`contest_id`,`member_id`),
   CONSTRAINT `fk_cw_contest` FOREIGN KEY (`contest_id`) REFERENCES `contests` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Photo contests
+CREATE TABLE IF NOT EXISTS `photo_contest_settings` (
+  `contest_id` int(10) UNSIGNED NOT NULL,
+  `category` varchar(255) NOT NULL,
+  `min_bytes` int(10) UNSIGNED NOT NULL DEFAULT 2000000,
+  PRIMARY KEY (`contest_id`),
+  CONSTRAINT `fk_pcs_contest` FOREIGN KEY (`contest_id`) REFERENCES `contests` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `contest_photos` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `contest_id` int(10) UNSIGNED NOT NULL,
+  `page_id` int(10) UNSIGNED NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `uploader` varchar(255) NOT NULL,
+  `uploaded_at` datetime NOT NULL,          -- first upload, UTC
+  `bytes` int(10) UNSIGNED NOT NULL,        -- version as it stood at the deadline
+  `width` int(10) UNSIGNED NOT NULL,
+  `height` int(10) UNSIGNED NOT NULL,
+  `thumb_url` varchar(1000) NOT NULL,
+  `page_url` varchar(1000) NOT NULL,
+  `flag` varchar(100) DEFAULT NULL,         -- why screening flagged it
+  `decision` enum('auto','removed','kept') NOT NULL DEFAULT 'auto',
+  `decided_by` varchar(255) DEFAULT NULL,
+  `licence` varchar(80) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_contest_photo` (`contest_id`,`page_id`),
+  CONSTRAINT `fk_cph_contest` FOREIGN KEY (`contest_id`) REFERENCES `contests` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `photo_rounds` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `contest_id` int(10) UNSIGNED NOT NULL,
+  `type` enum('yesno','rating','ranking') NOT NULL,
+  `advance` int(10) UNSIGNED NOT NULL DEFAULT 0,   -- how many go through; unused for ranking (the final)
+  `status` enum('open','closed') NOT NULL DEFAULT 'open',
+  PRIMARY KEY (`id`),
+  KEY `idx_pr_contest` (`contest_id`),
+  CONSTRAINT `fk_pr_contest` FOREIGN KEY (`contest_id`) REFERENCES `contests` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `photo_round_entries` (
+  `round_id` int(10) UNSIGNED NOT NULL,
+  `photo_id` int(10) UNSIGNED NOT NULL,
+  `score` decimal(6,3) DEFAULT NULL,               -- set when the round closes
+  `advanced` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`round_id`,`photo_id`),
+  CONSTRAINT `fk_pre_round` FOREIGN KEY (`round_id`) REFERENCES `photo_rounds` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pre_photo` FOREIGN KEY (`photo_id`) REFERENCES `contest_photos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `photo_votes` (
+  `round_id` int(10) UNSIGNED NOT NULL,
+  `photo_id` int(10) UNSIGNED NOT NULL,
+  `juror` varchar(255) NOT NULL,                   -- ContestModel::userKey of the Wikimedia username
+  `value` tinyint UNSIGNED NOT NULL,               -- yesno 0/1, rating 1-5, ranking = place (1 is best)
+  PRIMARY KEY (`round_id`,`photo_id`,`juror`),
+  CONSTRAINT `fk_pv_entry` FOREIGN KEY (`round_id`,`photo_id`) REFERENCES `photo_round_entries` (`round_id`,`photo_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

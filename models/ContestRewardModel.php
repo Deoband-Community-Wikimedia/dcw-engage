@@ -60,19 +60,35 @@ class ContestRewardModel
         $by_id = array_column($this->standings($c), null, 'member_id');
         $picks = array_filter($picks);
         if (!$picks || count($picks) !== count(array_unique($picks))) throw new InvalidArgumentException('Pick a different winner for each place.');
-        $rewards = $this->rewards($c);
+        $winners = [];
         foreach ($picks as $pos => $mid) {
-            if (!isset($rewards[$pos], $by_id[$mid])) throw new InvalidArgumentException('Invalid winner.');
-            $email = $this->q('SELECT email FROM members WHERE member_id = ? LIMIT 1', [$mid])->fetchColumn();
+            if (!isset($by_id[$mid])) throw new InvalidArgumentException('Invalid winner.');
+            $winners[$pos] = ['member_id' => $mid, 'username' => $by_id[$mid]['username']];
+        }
+        $this->award($contest, $winners, $by, $isOwner);
+    }
+
+    /** Records winners and gives points. $winners: [position => ['member_id', 'username', 'photo_id' (photo contests)]]. */
+    public function award(array $contest, array $winners, string $by, bool $isOwner): void
+    {
+        $c = (int) $contest['id'];
+        if ($contest['status'] !== 'closed' || strtotime($contest['ends_at'] . ' UTC') > time()) throw new InvalidArgumentException('Close the contest after its end date first.');
+        if ($this->winners($c)) throw new InvalidArgumentException('Results are already published.');
+        if (!$winners) throw new InvalidArgumentException('Pick at least one winner.');
+        $rewards = $this->rewards($c);
+        foreach ($winners as $pos => $w) {
+            if (!isset($rewards[$pos])) throw new InvalidArgumentException('Set a reward for every place you fill.');
+            $email = $this->q('SELECT email FROM members WHERE member_id = ? LIMIT 1', [$w['member_id']])->fetchColumn();
             if (!$isOwner && strcasecmp((string) $email, $by) === 0) throw new InvalidArgumentException('You are a winner, so an owner must publish these results.');
         }
         $this->db->beginTransaction();
         try {
-            foreach ($picks as $pos => $mid) {
+            foreach ($winners as $pos => $w) {
                 $r = $rewards[$pos];
                 $status = ['cash' => 'awaiting_details', 'voucher' => 'ready', 'none' => 'no_payment'][$r['prize_type']];
                 $this->q('INSERT INTO contest_winners (contest_id, position, label, member_id, username, amount_paise, prize_type, points, status) VALUES (?,?,?,?,?,?,?,?,?)',
-                    [$c, $pos, $r['label'], $mid, $by_id[$mid]['username'], $r['amount_paise'], $r['prize_type'], $r['points'], $status]);
+                    [$c, $pos, $r['label'], $w['member_id'], $w['username'], $r['amount_paise'], $r['prize_type'], $r['points'], $status]);
+                if (!empty($w['photo_id'])) $this->q('UPDATE contest_winners SET photo_id = ? WHERE contest_id = ? AND position = ?', [$w['photo_id'], $c, $pos]);
             }
             $this->db->commit();
         } catch (Throwable $e) { $this->db->rollBack(); throw $e; }
@@ -86,7 +102,7 @@ class ContestRewardModel
                 $pm->insertSourceAward($w['member_id'], $type, (int) $w['points'], 'standard', 'contest-' . $c, ' (' . $contest['name'] . ', ' . $w['label'] . ')', $by, $isOwner);
             }
         }
-        AuditLog::activity('contest.published', $contest['slug'], count($picks) . ' winner(s)', $by);
+        AuditLog::activity('contest.published', $contest['slug'], count($winners) . ' winner(s)', $by);
     }
 
     public function saveUpi(int $id, string $memberId, string $upi): void

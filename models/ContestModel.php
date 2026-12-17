@@ -82,7 +82,7 @@ class ContestModel
 
     public function all(bool $drafts = false): array
     {
-        return $this->q('SELECT * FROM contests' . ($drafts ? '' : " WHERE status <> 'draft'") . ' ORDER BY starts_at DESC')->fetchAll(PDO::FETCH_ASSOC);
+        return $this->q("SELECT * FROM contests WHERE type = 'article'" . ($drafts ? '' : " AND status <> 'draft'") . ' ORDER BY starts_at DESC')->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function find(string $slug): ?array
