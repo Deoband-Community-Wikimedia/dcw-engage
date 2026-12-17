@@ -860,7 +860,8 @@ class ReimbursementModel {
         if ($date > $today) {
             throw new \InvalidArgumentException('The event date cannot be in the future.');
         }
-        $filed = (new \DateTimeImmutable((string) $createdAt, $tz))->setTime(0, 0);
+        // created_at is stored in UTC; convert it before taking the calendar day.
+        $filed = (new \DateTimeImmutable((string) $createdAt, new \DateTimeZone('UTC')))->setTimezone($tz)->setTime(0, 0);
         if ($date < $filed->modify('-' . self::CLAIM_WINDOW_DAYS . ' days')) {
             throw new \InvalidArgumentException(
                 'The event date must be within ' . self::CLAIM_WINDOW_DAYS . ' days of when you first submitted this request.'
