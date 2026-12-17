@@ -182,6 +182,7 @@ function engage_footer() {
         }
     }
     ?>
+<?php if (!empty($GLOBALS['engage_rail'])): ?></div></div><?php endif; ?>
 </main>
 <?php if ($isStaff): ?>
 <footer class="site-footer">
