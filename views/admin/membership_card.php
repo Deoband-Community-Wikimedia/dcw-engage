@@ -21,15 +21,14 @@ $by      = currentAdminIdentifier();
 
 $id  = (int) ($_GET['id'] ?? 0);
 $app = $id ? $model->getApplication($id, $scope) : false;
-if (!$app) { http_response_code(404); die('Application not found.'); }
+if (!$app) { engage_error('Application not found.', 404); }
 
 $held     = $model->membershipsForEmail((string) $app['email']);
 $memberId = $held ? (string) $held[0]['member_id'] : '';
-if ($memberId === '') { http_response_code(404); die('This person has no Member ID yet, so there is no card.'); }
+if ($memberId === '') { engage_error('This person has no Member ID yet, so there is no card.', 404); }
 
 if ($strikes->activeFor($memberId)) {
-    http_response_code(403);
-    die('This member is struck off. Reinstate them before printing a card.');
+    engage_error('This member is struck off. Reinstate them before printing a card.', 403);
 }
 
 header('Cache-Control: private, no-store, max-age=0');
@@ -45,6 +44,5 @@ try {
     member_card_pdf_send($memberId, $token, $data);
 } catch (\Throwable $e) {
     app_log("Staff card PDF failed for $memberId by $by: " . $e->getMessage());
-    http_response_code(500);
-    die('Something went wrong making this card PDF. This has been logged.');
+    engage_error('Something went wrong making this card PDF. This has been logged.', 500);
 }
