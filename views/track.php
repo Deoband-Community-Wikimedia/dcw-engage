@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $trackingId !== '' && $memberEmail !
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die("Invalid CSRF token.");
+        engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
     // An IS-/RB- ID typed here: send them to the member page (it asks for sign-in).
