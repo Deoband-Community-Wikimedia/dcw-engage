@@ -42,7 +42,7 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$isJuror) throw new InvalidArgumentException('Only jury members can review entries.');
             $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), 'jury:' . $u['username'], $u['key']);
             $_SESSION['cflash'] = 'Saved.';
-            header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')));
+            header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')) . '#e' . (int) ($_POST['next'] ?? 0));
             exit;
         }
         if ($a === 'join') { $m->join($c, $u['key'], $u['username']); $_SESSION['cflash'] = 'You have joined the contest.'; }
@@ -129,7 +129,8 @@ usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['s
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; elseif ($tab === 'review'):
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
-    contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected']]);
+    contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected'],
+        'own' => count(array_filter($all, fn($e) => $e['decision'] === 'pending' && $blocked($e)))]);
     contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked]);
 else: ?>
     <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to join and add entries.<?php endif; ?></div>
