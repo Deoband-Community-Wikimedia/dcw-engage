@@ -249,7 +249,7 @@ $kindTabs = [
         'closedLabel' => 'Closed membership forms',
     ],
     'feedback' => [
-        'id' => 'feedback', 'label' => 'Feedback', 'icon' => 'star',
+        'id' => 'feedback', 'label' => 'Feedback', 'icon' => 'smile',
         'see' => $canReadFeedback, 'always' => true,
         'intro' => 'Read what people told us, email a respondent, or delete a response. '
                  . $fbTotal . ' response' . ($fbTotal === 1 ? '' : 's') . ' across '
@@ -325,7 +325,9 @@ if ($canWorkTech)             $addAttention('open problem report', 'open problem
 
 // The "Review" tab holds the review queues: applications, membership, community records and the public
 // members list. Feedback is read, not decided on, so it has its own tab. Everything else is its own tab too.
-$showReviewPanel = $canReviewApplications || $canReviewMembership || $canManageRecords || $canManageDirectory;
+$showReviewPanel = $canReviewApplications || $canReviewMembership;
+$showPeoplePanel = $canManageRecords || $canManageDirectory;
+$canRunContests  = Auth::hasAnyRole(['organizer', 'owner']);
 $reviewIntro = ($canReviewApplications && $canReviewMembership)
     ? 'Decide on applications to our programs and on membership requests' . ($chapterLimited ? ' for your chapters' : '') . '.'
     : ($canReviewApplications
@@ -337,6 +339,10 @@ $showSupportTech = $canWorkMemberSupport || $canWorkTech;
 
 // Inner SVG markup for the card icons (24x24 viewBox, stroke icons).
 $icons = [
+    'trophy' => '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H3a4 4 0 0 0 4 5M17 6h4a4 4 0 0 1-4 5"/>',
+    'gift'   => '<rect x="3" y="8" width="18" height="4"/><path d="M5 12v9h14v-9M12 8v13M12 8C9 8 7 3 10 3s2 5 2 5 -1-5 2-5 1 5-2 5"/>',
+    'smile'  => '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+    'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
     'doc'    => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>',
     'people' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     'check'  => '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
@@ -356,16 +362,35 @@ $icons = [
 $vtabs = [];
 if ($showReviewPanel) $vtabs[] = ['review',   'Review',               'inbox', (int) $appsWaiting + (int) $membershipWaiting];
 if ($canSeeSupport)   $vtabs[] = ['support',  'Volunteer support',    'card',  $supportWaiting];
-if ($canManageGoodies) $vtabs[] = ['goodies', 'Goodies',              'star',  $goodiesWaiting];
+if ($canManageGoodies) $vtabs[] = ['goodies', 'Goodies',              'gift',  $goodiesWaiting];
 if ($canManageAssets)  $vtabs[] = ['assets',  'Gadgets',              'laptop', $assetsWaiting];
 // One tab for each kind of form, then Events, then Feedback (no badge on any of them: forms have nothing "waiting").
 $formKindOrder = ['application', 'scholarship', 'swag', 'membership'];
 foreach ($formKindOrder as $k) {
     if ($kindTabs[$k]['show']) $vtabs[] = [$kindTabs[$k]['id'], $kindTabs[$k]['label'], $kindTabs[$k]['icon'], 0];
 }
-if ($canManageEventCards) $vtabs[] = ['events', 'Events',             'badge', 0];
+if ($canManageEventCards) $vtabs[] = ['events', 'Events',             'calendar', 0];
 if ($kindTabs['feedback']['show']) $vtabs[] = [$kindTabs['feedback']['id'], $kindTabs['feedback']['label'], $kindTabs['feedback']['icon'], 0];
 if ($showSupportTech) $vtabs[] = ['tech',     'Support & technical',  'chat',  $techTabWaiting];
+
+// Sidebar groups, in order. Each entry of $vtabs lands in one of them.
+if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
+if ($canRunContests)  $vtabs[] = ['contests', 'Contests', 'trophy', 0];
+$groups = [
+    'People'    => ['review', 'people', 'membership'],
+    'Programs'  => ['forms', 'scholarships', 'swag', 'contests', 'events', 'goodies'],
+    'Resources' => ['support', 'assets'],
+    'Support'   => ['tech', 'feedback'],
+];
+$byId = array_column($vtabs, null, 0); $vtabs = []; $groupStart = [];
+foreach ($groups as $name => $ids) {
+    $first = true;
+    foreach ($ids as $gid) {
+        if (!isset($byId[$gid])) continue;
+        if ($first) { $groupStart[$gid] = $name; $first = false; }
+        $vtabs[] = $byId[$gid];
+    }
+}
 
 /**
  * Renders one list row (one per line). $count: a number > 0 shows a coral "7 waiting" chip, 0 shows a green
@@ -412,7 +437,7 @@ function form_tile(array $icons, array $form, array $feedbackCounts = []): void
     $isFeedback = $kind === 'feedback';
     $count      = $isFeedback ? (int) ($feedbackCounts[(int) $form['id']] ?? 0) : (int) $form['applicant_count'];
     $tone       = $open ? 'var(--leaf-dark)' : 'var(--slate)';
-    $icon       = ['feedback' => 'star', 'membership' => 'people', 'scholarship' => 'badge', 'swag' => 'archive'][$kind] ?? 'doc';
+    $icon       = ['feedback' => 'smile', 'membership' => 'people', 'scholarship' => 'badge', 'swag' => 'archive'][$kind] ?? 'doc';
 
     $pill = $open ? 'Active' : ($byDeadline ? 'Closed (deadline)' : 'Closed');
 
@@ -486,12 +511,11 @@ engage_header([
 ?>
 
         <?php if ($attention): ?>
-            <div class="action-banner" role="status">
-                <strong>Waiting for you:</strong>
-                <?php foreach ($attention as $i => [$label, $n, $href]): ?>
-                    <span><?= $i > 0 ? '&middot; ' : '' ?><a href="<?= htmlspecialchars($href) ?>"><?= (int) $n ?> <?= htmlspecialchars($label) ?></a></span>
+            <section class="needs"><h2>Needs action</h2><ul>
+                <?php foreach ($attention as [$label, $n, $href]): $late = (bool) preg_match('/not returned|default|needs attention|need attention/', $label); ?>
+                    <li<?= $late ? ' class="late"' : '' ?>><a href="<?= htmlspecialchars($href) ?>"><b><?= (int) $n ?></b> <?= htmlspecialchars($label) ?></a></li>
                 <?php endforeach; ?>
-            </div>
+            </ul></section>
         <?php endif; ?>
 
         <?php foreach ($techWaiting as $t): ?>
@@ -509,6 +533,7 @@ engage_header([
 
             <nav class="vtabs" role="tablist" aria-label="Workspace sections" aria-orientation="vertical">
                 <?php foreach ($vtabs as $i => [$id, $label, $icon, $num]): ?>
+                    <?php if (isset($groupStart[$id])): ?><span class="vgroup" role="presentation"><?= $groupStart[$id] ?></span><?php endif; ?>
                     <button type="button" class="vtab" role="tab" id="t-<?= $id ?>" data-tab="<?= $id ?>"
                             aria-controls="p-<?= $id ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>" tabindex="<?= $i === 0 ? '0' : '-1' ?>">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg>
@@ -521,7 +546,7 @@ engage_header([
             <div class="adm-main">
 
                 <?php if ($showReviewPanel): ?>
-                <section class="vpanel" id="p-review" role="tabpanel" aria-labelledby="t-review">
+                <section class="vpanel" id="p-review" role="tabpanel" aria-labelledby="t-review" hidden>
                     <div class="panel-head">
                         <h2>Review</h2>
                         <p><?= htmlspecialchars($reviewIntro) ?></p>
@@ -538,6 +563,16 @@ engage_header([
                                 'New applications and renewals, the member list and membership cards.',
                                 '/admin/membership-review', $membershipWaiting);
                         }
+                        ?>
+                    </div>
+                </section>
+                <?php endif; ?>
+
+                <?php if ($showPeoplePanel): ?>
+                <section class="vpanel" id="p-people" role="tabpanel" aria-labelledby="t-people" hidden>
+                    <div class="panel-head"><h2>Members and records</h2><p>Community records, the public list and member activity.</p></div>
+                    <div class="lrows">
+                        <?php
                         if ($canManageRecords) {
                             lrow($icons, 'var(--leaf-dark)', 'check', 'Community records',
                                 'Log Conversation Hour attendance and keep the technical contributors list. Internet support reads from these.',
@@ -561,11 +596,15 @@ engage_header([
                             }
                             lrow($icons, 'var(--leaf-dark)', 'pulse', 'Member activity', $activityDesc, '/admin/activity');
                         }
-                        if (Auth::hasAnyRole(['organizer', 'owner'])) {
-                            lrow($icons, 'var(--primary)', 'star', 'Contests', 'Create contests, judge entries and publish results.', '/admin/contests');
-                        }
                         ?>
                     </div>
+                </section>
+                <?php endif; ?>
+
+                <?php if ($canRunContests): ?>
+                <section class="vpanel" id="p-contests" role="tabpanel" aria-labelledby="t-contests" hidden>
+                    <div class="panel-head"><h2>Contests</h2><p>Writing and photo contests.</p></div>
+                    <div class="lrows"><?php lrow($icons, 'var(--primary)', 'trophy', 'All contests', 'Create contests, review entries and publish results.', '/admin/contests'); ?></div>
                 </section>
                 <?php endif; ?>
 
@@ -599,7 +638,7 @@ engage_header([
                                 'Pay claims, recharge numbers and check receipts, one tab for each.', '/finance', $financeTotal);
                             lrow($icons, 'var(--amber)', 'archive', 'Closed requests',
                                 'Paid and closed requests, with a receipt PDF for each.', '/finance/closed');
-                            lrow($icons, 'var(--amber)', 'star', 'Contest prizes',
+                            lrow($icons, 'var(--amber)', 'trophy', 'Contest prizes',
                                 'Pay cash prizes by UPI and send vouchers to contest winners.', '/finance/contest-prizes', $contestPrizes);
                         }
                         ?>
