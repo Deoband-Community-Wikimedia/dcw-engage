@@ -48,6 +48,7 @@ function contest_review_cards(array $rows, string $f, bool $locked = false): voi
 
 $m = new ContestModel(); $rm = new ContestRewardModel(); $by = currentAdminIdentifier();
 $c = isset($_GET['c']) ? $m->find((string) $_GET['c']) : null;
+if ($c && $c['type'] === 'photo') { header('Location: /admin/photo-contests?c=' . (int) $c['id']); exit; }
 $tab = in_array($_GET['tab'] ?? '', ['overview', 'entries', 'rewards', 'results'], true) ? $_GET['tab'] : 'overview';
 $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected', 'people'], true) ? $_GET['f'] : 'pending';
 $url = fn(string $slug, string $t = 'overview', string $more = '') => '/admin/contests?c=' . rawurlencode($slug) . '&tab=' . $t . $more;
@@ -207,6 +208,7 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!$c): ?>
 <h2 class="sec-title">All contests</h2>
 <?php if (!$m->all(true)): ?><div class="empty-note">No contests yet. Create the first one below.</div><?php endif; ?>
+<p><a href="/admin/photo-contests">Photo contests</a></p>
 <div class="tiles"><?php foreach ($m->all(true) as $x): ?>
     <a class="tile has-pill" href="<?= $h($url($x['slug'])) ?>"><span class="tick">&#9733;</span><span><h3><?= $h($x['name']) ?></h3><p>Ends <?= ContestModel::ist($x['ends_at']) ?></p></span><span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
 <?php endforeach; ?></div>
