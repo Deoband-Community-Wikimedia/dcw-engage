@@ -19,7 +19,7 @@ requireRole(['owner', 'organizer', 'membership_reviewer', 'membership_coordinato
 
 $formId = $_GET['id'] ?? null;
 if (!$formId)
-    die("Form ID missing.");
+    engage_error("Form ID missing.", 400);
 
 $formModel = new FormModel();
 $appModel = new ApplicationModel();
@@ -27,7 +27,7 @@ $notesModel = new NotesModel();
 
 $form = $formModel->getFormById($formId);
 if (!$form)
-    die("Form not found.");
+    engage_error("Form not found.", 404);
 
 // Membership forms: membership reviewers and owners (every chapter), and
 // membership coordinators (their own chapters only). Every other form:
@@ -35,8 +35,7 @@ if (!$form)
 // tell whether a form they can't open exists. The dashboard hiding tiles is
 // only tidiness; this is the real check.
 if (!FormModel::userCanOpen($form)) {
-    http_response_code(404);
-    die("Form not found.");
+    engage_error("Form not found.", 404);
 }
 
 // Anyone who can open this form may close and re-open it, and set, extend or
@@ -125,22 +124,20 @@ if (isset($_GET['changed'])) {
 // Handle POST actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? ''))
-        die("Invalid CSRF");
+        engage_error('This page expired. Go back, reload it and try again.', 403);
 
     if (isset($_POST['action'])) {
         // Close/re-open is open to anyone who can open this form (so reviewers and
         // coordinators can close and re-open membership forms). Deleting stays with managers.
         if ($_POST['action'] === 'delete_form' && !$canManageForm) {
-            http_response_code(403);
-            die("Not allowed.");
+            engage_error("Not allowed.", 403);
         }
 
         // Membership applications are handled only in Membership review, which
         // creates the member record, logs the decision and sends the right email.
         // Status changes and notes are refused here for membership forms.
         if ($isMembershipForm && in_array($_POST['action'], ['update_applicant_status', 'bulk_update_status', 'add_note'], true)) {
-            http_response_code(403);
-            die("Membership applications are handled in Membership review.");
+            engage_error("Membership applications are handled in Membership review.", 403);
         }
 
         if ($_POST['action'] === 'toggle_form') {
@@ -160,8 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } catch (InvalidArgumentException $e) {
                 $deadlineError = $e->getMessage();
             } catch (Exception $e) {
-                http_response_code(403);
-                die("Not allowed.");
+                engage_error("Not allowed.", 403);
             }
         } elseif ($_POST['action'] === 'delete_form') {
             $formModel->deleteForm($formId);
@@ -262,8 +258,7 @@ $applications = $appModel->getApplicationsByFormId($formId);
 // Handle CSV Export (not available for membership forms)
 if (isset($_GET['action']) && $_GET['action'] === 'export') {
     if ($isMembershipForm) {
-        http_response_code(403);
-        die("Membership responses are not exported from here.");
+        engage_error("Membership responses are not exported from here.", 403);
     }
     // Optional roster export: only applications with an allowed status (e.g. ?status=Accepted)
     $exportStatus = $_GET['status'] ?? '';
