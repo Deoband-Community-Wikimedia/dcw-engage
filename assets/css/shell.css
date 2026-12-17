@@ -30,3 +30,21 @@ body.f2 table { font-size:14px; }
 .waiting table { width:100%; border-collapse:collapse; }
 .waiting :is(th,td) { padding:8px 10px; text-align:left; border-bottom:1px solid var(--line); }
 .waiting :is(th,td):last-child { text-align:right; white-space:nowrap; }
+
+/* Page stays full height, so the footer sits at the bottom of short pages. */
+body.f2 { display:flex; flex-direction:column; min-height:100vh; }
+body.f2 main.wrap { flex:1 0 auto; width:100%; box-sizing:border-box; }
+/* No decorative stripes. */
+body.f2 footer.site-footer { border-top:1px solid var(--line, #dde2ea); border-image:none; }
+body.f2 footer.site-footer::before, body.f2 .ec .ev::before { display:none; }
+body.f2 .ec .ev { border-top:1px solid var(--line, #dde2ea); border-image:none; }
+/* One quiet line for empty lists. */
+body.f2 .empty-note { border:0; background:transparent; padding:8px 0; text-align:left; }
+/* Flat buttons: primary is filled, neutral is the outlined secondary. */
+body.f2 :is(.btn, .btn-solid, .btn-neutral, .btn-ghost) { border-radius:6px; box-shadow:none; }
+body.f2 .btn-neutral { background:#fff; color:var(--primary); border:1.5px solid var(--primary); }
+body.f2 .btn-neutral:hover { background:var(--primary-tint); }
+/* Tables: tighter rows, row highlight, header stays in view. */
+body.ui main table :is(th, td) { padding-top:8px; padding-bottom:8px; }
+body.ui main table thead th { position:sticky; top:0; background:#fff; z-index:1; }
+body.ui main table tbody tr:hover > td { background:#f0f4f9; }
