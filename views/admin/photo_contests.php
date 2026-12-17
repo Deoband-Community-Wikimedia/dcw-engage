@@ -1,0 +1,168 @@
+<?php
+require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/require_role.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
+require_once __DIR__ . '/../../includes/amount_helpers.php';
+require_once __DIR__ . '/../../models/PhotoContestModel.php';
+require_once __DIR__ . '/../../models/ContestRewardModel.php';
+requireRole(['organizer', 'owner']);
+
+$m = new PhotoContestModel(); $by = currentAdminIdentifier();
+$h = fn($v) => htmlspecialchars((string) $v);
+$cm = new ContestModel(); $rm = new ContestRewardModel();
+$all = $m->all();
+$c = null;
+foreach ($all as $x) if ((int) $x['id'] === (int) ($_GET['c'] ?? 0)) $c = $x;
+$f = in_array($_GET['f'] ?? '', ['in', 'out'], true) ? $_GET['f'] : 'flagged';
+$error = '';
+$ok = (string) ($_SESSION['aflash'] ?? ''); unset($_SESSION['aflash']);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    try {
+        $a = (string) ($_POST['action'] ?? '');
+        $id = $c ? (int) $c['id'] : 0;
+        if ($a === 'create') { $id = $m->create($_POST, $by); $_SESSION['aflash'] = 'Saved. Import the images after the deadline.'; }
+        elseif ($c && $a === 'import') $_SESSION['aflash'] = $m->import($c) . ' images imported.';
+        elseif ($c && $a === 'decide') $m->decide($id, (int) ($_POST['photo_id'] ?? 0), (string) ($_POST['decision'] ?? ''), $by);
+        elseif ($c && $a === 'remove_all') $m->removeAllFlagged($id, $by);
+        elseif ($c && $a === 'status') $cm->setStatus($id, (string) ($_POST['status'] ?? ''), $by);
+        elseif ($c && $a === 'jurors') {
+            $jurors = implode("\n", ContestModel::jurorList((string) ($_POST['jurors'] ?? '')));
+            if (mb_strlen($jurors) > 1000) throw new InvalidArgumentException('The jury list is too long.');
+            DB::getInstance()->getConnection()->prepare('UPDATE contests SET jurors = ?, rules = ? WHERE id = ?')->execute([$jurors, trim((string) ($_POST['rules'] ?? '')), $id]);
+            AuditLog::activity('contest.updated', $c['slug'], 'jury and rules', $by);
+        }
+        elseif ($c && $a === 'rewards') $rm->save($id, 'both', (array) ($_POST['r'] ?? []));
+        elseif ($c && $a === 'start') $m->startRound($c, (string) ($_POST['type'] ?? ''), (int) ($_POST['advance'] ?? 0), $by);
+        elseif ($c && $a === 'close') $m->closeRound($c, $by);
+        elseif ($c && $a === 'reopen') $m->reopenRound($c, $by);
+        elseif ($c && $a === 'publish') {
+            if (empty($_POST['checked'])) throw new InvalidArgumentException('Confirm the copyright check first.');
+            $m->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
+        }
+        header('Location: /admin/photo-contests?c=' . $id . '&f=' . $f); exit;
+    } catch (InvalidArgumentException $e) {
+        $error = $e->getMessage();
+    } catch (RuntimeException $e) {
+        app_log('Photo contest: ' . $e->getMessage());
+        $error = 'Commons or the database did not respond. Try again.';
+    }
+}
+
+engage_header(['title' => $c ? $c['name'] : 'Photo contests', 'back' => $c ? ['Photo contests', '/admin/photo-contests'] : ['Contests', '/admin/contests'], 'wide' => true]);
+if ($ok) echo '<div class="alert">' . $h($ok) . '</div>';
+if ($error) echo '<div class="alert">' . $h($error) . '</div>';
+$csrf = CSRF::getInputField();
+
+if (!$c): ?>
+<div class="tiles"><?php foreach ($all as $x): ?>
+    <a class="tile" href="/admin/photo-contests?c=<?= (int) $x['id'] ?>"><span></span><span><h3><?= $h($x['name']) ?></h3><p>Category: <?= $h($x['category']) ?></p></span></a>
+<?php endforeach; ?></div>
+<form method="POST" class="fcard"><?= $csrf ?><input type="hidden" name="action" value="create">
+    <h2>New photo contest</h2>
+    <div class="field"><label>Name <input name="name" maxlength="160" required></label></div>
+    <div class="field"><label>Slug <input name="slug" pattern="[a-z0-9\-]{3,60}" required></label></div>
+    <div class="field"><label>Commons category (name or address) <input name="category" required></label></div>
+    <div class="field"><label>Opens (IST) <input type="datetime-local" name="starts_at" required></label></div>
+    <div class="field"><label>Closes (IST) <input type="datetime-local" name="ends_at" required></label></div>
+    <div class="field"><label>Minimum file size (MB) <input type="number" name="min_mb" value="2" min="0" max="100" step="0.1" required></label></div>
+    <button>Save draft</button>
+</form>
+<?php else:
+    $photos = $m->photos((int) $c['id']);
+    $count = ['flagged' => 0, 'in' => 0, 'out' => 0];
+    foreach ($photos as $p) $count[PhotoContestModel::bucket($p)]++;
+    $base = '/admin/photo-contests?c=' . (int) $c['id'] . '&f=';
+?>
+<?php
+    $rounds = $m->rounds((int) $c['id']);
+    $last = $rounds ? end($rounds) : null;
+    $rewards = $rm->rewards((int) $c['id']);
+    $results = $m->results((int) $c['id']);
+    $finalists = $m->finalists((int) $c['id']);
+    $post = '<form method="POST" action="' . $h($base . $f) . '" class="fcard wide">' . $csrf;
+    $names = ['yesno' => 'Keep or drop', 'rating' => 'Rating 1 to 5', 'ranking' => 'Final ranking'];
+?>
+<?= $post ?><input type="hidden" name="action" value="status">
+    <h2>Status: <?= $h(ucfirst($c['status'])) ?></h2>
+    <?php if ($c['status'] !== 'open' && !$results): ?><button name="status" value="open">Open (show publicly)</button><?php endif; ?>
+    <?php if ($c['status'] === 'open'): ?><button name="status" value="closed">Close</button><?php endif; ?>
+</form>
+<?= $post ?><input type="hidden" name="action" value="jurors">
+    <h2>Jury and rules</h2>
+    <div class="field"><label>Jury Wikimedia usernames, one per line <textarea name="jurors" rows="4"><?= $h($c['jurors']) ?></textarea></label></div>
+    <div class="field"><label>Rules <textarea name="rules" rows="5"><?= $h($c['rules']) ?></textarea></label></div>
+    <button>Save</button>
+</form>
+<?php if (!$results): ?>
+<?= $post ?><input type="hidden" name="action" value="rewards">
+    <h2>Rewards</h2>
+    <?php foreach (ContestRewardModel::PLACES as $i => $label): $r = $rewards[$i + 1] ?? []; ?>
+    <div class="field"><label><?= $h($label) ?>: rupees <input name="r[<?= $i ?>][amount]" inputmode="decimal" value="<?= !empty($r['amount_paise']) ? $h($r['amount_paise'] / 100) : '' ?>"></label>
+        <label>Paid as <select name="r[<?= $i ?>][type]"><option value="voucher">Voucher</option><option value="cash"<?= ($r['prize_type'] ?? '') === 'cash' ? ' selected' : '' ?>>Cash</option></select></label>
+        <label>Points <input type="number" min="0" name="r[<?= $i ?>][points]" value="<?= (int) ($r['points'] ?? 0) ?>"></label></div>
+    <?php endforeach; ?>
+    <button>Save rewards</button>
+</form>
+<?php endif; ?>
+<?= $post ?>
+    <h2>Rounds</h2>
+    <?php foreach ($rounds as $n => $r): $entries = $m->entries((int) $r['id']); ?>
+    <p>Round <?= $n + 1 ?>: <?= $names[$r['type']] ?>, <?= count($entries) ?> images, <?= $h($r['status']) ?></p>
+    <?php if ($r['status'] === 'open'): foreach (ContestModel::jurorList($c['jurors']) as $j): ?>
+        <p class="qmeta"><?= $h($j) ?>: <?= count($m->votes((int) $r['id'], $j)) ?> of <?= $r['type'] === 'ranking' ? min(6, count($m->ballot((int) $r['id'], $j))) : count($m->ballot((int) $r['id'], $j)) ?></p>
+    <?php endforeach; endif; endforeach; ?>
+    <?php if ($last && $last['status'] === 'open'): ?>
+        <button name="action" value="close">Close this round</button>
+    <?php elseif (!$results): ?>
+        <?php if ($last): ?><button name="action" value="reopen">Reopen last round</button><?php endif; ?>
+        <?php if (!$last || $last['type'] !== 'ranking'): ?>
+        <div class="field"><label>Next round <select name="type"><?php foreach ($names as $k => $v): ?><option value="<?= $k ?>"><?= $v ?></option><?php endforeach; ?></select></label></div>
+        <div class="field"><label>How many go through (not used for the final) <input type="number" name="advance" min="1" value="30"></label></div>
+        <button name="action" value="start">Start round</button>
+        <?php endif; ?>
+    <?php endif; ?>
+</form>
+<?php if ($results): ?>
+<div class="fcard wide"><h2>Published results</h2><?php foreach ($results as $w): ?><p><?= $h($w['label']) ?>: <?= $h($w['username']) ?></p><?php endforeach; ?></div>
+<?php elseif ($finalists): $places = array_keys($rewards); $pick = PhotoContestModel::suggest($finalists, $places); ?>
+<?= $post ?><input type="hidden" name="action" value="publish">
+    <h2>Publish results</h2>
+    <p>Filled in by final score, one prize per person. As chair, change a choice to settle a tie. This cannot be undone.</p>
+    <?php if (!$rewards): ?><p>Save the rewards first.</p><?php endif; ?>
+    <div class="tiles"><?php foreach ($finalists as $n => $p): ?><a class="qcard" href="<?= $h($p['page_url']) ?>" target="_blank" rel="noopener">
+        <img class="photo-thumb" loading="lazy" src="<?= $h($p['thumb_url']) ?>" alt="Finalist <?= $n + 1 ?>"><p class="qmeta">#<?= $n + 1 ?>, <?= $h($p['uploader']) ?>, score <?= $h($p['score']) ?></p></a><?php endforeach; ?></div>
+    <?php foreach ($places as $pos): ?>
+    <div class="field"><label><?= $h($rewards[$pos]['label']) ?> <select name="win[<?= (int) $pos ?>]"><option value="">Nobody</option>
+        <?php foreach ($finalists as $n => $p): ?><option value="<?= (int) $p['id'] ?>"<?= ($pick[$pos] ?? 0) === (int) $p['id'] ? ' selected' : '' ?>>#<?= $n + 1 ?> <?= $h($p['uploader']) ?></option><?php endforeach; ?>
+    </select></label></div>
+    <?php endforeach; ?>
+    <label><input type="checkbox" name="checked" value="1" required> I have checked the winning files for copyright problems</label>
+    <button>Publish</button>
+</form>
+<?php endif; ?>
+<h2 class="sec-title">Images</h2>
+<?php if (!$rounds): ?><form method="POST" action="<?= $h($base . $f) ?>"><?= $csrf ?><button name="action" value="import">Import from Commons</button></form><?php endif; ?>
+<nav class="tabs"><?php foreach (['flagged' => 'Flagged', 'in' => 'Going to jury', 'out' => 'Removed'] as $k => $label): ?>
+    <a class="tab<?= $k === $f ? ' on' : '' ?>" href="<?= $h($base . $k) ?>"><?= $label ?> <span class="count"><?= $count[$k] ?></span></a>
+<?php endforeach; ?></nav>
+<?php if ($f === 'flagged' && $count['flagged'] && !$rounds): ?>
+<form method="POST" action="<?= $h($base . $f) ?>"><?= $csrf ?><button class="btn-bad" name="action" value="remove_all">Remove all flagged</button></form>
+<?php endif; ?>
+<?php if (!$count[$f]): ?><div class="empty-note">Nothing here.</div><?php endif; ?>
+<div class="tiles"><?php foreach ($photos as $p): if (PhotoContestModel::bucket($p) !== $f) continue; ?>
+    <form method="POST" action="<?= $h($base . $f) ?>" class="qcard"><?= $csrf ?><input type="hidden" name="action" value="decide"><input type="hidden" name="photo_id" value="<?= (int) $p['id'] ?>">
+        <a href="<?= $h($p['page_url']) ?>" target="_blank" rel="noopener"><img class="photo-thumb" loading="lazy" src="<?= $h($p['thumb_url']) ?>" alt="<?= $h($p['title']) ?>"></a>
+        <p class="qmeta" dir="auto"><?= $h(preg_replace('/^File:/', '', $p['title'])) ?><br><?= $h($p['uploader']) ?><br><?= number_format($p['bytes'] / 1000000, 2) ?> MB, <?= (int) $p['width'] ?> × <?= (int) $p['height'] ?></p>
+        <?php if ($p['flag']): ?><p class="qmeta"><?= $h($p['flag']) ?></p><?php endif; ?>
+        <div class="qactions">
+            <?php if (!$rounds): ?>
+            <?php if ($f !== 'out'): ?><button class="btn-bad" name="decision" value="removed">Remove</button><?php endif; ?>
+            <?php if ($f !== 'in'): ?><button class="btn-ok" name="decision" value="kept">Keep</button><?php endif; ?>
+            <?php endif; ?>
+        </div>
+    </form>
+<?php endforeach; ?></div>
+<?php endif;
+engage_footer();
