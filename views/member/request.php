@@ -72,7 +72,7 @@ $action = $_POST['action'] ?? '';
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 
 if ($isPost && !CSRF::validate($_POST['csrf_token'] ?? '')) {
-    die("Invalid CSRF token.");
+    engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
 }
 
 if ($isRb) {
