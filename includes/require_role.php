@@ -25,8 +25,7 @@ function requireRole($allowedRoles): void {
     Auth::requireLogin();
 
     if (!Auth::hasAnyRole($allowedRoles)) {
-        http_response_code(403);
-        die("You don't have access to this page. Please contact DCW maintainers.");
+        engage_error("You don't have access to this page. Please contact DCW maintainers.", 403);
     }
 }
 
