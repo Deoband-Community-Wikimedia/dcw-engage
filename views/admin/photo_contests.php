@@ -50,24 +50,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-engage_header(['title' => $c ? $c['name'] : 'Photo contests', 'back' => $c ? ['Photo contests', '/admin/photo-contests'] : ['Contests', '/admin/contests'], 'wide' => true]);
-if ($ok) echo '<div class="alert">' . $h($ok) . '</div>';
-if ($error) echo '<div class="alert">' . $h($error) . '</div>';
+if (!$c && ($_GET['new'] ?? '') !== '1' && !$error) { header('Location: /admin/contests'); exit; }
+
+engage_header(['page' => 'admin-contests', 'title' => $c ? $c['name'] : 'Photo contests', 'back' => ['All contests', '/admin/contests'], 'wide' => true]);
+if ($ok) echo '<div class="alert ok">' . $h($ok) . '</div>';
+if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 $csrf = CSRF::getInputField();
 
 if (!$c): ?>
-<div class="tiles"><?php foreach ($all as $x): ?>
-    <a class="tile" href="/admin/photo-contests?c=<?= (int) $x['id'] ?>"><span></span><span><h3><?= $h($x['name']) ?></h3><p>Category: <?= $h($x['category']) ?></p></span></a>
-<?php endforeach; ?></div>
-<form method="POST" class="fcard"><?= $csrf ?><input type="hidden" name="action" value="create">
+<form method="POST" class="fcard wide"><?= $csrf ?><input type="hidden" name="action" value="create">
     <h2>New photo contest</h2>
-    <div class="field"><label>Name <input name="name" maxlength="160" required></label></div>
-    <div class="field"><label>Slug <input name="slug" pattern="[a-z0-9\-]{3,60}" required></label></div>
-    <div class="field"><label>Commons category (name or address) <input name="category" required></label></div>
+    <div class="field"><label>Name <input type="text" name="name" maxlength="160" required></label></div>
+    <div class="field"><label>Slug <input type="text" name="slug" pattern="[a-z0-9\-]{3,60}" required></label></div>
+    <div class="field"><label>Commons category (name or address) <input type="text" name="category" required></label></div>
     <div class="field"><label>Opens (IST) <input type="datetime-local" name="starts_at" required></label></div>
     <div class="field"><label>Closes (IST) <input type="datetime-local" name="ends_at" required></label></div>
     <div class="field"><label>Minimum file size (MB) <input type="number" name="min_mb" value="2" min="0" max="100" step="0.1" required></label></div>
-    <button>Save draft</button>
+    <button class="btn-solid sm">Save draft</button>
 </form>
 <?php else:
     $photos = $m->photos((int) $c['id']);
@@ -84,26 +83,27 @@ if (!$c): ?>
     $post = '<form method="POST" action="' . $h($base . $f) . '" class="fcard wide">' . $csrf;
     $names = ['yesno' => 'Keep or drop', 'rating' => 'Rating 1 to 5', 'ranking' => 'Final ranking'];
 ?>
-<?= $post ?><input type="hidden" name="action" value="status">
-    <h2>Status: <?= $h(ucfirst($c['status'])) ?></h2>
-    <?php if ($c['status'] !== 'open' && !$results): ?><button name="status" value="open">Open (show publicly)</button><?php endif; ?>
-    <?php if ($c['status'] === 'open'): ?><button name="status" value="closed">Close</button><?php endif; ?>
+<form method="POST" action="<?= $h($base . $f) ?>" class="mstrip"><?= $csrf ?><input type="hidden" name="action" value="status">
+    <span class="tag st-<?= $h($c['status']) ?>"><?= $h(ucfirst($c['status'])) ?></span>
+    <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
+    <?php if ($c['status'] !== 'open' && !$results): ?><button class="btn-solid sm" name="status" value="open">Open (show publicly)</button><?php endif; ?>
+    <?php if ($c['status'] === 'open'): ?><button class="btn-danger-ghost caution" name="status" value="closed" onclick="return confirm('Close this contest? Nobody can add entries after this.')">Close</button><?php endif; ?>
 </form>
 <?= $post ?><input type="hidden" name="action" value="jurors">
     <h2>Jury and rules</h2>
     <div class="field"><label>Jury Wikimedia usernames, one per line <textarea name="jurors" rows="4"><?= $h($c['jurors']) ?></textarea></label></div>
     <div class="field"><label>Rules <textarea name="rules" rows="5"><?= $h($c['rules']) ?></textarea></label></div>
-    <button>Save</button>
+    <button class="btn-solid sm">Save</button>
 </form>
 <?php if (!$results): ?>
 <?= $post ?><input type="hidden" name="action" value="rewards">
     <h2>Rewards</h2>
     <?php foreach (ContestRewardModel::PLACES as $i => $label): $r = $rewards[$i + 1] ?? []; ?>
-    <div class="field"><label><?= $h($label) ?>: rupees <input name="r[<?= $i ?>][amount]" inputmode="decimal" value="<?= !empty($r['amount_paise']) ? $h($r['amount_paise'] / 100) : '' ?>"></label>
+    <div class="field"><label><?= $h($label) ?>: rupees <input type="text" name="r[<?= $i ?>][amount]" inputmode="decimal" value="<?= !empty($r['amount_paise']) ? $h($r['amount_paise'] / 100) : '' ?>"></label>
         <label>Paid as <select name="r[<?= $i ?>][type]"><option value="voucher">Voucher</option><option value="cash"<?= ($r['prize_type'] ?? '') === 'cash' ? ' selected' : '' ?>>Cash</option></select></label>
         <label>Points <input type="number" min="0" name="r[<?= $i ?>][points]" value="<?= (int) ($r['points'] ?? 0) ?>"></label></div>
     <?php endforeach; ?>
-    <button>Save rewards</button>
+    <button class="btn-solid sm">Save rewards</button>
 </form>
 <?php endif; ?>
 <?= $post ?>
@@ -114,13 +114,13 @@ if (!$c): ?>
         <p class="qmeta"><?= $h($j) ?>: <?= count($m->votes((int) $r['id'], $j)) ?> of <?= $r['type'] === 'ranking' ? min(6, count($m->ballot((int) $r['id'], $j))) : count($m->ballot((int) $r['id'], $j)) ?></p>
     <?php endforeach; endif; endforeach; ?>
     <?php if ($last && $last['status'] === 'open'): ?>
-        <button name="action" value="close">Close this round</button>
+        <button class="btn-danger-ghost caution" name="action" value="close">Close this round</button>
     <?php elseif (!$results): ?>
-        <?php if ($last): ?><button name="action" value="reopen">Reopen last round</button><?php endif; ?>
+        <?php if ($last): ?><button class="btn-ghost" name="action" value="reopen">Reopen last round</button><?php endif; ?>
         <?php if (!$last || $last['type'] !== 'ranking'): ?>
         <div class="field"><label>Next round <select name="type"><?php foreach ($names as $k => $v): ?><option value="<?= $k ?>"><?= $v ?></option><?php endforeach; ?></select></label></div>
         <div class="field"><label>How many go through (not used for the final) <input type="number" name="advance" min="1" value="30"></label></div>
-        <button name="action" value="start">Start round</button>
+        <button class="btn-solid sm" name="action" value="start">Start round</button>
         <?php endif; ?>
     <?php endif; ?>
 </form>
@@ -139,11 +139,11 @@ if (!$c): ?>
     </select></label></div>
     <?php endforeach; ?>
     <label><input type="checkbox" name="checked" value="1" required> I have checked the winning files for copyright problems</label>
-    <button>Publish</button>
+    <button class="btn-solid sm">Publish</button>
 </form>
 <?php endif; ?>
 <h2 class="sec-title">Images</h2>
-<?php if (!$rounds): ?><form method="POST" action="<?= $h($base . $f) ?>"><?= $csrf ?><button name="action" value="import">Import from Commons</button></form><?php endif; ?>
+<?php if (!$rounds): ?><form method="POST" action="<?= $h($base . $f) ?>"><?= $csrf ?><button class="btn-ghost" name="action" value="import">Import from Commons</button></form><?php endif; ?>
 <nav class="tabs"><?php foreach (['flagged' => 'Flagged', 'in' => 'Going to jury', 'out' => 'Removed'] as $k => $label): ?>
     <a class="tab<?= $k === $f ? ' on' : '' ?>" href="<?= $h($base . $k) ?>"><?= $label ?> <span class="count"><?= $count[$k] ?></span></a>
 <?php endforeach; ?></nav>
