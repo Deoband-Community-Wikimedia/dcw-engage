@@ -528,8 +528,6 @@ body.admin .fcard > :is(h2, h3):first-child, body.admin .fcard > input[type=hidd
 @media (max-width: 860px) { body.admin .adm-shell { grid-template-columns: 1fr; } body.admin .vtabs { max-height: none; } body.admin .vgroup { display: none; } }
 
 /* ---------- Dashboard: use the whole screen ---------- */
-body.admin main.wrap:has(.adm-shell) { max-width: 1440px; }
-body.admin:has(.adm-shell) .site-bar .topbar { max-width: 1396px; }
 body.admin .adm-main .panel-head { flex-wrap: nowrap; align-items: center; gap: 14px; margin-bottom: 12px; padding: 0 0 10px; border-bottom: 1px solid var(--border); }
 body.admin .adm-main .panel-head::before { display: none; }
 body.admin .adm-main .panel-head p { flex: 1; min-width: 0; }
