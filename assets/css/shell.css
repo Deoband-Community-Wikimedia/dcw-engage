@@ -1,0 +1,24 @@
+/* Shared look for every page on the shared frame. Loaded last, so change the design here. */
+body.f2 { --line:#dde2ea; background:#f6f7f9; }
+body.f2 .site-bar { background:#0f2a43; }
+body.f2 .site-bar::before, body.f2 .site-bar::after { display:none; }
+body.ui:not(.f2-narrow) .site-bar .topbar { max-width:1236px; }
+body.f2 main.wrap { padding-top:24px; }
+body.ui:not(.f2-narrow) main.wrap { max-width:1280px; }
+body.f2 .page-head { margin:0 0 20px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+body.f2 .page-head h1 { font-size:24px; line-height:1.25; margin:0 0 4px; letter-spacing:-.01em; }
+body.f2 .page-head .lead { font-size:14px; }
+body.f2 .page-back { display:inline-block; margin-bottom:12px; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; font-size:13px; }
+body.f2 :is(.btn, .btn-solid, button[type=submit]):not(.tools *) { border-radius:6px; box-shadow:none; }
+body.f2 :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { border-radius:6px; }
+body.f2 :is(.card, .lrow) { border-radius:8px; box-shadow:none; border-color:var(--line); }
+body.f2 table { font-size:14px; }
+.ui-layout { display:grid; grid-template-columns:200px minmax(0,1fr); gap:28px; align-items:start; }
+.ui-rail { display:flex; flex-direction:column; gap:2px; position:sticky; top:16px; }
+.ui-rail a { padding:8px 12px; border-radius:6px; color:#3d4a5c; font-size:14px; font-weight:600; text-decoration:none; }
+.ui-rail a:hover { background:#e9edf3; }
+.ui-rail a[aria-current] { background:var(--primary); color:#fff; }
+@media (max-width:860px) {
+  .ui-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .ui-rail { position:static; flex-direction:row; overflow-x:auto; white-space:nowrap; }
+}
