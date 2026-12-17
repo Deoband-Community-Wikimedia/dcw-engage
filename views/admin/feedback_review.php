@@ -47,8 +47,7 @@ if ($formId) {
     $form = $formModel->getFormById($formId);
     // One answer for "missing", "not a feedback form" and "not yours", as in the builder.
     if (!$form || !FeedbackModel::isFeedbackSchema($form['schema']) || !FormModel::userCanOpen($form)) {
-        http_response_code(404);
-        die('Form not found.');
+        engage_error('Form not found.', 404);
     }
 }
 
@@ -58,14 +57,14 @@ if ($formId) {
 // Close / reopen. Same permission as form_manager.php (anyone who can open the form).
 // A form that closed by deadline is reopened by extending the deadline in the builder, not here.
 if ($form && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $formModel->toggleFormStatus($formId, !empty($_POST['activate']));
     header('Location: /admin/feedback-review?form=' . $formId . '&toggled=1');
     exit;
 }
 
 if ($form && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $row = $fbModel->getById((int) ($_POST['response_id'] ?? 0));
     // The response must belong to the form this user was allowed to open above.
     if ($row && (int) $row['form_id'] === $formId) {
@@ -110,7 +109,7 @@ if ($form) {
                 break;
             }
         }
-        if (!$resp) { http_response_code(404); die('Response not found.'); }
+        if (!$resp) { engage_error('Response not found.', 404); }
     }
 }
 
@@ -125,7 +124,7 @@ $formTitle = $form ? (string) ($form['schema']['title'] ?? 'Feedback') : 'Feedba
 $emailError = '';
 $emailKeep  = ['subject' => '', 'message' => ''];
 if ($form && $resp && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'email') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
 
     $subject = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($_POST['subject'] ?? '')));
     $message = trim(str_replace("\r\n", "\n", (string) ($_POST['message'] ?? '')));
