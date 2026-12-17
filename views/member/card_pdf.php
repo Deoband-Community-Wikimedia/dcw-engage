@@ -26,6 +26,5 @@ try {
     member_card_pdf_send($memberId, $token, $data);
 } catch (\Throwable $e) {
     app_log("Membership card PDF failed for $memberId: " . $e->getMessage());
-    http_response_code(500);
-    die('Something went wrong making your card PDF. This has been logged. You can still show the card on the Membership card page.');
+    engage_error('Something went wrong making your card PDF. This has been logged. You can still show the card on the Membership card page.', 500);
 }
