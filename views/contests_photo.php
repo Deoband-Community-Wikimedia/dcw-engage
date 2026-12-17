@@ -2,6 +2,7 @@
 /** A photo contest on /contests?c=slug: public page, jury voting and results. Included by contests.php. */
 require_once __DIR__ . '/../models/PhotoContestModel.php';
 
+require_once __DIR__ . '/../includes/wikitext.php';
 $pm = new PhotoContestModel();
 $h = fn($v) => htmlspecialchars((string) $v);
 $id = (int) $c['id'];
@@ -58,11 +59,18 @@ if ($results): ?>
     </div>
 <?php endforeach; ?></div>
 <?php if (!$u): ?><p><a href="/contests/login?next=<?= $h(rawurlencode($self)) ?>">Winners: sign in with Wikimedia to add your prize details</a></p><?php endif; ?>
-<?php else: ?>
-<p><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST. <?= count($pm->photos($id)) ? count($pm->photos($id)) . ' entries received.' : '' ?></p>
-<p dir="auto"><?= nl2br($h($c['rules'])) ?></p>
-<p><a href="https://commons.wikimedia.org/wiki/Category:<?= $h(rawurlencode(str_replace(' ', '_', (string) (array_column($pm->all(), 'category', 'id')[$id] ?? '')))) ?>" target="_blank" rel="noopener">See the entries on Wikimedia Commons</a></p>
-<?php if (!$u): ?><p><a href="/contests/login?next=<?= $h(rawurlencode($self)) ?>">Jury members: sign in with Wikimedia</a></p><?php endif; ?>
+<?php else:
+    $total = count($pm->photos($id));
+    $cat = (string) (array_column($pm->all(), 'category', 'id')[$id] ?? '');
+    $live = $c['status'] === 'open' && time() >= strtotime($c['starts_at'] . ' UTC') && time() <= strtotime($c['ends_at'] . ' UTC'); ?>
+<section class="chero">
+    <span class="st <?= $live ? 'open' : '' ?>"><?= $live ? 'Open for uploads' : (time() < strtotime($c['starts_at'] . ' UTC') ? 'Starting soon' : 'Uploads closed') ?></span>
+    <p><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</p>
+    <?php if ($total): ?><p class="big"><b><?= $total ?></b> images received</p><?php endif; ?>
+    <div><a class="go" href="https://commons.wikimedia.org/wiki/Category:<?= $h(rawurlencode(str_replace(' ', '_', $cat))) ?>" target="_blank" rel="noopener">See the entries on Commons</a>
+    <?php if (!$u): ?><a href="/contests/login?next=<?= $h(rawurlencode($self)) ?>">Jury sign in</a><?php endif; ?></div>
+</section>
+<?php if (trim((string) $c['rules']) !== ''): ?><div class="fcard wide" dir="auto"><h2>About and rules</h2><?= MiniWikiText::render($c['rules']) ?></div><?php endif; ?>
 <?php endif;
 
 if ($voting && !$results):
@@ -76,7 +84,7 @@ if ($voting && !$results):
             <label>Place <select name="place[<?= (int) $p['id'] ?>]"><option value="0">None</option>
                 <?php for ($i = 1; $i <= $top; $i++): ?><option<?= (int) ($_POST['place'][$p['id']] ?? $mine[$p['id']] ?? 0) === $i ? ' selected' : '' ?>><?= $i ?></option><?php endfor; ?></select></label></div>
     <?php endforeach; ?></div>
-    <button name="action" value="rank">Save ranking</button>
+    <button class="btn-solid" name="action" value="rank">Save ranking</button>
 </form>
 <?php elseif ($list):
         // Without ?n=, continue from the first image not voted on.
