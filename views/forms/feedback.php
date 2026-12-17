@@ -118,7 +118,7 @@ if ($fbMember) {
 // ---------------------------------------------------------------------------------------------
 if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die("Invalid CSRF token.");
+        engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
     // A signed-in member can only ever submit feedback: the verification actions do not apply to them.
