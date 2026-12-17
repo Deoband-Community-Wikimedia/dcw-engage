@@ -6,45 +6,8 @@ require_once __DIR__ . '/../../includes/amount_helpers.php';
 require_once __DIR__ . '/../../models/ContestRewardModel.php';
 requireRole(['organizer', 'owner']);
 
-// Review queue pieces (cards with Accept / Reject), used by the Entries tab.
-/** The Pending / Accepted / Rejected pills. $base is the page address up to and including "?c=slug&tab=...". */
-function contest_review_nav(string $base, string $f, array $count, array $extra = []): void
-{
-    $h = fn($v) => htmlspecialchars((string) $v);
-    echo '<nav class="tabs">';
-    foreach (['pending' => 'Pending', 'accepted' => 'Accepted', 'rejected' => 'Rejected'] + $extra as $k => $label) {
-        echo '<a class="tab' . ($k === $f ? ' on' : '') . '" href="' . $h($base . '&f=' . $k) . '">' . $h($label)
-           . ' <span class="count">' . (int) ($count[$k] ?? 0) . '</span></a>';
-    }
-    echo '</nav>';
-}
-
-/**
- * One card per entry, with a comment box and Accept / Reject. $locked = results published (no buttons).
- * $rows must already be filtered to the queue being shown.
- */
-function contest_review_cards(array $rows, string $f, bool $locked = false): void
-{
-    $h = fn($v) => htmlspecialchars((string) $v);
-    if (!$rows) { echo '<div class="empty-note">Nothing here.</div>'; return; }
-    foreach ($rows as $p) {
-        $title = rawurlencode(str_replace(' ', '_', $p['title']));
-        $page  = 'https://' . $h($p['wiki']) . '/wiki/' . $title;
-        $hist  = 'https://' . $h($p['wiki']) . '/w/index.php?title=' . $title . '&amp;action=history';
-        ?>
-    <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
-        <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="<?= $page ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['words']) ?> words</span></div>
-        <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?> &middot; <a target="_blank" rel="noopener" href="<?= $hist ?>">History</a></p>
-        <?php if ($locked): ?>
-            <?php if ($p['comment']): ?><p class="qmeta">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
-        <?php else: ?>
-        <div class="qform"><textarea name="comment" rows="2" maxlength="500" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
-            <div class="qactions"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div></div>
-        <?php endif; ?>
-    </form>
-<?php
-    }
-}
+require_once __DIR__ . '/../../includes/contest_review.php';
+require_once __DIR__ . '/../../models/PhotoContestModel.php';
 
 $m = new ContestModel(); $rm = new ContestRewardModel(); $by = currentAdminIdentifier();
 $c = isset($_GET['c']) ? $m->find((string) $_GET['c']) : null;
@@ -205,15 +168,26 @@ engage_header(['page' => 'admin-contests', 'title' => 'Contests', 'heading' => $
 if ($ok) echo '<div class="alert ok">' . $h($ok) . '</div>';
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 
-if (!$c): ?>
-<h2 class="sec-title">All contests</h2>
-<?php if (!$m->all(true)): ?><div class="empty-note">No contests yet. Create the first one below.</div><?php endif; ?>
-<p><a href="/admin/photo-contests">Photo contests</a></p>
-<div class="tiles"><?php foreach ($m->all(true) as $x): ?>
-    <a class="tile has-pill" href="<?= $h($url($x['slug'])) ?>"><span class="tick">&#9733;</span><span><h3><?= $h($x['name']) ?></h3><p>Ends <?= ContestModel::ist($x['ends_at']) ?></p></span><span class="pill"><?= $h(ucfirst($x['status'])) ?></span></a>
-<?php endforeach; ?></div>
-<h2 class="sec-title">New contest</h2>
-<?php contest_form(contest_form_values(null, $_POST && ($_POST['action'] ?? '') === 'create' ? $error : ''), null, 'create'); ?>
+if (!$c):
+    $pm = new PhotoContestModel(); $list = [];
+    foreach ($m->all(true) as $x) $list[] = $x + ['kind' => 'Writing', 'href' => $url($x['slug']), 'n' => $m->counts((int) $x['id'])['entries']];
+    foreach ($pm->all() as $x) $list[] = $x + ['kind' => 'Photo', 'href' => '/admin/photo-contests?c=' . (int) $x['id'], 'n' => count($pm->photos((int) $x['id']))];
+    usort($list, fn($a, $b) => strcmp((string) $b['starts_at'], (string) $a['starts_at']));
+    $adding = ($_GET['new'] ?? '') === 'writing' || ($_POST['action'] ?? '') === 'create'; ?>
+<?php if ($adding): ?>
+<h2 class="sec-title">New writing contest</h2>
+<?php contest_form(contest_form_values(null, $error), null, 'create'); ?>
+<p><a class="btn-ghost" href="/admin/contests">Cancel</a></p>
+<?php else: ?>
+<details class="newmenu"><summary>+ New contest</summary>
+    <div><a href="/admin/contests?new=writing"><b>Writing contest</b>Articles created or expanded on a wiki</a>
+    <a href="/admin/photo-contests?new=1"><b>Photo contest</b>Images from a Commons category</a></div></details>
+<?php if (!$list): ?><div class="empty-note">No contests yet. Use “New contest” to create one.</div><?php else: ?>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Contest</th><th>Type</th><th>Status</th><th>Dates (IST)</th><th class="num">Entries</th></tr>
+<?php foreach ($list as $x): ?><tr><td><a href="<?= $h($x['href']) ?>"><strong><?= $h($x['name']) ?></strong></a></td><td><span class="tag"><?= $x['kind'] ?></span></td>
+    <td><span class="tag st-<?= $h($x['status']) ?>"><?= $h(ucfirst($x['status'])) ?></span></td>
+    <td><?= ContestModel::ist($x['starts_at']) ?> to <?= ContestModel::ist($x['ends_at']) ?></td><td class="num"><?= (int) $x['n'] ?></td></tr><?php endforeach; ?></table></div>
+<?php endif; endif; ?>
 <?php else:
     $id = (int) $c['id']; $slug = $c['slug']; $counts = $m->counts($id); $rewards = $rm->rewards($id); $winners = $rm->winners($id);
     $origin = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'engage.dcwwiki.org');
@@ -225,7 +199,7 @@ if (!$c): ?>
     ?>
 <form method="POST" class="mstrip is-<?= $h($c['status']) ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status"><span class="pill"><?= $h(ucfirst($c['status'])) ?></span>
     <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
-    <div><?php foreach ($moves as $k => $l): ?><button class="btn-ghost" name="status" value="<?= $k ?>"<?= $k === 'closed' ? ' onclick="return confirm(\'Close this contest? Nobody can add entries after this.\')"' : '' ?>><?= $h($l) ?></button> <?php endforeach; ?></div></form>
+    <div><?php foreach ($moves as $k => $l): ?><button class="<?= $k === 'closed' ? 'btn-danger-ghost caution' : 'btn-ghost' ?>" name="status" value="<?= $k ?>"<?= $k === 'closed' ? ' onclick="return confirm(\'Close this contest? Nobody can add entries after this.\')"' : '' ?>><?= $h($l) ?></button> <?php endforeach; ?></div></form>
 <nav class="tabs"><?php foreach (['overview' => 'Overview', 'entries' => 'Entries', 'rewards' => 'Rewards', 'results' => 'Results'] as $k => $l): ?>
     <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="<?= $h($url($slug, $k)) ?>"><?= $l ?><?php if ($k === 'entries' && $counts['pending']): ?> <span class="count"><?= $counts['pending'] ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 
@@ -233,7 +207,7 @@ if (!$c): ?>
     <div class="kv">
         <div><span>Participants</span><strong class="big"><?= $counts['participants'] ?></strong></div>
         <div><span>Entries</span><strong class="big"><?= $counts['entries'] ?></strong></div>
-        <div><span>Waiting for review</span><strong class="big"><?= $counts['pending'] ?></strong></div>
+        <div><span>Waiting for review</span><strong class="big"><?= $counts['pending'] ?></strong><?php if ($counts['pending']): ?> <a class="btn-solid sm" href="<?= $h($url($slug, 'entries')) ?>">Review now</a><?php endif; ?></div>
         <div><span>Accepted</span><strong class="big"><?= $counts['accepted'] ?></strong></div>
     </div>
     <div class="fcard wide">
@@ -302,7 +276,7 @@ if (!$c): ?>
         <?php endforeach; ?></table></div>
         <?php endif;
     else:
-        contest_review_cards($queue($f), $f, (bool) $winners);
+        contest_review_cards($queue($f), $f, ['locked' => (bool) $winners, 'redecide' => true]);
     endif; ?>
 
 <?php elseif ($tab === 'rewards'): ?>
