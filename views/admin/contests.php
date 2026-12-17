@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($a === 'review') {
                 $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), $by);
-                header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')))); exit;
+                header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending'))) . '#e' . (int) ($_POST['next'] ?? 0)); exit;
             }
             if ($a === 'publish') {
                 $rm->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
