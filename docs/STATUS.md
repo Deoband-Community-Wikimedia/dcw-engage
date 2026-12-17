@@ -13,16 +13,16 @@ DCW Engage is the member, program, and operations portal for Deoband Community W
 ### Core Platform, Auth, and Security
 * **Authentication and sessions:** Member and admin login flows, password reset, email verification OTP (`EmailVerificationModel.php`), invite acceptance, and persistent remember-me tokens (`2026_12_06_remember_tokens.sql`, `includes/remember.php`).
 * **Access control and privacy:** Role checks (`includes/require_role.php`), CSRF protection (`includes/csrf.php`), audit logging (`includes/audit.php`), app logging (`includes/app_log.php`), and PII/feedback scrubbing jobs (`cron/scrub_pii.php`, `cron/scrub_feedback.php`).
-* **Database and collation:** Base schema in `database.sql` plus incremental migrations through early December 2026, including Unicode collation updates (`2026_11_02_collation_unicode_ci.sql`) and review index additions (`2026_11_13_review_indexes.sql`).
+* **Database and migrations:** Base schema in `database.sql` with all migrations in `migrations/` applied, including Unicode collation updates (`2026_11_02_collation_unicode_ci.sql`), review index additions (`2026_11_13_review_indexes.sql`), application history (`2026-12-02_application_history.sql`), and remember tokens (`2026_12_06_remember_tokens.sql`).
 
 ### Members, Applications, and Community Records
 * **Member portal and directory:** Member dashboards, profiles, member cards (`MemberCardModel.php`, `views/member/card_pdf.php`), public directory support (`PublicDirectoryModel.php`, `PublicDirectoryCache.php`), and member support tickets (`MemberTicketModel.php`).
-* **Applications and awards:** Form builder and renderer (`views/admin/builder.php`, `views/forms/renderer.php`, `assets/js/builder.js`), application review (`views/admin/application_review.php`), application history (`2026_12_02_application_history.sql`), scholarship letters (`ScholarshipLetterModel.php`), award confirmations (`AwardConfirmationModel.php`), and Train-a-Wikipedian graduate tracking (`2026_10_27_taw_graduate.sql`).
+* **Applications and awards:** Form builder and renderer (`views/admin/builder.php`, `views/forms/renderer.php`, `assets/js/builder.js`), application review (`views/admin/application_review.php`), application history (`2026-12-02_application_history.sql`), scholarship letters (`ScholarshipLetterModel.php`), award confirmations (`AwardConfirmationModel.php`), and Train-a-Wikipedian graduate tracking (`2026_10_27_taw_graduate.sql`).
 * **Community records and gadgets:** Community records management (`CommunityRecordsModel.php`) and member gadgets (`views/member/gadgets.php`).
 
 ### Points, Goodies, and Contests
 * **Points and claims:** Point tracking and claim workflows (`PointsModel.php`, `PointClaimModel.php`, `includes/points_ui.php`, `includes/points_claim_ui.php`).
-* **Goodies and swag fulfillment:** Goodies catalog, cart, claims, stock, images, and dispatch/swag tracking (`migrations/2026_11_goodies_cart.sql`, `2026_11_goodies_claims.sql`, `2026_11_goodies_dispatch.sql`, `2026_11_04_swag_dispatch.sql`, `2026_11_05_goodies_images.sql`, `2026_11_05_goodies_stock.sql`, `views/admin/goodies.php`, `views/member/goodies.php`).
+* **Goodies and swag fulfillment:** Goodies catalog, cart, claims, stock, images, and dispatch/swag tracking (`migrations/2026_11_goodies_cart.sql`, `migrations/2026_11_goodies_claims.sql`, `migrations/2026_11_goodies_dispatch.sql`, `migrations/2026_11_04_swag_dispatch.sql`, `migrations/2026_11_05_goodies_images.sql`, `migrations/2026_11_05_goodies_stock.sql`, `views/admin/goodies.php`, `views/member/goodies.php`).
 * **Contests and Wikimedia sync:** Edit and photo contests (`ContestModel.php`, `PhotoContestModel.php`, `ContestRewardModel.php`), OAuth contest helpers (`includes/wm_oauth.php`), and scheduled syncs (`cron/fetch_contests.php`, `cron/fetch_wiki_activity.php`).
 
 ### Finance, Reimbursements, and Assets
@@ -39,4 +39,4 @@ DCW Engage is the member, program, and operations portal for Deoband Community W
 * Added reimbursement workflows, extras, and the `info_requested` status (`2026_09_27_reimbursements.sql` through `2026-11-26_reimbursement_info_requested_status.sql`).
 * Expanded member, admin, finance, and support subsystems (late October 2026 migrations covering members, cards, support, internet support, tech issues, scholarship letters, and awards).
 * Rolled out goodies cart, claims, stock, image handling, and dispatch/swag tracking in November 2026.
-* Added `2026_12_02_application_history.sql` and `2026_12_06_remember_tokens.sql` in early December 2026.
+* Added `2026-12-02_application_history.sql` and `2026_12_06_remember_tokens.sql` in early December 2026, with all schema migrations applied.
