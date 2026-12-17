@@ -1,130 +1,42 @@
-# DCW Engage — Status & Working Plan
+# DCW Engage Project Status
 
-Living document. Tracks what is built, what is left, and the decisions we
-still owe each other. Maps against the scope in #1. Update it as things land
-rather than letting it drift.
+**Last updated:** 17 December 2026  
+**Environment:** Production (`engage.dcwwiki.org`) and local/staging development  
+**Stack:** Custom PHP, MariaDB/MySQL, Apache/LiteSpeed, GitHub Actions CI/CD
 
-Last updated: 2026-07-24
+## Overview
 
----
+DCW Engage is the member, program, and operations portal for Deoband Community Wikimedia (DCW). It supports member onboarding and profiles, public program applications and reviews, points and goodies workflows, reimbursements and internet support, asset tracking, event/member cards, certificates, and automated background maintenance.
 
-## Where we actually are
+## Current Status by Area
 
-The foundation and the security plumbing are in good shape. What is **not**
-built yet is most of the form-type-specific behaviour that #1 asked for — the
-multi-step flows, the conditional and nested dropdowns, the role-specific
-questions. The visual builder today produces solid generic forms (short
-answer, paragraph, email, flat dropdown, file upload), and everything around
-those forms — auth, magic links, dedup, retention, notes, alert plumbing — is
-wired. The specialised per-form UX is the next big chunk of work.
+### Core Platform, Auth, and Security
+* **Authentication and sessions:** Member and admin login flows, password reset, email verification OTP (`EmailVerificationModel.php`), invite acceptance, and persistent remember-me tokens (`2026_12_06_remember_tokens.sql`, `includes/remember.php`).
+* **Access control and privacy:** Role checks (`includes/require_role.php`), CSRF protection (`includes/csrf.php`), audit logging (`includes/audit.php`), app logging (`includes/app_log.php`), and PII/feedback scrubbing jobs (`cron/scrub_pii.php`, `cron/scrub_feedback.php`).
+* **Database and collation:** Base schema in `database.sql` plus incremental migrations through early December 2026, including Unicode collation updates (`2026_11_02_collation_unicode_ci.sql`) and review index additions (`2026_11_13_review_indexes.sql`).
 
-Put simply: the engine runs, the rails are laid, the seven specific form
-experiences are still ahead.
+### Members, Applications, and Community Records
+* **Member portal and directory:** Member dashboards, profiles, member cards (`MemberCardModel.php`, `views/member/card_pdf.php`), public directory support (`PublicDirectoryModel.php`, `PublicDirectoryCache.php`), and member support tickets (`MemberTicketModel.php`).
+* **Applications and awards:** Form builder and renderer (`views/admin/builder.php`, `views/forms/renderer.php`, `assets/js/builder.js`), application review (`views/admin/application_review.php`), application history (`2026_12_02_application_history.sql`), scholarship letters (`ScholarshipLetterModel.php`), award confirmations (`AwardConfirmationModel.php`), and Train-a-Wikipedian graduate tracking (`2026_10_27_taw_graduate.sql`).
+* **Community records and gadgets:** Community records management (`CommunityRecordsModel.php`) and member gadgets (`views/member/gadgets.php`).
 
----
+### Points, Goodies, and Contests
+* **Points and claims:** Point tracking and claim workflows (`PointsModel.php`, `PointClaimModel.php`, `includes/points_ui.php`, `includes/points_claim_ui.php`).
+* **Goodies and swag fulfillment:** Goodies catalog, cart, claims, stock, images, and dispatch/swag tracking (`migrations/2026_11_goodies_cart.sql`, `2026_11_goodies_claims.sql`, `2026_11_goodies_dispatch.sql`, `2026_11_04_swag_dispatch.sql`, `2026_11_05_goodies_images.sql`, `2026_11_05_goodies_stock.sql`, `views/admin/goodies.php`, `views/member/goodies.php`).
+* **Contests and Wikimedia sync:** Edit and photo contests (`ContestModel.php`, `PhotoContestModel.php`, `ContestRewardModel.php`), OAuth contest helpers (`includes/wm_oauth.php`), and scheduled syncs (`cron/fetch_contests.php`, `cron/fetch_wiki_activity.php`).
 
-## Requirement status (against #1)
+### Finance, Reimbursements, and Assets
+* **Reimbursements and internet support:** Reimbursement queues, receipts, extras, and info-request status updates (`ReimbursementModel.php`, `2026_09_27_reimbursements.sql`, `2026_10_21_reimbursement_extras.sql`, `2026-11-26_reimbursement_info_requested_status.sql`, `InternetSupportModel.php`, `views/finance/queue.php`).
+* **Assets and event cards:** Asset registry, agreements, reports, exports, and daily asset cron (`AssetModel.php`, `includes/asset_agreement.php`, `cron/asset_daily.php`, `views/admin/assets.php`), alongside event card generation and verification (`EventCardModel.php`, `views/event_card_check.php`).
 
-Legend: ✅ done · 🟡 partial · ⬜ not started
+### Messaging, CLI Utilities, and Automation
+* **Email notifications:** Dedicated mailers under `includes/mail/` (`ApplicationMail.php`, `AssetMail.php`, `CoreMail.php`, `InternetSupportMail.php`, `MemberMessageMail.php`, `MemberSupportMail.php`, `OrganizerAccountMail.php`, `PointsMail.php`, `ReimbursementMail.php`, `feedback_mailer.php`, `membership_mailer.php`).
+* **CLI maintenance scripts (`bin/`):** `backfill_applicant_names.php`, `backfill_tracking_ids.php`, `create_admin.php`, `expire_info_requests.php`, and `purge_receipts.php`.
+* **CI/CD:** Repository workflows in `.github/workflows/verify.yml` and `.github/workflows/deploy.yml`.
 
-### Platform & infrastructure
-| Item | State | Notes |
-|---|---|---|
-| Organizers create form endpoints mapped to DB | ✅ | Visual builder + auto slug |
-| Save draft + time-sensitive resume link | ✅ | Magic links, email-bound token |
-| Lock to one email / prevent duplicate spam | ✅ | App-layer check + `UNIQUE(form_id, email)` (PR for #5) |
-| File auto-rename to standard format | ✅ | `FileUploader` |
-| Data retention scrub (6–12 mo) | ✅ | Cron; hardened in PR for #5 |
-| Admin authentication | ✅ | Session login, guards all `/admin/*` (#7) |
-| Routing / clean URLs | ✅ | Front-controller rewrite (#8) |
-| Internal organizer notes | ✅ | Append-only thread (#6) |
-| Route alert to specific organizer | 🟡 | Delivery built (#6); **no builder UI to set recipients**, and SMTP partially configured |
-| Confirmation email on submit | 🟡 | Magic-link email sends on submit; no distinct confirmation template; **SMTP partially live** |
-| Malware scan on upload | ⬜ | Only MIME + extension + double-extension checks today |
+## Recent Changes (Late September to December 2026)
 
-### The seven form experiences
-| Form | Needs | State |
-|---|---|---|
-| Scholarship | Multi-step progress tracking | ⬜ |
-| Heritage Lens Fellowship | Multi-step + mandatory portfolio upload | 🟡 upload works, multi-step ⬜ |
-| Internship | CV upload + portfolio (upload or link) | 🟡 upload works, either/or logic ⬜ |
-| Volunteering | Role dropdown that reveals role-specific questions | ⬜ conditional logic |
-| Course Registration | Structured fields + batch select + T&C | 🟡 basic fields yes, T&C gate ⬜ |
-| Club Initiatives | Nested Club → Active Call dropdowns | ⬜ nested logic |
-| Community Feedback | Rating scales + open text | ⬜ no rating field type |
-
-### UX requirements
-| Item | State | Notes |
-|---|---|---|
-| Inline validation, no page reload | ⬜ | Validation is server-side today (full reload) |
-| Conditional fields with smooth transitions | ⬜ | No client-side conditional engine yet |
-| Responsive layout | 🟡 | Renders on mobile; not tuned |
-| Drag & drop upload (desktop) | ⬜ | Standard file input only |
-
-### Admin workspace
-| Item | State | Notes |
-|---|---|---|
-| Leave internal notes | ✅ | #6 |
-| Per-application status change | ✅ | Single-row dropdown |
-| Bulk status updates | ⬜ | |
-| Filter applications by club / role | ⬜ | |
-
----
-
-## Remaining work, grouped
-
-**Phase A — make what exists actually usable in production**
-- Build the `notify_emails` field in the builder so alerts have recipients
-- A distinct confirmation email separate from the magic-link email
-- SMTP config is **deliberately deferred to final-launch prep**. Until it is
-  set, all email is a silent no-op — so magic-link resume, the confirmation,
-  and organizer alerts cannot be tested end to end yet. Don't file those as
-  bugs before launch.
-
-**Phase B — the form engine's missing capabilities** (the big one)
-- New field types: rating scale, checkbox/consent (T&C), radio
-- Conditional visibility (show field X when answer Y is selected)
-- Nested dropdowns (Club → Active Call), driven by builder-defined data
-- Multi-step forms with progress tracking
-- Client-side inline validation so conditional fields work without reloads
-
-**Phase C — upload & admin polish**
-- Drag & drop upload, mobile-tuned file fields
-- Malware scan step in the upload pipeline
-- Admin: filter by club/role, bulk status updates
-
-**Phase D — hardening & compliance sign-off**
-- Rate limiting / abuse protection on public submit
-- Retention policy confirmed with the team (see open decisions)
-- Accessibility pass
-
----
-
-## Open decisions we still owe each other
-
-These were raised and never closed. They block design, not just code.
-
-1. **Edit vs lock.** The "one email = one application" rule shouldn't block a
-   legitimate correction. Current behaviour: locked once an organizer moves it
-   to Under Review. Is that the intended line? (Raised by Gauri, 4d ago.)
-2. **Magic-link token expiry.** Draft vs edit windows — current config is
-   `+7 days` draft, `+2 hours` edit. Confirm these are right.
-3. **Club / Call data model.** Is a "form" one row per club/call, or one form
-   with nested logic in `schema_json`? This decides whether a single
-   `notify_emails` per form is enough or whether routing keys off the answer.
-   (Raised by Gauri, blocks the nested-dropdown work.)
-4. **Scrubber redaction policy.** The retention scrub currently redacts *all*
-   answer fields. #1 mentions keeping "just the name of the winner" for
-   archive. Do we preserve a minimal record (name, which program) or fully
-   anonymize? (Open in PR for #5.)
-
----
-
-## Suggested next step
-
-Settle the four decisions above first — they're cheap to answer and block
-design. In parallel, the `notify_emails` builder field is a quick win. Then
-scope Phase B properly, since it's the largest chunk and decision #3 (the
-Club→Call data model) shapes it. SMTP stays off until final-launch prep by
-choice, so email-dependent flows are validated then, not now. Timeline to be
-set once we agree who picks up what.
+* Added reimbursement workflows, extras, and the `info_requested` status (`2026_09_27_reimbursements.sql` through `2026-11-26_reimbursement_info_requested_status.sql`).
+* Expanded member, admin, finance, and support subsystems (late October 2026 migrations covering members, cards, support, internet support, tech issues, scholarship letters, and awards).
+* Rolled out goodies cart, claims, stock, image handling, and dispatch/swag tracking in November 2026.
+* Added `2026_12_02_application_history.sql` and `2026_12_06_remember_tokens.sql` in early December 2026.
