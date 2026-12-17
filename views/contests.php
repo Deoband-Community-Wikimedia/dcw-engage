@@ -7,49 +7,7 @@ require_once __DIR__ . '/../includes/wm_oauth.php';
 require_once __DIR__ . '/../models/ContestRewardModel.php';
 
 
-// Review queue pieces (cards with Accept / Reject), used by the Entries tab and the jury tab.
-/** The Pending / Accepted / Rejected pills. $base is the page address up to and including "?c=slug&tab=...". */
-function contest_review_nav(string $base, string $f, array $count, array $extra = []): void
-{
-    $h = fn($v) => htmlspecialchars((string) $v);
-    echo '<nav class="tabs">';
-    foreach (['pending' => 'Pending', 'accepted' => 'Accepted', 'rejected' => 'Rejected'] + $extra as $k => $label) {
-        echo '<a class="tab' . ($k === $f ? ' on' : '') . '" href="' . $h($base . '&f=' . $k) . '">' . $h($label)
-           . ' <span class="count">' . (int) ($count[$k] ?? 0) . '</span></a>';
-    }
-    echo '</nav>';
-}
-
-/**
- * One card per entry, with a comment box and Accept / Reject for pending entries only.
- * $locked = results published (no buttons). A decided entry (accepted or rejected) shows no buttons either.
- * $blocked($row) = true when this viewer may not review that entry (their own).
- * $rows must already be filtered to the queue being shown.
- */
-function contest_review_cards(array $rows, string $f, bool $locked = false, ?callable $blocked = null): void
-{
-    $h = fn($v) => htmlspecialchars((string) $v);
-    if (!$rows) { echo '<div class="empty-note">Nothing here.</div>'; return; }
-    foreach ($rows as $p) {
-        $title = rawurlencode(str_replace(' ', '_', $p['title']));
-        $page  = 'https://' . $h($p['wiki']) . '/wiki/' . $title;
-        $hist  = 'https://' . $h($p['wiki']) . '/w/index.php?title=' . $title . '&amp;action=history';
-        ?>
-    <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
-        <div class="qhead"><h3><a dir="auto" target="_blank" rel="noopener" href="<?= $page ?>"><?= $h($p['title']) ?></a></h3><span class="qamount"><?= number_format((int) $p['words']) ?> words</span></div>
-        <p class="qmeta"><?= $h($p['username']) ?> &middot; <?= $p['is_new'] ? 'New page' : 'Expanded' ?> &middot; <?= $h($p['wiki']) ?> &middot; <a target="_blank" rel="noopener" href="<?= $hist ?>">History</a></p>
-        <?php if ($locked || $p['decision'] !== 'pending'): ?>
-            <?php if ($p['comment']): ?><p class="qmeta">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
-        <?php elseif ($blocked && $blocked($p)): ?>
-            <p class="qmeta">Your entry. Someone else has to review it.</p>
-        <?php else: ?>
-        <div class="qform"><textarea name="comment" rows="2" maxlength="500" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
-            <div class="qactions"><button class="btn-ok" name="decision" value="accepted">Accept</button><button class="btn-bad" name="decision" value="rejected">Reject</button></div></div>
-        <?php endif; ?>
-    </form>
-<?php
-    }
-}
+require_once __DIR__ . '/../includes/contest_review.php';
 
 $u = ContestAuth::user();
 $m = new ContestModel(); $rm = new ContestRewardModel();
@@ -174,7 +132,7 @@ if ($photoList): ?><div class="tiles"><?php foreach ($photoList as $x): ?>
 <?php endif; elseif ($tab === 'review'):
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
     contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected']]);
-    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, (bool) $winners, $blocked);
+    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked]);
 else: ?>
     <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to join and add entries.<?php endif; ?></div>
     <?php else: ?>
