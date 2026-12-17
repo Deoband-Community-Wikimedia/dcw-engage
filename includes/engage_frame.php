@@ -137,10 +137,13 @@ function engage_header(array $o) {
     <a class="page-back" href="<?= $e($back[1]) ?>">&larr; <?= $e($back[0]) ?></a>
 <?php endif; ?>
 <?php if (!$noHead): ?>
-    <header class="page-head">
+    <header class="page-head<?= !empty($o['action_html']) ? ' has-action' : '' ?>">
+        <div>
         <h1><?= $e($heading) ?></h1>
         <?php if ($lead !== ''): ?><p class="lead"><?= $e($lead) ?></p><?php endif; ?>
         <?php if ($leadHtml !== ''): ?><?= $leadHtml ?><?php endif; ?>
+        </div>
+        <?= $o['action_html'] ?? '' ?>
     </header>
 <?php endif; ?>
 <?php
