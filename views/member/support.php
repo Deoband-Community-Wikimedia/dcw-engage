@@ -136,7 +136,7 @@ $successType = null;
 // ------------------------------------------------------------------
 if ($action === 'submit_internet_request' && $type === 'internet') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die("Invalid CSRF token.");
+        engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
     }
 
     if ($verifiedEmail === '') {
@@ -239,7 +239,7 @@ if ($type === 'reimbursement' && $action !== 'submit_reimbursement') {
 // ------------------------------------------------------------------
 if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die("Invalid CSRF token.");
+        engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
     }
 
     $eventName = ReimbursementModel::normalizeEventName($_POST['event_name'] ?? '');
