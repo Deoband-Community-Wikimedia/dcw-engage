@@ -534,6 +534,18 @@ class ApplicationModel {
      * Drafts (the applicant is still writing, or was sent back), decided and Discarded
      * applications are not counted.
      */
+    /** Applications waiting for a first decision on these forms, longest wait first. */
+    public function oldestAwaiting(array $formIds, int $limit = 8): array {
+        if (!$formIds) return [];
+        $in = implode(',', array_map('intval', $formIds));
+        return $this->db->query("
+            SELECT id, form_id, email, applicant_name, created_at
+            FROM applications
+            WHERE status IN ('New', 'Submitted') AND form_id IN ($in)
+            ORDER BY created_at, id
+            LIMIT " . max(1, $limit))->fetchAll();
+    }
+
     public function countAwaitingByForm() {
         $rows = $this->db->query("
             SELECT form_id, COUNT(*) AS n

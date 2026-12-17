@@ -54,7 +54,10 @@ function engage_header(array $o) {
     if (array_key_exists('back', $o)) {
         $back = (is_array($o['back']) && !empty($o['back'][0]) && !empty($o['back'][1])) ? $o['back'] : null;
     } else {
-        $back = ($isStaff || $auth) ? null : ['Home', '/'];
+        $path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        if ($isStaff) $back = ($auth || $path === '/admin/dashboard') ? null : ['Workspace', '/admin/dashboard'];
+        elseif ($member) $back = $path === '/member/dashboard' ? null : ['My dashboard', '/member/dashboard'];
+        else $back = $auth ? null : ['Home', '/'];
     }
     if ($noHead) $back = null;
 
@@ -75,7 +78,10 @@ function engage_header(array $o) {
     $themeColor = $isStaff ? '#051A2B' : ($themeVars['--primary'] ?? '#2E6599');
     $logoUrl    = engage_logo_url($chapterKey);
     $brandHref  = $isStaff ? '/admin/dashboard' : '/';
-    $bodyClass  = 'f2 aud-' . $aud . ($isStaff ? ' admin' : '') . ($wide ? ' f2-wide' : '') . ($narrow ? ' f2-narrow' : '')
+    // One width for every signed-in page (staff, finance, member), so the layout does not jump between pages.
+    if ($aud !== 'guest' && !$auth && empty($o['narrow'])) $wide = true;
+    $ui         = $aud !== 'guest' && !$auth;
+    $bodyClass  = ($ui ? 'ui ' : '') . 'f2 aud-' . $aud . ($isStaff ? ' admin' : '') . ($wide ? ' f2-wide' : '') . ($narrow ? ' f2-narrow' : '')
                 . ($auth ? ' f2-auth' : '') . ($page !== '' ? ' pg-' . $page : '');
     ?>
 <!DOCTYPE html>
@@ -98,6 +104,7 @@ function engage_header(array $o) {
     <link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/engage.css')) ?>">
     <?php if ($themeCss !== ''): ?><style><?= $themeCss ?></style><?php endif; ?>
     <?php if ($isStaff): ?><link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/staff.css')) ?>"><?php endif; ?>
+    <link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/shell.css')) ?>">
 </head>
 <body class="<?= $e($bodyClass) ?>">
 <header class="site-bar">
@@ -110,14 +117,33 @@ function engage_header(array $o) {
     </div>
 </header>
 <main class="wrap<?= $wide ? ' wide' : '' ?>">
+<?php
+    // Side menu on every signed-in page. The dashboard has its own, and narrow pages have no room.
+    $here = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    $GLOBALS['engage_rail'] = $ui && !$narrow && $here !== '/admin/dashboard';
+    if ($GLOBALS['engage_rail']): ?>
+<div class="ui-layout">
+<nav class="ui-rail" aria-label="Sections">
+<?php foreach (engage_nav_items($aud) as $i):
+        $href = (string) ($i['href'] ?? '');
+        if (!preg_match('~^/(admin|finance|member)(?!/logout)(/|$)~', $href) || $href === '/members') continue;
+        $on = $here === $href || strpos($here, $href . '/') === 0; ?>
+    <a href="<?= $e($href) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= $e($i['label']) ?></a>
+<?php endforeach; ?>
+</nav>
+<div class="ui-main">
+<?php endif; ?>
 <?php if ($back): ?>
     <a class="page-back" href="<?= $e($back[1]) ?>">&larr; <?= $e($back[0]) ?></a>
 <?php endif; ?>
 <?php if (!$noHead): ?>
-    <header class="page-head">
+    <header class="page-head<?= !empty($o['action_html']) ? ' has-action' : '' ?>">
+        <div>
         <h1><?= $e($heading) ?></h1>
         <?php if ($lead !== ''): ?><p class="lead"><?= $e($lead) ?></p><?php endif; ?>
         <?php if ($leadHtml !== ''): ?><?= $leadHtml ?><?php endif; ?>
+        </div>
+        <?= $o['action_html'] ?? '' ?>
     </header>
 <?php endif; ?>
 <?php

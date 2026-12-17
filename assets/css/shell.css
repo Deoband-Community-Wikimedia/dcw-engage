@@ -1,0 +1,50 @@
+/* Shared look for every page on the shared frame. Loaded last, so change the design here. */
+body.f2 { --line:#dde2ea; background:#f6f7f9; }
+body.f2 .site-bar { background:#0f2a43; }
+body.f2 .site-bar::before, body.f2 .site-bar::after { display:none; }
+body.ui:not(.f2-narrow) .site-bar .topbar { max-width:1236px; }
+body.f2 main.wrap { padding-top:24px; }
+body.ui:not(.f2-narrow) main.wrap { max-width:1280px; }
+body.f2 .page-head { margin:0 0 20px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+body.f2 .page-head h1 { font-size:24px; line-height:1.25; margin:0 0 4px; letter-spacing:-.01em; }
+body.f2 .page-head .lead { font-size:14px; }
+body.f2 .page-back { display:inline-block; margin-bottom:12px; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:#fff; font-size:13px; }
+body.f2 :is(.btn, .btn-solid, button[type=submit]):not(.tools *) { border-radius:6px; box-shadow:none; }
+body.f2 :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { border-radius:6px; }
+body.f2 :is(.card, .lrow) { border-radius:8px; box-shadow:none; border-color:var(--line); }
+body.f2 table { font-size:14px; }
+.ui-layout { display:grid; grid-template-columns:200px minmax(0,1fr); gap:28px; align-items:start; }
+.ui-rail { display:flex; flex-direction:column; gap:2px; position:sticky; top:16px; }
+.ui-rail a { padding:8px 12px; border-radius:6px; color:#3d4a5c; font-size:14px; font-weight:600; text-decoration:none; }
+.ui-rail a:hover { background:#e9edf3; }
+.ui-rail a[aria-current] { background:var(--primary); color:#fff; }
+@media (max-width:860px) {
+  .ui-layout { grid-template-columns:minmax(0,1fr); gap:14px; }
+  .ui-rail { position:static; flex-direction:row; overflow-x:auto; white-space:nowrap; }
+}
+.page-head.has-action { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px; }
+.has-action details[open] { flex-basis:100%; }
+.has-action > .ec:has(details[open]) { flex-basis:100%; }
+.waiting { margin-top:16px; overflow-x:auto; }
+.waiting h3 { margin:0 0 8px; font-size:16px; }
+.waiting table { width:100%; border-collapse:collapse; }
+.waiting :is(th,td) { padding:8px 10px; text-align:left; border-bottom:1px solid var(--line); }
+.waiting :is(th,td):last-child { text-align:right; white-space:nowrap; }
+
+/* Page stays full height, so the footer sits at the bottom of short pages. */
+body.f2 { display:flex; flex-direction:column; min-height:100vh; }
+body.f2 main.wrap { flex:1 0 auto; width:100%; box-sizing:border-box; }
+/* No decorative stripes. */
+body.f2 footer.site-footer { border-top:1px solid var(--line, #dde2ea); border-image:none; }
+body.f2 footer.site-footer::before, body.f2 .ec .ev::before { display:none; }
+body.f2 .ec .ev { border-top:1px solid var(--line, #dde2ea); border-image:none; }
+/* One quiet line for empty lists. */
+body.f2 .empty-note { border:0; background:transparent; padding:8px 0; text-align:left; }
+/* Flat buttons: primary is filled, neutral is the outlined secondary. */
+body.f2 :is(.btn, .btn-solid, .btn-neutral, .btn-ghost) { border-radius:6px; box-shadow:none; }
+body.f2 .btn-neutral { background:#fff; color:var(--primary); border:1.5px solid var(--primary); }
+body.f2 .btn-neutral:hover { background:var(--primary-tint); }
+/* Tables: tighter rows, row highlight, header stays in view. */
+body.ui main table :is(th, td) { padding-top:8px; padding-bottom:8px; }
+body.ui main table thead th { position:sticky; top:0; background:#fff; z-index:1; }
+body.ui main table tbody tr:hover > td { background:#f0f4f9; }

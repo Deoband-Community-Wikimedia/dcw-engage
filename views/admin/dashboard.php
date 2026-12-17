@@ -573,6 +573,35 @@ engage_header([
                         }
                         ?>
                     </div>
+<?php
+    $waiting = []; $formNames = [];
+    if ($canReviewApplications) {
+        foreach ($forms as $f) {
+            if (!FormModel::reviewedInApplicationReview($f)) continue;
+            $schema = $f['schema'] ?? (json_decode((string) ($f['schema_json'] ?? ''), true) ?: []);
+            $formNames[(int) $f['id']] = (string) ($schema['title'] ?? $f['form_type'] ?? 'Form');
+        }
+        try { $waiting = (new ApplicationModel())->oldestAwaiting(array_keys($formNames)); }
+        catch (Throwable $e) { app_log_ignored('dashboard.php:waiting', $e); }
+    }
+?>
+<?php if ($waiting): ?>
+                    <div class="card waiting">
+                        <h3>Waiting longest</h3>
+                        <table>
+                            <thead><tr><th>Applicant</th><th>Program</th><th>Waiting</th></tr></thead>
+                            <tbody>
+<?php foreach ($waiting as $w): $days = max(0, (int) floor((time() - strtotime((string) $w['created_at'])) / 86400)); ?>
+                                <tr>
+                                    <td><a href="/admin/application-review?id=<?= (int) $w['id'] ?>"><?= htmlspecialchars((string) ($w['applicant_name'] ?: $w['email'])) ?></a></td>
+                                    <td><?= htmlspecialchars($formNames[(int) $w['form_id']] ?? '') ?></td>
+                                    <td><?= $days === 0 ? 'Today' : $days . ($days === 1 ? ' day' : ' days') ?></td>
+                                </tr>
+<?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+<?php endif; ?>
                 </section>
                 <?php endif; ?>
 
