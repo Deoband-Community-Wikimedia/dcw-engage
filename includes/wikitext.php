@@ -132,6 +132,9 @@ class MiniWikiText {
             $escaped
         );
 
+        // Bare web addresses become links too; ones already inside a tag made above are skipped.
+        $escaped = preg_replace('~(?<![">=/])\bhttps?://[^\s<\[\]]+(?<![.,;:!?)])~', '<a href="$0" target="_blank" rel="noopener noreferrer">$0</a>', $escaped);
+
         $q = '&#039;';
         $escaped = preg_replace('/(?:' . $q . '){5}(.+?)(?:' . $q . '){5}/', '<strong><em>$1</em></strong>', $escaped);
         $escaped = preg_replace('/(?:' . $q . '){3}(.+?)(?:' . $q . '){3}/', '<strong>$1</strong>', $escaped);
