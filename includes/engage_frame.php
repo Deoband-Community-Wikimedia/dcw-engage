@@ -14,8 +14,10 @@
  *   heading      the page <h1> (defaults to title)
  *   lead         one plain-text sentence under the heading
  *   lead_html    trusted, already-escaped HTML under the lead
- *   back         [label, href]: one quiet "← label" link above the heading. Left out, public and member pages get
- *                "← Home" and staff pages get nothing. Pass null for no link at all.
+ *   back         [label, href]: one "← label" link above the heading. Left out, staff pages get "Workspace",
+ *                member pages "My dashboard" and public pages "Home" (none on sign-in pages or either
+ *                dashboard). Pass null for no link at all.
+ *   action_html  trusted HTML for the page's main action, on the title line
  *   member       MemberSession::current() row: chapter colours and logo, member menu
  *   tools        raw, already-escaped HTML printed beside the menu (a menu already in it, marked data-nav, is not doubled)
  *   wide         wide content column (tables, queues)
