@@ -3185,3 +3185,34 @@ body.pg-admin-contests details.ppl li { margin: 3px 0; }
 body.pg-contests .qcard .qmeta a { font-weight: 600; }
 .photo-thumb { display: block; width: 100%; height: 200px; object-fit: contain; }
 .photo-large { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto 12px; }
+
+/* ---------- Jury queue (includes/contest_review.php); public and staff pages ---------- */
+.jprog { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+.jprog strong { color: var(--ink); }
+.jbar { display: flex; gap: 2px; width: 100%; height: 8px; overflow: hidden; border-radius: 99px; background: #E3EAF1; }
+.jbar .ok { background: #349A68; } .jbar .no { background: #9B0202; }
+.jfilter { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0 0 16px; padding: 4px; background: #E3EAF1; border-radius: 12px; }
+.jfilter a { padding: 7px 14px; border-radius: 9px; color: #4F6477; font-size: 14px; font-weight: 700; text-decoration: none; }
+.jfilter a.on { background: #fff; color: #08507A; box-shadow: 0 1px 3px rgba(5,26,43,.15); }
+.jlist { display: grid; gap: 14px; }
+.jcard { --s: #C98A12; overflow: hidden; background: #fff; border: 1px solid #D5E0E9; border-radius: 12px; box-shadow: 0 2px 8px rgba(5,26,43,.06); }
+.jcard.is-accepted { --s: #23744C; } .jcard.is-rejected { --s: #9B0202; }
+.jcard header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 18px 20px 10px; }
+.jcard h3 { margin: 0; font-size: 21px; line-height: 1.6; overflow-wrap: anywhere; }
+.jcard h3 a { color: #051A2B; text-decoration: none; }
+.jcard h3 a:hover { color: #0D6D9E; text-decoration: underline; }
+.jcard header p { margin: 2px 0 0; color: #4F6477; font-size: 14px; }
+.jwords { flex: none; text-align: right; color: #4F6477; font-size: 12px; }
+.jwords b { display: block; color: #08507A; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.jmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 0 20px 16px; font-size: 13px; font-weight: 600; }
+.jmeta span { padding: 2px 10px; border-radius: 99px; background: #E4F0F8; color: #08507A; }
+.jmeta .st { background: color-mix(in srgb, var(--s) 13%, #fff); color: color-mix(in srgb, var(--s) 75%, #000); }
+.jmeta a { color: #0D6D9E; }
+.jact { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: stretch; padding: 14px 20px; background: #F5F8FB; border-top: 1px solid #E3EAF1; }
+.jact textarea { width: 100%; padding: 10px 12px; border: 1px solid #BCCFDD; border-radius: 10px; font: inherit; font-size: 14px; resize: vertical; }
+.jact button { min-width: 104px; border: 1.5px solid; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+.jact .yes { background: #23744C; border-color: #23744C; color: #fff; }
+.jact .no { background: #fff; border-color: #9B0202; color: #9B0202; }
+.jact .no:hover { background: #FBEAE8; }
+.jnote { margin: 0; padding: 12px 20px; border-top: 1px solid #E3EAF1; color: #4F6477; font-size: 14px; }
+@media (max-width: 640px) { .jact { grid-template-columns: 1fr 1fr; } .jact textarea { grid-column: 1 / -1; } .jact button { min-height: 44px; } }
