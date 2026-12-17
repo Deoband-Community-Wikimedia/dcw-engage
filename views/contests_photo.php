@@ -15,7 +15,7 @@ $error = '';
 $ok = (string) ($_SESSION['cflash'] ?? ''); unset($_SESSION['cflash']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
         if (!$u) throw new InvalidArgumentException('Please log in first.');
         $a = (string) ($_POST['action'] ?? '');

@@ -35,8 +35,7 @@ if (isset($_GET['edit'])) {
     // whether a form they can't edit exists. Membership forms: owners, and
     // coordinators of that form's chapter.
     if (!$form || !FormModel::userCanEdit($form)) {
-        http_response_code(404);
-        die("Form not found.");
+        engage_error("Form not found.", 404);
     }
     $existingSchema = $form['schema'];
     $existingFormType = $form['form_type'];
@@ -58,7 +57,7 @@ $kindValue = $existingKind;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'])) {
-        die("Invalid CSRF token.");
+        engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
     $formType = trim($_POST['form_type']);
@@ -87,8 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($formId) {
         $target = $formModel->getFormById($formId);
         if (!$target || !FormModel::userCanEdit($target)) {
-            http_response_code(404);
-            die("Form not found.");
+            engage_error("Form not found.", 404);
         }
         $savedDeadlineInput = FormModel::utcToIstInput($target['deadline_at'] ?? null);
         $k = FormModel::kindOf($target);

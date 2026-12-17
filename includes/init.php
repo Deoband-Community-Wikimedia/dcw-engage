@@ -74,3 +74,15 @@ require_once __DIR__ . '/applicant_name.php';
 // 4. Initialize Database Connection safely
 // This will halt execution if DB is unreachable.
 $db = DB::getInstance()->getConnection();
+
+/** A readable error page on the shared frame, instead of bare die() text. Sends the status and stops. */
+function engage_error(string $message, int $status = 400): void {
+    require_once __DIR__ . '/engage_page.php';
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Cache-Control: no-store');
+    }
+    engage_header(['title' => 'Something went wrong', 'lead' => $message, 'noindex' => true]);
+    engage_footer();
+    exit;
+}

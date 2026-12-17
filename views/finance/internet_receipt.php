@@ -20,8 +20,7 @@ $internetModel = new InternetSupportModel();
 $data = $internetModel->getClosedRequestForReceipt($requestId);
 
 if (!$data) {
-    http_response_code(404);
-    die("No closed internet support request found with that ID. A receipt can only be generated once a request has been closed.");
+    engage_error("No closed internet support request found with that ID. A receipt can only be generated once a request has been closed.", 404);
 }
 
 require_once __DIR__ . '/../../vendor/autoload.php';
@@ -43,6 +42,5 @@ try {
 } catch (\Throwable $e) {
     require_once __DIR__ . '/../../includes/app_log.php';
     app_log("Internet support receipt PDF generation failed for request #$requestId: " . $e->getMessage());
-    http_response_code(500);
-    die("Something went wrong generating the receipt PDF. This has been logged.");
+    engage_error("Something went wrong generating the receipt PDF. This has been logged.", 500);
 }

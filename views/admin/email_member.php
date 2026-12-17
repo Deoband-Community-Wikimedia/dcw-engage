@@ -130,6 +130,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = $fileError;
         } else {
             try {
+                if ($att) {
+                    $att['doc_type']  = (string) ($_POST['doc_type'] ?? '');
+                    $att['doc_other'] = trim((string) ($_POST['doc_other'] ?? ''));
+                }
                 $sent = MemberMessageMail::send($recipient['email'], $recipient['name'], $subject, $message, $att);
             } catch (Throwable $e) {
                 app_log("Member email failed for {$recipient['member_id']}: " . $e->getMessage());
@@ -241,6 +245,15 @@ echo ms_flash_html();
                 <label for="em-file">PDF (optional)</label>
                 <input type="file" id="em-file" name="attachment" accept="application/pdf,.pdf">
                 <p class="ms-meta">One PDF, up to 2 MB. It is sent with the email and is not saved on the server.</p>
+
+                <label for="em-doc">Document type (names the attachment)</label>
+                <select id="em-doc" name="doc_type">
+<?php foreach (MemberMessageMail::documentTypes() as $k => $label): ?>
+                    <option value="<?= ms_e($k) ?>"<?= ($_POST['doc_type'] ?? '') === $k ? ' selected' : '' ?>><?= ms_e($label) ?></option>
+<?php endforeach; ?>
+                </select>
+                <label for="em-other">Document name (only for “Other”)</label>
+                <input type="text" id="em-other" name="doc_other" maxlength="40" value="<?= ms_e((string) ($_POST['doc_other'] ?? '')) ?>">
 
                 <div class="ms-actions">
                     <button type="submit" class="btn-ok"

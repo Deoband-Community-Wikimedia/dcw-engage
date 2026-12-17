@@ -39,8 +39,7 @@ function ec_csrf_field(): string
 function ec_csrf_verify(): void
 {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        http_response_code(403);
-        exit('The security check failed. Go back, reload the page and try again.');
+        engage_error('The security check failed. Go back, reload the page and try again.', 403);
     }
 }
 

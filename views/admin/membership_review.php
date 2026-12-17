@@ -38,7 +38,7 @@ $mayEditProfile = function (string $memberId) use ($model, $scope, $canLinkIds):
 $notice = ''; $error = '';
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
 $app = $id ? $model->getApplication($id, $scope) : false;
-if ($id && !$app) { http_response_code(404); die('Application not found.'); }
+if ($id && !$app) { engage_error('Application not found.', 404); }
 
 // ---------------------------------------------------------------------------
 // Bulk action from the queue: one action applied to every ticked application.
@@ -53,7 +53,7 @@ if ($id && !$app) { http_response_code(404); die('Application not found.'); }
 const BULK_MAX = 100;
 
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
 
     $bulkAct = (string) ($_POST['bulk_action'] ?? '');
     $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])))));
@@ -150,7 +150,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
 // chapter scope is checked here, not assumed from what the table showed.
 // ---------------------------------------------------------------------------
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['profile_verify', 'profile_unverify'], true)) {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $verify = ($_POST['action'] === 'profile_verify');
     try {
         $mid = trim((string) ($_POST['member_id'] ?? ''));
@@ -170,7 +170,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?
 // made here, not assumed from the tab being hidden for coordinators.
 // ---------------------------------------------------------------------------
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'strike_lift') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
         if (!$canStrike) throw new Exception('Only reviewers can reinstate members.');
         $strikes->reinstate((string) ($_POST['member_id'] ?? ''), (string) ($_POST['reason'] ?? ''), currentAdminIdentifier());
@@ -183,7 +183,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
 }
 
 if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $act = $_POST['action'] ?? '';
     $by = currentAdminIdentifier();
     try {

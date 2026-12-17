@@ -163,11 +163,10 @@ $app = false;
 if ($id) {
     $app = $model->getApplicationById($id);
     if ($app && FormModel::isMembershipType($app['form_type'])) {
-        http_response_code(404);
-        die('Membership applications are reviewed in Membership review.');
+        engage_error('Membership applications are reviewed in Membership review.', 404);
     }
     // A response to a feedback form is not in $allowed, so it lands here as "not found".
-    if (!$app || !isset($allowed[(int) $app['form_id']])) { http_response_code(404); die('Application not found.'); }
+    if (!$app || !isset($allowed[(int) $app['form_id']])) { engage_error('Application not found.', 404); }
 }
 
 $config = require __DIR__ . '/../../includes/config.php';
@@ -268,9 +267,9 @@ $emailResumeLink = function (array $row, string $message, string $token, string 
 // ---------------------------------------------------------------------------
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
     && in_array($_POST['action'] ?? '', ['save_letters', 'preview_award', 'preview_decline', 'save_confirm', 'preview_confirm'], true)) {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $lf = (int) ($_POST['form_id'] ?? 0);
-    if (!isset($allowed[$lf])) { http_response_code(404); die('Program not found.'); }
+    if (!isset($allowed[$lf])) { engage_error('Program not found.', 404); }
 
     if ($_POST['action'] === 'save_letters') {
         try {
@@ -464,7 +463,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
 // anything not in the right state is skipped instead of failing the whole batch.
 // ---------------------------------------------------------------------------
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
 
     $bulkAct = (string) ($_POST['bulk_action'] ?? '');
     $isResend = $bulkAct === 'resend_letter';
@@ -626,7 +625,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
 // Single-application action
 // ---------------------------------------------------------------------------
 if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $act = (string) ($_POST['action'] ?? '');
     $by = currentAdminIdentifier();
     $doneKey = $act;   // which confirmation message to show after the redirect
@@ -760,7 +759,7 @@ if (($_GET['confirm'] ?? '') === 'saved') $notice = 'Award confirmation settings
 // ---------------------------------------------------------------------------
 if (!$id && isset($_GET['export_confirm'])) {
     $ef = (int) $_GET['export_confirm'];
-    if (!isset($allowed[$ef])) { http_response_code(404); die('Program not found.'); }
+    if (!isset($allowed[$ef])) { engage_error('Program not found.', 404); }
 
     $safe = function ($v) {
         $v = (string) $v;

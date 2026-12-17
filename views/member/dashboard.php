@@ -94,7 +94,7 @@ try { $drafts = (new FormModel())->draftsForEmail($email); } catch (Throwable $e
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send_draft_link') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die("Invalid CSRF token.");
+        engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
     }
     $targetId = (int) ($_POST['application_id'] ?? 0);
     $sent = false;

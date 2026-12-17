@@ -24,7 +24,7 @@ $in = $_POST;
 $in['wiki'] = (($_POST['wiki_choice'] ?? '') === 'other') ? (string) ($_POST['wiki_other'] ?? '') : (string) ($_POST['wiki_choice'] ?? ($_POST['wiki'] ?? ''));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
         $a = (string) ($_POST['action'] ?? '');
         if ($a === 'create') {

@@ -85,7 +85,7 @@ $postStr = fn(string $k): string => (isset($_POST[$k]) && is_scalar($_POST[$k]))
 $posted = $_SERVER['REQUEST_METHOD'] === 'POST' && !$locked;
 
 if ($posted) {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
 
     $response = $postStr('response');
     $answers = [];

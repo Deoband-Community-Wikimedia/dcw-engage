@@ -58,7 +58,7 @@ if ($requestedTab !== null && !in_array($requestedTab, FINANCE_TABS, true)) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die('Invalid CSRF token.');
+        engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
     // Double-submit guard (a double click on "Mark paid" / "Recharge done"

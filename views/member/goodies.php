@@ -63,7 +63,7 @@ function mgoodies_flash(string $kind, string $text): void
 // ---- Checkout: one order for the whole cart -------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'redeem_cart') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die('Invalid CSRF token.');
+        engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
     }
     $name    = trim((string) ($_POST['ship_name'] ?? ''));
     $phone   = trim((string) ($_POST['ship_phone'] ?? ''));
@@ -102,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'redee
 // ---- Claims: send, reply, withdraw ----------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && str_starts_with((string) ($_POST['action'] ?? ''), 'claim_')) {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die('Invalid CSRF token.');
+        engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
     }
     if (session_status() !== PHP_SESSION_ACTIVE) @session_start();
     $goTo = '/member/goodies?view=claim';

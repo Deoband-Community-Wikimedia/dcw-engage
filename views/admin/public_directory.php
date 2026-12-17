@@ -19,7 +19,7 @@ $model = new PublicDirectoryModel();
 // "Refresh now" clears the 5-minute cache so staff can check a change straight away.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die('Invalid CSRF token.');
+        engage_error('This page expired. Go back, reload it and try again.', 403);
     }
     $act = (string) ($_POST['action'] ?? 'refresh');
 

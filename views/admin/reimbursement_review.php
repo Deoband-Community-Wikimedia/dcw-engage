@@ -32,7 +32,7 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die('Invalid CSRF token.');
+        engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
     // Double-submit guard: the first click consumes the token, a second is dropped.

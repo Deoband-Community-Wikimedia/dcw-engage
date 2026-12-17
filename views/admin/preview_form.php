@@ -23,22 +23,19 @@ Auth::requireLogin();
 requireRole(['owner', 'organizer', 'membership_coordinator']);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !CSRF::validate($_POST['csrf_token'] ?? '')) {
-    http_response_code(400);
-    die('Invalid preview request.');
+    engage_error('Invalid preview request.', 400);
 }
 
 $schema = json_decode($_POST['schema_json'] ?? '', true);
 
 if (!is_array($schema) || (!is_array($schema['sections'] ?? null) && !is_array($schema['fields'] ?? null))) {
-    http_response_code(400);
-    die('Nothing to preview yet — add at least one question first.');
+    engage_error('Nothing to preview yet — add at least one question first.', 400);
 }
 
 $schema['title'] = trim($schema['title'] ?? '') !== '' ? $schema['title'] : 'Untitled Form';
 $schema['fields'] = FormModel::schemaFields($schema);
 if (empty($schema['fields'])) {
-    http_response_code(400);
-    die('Nothing to preview yet — add at least one question first.');
+    engage_error('Nothing to preview yet — add at least one question first.', 400);
 }
 
 global $formType, $previewSchema;

@@ -57,7 +57,7 @@ $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
-        die("Invalid CSRF token.");
+        engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
     // Only a Draft offers a real choice here: once an application is a real

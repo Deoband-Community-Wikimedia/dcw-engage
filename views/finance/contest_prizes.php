@@ -7,7 +7,7 @@ require_once __DIR__ . '/../../models/ContestRewardModel.php';
 requireRole(['finance', 'owner']);
 $rm = new ContestRewardModel(); $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
         if (CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {
             $id = (int) $_POST['winner_id'];

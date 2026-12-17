@@ -20,8 +20,7 @@ $reimbursementModel = new ReimbursementModel();
 $data = $reimbursementModel->getPaidRequestForReceipt($requestId);
 
 if (!$data) {
-    http_response_code(404);
-    die("No paid reimbursement found with that ID. A confirmation can only be generated once a request has actually been marked Paid.");
+    engage_error("No paid reimbursement found with that ID. A confirmation can only be generated once a request has actually been marked Paid.", 404);
 }
 
 require_once __DIR__ . '/../../vendor/autoload.php';
@@ -43,6 +42,5 @@ try {
 } catch (\Throwable $e) {
     require_once __DIR__ . '/../../includes/app_log.php';
     app_log("Reimbursement receipt PDF generation failed for request #$requestId: " . $e->getMessage());
-    http_response_code(500);
-    die("Something went wrong generating the confirmation PDF. This has been logged.");
+    engage_error("Something went wrong generating the confirmation PDF. This has been logged.", 500);
 }

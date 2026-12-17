@@ -19,7 +19,7 @@ $tab = (string) ($_GET['tab'] ?? 'sessions');
 if (!in_array($tab, ['sessions', 'tech'], true)) $tab = 'sessions';
 $sid = (int) ($_GET['session'] ?? $_POST['session_id'] ?? 0);
 $session = $sid ? $records->getSession($sid) : null;
-if ($sid && !$session) { http_response_code(404); die('Session not found.'); }
+if ($sid && !$session) { engage_error('Session not found.', 404); }
 
 $error = '';
 $preview = null; $previewText = ''; $previewDupes = 0;
@@ -33,7 +33,7 @@ function ch_redirect(string $url, string $msg): void {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!CSRF::validate($_POST['csrf_token'] ?? '')) die('Invalid CSRF token.');
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $act = (string) ($_POST['action'] ?? '');
     try {
         switch ($act) {
