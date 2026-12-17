@@ -3216,3 +3216,23 @@ body.pg-contests .qcard .qmeta a { font-weight: 600; }
 .jact .no:hover { background: #FBEAE8; }
 .jnote { margin: 0; padding: 12px 20px; border-top: 1px solid #E3EAF1; color: #4F6477; font-size: 14px; }
 @media (max-width: 640px) { .jact { grid-template-columns: 1fr 1fr; } .jact textarea { grid-column: 1 / -1; } .jact button { min-height: 44px; } }
+
+/* ---------- Contest cards, photo contest page and photo voting ---------- */
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.ccard { display: block; padding: 18px 20px; background: #fff; color: inherit; text-decoration: none; border: 1px solid #D5E0E9; border-top: 4px solid #0D6D9E; border-radius: 12px; box-shadow: 0 2px 8px rgba(5,26,43,.06); }
+.ccard.photo { border-top-color: #349A68; }
+.ccard:hover { box-shadow: 0 8px 22px rgba(5,26,43,.13); }
+.ccard div { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #4F6477; }
+.ccard h3 { margin: 12px 0 6px; font-size: 20px; line-height: 1.35; }
+.ccard p { margin: 6px 0 0; color: #4F6477; font-size: 14px; }
+.ccard p b { color: #051A2B; font-size: 20px; }
+.st { padding: 2px 10px; border-radius: 99px; background: #E9EEF3; color: #4F6477; font-size: 12.5px; font-weight: 700; }
+.st.open { background: #E6F5EC; color: #23744C; }
+.chero { margin: 0 0 18px; padding: 24px; border-radius: 14px; background: linear-gradient(135deg, #0A3552, #0D6D9E); color: #fff; }
+.chero p { margin: 10px 0 0; } .chero .big b { font-size: 40px; }
+.chero div { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 16px; }
+.chero a { color: #fff; font-weight: 700; } .chero a.go { padding: 10px 18px; border-radius: 10px; background: #fff; color: #08507A; text-decoration: none; }
+body.pg-contests .photo-large { width: 100%; object-fit: contain; padding: 12px; background: #051A2B; border-radius: 12px; }
+body.pg-contests .fcard .qactions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+body.pg-contests .fcard .qactions button { min-width: 72px; min-height: 48px; border: 1.5px solid #0D6D9E; border-radius: 10px; background: #fff; color: #08507A; font: inherit; font-weight: 700; cursor: pointer; }
+body.pg-contests .fcard .qactions button[aria-pressed=true] { background: #23744C; border-color: #23744C; color: #fff; }
