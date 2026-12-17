@@ -12,7 +12,7 @@ if ($action === 'logout') {
     header('Location: /contests');
     exit;
 }
-if (!WmOAuth::configured()) { http_response_code(503); die('Wikimedia sign-in is not set up yet.'); }
+if (!WmOAuth::configured()) { engage_error('Wikimedia sign-in is not set up yet.', 503); }
 
 if ($action === 'login') {
     $_SESSION['wm_state'] = bin2hex(random_bytes(16));
