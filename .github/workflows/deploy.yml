@@ -43,7 +43,7 @@ jobs:
         exit $status
 
     - name: Cache Composer dependencies
-      uses: actions/cache@v3
+      uses: actions/cache@v4
       with:
         path: vendor
         key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
@@ -72,4 +72,5 @@ jobs:
           .github/**
           config.php
           uploads/**
+          cache/**
           README.md
