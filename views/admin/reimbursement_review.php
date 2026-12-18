@@ -104,6 +104,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = $ex->getMessage();
         }
 
+    } elseif ($decision === 'request_payment_fix') {
+        // Payment failed: ask the applicant for corrected payout details.
+        try {
+            if ($reimbursementModel->requestPaymentFix($requestId, Auth::email(), $_POST['question'] ?? '')) {
+                $info = $reimbursementModel->getForNotification($requestId);
+                AuditLog::record(
+                    'reimbursement.payment_fix_requested', Auth::id(), Auth::email(), $info['email'],
+                    'Tracking: ' . $info['tracking_id']
+                );
+                require_once __DIR__ . '/../../includes/mailer.php';
+                Mailer::sendReimbursementStatusUpdate(
+                    $info['email'], $info['applicant_name'], $info['tracking_id'],
+                    $info['event_name'], 'Info Requested'
+                );
+                $message = "Request #$requestId sent to the applicant for corrected payout details. It comes back for re-approval when they reply.";
+            } else {
+                $error = "That request was already handled by someone else.";
+            }
+        } catch (\InvalidArgumentException $ex) {
+            $error = $ex->getMessage();
+        }
+
     } elseif ($decision === 'approve') {
         $approvedPaise = rupees_to_paise($_POST['approved_amount'] ?? '');
         $claimedPaise  = $reimbursementModel->claimedAmountPaise($requestId);
@@ -302,6 +324,21 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
         </form>
         <?php endif; ?>
 
+        <?php if ($failed): ?>
+        <form method="POST" class="actform">
+            <?= CSRF::getInputField() ?>
+            <?= CSRF::getSubmitField() ?>
+            <input type="hidden" name="request_id" value="<?= (int) $req['id'] ?>">
+            <div class="field">
+                <label>Ask the applicant for corrected payout details. Say what went wrong (the applicant sees it after signing in; it is not emailed).</label>
+                <textarea name="question" rows="2" minlength="5" maxlength="1000"></textarea>
+            </div>
+            <div class="actrow">
+                <button type="submit" name="decision" value="request_payment_fix" class="btn-neutral">Ask for corrected payout details</button>
+            </div>
+        </form>
+        <?php endif; ?>
+
         <?php if ($mode === 'review'): ?>
         <form method="POST" class="actform">
             <?= CSRF::getInputField() ?>
@@ -381,8 +418,8 @@ engage_header([
     <h2 class="sec-title" style="color: var(--accent);">Payment failed: needs attention</h2>
     <p class="note">
         Finance tried to pay these and it didn't go through. Check the note below,
-        fix the payment details if needed (the applicant may need to resubmit
-        correct bank/UPI details), then re-approve or reject.
+        if the payout details look wrong, ask the applicant for corrected ones
+        (it returns here for re-approval when they reply), or re-approve or reject.
     </p>
     <?php foreach ($paymentFailed as $req) { reimbursement_card($req, 'failed', $h, $noteModel); } ?>
 <?php endif; ?>

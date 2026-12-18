@@ -778,6 +778,103 @@ class ReimbursementModel {
         }
     }
 
+    /**
+     * Finance's payment failed and the payout details look wrong: send the claim to the applicant to
+     * correct them. Payment Failed -> Info Requested with payment_fix = 1. The approved amount is kept.
+     * Returns false if someone else got there first. Email the applicant the usual nudge, without the text.
+     *
+     * @throws \InvalidArgumentException if the message is too short or long
+     */
+    public function requestPaymentFix($requestId, $reviewerIdentifier, $message) {
+        $message = $this->cleanMessage($message);
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                "UPDATE reimbursement_requests SET status = 'Info Requested', payment_fix = 1
+                 WHERE id = :id AND status = 'Payment Failed'"
+            );
+            $stmt->execute(['id' => (int) $requestId]);
+            if ($stmt->rowCount() !== 1) {
+                $this->db->rollBack();
+                return false;
+            }
+            $this->insertMessage($requestId, 'reviewer', $reviewerIdentifier, $message);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Applicant gives corrected payout details after a failed payment. Checks them the way a new claim
+     * does, stores them, and moves Info Requested -> Submitted so reviewers re-approve it (the approved
+     * amount stays). Returns false if the claim is not waiting on payout details from this applicant.
+     *
+     * @param array $payment same shape as createRequest(): method, upi_id, bank_account_name,
+     *                       bank_account_number, bank_account_number_confirm, bank_ifsc
+     * @throws \InvalidArgumentException on any validation failure
+     */
+    public function resubmitPayment($trackingId, $email, array $payment, $note) {
+        $note = $this->cleanMessage($note);
+        $method = $payment['method'] ?? '';
+        if (!in_array($method, ['upi', 'bank'], true)) {
+            throw new \InvalidArgumentException('Please select a payment method.');
+        }
+        $upiId = $bankName = $acctEnc = $ifsc = null;
+        if ($method === 'upi') {
+            $upiId = trim($payment['upi_id'] ?? '');
+            if (!preg_match('/^[\w.\-]{2,49}@[a-zA-Z]{2,64}$/', $upiId)) {
+                throw new \InvalidArgumentException('Please enter a valid UPI ID (e.g. name@bank).');
+            }
+        } else {
+            $bankName = trim($payment['bank_account_name'] ?? '');
+            $acct     = trim($payment['bank_account_number'] ?? '');
+            $ifsc     = strtoupper(trim($payment['bank_ifsc'] ?? ''));
+            if ($bankName === '') throw new \InvalidArgumentException('Account holder name is required.');
+            if (!preg_match('/^\d{6,20}$/', $acct)) throw new \InvalidArgumentException('Please enter a valid account number.');
+            if ($acct !== trim($payment['bank_account_number_confirm'] ?? '')) {
+                throw new \InvalidArgumentException('Account number and confirmation do not match.');
+            }
+            if (!preg_match('/^[A-Z]{4}0[A-Z0-9]{6}$/', $ifsc)) throw new \InvalidArgumentException('Please enter a valid IFSC code.');
+            $acctEnc = Crypto::encrypt($acct);
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $find = $this->db->prepare(
+                "SELECT id, total_amount_paise FROM reimbursement_requests
+                 WHERE tracking_id = :t AND email = :email AND status = 'Info Requested' AND payment_fix = 1
+                 FOR UPDATE"
+            );
+            $find->execute(['t' => $trackingId, 'email' => strtolower(trim($email))]);
+            $req = $find->fetch();
+            if (!$req) {
+                $this->db->rollBack();
+                return false;
+            }
+            if ($method === 'upi' && (int) $req['total_amount_paise'] > self::UPI_MAX_PAISE) {
+                throw new \InvalidArgumentException('For claims above ₹' . number_format(self::UPI_MAX_PAISE / 100)
+                    . ', please provide bank account details instead of UPI.');
+            }
+            $up = $this->db->prepare(
+                "UPDATE reimbursement_requests
+                 SET payment_method = :m, upi_id = :upi, bank_account_name = :bn,
+                     bank_account_number_enc = :enc, bank_ifsc = :ifsc,
+                     status = 'Submitted', payment_fix = 0
+                 WHERE id = :id"
+            );
+            $up->execute(['m' => $method, 'upi' => $upiId, 'bn' => $bankName, 'enc' => $acctEnc, 'ifsc' => $ifsc, 'id' => (int) $req['id']]);
+            $this->insertMessage($req['id'], 'applicant', null, 'Payout details updated. ' . $note);
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
+        }
+    }
+
     /** Full thread for the reviewer screen, oldest first. Includes who asked, for audit. */
     public function getMessagesForReview($requestId) {
         $stmt = $this->db->prepare(
@@ -929,7 +1026,7 @@ class ReimbursementModel {
             $find = $this->db->prepare(
                 "SELECT id, email, event_name, event_date, total_amount_paise, payment_method, created_at
                  FROM reimbursement_requests
-                 WHERE tracking_id = :t AND email = :email AND status = 'Info Requested'
+                 WHERE tracking_id = :t AND email = :email AND status = 'Info Requested' AND payment_fix = 0
                  FOR UPDATE"
             );
             $find->execute(['t' => $trackingId, 'email' => strtolower(trim($email))]);
@@ -1358,7 +1455,7 @@ class ReimbursementModel {
             "SELECT tracking_id, event_name, event_date, total_amount_paise, status,
                     admin_notes, payment_reference, paid_at, created_at,
                     COALESCE(approved_amount_paise, total_amount_paise) AS approved_paise,
-                    approved_amount_note,
+                    approved_amount_note, payment_fix,
                     COALESCE(paid_amount_paise, approved_amount_paise, total_amount_paise) AS paid_paise,
                     paid_amount_note
              FROM reimbursement_requests

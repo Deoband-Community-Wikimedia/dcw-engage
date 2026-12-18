@@ -701,6 +701,7 @@ CREATE TABLE IF NOT EXISTS `reimbursement_requests` (
   `bank_account_number_enc` varbinary(512) DEFAULT NULL,
   `bank_ifsc` varchar(11) DEFAULT NULL,
   `status` enum('Submitted','Under Review','Rejected','Approved for Payment','Paid','Payment Failed','Discarded','Info Requested') NOT NULL DEFAULT 'Submitted',
+  `payment_fix` tinyint(1) NOT NULL DEFAULT 0,
   `tracking_id` varchar(20) NOT NULL,
   `admin_notes` text DEFAULT NULL,
   `decided_by` varchar(255) DEFAULT NULL,
