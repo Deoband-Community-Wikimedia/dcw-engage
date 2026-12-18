@@ -67,7 +67,7 @@ class Remember {
         setcookie(self::name($type), $value, [
             'expires'  => $expires,
             'path'     => '/',
-            'secure'   => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on',
+            'secure'   => function_exists('engage_cookie_secure') ? engage_cookie_secure() : (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on'),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
