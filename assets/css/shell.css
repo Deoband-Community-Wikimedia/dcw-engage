@@ -48,3 +48,5 @@ body.f2 .btn-neutral:hover { background:var(--primary-tint); }
 body.ui main table :is(th, td) { padding-top:8px; padding-bottom:8px; }
 body.ui main table thead th { position:sticky; top:0; background:#fff; z-index:1; }
 body.ui main table tbody tr:hover > td { background:#f0f4f9; }
+body.f2 .alert:focus { outline:2px solid var(--primary); outline-offset:2px; }
+body.f2 :is(a,button,input,select,textarea,summary):focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
