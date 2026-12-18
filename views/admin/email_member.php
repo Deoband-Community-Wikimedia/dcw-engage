@@ -26,8 +26,11 @@ require_once __DIR__ . '/../../includes/mail/MemberMessageMail.php';
  *   - At most EM_HOURLY_MAX emails per person per hour (counted from the audit log).
  *   - A send is only reported as done when the mailer says it really went out. On a failure the typed text is
  *     kept, but the file is not (nothing is stored), so the PDF has to be attached again.
- *   - The audit log records who, which Member ID, the subject, and the PDF's name, size and a short hash.
- *     It never records the message text or the file.
+ *   - The attachment is named "<Member name> - <Document type>.pdf" from the Document type dropdown (or the typed
+ *     name for "Other"); the uploaded file's own name is ignored. doc_type is checked against
+ *     MemberMessageMail::documentTypes() and doc_other is trimmed to EM_DOC_OTHER_MAX characters.
+ *   - The audit log records who, which Member ID, the subject, and the PDF's final sent name (the name the member
+ *     received), size and a short hash. It never records the message text or the file.
  *
  * Role check: support_reviewer or owner (the same as Goodies).
  */
@@ -37,10 +40,25 @@ const EM_SUBJECT_MAX = 150;
 const EM_BODY_MAX    = 5000;
 const EM_FILE_MAX    = 2097152;   // 2 MB
 const EM_HOURLY_MAX  = 20;
+const EM_DOC_OTHER_MAX = 60;
 
 $self  = '/admin/email-member';
 $model = new MemberMessageModel();
 $preview = null;   // set by the Preview button: ['subject', 'html', 'file']
+
+/**
+ * Adds the document type to an attachment and checks it. Returns an error text, or '' when fine.
+ * An unknown doc_type is rejected; doc_other is trimmed, cleaned of control characters and limited in length.
+ */
+function em_apply_doc_type(array &$att): string
+{
+    $type = (string) ($_POST['doc_type'] ?? '');
+    if (!array_key_exists($type, MemberMessageMail::documentTypes())) return 'Choose a valid document type.';
+    $other = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($_POST['doc_other'] ?? '')));
+    $att['doc_type']  = $type;
+    $att['doc_other'] = mb_substr($other, 0, EM_DOC_OTHER_MAX);
+    return '';
+}
 
 /**
  * Checks the uploaded file and returns [attachment|null, error]. No file chosen is fine: [null, ''].
@@ -68,7 +86,8 @@ function em_read_upload($f): array
     $mime = class_exists('finfo') ? (string) (new finfo(FILEINFO_MIME_TYPE))->file($tmp) : 'application/pdf';
     if ($head !== '%PDF-' || $mime !== 'application/pdf') return [null, 'Only a PDF can be attached.'];
 
-    // The name the member sees: letters, digits, dot, dash, underscore and space only, always ending in .pdf.
+    // The upload's own name, cleaned. Used only internally: the member sees the name built by
+    // MemberMessageMail::attachmentName() from the Document type instead.
     $orig = basename(str_replace('\\', '/', (string) ($f['name'] ?? '')));
     $base = trim((string) preg_replace('/[^A-Za-z0-9._ -]+/', '_', (string) preg_replace('/\.pdf$/i', '', $orig)), " ._-");
     if ($base === '') $base = 'document';
@@ -126,13 +145,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (isset($_POST['preview'])) {
         // Preview only: nothing is sent or stored, and the PDF has to be chosen again before sending.
         [$att, $fileError] = em_read_upload($_FILES['attachment'] ?? null);
+        if ($fileError === '' && $att) $fileError = em_apply_doc_type($att);
         if ($fileError !== '') {
             $error = $fileError;
         } else {
-            if ($att) {
-                $att['doc_type']  = (string) ($_POST['doc_type'] ?? '');
-                $att['doc_other'] = trim((string) ($_POST['doc_other'] ?? ''));
-            }
             $p = MemberMessageMail::preview($recipient['name'], $subject, $message, $att);
             $preview = ['subject' => $subject, 'html' => $p['html'], 'file' => $p['file']];
         }
@@ -140,14 +156,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'You have already sent ' . EM_HOURLY_MAX . ' emails in the last hour. Please try again a little later.';
     } else {
         [$att, $fileError] = em_read_upload($_FILES['attachment'] ?? null);
+        if ($fileError === '' && $att) $fileError = em_apply_doc_type($att);
         if ($fileError !== '') {
             $error = $fileError;
         } else {
             try {
-                if ($att) {
-                    $att['doc_type']  = (string) ($_POST['doc_type'] ?? '');
-                    $att['doc_other'] = trim((string) ($_POST['doc_other'] ?? ''));
-                }
                 $sent = MemberMessageMail::send($recipient['email'], $recipient['name'], $subject, $message, $att);
             } catch (Throwable $e) {
                 app_log("Member email failed for {$recipient['member_id']}: " . $e->getMessage());
@@ -156,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($sent) {
                 $detail = 'Subject: ' . mb_strimwidth($subject, 0, 120, '…')
-                        . ($att ? ' | PDF: ' . $att['name'] . ', ' . $att['size'] . ' bytes, sha256 ' . $att['sha'] : ' | no attachment');
+                        . ($att ? ' | PDF: ' . MemberMessageMail::attachmentName($recipient['name'], $att) . ', ' . $att['size'] . ' bytes, sha256 ' . $att['sha'] : ' | no attachment');
                 AuditLog::record(MemberMessageModel::AUDIT_ACTION, Auth::id(), $me, $recipient['member_id'], mb_strimwidth($detail, 0, 500, '…'));
                 ms_flash('ok', 'Email sent to ' . ($recipient['name'] !== '' ? $recipient['name'] . ' ' : '') . '(' . $recipient['member_id'] . ').'
                     . ($att ? ' The PDF was attached and has not been stored.' : ''));
@@ -269,8 +282,19 @@ echo ms_flash_html();
                     <option value="<?= ms_e($k) ?>"<?= ($_POST['doc_type'] ?? '') === $k ? ' selected' : '' ?>><?= ms_e($label) ?></option>
 <?php endforeach; ?>
                 </select>
-                <label for="em-other">Document name (only for “Other”)</label>
-                <input type="text" id="em-other" name="doc_other" maxlength="40" value="<?= ms_e((string) ($_POST['doc_other'] ?? '')) ?>">
+                <div id="em-other-wrap">
+                    <label for="em-other">Document name (only for “Other”)</label>
+                    <input type="text" id="em-other" name="doc_other" maxlength="<?= (int) EM_DOC_OTHER_MAX ?>" value="<?= ms_e((string) ($_POST['doc_other'] ?? '')) ?>">
+                </div>
+                <script>
+                // Show the name field only for "Other". Without JavaScript it simply stays visible.
+                (function () {
+                    var sel = document.getElementById('em-doc'), wrap = document.getElementById('em-other-wrap');
+                    if (!sel || !wrap) return;
+                    function sync() { wrap.hidden = sel.value !== 'other'; }
+                    sel.addEventListener('change', sync); sync();
+                })();
+                </script>
 
                 <div class="ms-actions">
                     <button type="submit" name="preview" value="1" class="btn-neutral">Preview</button>
