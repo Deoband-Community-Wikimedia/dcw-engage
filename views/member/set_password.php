@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/MemberAuthModel.php';
 
 /**
@@ -36,28 +37,40 @@ if ($link && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Choose a password';
-$heading = 'Choose a password';
-$sub = $link ? 'For Member ID ' . $link['member_id'] . '. At least ' . MemberAuthModel::MIN_PASSWORD_LENGTH . ' characters.' : '';
-require __DIR__ . '/_head.php';
+$lead = $link ? 'For Member ID ' . $link['member_id'] . '. At least ' . MemberAuthModel::MIN_PASSWORD_LENGTH . ' characters.' : '';
+
+header('Cache-Control: no-store');
+engage_header([
+    'title'    => 'Choose a password',
+    'heading'  => 'Choose a password',
+    'lead'     => $lead,
+    'auth'     => true,
+    'noindex'  => true,
+    'referrer' => 'no-referrer',   // these URLs can carry one-time tokens
+]);
 ?>
+<div class="auth-card">
+    <?php if (!empty($notice)): ?><div class="alert ok" role="status"><?= htmlspecialchars($notice) ?></div><?php endif; ?>
+    <?php if (!empty($error)): ?><div class="alert error" role="alert"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+
 <?php if (!$link): ?>
-        <div class="error">This link is no longer valid. It may have expired or already been used.</div>
-        <p class="links"><a href="/member/forgot">Get a new link</a></p>
+    <div class="alert error" role="alert">This link is no longer valid. It may have expired or already been used.</div>
+    <p class="links"><a href="/member/forgot">Get a new link</a></p>
 <?php else: ?>
-        <form method="POST" autocomplete="off">
-            <?= CSRF::getInputField() ?>
+    <form method="POST" autocomplete="off">
+        <?= CSRF::getInputField() ?>
 
-            <label for="password">New password</label>
-            <input type="password" name="password" id="password" required autofocus autocomplete="new-password"
-                   minlength="<?= (int) MemberAuthModel::MIN_PASSWORD_LENGTH ?>" maxlength="<?= (int) MemberAuthModel::MAX_PASSWORD_BYTES ?>">
-            <p class="hint">A few random words make a strong, easy-to-remember password.</p>
+        <label for="password">New password</label>
+        <input type="password" name="password" id="password" required autofocus autocomplete="new-password"
+               minlength="<?= (int) MemberAuthModel::MIN_PASSWORD_LENGTH ?>" maxlength="<?= (int) MemberAuthModel::MAX_PASSWORD_BYTES ?>">
+        <p class="hint">A few random words make a strong, easy-to-remember password.</p>
 
-            <label for="password_confirm">Type it again</label>
-            <input type="password" name="password_confirm" id="password_confirm" required autocomplete="new-password"
-                   minlength="<?= (int) MemberAuthModel::MIN_PASSWORD_LENGTH ?>" maxlength="<?= (int) MemberAuthModel::MAX_PASSWORD_BYTES ?>">
+        <label for="password_confirm">Type it again</label>
+        <input type="password" name="password_confirm" id="password_confirm" required autocomplete="new-password"
+               minlength="<?= (int) MemberAuthModel::MIN_PASSWORD_LENGTH ?>" maxlength="<?= (int) MemberAuthModel::MAX_PASSWORD_BYTES ?>">
 
-            <button type="submit">Save password</button>
-        </form>
+        <button type="submit">Save password</button>
+    </form>
 <?php endif; ?>
-<?php require __DIR__ . '/_foot.php'; ?>
+</div>
+<?php engage_footer(); ?>
