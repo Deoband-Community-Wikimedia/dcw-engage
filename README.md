@@ -47,7 +47,8 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 ### Membership
 
 - Join and renewal forms for the DCW community, Wiki Club AMU, Wiki Club Jamia and the Photographers Club, starting at `/membership`.
-- Review queue scoped to a coordinator's chapters: approve, reject, ask for more information, resend emails, and link or correct Member IDs.
+- A member can renew several chapters in one cycle: create a renewal form per chapter (`membership-renewal-<chapter>-<year>`, for example `membership-renewal-amu-2026`). Without one, renewal uses the shared form.
+- Review queue scoped to a coordinator's chapters: approve, reject, ask for more information, resend emails, and link or correct Member IDs. Changing a Member ID moves the member's profile, strikes, tickets, cards, attendance, points, loans and contest records with it, or stops with a clear message if both IDs already have records.
 - One Member ID per person across chapters, with one-year membership terms.
 - Wikimedia username verification, profile titles, and striking off or reinstating members.
 - Membership cards with QR verification and PDF download.
@@ -78,6 +79,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 
 - Members file itemised claims with receipts, within 5 days of the event. UPI is available for claims up to ₹800; bank details are encrypted.
 - Reviewers approve (with a reason if the amount differs), reject, discard or send the claim back. Unanswered send-backs close after 7 days.
+- If a payment fails because the payout details are wrong, a reviewer can ask the applicant for corrected UPI or bank details. The claim then returns for re-approval with its approved amount kept.
 - Finance marks claims paid or failed and generates payment-confirmation PDFs.
 
 ### Gadgets
@@ -99,7 +101,8 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - **Event cards:** create events, add or import participants with roles, preview cards and download a print file.
 - **Community records:** Conversation Hour attendance and the technical contributors list.
 - **Member support:** members raise questions, suggestions and complaints; DCW Support replies, assigns and sets status.
-- **Email a member:** send a message with an optional PDF without revealing the member's address.
+- **Email a member:** send a message with an optional PDF, named by document type, without revealing the member's address. A Preview button shows the exact email first.
+- **Email many members (owners only, `/admin/email-bulk`):** preview and queue one text message to all active members or one chapter. A cron job sends it slowly in the background; queued messages can be cancelled and progress is shown on the page.
 - **Technical issues:** staff and members report problems; the technical team triages them and runs portal diagnostics.
 
 ## Roles and access
@@ -108,7 +111,7 @@ An account can hold several roles. Owners can reach every staff area (some self-
 
 | Role | Main areas |
 | --- | --- |
-| `owner` | Everything, plus team management, audit log and chapter theme preview |
+| `owner` | Everything, plus team management, audit log, chapter theme preview and bulk email |
 | `organizer` | Forms, application and feedback review, contests, event cards, member activity |
 | `finance` | Payment queue, closed requests, receipts, contest prizes |
 | `support_reviewer` | Reimbursement and Internet Support review, goodies, gadgets, email a member |
@@ -125,6 +128,7 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 - MySQL 8.0+ or MariaDB 10.4+
 - Composer dependencies: PHPMailer for email and mPDF for PDF generation
 - HTML, CSS, and vanilla JavaScript; a PHP front controller handles application routes
+- One shared page frame, menu and stylesheet for public, member, admin and finance pages (see [docs/UI.md](docs/UI.md)). Signed-in pages get a side menu and an accessibility script (`assets/js/a11y.js`).
 - Apache with `mod_rewrite` and `.htaccess` support for the provided rewrite and access-control rules
 
 ## Repository layout
@@ -238,10 +242,16 @@ Run these from the CLI through the host's scheduler, after reviewing each script
 | `cron/fetch_contests.php` | Regularly while contests run | Refreshes participants' contest pages |
 | `cron/scrub_pii.php` | Daily | Scrubs aged applications, removes orphaned uploads and clears old goodies delivery details |
 | `cron/scrub_feedback.php` | Daily | Anonymises old feedback and clears its verification records |
+| `cron/send_member_bulk.php` | Every 5 minutes | Sends queued bulk member emails, 30 per run (`BULK_PER_RUN`), retrying failures up to 3 times |
 | `bin/expire_info_requests.php` | Daily | Closes unanswered sent-back reimbursements |
 | `bin/purge_receipts.php` | Hourly | Deletes receipts of paid claims after finance confirms download |
 
 Other tools: `bin/create_admin.php` (create an owner or reset a password), `bin/backfill_tracking_ids.php` and `bin/backfill_applicant_names.php` (one-off data repairs; the latter supports `--dry-run`).
+
+**Upgrading an existing database.** Run, once each, in this order:
+
+- `migrations/2026_12_reimbursement_payment_fix.sql` (payout correction after a failed payment)
+- `migrations/2026_12_member_bulk_email.sql` (bulk email queue), then schedule `cron/send_member_bulk.php`
 
 Do not run migration or data-maintenance scripts blindly against production.
 
