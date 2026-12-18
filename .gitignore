@@ -39,6 +39,9 @@ backups/
 vendor/
 node_modules/
 
+# Runtime cache (Commons images etc.)
+cache/
+
 # User Uploads (Strictly ignore all uploads except security configuration)
 uploads/*
 !uploads/.gitkeep
