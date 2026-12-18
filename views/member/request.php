@@ -87,7 +87,29 @@ if ($isRb) {
         app_log_ignored('request.php:categories', $ex);
     }
 
-    if ($reimbursement && $isPost && $action === 'resubmit_reimbursement') {
+    if ($reimbursement && $isPost && $action === 'fix_payment') {
+        try {
+            $saved = $reimbursementModel->resubmitPayment($trackingKey, $email, [
+                'method'                      => (string) ($_POST['pay_method'] ?? ''),
+                'upi_id'                      => (string) ($_POST['upi_id'] ?? ''),
+                'bank_account_name'           => (string) ($_POST['bank_account_name'] ?? ''),
+                'bank_account_number'         => (string) ($_POST['bank_account_number'] ?? ''),
+                'bank_account_number_confirm' => (string) ($_POST['bank_account_number_confirm'] ?? ''),
+                'bank_ifsc'                   => (string) ($_POST['bank_ifsc'] ?? ''),
+            ], trim($_POST['reply'] ?? ''));
+            if ($saved) {
+                $uploadMessage = "Thank you. Your payout details were sent and the reviewer will approve the payment again.";
+                $reimbursement = $reimbursementModel->getStatusForApplicant($trackingKey, $email);
+            } else {
+                $error = "This request isn't waiting for payout details right now.";
+            }
+        } catch (\InvalidArgumentException $ex) {
+            $error = $ex->getMessage();
+        } catch (\Exception $ex) {
+            app_log("Reimbursement payout fix failed for $trackingKey: " . $ex->getMessage());
+            $error = "Something went wrong saving your details. Please try again.";
+        }
+    } elseif ($reimbursement && $isPost && $action === 'resubmit_reimbursement') {
         $reply = trim($_POST['reply'] ?? '');
 
         // ---- Pass 1: read the posted rows and check what can be checked before any file is saved ----
@@ -124,7 +146,7 @@ if ($isRb) {
             'items'      => $postedItems,
         ];
 
-        if ($reimbursement['status'] !== 'Info Requested') {
+        if ($reimbursement['status'] !== 'Info Requested' || !empty($reimbursement['payment_fix'])) {
             $error = "This request isn't waiting for your changes right now.";
         } elseif ($tooMany) {
             $error = "A claim can have at most " . ReimbursementModel::MAX_ITEMS . " expenses.";
@@ -420,7 +442,56 @@ engage_header([
             Submitted: <?= $e(dash_date($reimbursement['created_at'])) ?>
         </div>
 
-        <?php if ($reimbursement['status'] === 'Info Requested' && $reimbDraft): ?>
+        <?php if ($reimbursement['status'] === 'Info Requested' && !empty($reimbursement['payment_fix'])): ?>
+            <fieldset class="group" style="padding-bottom:18px;">
+                <legend>Your payment did not go through</legend>
+                <p style="font-size:14px; color:var(--muted); margin-top:0;">
+                    Read the reviewer's message, then enter your payout details again. Nothing else on the claim changes.
+                </p>
+                <?php $renderThread($reimbursementThread); ?>
+                <form method="POST" id="fix-payment-form">
+                    <?= CSRF::getInputField() ?>
+                    <input type="hidden" name="action" value="fix_payment">
+                    <input type="hidden" name="id" value="<?= $e($reimbursement['tracking_id']) ?>">
+                    <?php $pm = (string) ($_POST['pay_method'] ?? 'upi'); ?>
+                    <div class="field">
+                        <label for="pay_method">Payment method</label>
+                        <select name="pay_method" id="pay_method">
+                            <option value="upi"<?= $pm === 'upi' ? ' selected' : '' ?>>UPI</option>
+                            <option value="bank"<?= $pm === 'bank' ? ' selected' : '' ?>>Bank transfer</option>
+                        </select>
+                    </div>
+                    <div class="field" data-for="upi">
+                        <label for="upi_id">UPI ID</label>
+                        <input type="text" name="upi_id" id="upi_id" maxlength="60" autocomplete="off" placeholder="name@bank" value="<?= $e((string) ($_POST['upi_id'] ?? '')) ?>">
+                    </div>
+                    <div data-for="bank">
+                        <div class="field"><label for="bank_account_name">Account holder name</label>
+                            <input type="text" name="bank_account_name" id="bank_account_name" maxlength="120" value="<?= $e((string) ($_POST['bank_account_name'] ?? '')) ?>"></div>
+                        <div class="field"><label for="bank_account_number">Account number</label>
+                            <input type="text" name="bank_account_number" id="bank_account_number" inputmode="numeric" autocomplete="off"></div>
+                        <div class="field"><label for="bank_account_number_confirm">Confirm account number</label>
+                            <input type="text" name="bank_account_number_confirm" id="bank_account_number_confirm" inputmode="numeric" autocomplete="off"></div>
+                        <div class="field"><label for="bank_ifsc">IFSC code</label>
+                            <input type="text" name="bank_ifsc" id="bank_ifsc" maxlength="11" autocomplete="off" value="<?= $e((string) ($_POST['bank_ifsc'] ?? '')) ?>"></div>
+                    </div>
+                    <div class="field">
+                        <label for="fix_reply">Note for the reviewer</label>
+                        <textarea name="reply" id="fix_reply" rows="2" minlength="5" maxlength="1000" required></textarea>
+                    </div>
+                    <button type="submit">Send corrected details</button>
+                </form>
+                <script>
+                    (function () {
+                        const sel = document.getElementById('pay_method');
+                        function sync() {
+                            document.querySelectorAll('#fix-payment-form [data-for]').forEach(function (el) { el.style.display = el.dataset.for === sel.value ? '' : 'none'; });
+                        }
+                        sel.addEventListener('change', sync); sync();
+                    })();
+                </script>
+            </fieldset>
+        <?php elseif ($reimbursement['status'] === 'Info Requested' && $reimbDraft): ?>
             <fieldset class="group" style="padding-bottom:18px;">
                 <legend>Your request was sent back to you</legend>
                 <p style="font-size:14px; color:var(--muted); margin-top:0;">
