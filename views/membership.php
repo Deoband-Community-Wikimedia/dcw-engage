@@ -11,6 +11,11 @@ require_once __DIR__ . '/../models/MemberModel.php';   // static helpers only; n
  * Renewal runs on a per-term slug (UNIQUE(form_id, email) allows one
  * application per email per form). Change it once per cycle.
  *
+ * To renew more than one chapter in a cycle, a person needs one form per chapter, since a form takes
+ * one application per email. Create a form named membership-renewal-<chapter>-<year> (for example
+ * membership-renewal-amu-2026) for each chapter that needs it. When the member picks that chapter,
+ * they are sent to its form if it exists, and to the shared form otherwise.
+ *
  * One person, one Member ID, whichever chapter it was first issued for:
  *   - Renewing: Member ID given and well formed (letter + 8 digits, e.g. A48213977) -> renewal form
  *   - Joining another chapter (Generic -> club, club -> Generic, club -> club): always the
@@ -30,6 +35,7 @@ const MEMBERSHIP_NEW = [
     'photographers' => ['DCW Photographers Club', 'membership-photographers'],
 ];
 const MEMBERSHIP_RENEWAL_SLUG = 'membership-renewal-2026';
+const MEMBERSHIP_RENEWAL_YEAR = '2026';   // change with the slug above, once per cycle
 
 // Public page; a signed-in member gets their name in the top bar and is never asked for an ID.
 // Loaded first because the routing below depends on it.
@@ -76,6 +82,15 @@ if ($type === 'renewal') {
     if ($memberId !== '') {
         if (MemberModel::chapterFromMemberId($memberId) !== null) {
             $slug = MEMBERSHIP_RENEWAL_SLUG;
+            // A chapter was picked: use that chapter's own renewal form when one exists, so the same
+            // person can renew several chapters in one cycle.
+            if (isset(MEMBERSHIP_NEW[$chapter])) {
+                try {
+                    require_once __DIR__ . '/../models/FormModel.php';
+                    $own = 'membership-renewal-' . $chapter . '-' . MEMBERSHIP_RENEWAL_YEAR;
+                    if ((new FormModel())->getFormByType($own)) $slug = $own;
+                } catch (Throwable $ex) { /* keep the shared form */ }
+            }
         } else {
             $error = $badFormat;
         }
@@ -144,7 +159,7 @@ engage_header([
                 <strong>You are already a member.</strong>
                 You hold a <?= htmlspecialchars($alreadyLabel) ?> membership under Member ID
                 <?= htmlspecialchars($sessionId) ?>.
-                To extend it, <a href="/membership?type=renewal&amp;go=1">renew your membership</a>.
+                To extend it, <a href="/membership?type=renewal&amp;go=1&amp;chapter=<?= urlencode($alreadyKey) ?>">renew your membership</a>.
             <?php endif; ?>
         </div>
     <?php endif; ?>
@@ -172,17 +187,19 @@ engage_header([
         </div>
 
         <div class="field" id="chapter-row">
-            <label for="chapter">Membership <span class="req-star">*</span></label>
+            <label for="chapter" id="chapter-label">Membership <span class="req-star">*</span></label>
             <select name="chapter" id="chapter">
                 <option value="">-- Select --</option>
                 <?php foreach (MEMBERSHIP_NEW as $key => [$label]):
                     $isHeld = isset($held[$key]); ?>
-                    <option value="<?= htmlspecialchars($key) ?>"
-                        <?= ($chapter === $key && !$isHeld) ? 'selected' : '' ?>
+                    <option value="<?= htmlspecialchars($key) ?>" data-held="<?= $isHeld ? '1' : '0' ?>"
+                        <?= ($chapter === $key && ($type === 'renewal' || !$isHeld)) ? 'selected' : '' ?>
                         <?= $isHeld ? 'disabled' : '' ?>>
-                        <?= htmlspecialchars($label) ?><?= $isHeld ? ' (already a member)' : '' ?></option>
+                        <?= htmlspecialchars($label) ?><?= $isHeld ? ' (you hold this)' : '' ?></option>
                 <?php endforeach; ?>
             </select>
+            <span class="hint" id="hint-chapter" style="display:none">Renewing more than one membership? Renew each one separately.
+                Leave this empty if you only hold one.</span>
         </div>
 
         <button type="submit" name="go" value="1">Continue</button>
@@ -216,8 +233,12 @@ engage_header([
         hintClub.style.display = joining ? '' : 'none';
         // Only the hint that is showing is read out with the field.
         idInput.setAttribute('aria-describedby', renewal ? 'hint-renewal' : 'hint-club');
-        row.style.display = hasId ? 'none' : '';
-        chapter.disabled = hasId;
+        // Renewing with an ID: the chapter is optional (it picks that chapter's own renewal form).
+        // Otherwise it is required: it is the membership being applied for.
+        document.getElementById('hint-chapter').style.display = hasId ? '' : 'none';
+        document.getElementById('chapter-label').firstChild.textContent = hasId ? 'Membership to renew ' : 'Membership ';
+        chapter.required = !hasId;
+        for (const o of chapter.options) { if (o.dataset.held === '1') o.disabled = !hasId; }
     }
     type.addEventListener('change', sync);
     chapter.addEventListener('change', sync);
