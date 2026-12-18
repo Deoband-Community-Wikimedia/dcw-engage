@@ -34,18 +34,8 @@ class MemberMessageMail {
         ];
     }
 
-    /**
-     * ($email, $name, $subject, $message, $attachment = null)
-     *   $subject, $message  typed by the reviewer; escaped here (the subject is never HTML-escaped, but control
-     *                       characters are removed so it cannot carry extra headers)
-     *   $attachment         null, or [
-     *                         'path'      => temp file,
-     *                         'doc_type'  => key from documentTypes() (unknown keys fall back to "Document"),
-     *                         'doc_other' => text typed when doc_type is "other" (optional),
-     *                         'type'      => MIME type (optional, default application/pdf)
-     *                       ]
-     */
-    public static function send($email, $name, $subject, $message, ?array $attachment = null) {
+    /** Builds the email: [clean subject, html, plain text, attachment file name or '']. Sends nothing. */
+    private static function build($name, $subject, $message, ?array $attachment): array {
         $subject = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $subject));
         $message = trim(str_replace(["\r\n", "\r"], "\n", (string) $message));
         $supportUrl = CoreMail::appUrl() . '/member/talk';
@@ -119,6 +109,32 @@ class MemberMessageMail {
              . "Sign in to your DCW account and write to DCW Support:\n$supportUrl\n\n"
              . "$rule\n"
              . "This message was sent to you by the DCW team through DCW Engage.\n";
+
+        return [$subject, $html, $alt, $fileName];
+    }
+
+    /**
+     * What the member will see, for the Preview button: ['html' => the whole email as it is sent,
+     * 'file' => the attachment's file name or '']. Nothing is sent and no file is read.
+     */
+    public static function preview($name, $subject, $message, ?array $attachment = null): array {
+        [, $html, , $fileName] = self::build($name, $subject, $message, $attachment);
+        return ['html' => CoreMail::template($html, 'A message from the DCW team'), 'file' => $fileName];
+    }
+
+    /**
+     * ($email, $name, $subject, $message, $attachment = null)
+     *   $subject, $message  typed by the reviewer; escaped here (the subject is never HTML-escaped, but control
+     *                       characters are removed so it cannot carry extra headers)
+     *   $attachment         null, or [
+     *                         'path'      => temp file,
+     *                         'doc_type'  => key from documentTypes() (unknown keys fall back to "Document"),
+     *                         'doc_other' => text typed when doc_type is "other" (optional),
+     *                         'type'      => MIME type (optional, default application/pdf)
+     *                       ]
+     */
+    public static function send($email, $name, $subject, $message, ?array $attachment = null) {
+        [$subject, $html, $alt, $fileName] = self::build($name, $subject, $message, $attachment);
 
         $opts = [
             'to'         => $email,
