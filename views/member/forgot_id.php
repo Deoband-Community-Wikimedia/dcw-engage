@@ -10,6 +10,7 @@
  * Route: /member/forgot-id  (add next to /member/forgot in index.php)
  */
 require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../models/MemberModel.php';
@@ -95,45 +96,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Forgot your Member ID?';
-$heading = 'Forgot your Member ID?';
 // Hide the instructions once the form has been submitted.
-$sub = $sent ? '' : 'Enter your Wikimedia username and the email address you joined with. We will email your Member ID to that address.';
-require __DIR__ . '/_head.php';
+$lead = $sent ? '' : 'Enter your Wikimedia username and the email address you joined with. We will email your Member ID to that address.';
+
+header('Cache-Control: no-store');
+engage_header([
+    'title'    => 'Forgot your Member ID?',
+    'heading'  => 'Forgot your Member ID?',
+    'lead'     => $lead,
+    'auth'     => true,
+    'noindex'  => true,
+    'referrer' => 'no-referrer',   // these URLs can carry one-time tokens
+]);
 ?>
+<div class="auth-card">
+    <?php if (!empty($notice)): ?><div class="alert ok" role="status"><?= htmlspecialchars($notice) ?></div><?php endif; ?>
+    <?php if (!empty($error)): ?><div class="alert error" role="alert"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+
 <?php if ($sent): ?>
-            <div class="alert ok">
-                <strong>Check your inbox.</strong>
-                If that username and email address belong to a member, we have sent the Member ID to that address.
-                It should arrive within a few minutes; please check your spam folder too.
-            </div>
-            <p class="links">
-                <a href="/member/login">Back to sign in</a><br>
-                <a href="/member/forgot">Forgot your password too?</a>
-            </p>
+    <div class="alert ok" role="status">
+        <strong>Check your inbox.</strong>
+        If that username and email address belong to a member, we have sent the Member ID to that address.
+        It should arrive within a few minutes; please check your spam folder too.
+    </div>
+    <p class="links">
+        <a href="/member/login">Back to sign in</a><br>
+        <a href="/member/forgot">Forgot your password too?</a>
+    </p>
 <?php else: ?>
-            <?php if ($error): ?>
-                <div class="alert error"><?= htmlspecialchars($error) ?></div>
-            <?php endif; ?>
+    <form method="POST" autocomplete="off">
+        <?= CSRF::getInputField() ?>
 
-            <form method="POST" autocomplete="off">
-                <?= CSRF::getInputField() ?>
+        <label for="wiki_username">Wikimedia username</label>
+        <input type="text" name="wiki_username" id="wiki_username" required autofocus maxlength="85"
+               autocapitalize="sentences" spellcheck="false"
+               value="<?= htmlspecialchars($username, ENT_QUOTES) ?>">
 
-                <label for="wiki_username">Wikimedia username</label>
-                <input type="text" name="wiki_username" id="wiki_username" required autofocus maxlength="85"
-                       autocapitalize="sentences" spellcheck="false"
-                       value="<?= htmlspecialchars($username, ENT_QUOTES) ?>">
+        <label for="email">Email address</label>
+        <input type="email" name="email" id="email" required autocomplete="email"
+               value="<?= htmlspecialchars($email, ENT_QUOTES) ?>">
 
-                <label for="email">Email address</label>
-                <input type="email" name="email" id="email" required autocomplete="email"
-                       value="<?= htmlspecialchars($email, ENT_QUOTES) ?>">
+        <button type="submit">Email me my Member ID</button>
+    </form>
 
-                <button type="submit">Email me my Member ID</button>
-            </form>
-
-            <p class="links">
-                <a href="/member/login">Back to sign in</a><br>
-                <a href="/membership">Not a member yet? Join DCW</a>
-            </p>
+    <p class="links">
+        <a href="/member/login">Back to sign in</a><br>
+        <a href="/membership">Not a member yet? Join DCW</a>
+    </p>
 <?php endif; ?>
-<?php require __DIR__ . '/_foot.php'; ?>
+</div>
+<?php engage_footer(); ?>
