@@ -1157,7 +1157,7 @@ class MemberModel {
 
     /**
      * Already approved club membership (an old request that got its own ID): move it onto the
-     * Generic ID. Returns the ID it had before. The member keeps their dates; only the ID changes.
+     * Generic ID. Returns the ID it had before. The member keeps their dates, and their profile, strikes, tickets, points, attendance and loans move with the ID.
      */
     public function relinkApproved(array $app, string $memberId, string $by, bool $confirmOtherEmail): string {
         $chapter = $this->clubChapterOrFail($app);
@@ -1177,8 +1177,48 @@ class MemberModel {
         try {
             $this->db->prepare('UPDATE members SET member_id = :m WHERE id = :id')->execute(['m' => $new, 'id' => $row['id']]);
             $this->saveLink((int) $app['id'], $new, $by);
+            $this->moveMemberRecords((string) $row['member_id'], $new);
             $this->db->commit();
         } catch (Throwable $e) { $this->db->rollBack(); throw $e; }
         return (string) $row['member_id'];
+    }
+
+    /** Every table that stores a Member ID, as [table, column]. Add new ones here. */
+    private const MEMBER_ID_COLUMNS = [
+        ['member_profile', 'member_id'], ['member_directory_optout', 'member_id'],
+        ['member_strikes', 'member_id'], ['member_cards', 'member_id'], ['member_tickets', 'member_id'],
+        ['ch_attendance', 'member_id'], ['ch_eligibility_snapshots', 'member_id'],
+        ['ch_session_hosts', 'member_id'], ['tech_contributors', 'member_id'],
+        ['event_attendance', 'member_id'], ['point_awards', 'member_id'], ['point_claims', 'member_id'],
+        ['points_ledger', 'member_id'], ['redemptions', 'member_id'],
+        ['asset_requests', 'member_id'], ['asset_requests', 'open_member_id'],
+        ['asset_loans', 'holder_member_id'], ['asset_loans', 'open_member_id'],
+        ['asset_loans', 'custodian_member_id'], ['asset_loans', 'picker_member_id'],
+        ['asset_pickups', 'picker_member_id'], ['asset_message_reads', 'member_id'],
+        ['asset_defaults', 'member_id'],
+        ['wiki_activity_members', 'member_id'], ['wiki_activity_wikis', 'member_id'],
+        ['wiki_activity_daily', 'member_id'],
+        ['contest_participants', 'member_id'], ['contest_pages', 'member_id'],
+        ['contest_winners', 'member_id'],
+    ];
+
+    /**
+     * Moves everything a member has done from their old ID to the new one. Runs inside the caller's
+     * transaction, so either all of it moves or none of it does. If the new ID already has its own
+     * row where only one may exist (a profile, say), it stops and names the table rather than merge.
+     */
+    private function moveMemberRecords(string $old, string $new): void {
+        foreach (self::MEMBER_ID_COLUMNS as [$table, $col]) {
+            try {
+                $this->db->prepare("UPDATE `$table` SET `$col` = :n WHERE `$col` = :o")->execute(['n' => $new, 'o' => $old]);
+            } catch (PDOException $e) {
+                $code = (string) $e->getCode();
+                if ($code === '42S02' || $code === '42S22') continue;     // module not installed here
+                if ($code === '23000') {
+                    throw new Exception('Both IDs already have records in "' . $table . '". Merge them by hand first; nothing was changed.');
+                }
+                throw $e;
+            }
+        }
     }
 }
