@@ -433,7 +433,7 @@ engage_header([
                     <button type="submit" name="result" value="paid" class="btn-ok">Mark paid</button>
                     <button type="submit" name="result" value="failed" formnovalidate class="btn-bad">Payment failed</button>
                     <button type="submit" name="result" value="send_back" formnovalidate class="btn-neutral"
-                            onclick="return confirm('Send this request back to the reviewers? It leaves the finance queue until they approve it again. The applicant will NOT be emailed.');">Send back to review</button>
+                            data-confirm="Send this request back to the reviewers? It leaves the finance queue until they approve it again. The applicant will NOT be emailed.">Send back to review</button>
                 </div>
             </form>
         </div>
@@ -518,7 +518,7 @@ engage_header([
                     <?php endif; ?>
                     <button type="submit" name="result" value="failed" formnovalidate class="btn-bad">Recharge failed</button>
                     <button type="submit" name="result" value="send_back" formnovalidate class="btn-neutral"
-                            onclick="return confirm('Send this request back to the reviewers? It leaves the finance queue until they approve it again. The applicant will NOT be emailed.');">Send back to review</button>
+                            data-confirm="Send this request back to the reviewers? It leaves the finance queue until they approve it again. The applicant will NOT be emailed.">Send back to review</button>
                 </div>
             </form>
         </div>

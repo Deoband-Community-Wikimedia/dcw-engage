@@ -37,7 +37,7 @@ ServerSignature Off
     # confirmed HTTPS-only; includeSubDomains is left out for the same reason.
     Header always set Strict-Transport-Security "max-age=15552000" "expr=%{HTTPS} == 'on'"
     # Report-Only: nothing is blocked yet. 'unsafe-inline' is allowed for now because the views still use
-    # inline handlers and style= (section C of the backlog); tighten once those are gone, then switch to
+    # inline <script> blocks and style= (inline handlers are already gone, see assets/js/ui.js); tighten once those are gone, then switch to
     # Content-Security-Policy.
     Header set Content-Security-Policy-Report-Only "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
 </IfModule>

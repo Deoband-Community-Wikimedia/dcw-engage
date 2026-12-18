@@ -36,7 +36,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
                 <input type="text" class="field-title-input field-label" placeholder="Question Title (e.g. Full Name)" value="${label.replace(/"/g, '&quot;')}" required>
             </div>
             <div style="flex: 1;">
-                <select class="field-type" onchange="toggleOptions(this, ${fieldCounter})">
+                <select class="field-type" data-field-id="${fieldCounter}">
                     <option value="text" ${type === 'text' ? 'selected' : ''}>Short Answer</option>
                     <option value="textarea" ${type === 'textarea' ? 'selected' : ''}>Paragraph</option>
                     <option value="email" ${type === 'email' ? 'selected' : ''}>Email Address</option>
@@ -59,9 +59,9 @@ function createFieldCard(fieldData = null, targetContainer = null) {
                 <label for="req_${fieldCounter}" style="margin:0; cursor:pointer;">Required Question</label>
             </div>
             <div style="display:flex; gap:8px;">
-                <button type="button" class="btn-outline btn-sm" title="Move up" onclick="moveField(${fieldCounter}, -1)">&uarr;</button>
-                <button type="button" class="btn-outline btn-sm" title="Move down" onclick="moveField(${fieldCounter}, 1)">&darr;</button>
-                <button type="button" class="btn-danger" onclick="removeField(${fieldCounter})">Trash</button>
+                <button type="button" class="btn-outline btn-sm" title="Move up" data-field-action="up" data-field-id="${fieldCounter}">&uarr;</button>
+                <button type="button" class="btn-outline btn-sm" title="Move down" data-field-action="down" data-field-id="${fieldCounter}">&darr;</button>
+                <button type="button" class="btn-danger" data-field-action="remove" data-field-id="${fieldCounter}">Trash</button>
             </div>
         </div>
     `;
@@ -742,3 +742,18 @@ if (previewFormBtn && previewForm) {
         previewForm.submit();
     });
 }
+
+// Question card buttons and the type dropdown carry data attributes instead of inline handlers.
+sectionsContainer.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-field-action]');
+    if (!btn) return;
+    const id = btn.dataset.fieldId;
+    if (btn.dataset.fieldAction === 'up') moveField(id, -1);
+    else if (btn.dataset.fieldAction === 'down') moveField(id, 1);
+    else if (btn.dataset.fieldAction === 'remove') removeField(id);
+});
+
+sectionsContainer.addEventListener('change', function (e) {
+    const select = e.target.closest('select.field-type');
+    if (select) toggleOptions(select, select.dataset.fieldId);
+});

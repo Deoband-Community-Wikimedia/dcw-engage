@@ -846,7 +846,7 @@ engage_header([
                 <label><input type="checkbox" id="wait-all"> Select all</label>
                 <button type="submit" form="bulk-wait" name="do" value="bulk_approve" class="gd-btn">Approve selected</button>
                 <button type="submit" form="bulk-wait" name="do" value="bulk_reject" class="gd-btn red"
-                        onclick="return confirm('Reject the selected awards?')">Reject selected</button>
+                        data-confirm="Reject the selected awards?">Reject selected</button>
             </div>
             <?php foreach ($awaiting as $a):
                 $mine = strcasecmp((string) $a['first_reviewer_email'], $actor) === 0;      // I created it
@@ -1315,7 +1315,7 @@ engage_header([
                             <button type="submit" class="gd-btn">Save changes</button>
                             <?php if (!$used && !$builtIn): ?>
                                 <button type="submit" class="gd-btn red grow" form="del-<?= $id ?>" formnovalidate
-                                        onclick="return confirm('Delete this activity? It has never been awarded.')">Delete activity</button>
+                                        data-confirm="Delete this activity? It has never been awarded.">Delete activity</button>
                             <?php endif; ?>
                         </div>
                     </form>

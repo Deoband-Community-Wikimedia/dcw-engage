@@ -57,7 +57,7 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
         <?php elseif ($act): ?>
         <div class="jact"><textarea name="comment" rows="2" maxlength="500" aria-label="Comment" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
             <?php foreach (['accepted' => ['yes', 'Accept'], 'rejected' => ['no', 'Reject']] as $v => [$cls, $label]): ?>
-            <button class="<?= $cls . ($d === $v ? ' cur' : '') ?>" name="decision" value="<?= $v ?>" aria-pressed="<?= $d === $v ? 'true' : 'false' ?>"<?php if ($d !== 'pending' && $d !== $v): ?> onclick="return confirm('This entry is <?= $d ?>. Change it to <?= $v ?>?')"<?php endif; ?>><?= $d === $v ? ucfirst($v) : $label ?></button>
+            <button class="<?= $cls . ($d === $v ? ' cur' : '') ?>" name="decision" value="<?= $v ?>" aria-pressed="<?= $d === $v ? 'true' : 'false' ?>"<?php if ($d !== 'pending' && $d !== $v): ?> data-confirm="This entry is <?= $d ?>. Change it to <?= $v ?>?"<?php endif; ?>><?= $d === $v ? ucfirst($v) : $label ?></button>
             <?php endforeach; ?></div>
         <?php elseif ($p['comment']): ?><p class="jnote">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
     </form>

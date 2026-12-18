@@ -342,7 +342,7 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
                 <?php endif; ?>
                 <button type="submit" name="decision" value="reject" class="btn-bad">Reject</button>
                 <button type="submit" name="decision" value="discard" class="btn-mute"
-                        onclick="return confirm('Discard silently? The applicant will NOT be told and the request will vanish from their tracking page.');">Discard</button>
+                        data-confirm="Discard silently? The applicant will NOT be told and the request will vanish from their tracking page.">Discard</button>
             </div>
         </form>
     </article>

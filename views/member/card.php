@@ -249,7 +249,7 @@ cert_rows_css();
     <section class="mc-box" aria-label="Replace card">
         <details>
             <summary>Lost your card or shared it by mistake?</summary>
-            <form method="POST" action="/member/card" onsubmit="return confirm('Replace your card? The old QR code will stop working straight away.');">
+            <form method="POST" action="/member/card" data-confirm="Replace your card? The old QR code will stop working straight away.">
                 <?= CSRF::getInputField() ?>
                 <input type="hidden" name="action" value="replace_card">
                 <p>Replacing makes a new QR code. Any printed or saved copy of the old card will show &ldquo;Card not valid&rdquo; from then on, so download the new PDF afterwards.</p>

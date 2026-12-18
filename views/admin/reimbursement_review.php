@@ -378,7 +378,7 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
                 <?php endif; ?>
                 <button type="submit" name="decision" value="reject" class="btn-bad">Reject</button>
                 <button type="submit" name="decision" value="discard" class="btn-neutral"
-                        onclick="return confirm('Discard this request? No email will be sent to the applicant.');">Discard</button>
+                        data-confirm="Discard this request? No email will be sent to the applicant.">Discard</button>
             </div>
         </form>
     </section>

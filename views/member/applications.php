@@ -100,14 +100,14 @@ cert_rows_css();
         <?php else: ?>
             <form class="c-filter" method="get" action="/member/applications" role="search">
                 <input type="search" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search by program name or tracking ID" aria-label="Search applications" maxlength="100">
-                <select name="status" aria-label="Status" onchange="this.form.submit()">
+                <select name="status" aria-label="Status" data-autosubmit>
                     <option value="">All statuses</option>
                     <?php foreach (ApplicationModel::STATUS_GROUPS as $key => [$label]): ?>
                         <option value="<?= htmlspecialchars($key) ?>"<?= $key === $status ? ' selected' : '' ?>><?= htmlspecialchars($label) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <?php if ($years): ?>
-                    <select name="year" aria-label="Year applied" onchange="this.form.submit()">
+                    <select name="year" aria-label="Year applied" data-autosubmit>
                         <option value="0">All years</option>
                         <?php foreach ($years as $y): ?>
                             <option value="<?= $y ?>"<?= $y === $year ? ' selected' : '' ?>><?= $y ?></option>

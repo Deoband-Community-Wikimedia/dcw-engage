@@ -299,7 +299,7 @@ echo ms_flash_html();
                 <div class="ms-actions">
                     <button type="submit" name="preview" value="1" class="btn-neutral">Preview</button>
                     <button type="submit" class="btn-ok"
-                            onclick="return confirm(<?= ms_e(json_encode('Send this email to ' . $toLabel . ' now? It cannot be taken back.')) ?>);">Send email</button>
+                            data-confirm="<?= ms_e('Send this email to ' . $toLabel . ' now? It cannot be taken back.') ?>">Send email</button>
                 </div>
             </form>
         </section>

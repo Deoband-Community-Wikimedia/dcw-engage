@@ -61,6 +61,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
 | Wording cleanup | ⬜ | Tracked separately |
 | Accessibility: markup in individual views | 🟡 | The shared script fixes labels and messages in the browser; about 96 unlinked labels remain in the page markup, mostly member support, member request and admin contests |
+| Enforcing Content-Security-Policy | 🟡 | Inline event handlers are gone (`assets/js/ui.js`, `data-*` attributes). Still blocking enforcement: about 42 inline `<script>` blocks in 29 files, about 408 `style=` attributes and 5 `<style>` blocks in browser pages, and about 64 `.style` assignments in scripts. The header stays Report-Only until those are gone |
 | Inline styles in individual views | 🟡 | Shared look is in place; some views still carry their own inline styles (goodies, membership review, member support) |
 
 ## Suggested next steps

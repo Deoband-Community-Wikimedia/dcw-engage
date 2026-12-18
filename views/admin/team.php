@@ -433,7 +433,7 @@ engage_header([
                                 <input type="hidden" name="action" value="remove">
                                 <input type="hidden" name="admin_id" value="<?= (int) $person['id'] ?>">
                                 <button type="submit" class="tb-btn tb-danger"
-                                        onclick="return confirm('Remove this organizer? They will lose access immediately.');">Remove</button>
+                                        data-confirm="Remove this organizer? They will lose access immediately.">Remove</button>
                             </form>
                         <?php endif; ?>
                     </td>

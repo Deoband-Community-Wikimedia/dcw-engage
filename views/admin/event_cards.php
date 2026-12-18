@@ -309,9 +309,9 @@ engage_header([
                             <button type="button" class="b sm line" data-preview="<?= $pid ?>">Preview</button>
                             <a class="b sm line" href="/admin/event-cards?event=<?= $eventId ?>&amp;pdf=<?= $pid ?>">Card PDF</a>
                             <button type="submit" form="r<?= $pid ?>" formnovalidate class="b sm line grow"
-                                    onclick="return confirm('Issue a new card? The old QR code stops working.');">Re-issue card</button>
+                                    data-confirm="Issue a new card? The old QR code stops working.">Re-issue card</button>
                             <button type="submit" form="x<?= $pid ?>" formnovalidate class="b sm red"
-                                    onclick="return confirm('Remove this person? Their QR code stops working.');">Remove</button>
+                                    data-confirm="Remove this person? Their QR code stops working.">Remove</button>
                         </div>
                     </form>
                     <form id="r<?= $pid ?>" method="post">
@@ -360,7 +360,7 @@ engage_header([
                         <input type="hidden" name="event_id" value="<?= $eventId ?>">
                         <input type="hidden" name="form_id" value="<?= $formId ?>">
                         <div class="picks">
-                            <label><input type="checkbox" onclick="this.form.querySelectorAll('.pick').forEach(c => c.checked = this.checked)" checked> <b>Select all (<?= count($candidates) ?>)</b></label>
+                            <label><input type="checkbox" data-select-all=".pick" checked> <b>Select all (<?= count($candidates) ?>)</b></label>
                             <?php foreach ($candidates as $a): ?>
                                 <label><input type="checkbox" class="pick" name="app_ids[]" value="<?= (int) $a['id'] ?>" checked>
                                     <span><?= $h($a['applicant_name']) ?> <small>(<?= $h($a['tracking_id']) ?>)</small></span></label>

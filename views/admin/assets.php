@@ -267,7 +267,7 @@ if ($asset):
                 <input type="hidden" name="action" value="remind_ack"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
                 <p class="ms-meta">The member has not accepted the loan agreement yet, so the loan has not started.
                     <?= $lastRem ? 'Last reminded ' . ms_e(ms_date($lastRem, true)) . '.' : 'No reminder sent yet.' ?></p>
-                <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Email the member a reminder to accept the agreement?');">Send a reminder</button></div>
+                <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Email the member a reminder to accept the agreement?">Send a reminder</button></div>
             </form>
         <?php endif; ?>
         <?php $todayIst = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); ?>
@@ -281,8 +281,8 @@ if ($asset):
                     <label for="dfr">Reason (kept on the member&rsquo;s profile, not shown to them)</label>
                     <textarea id="dfr" name="reason" rows="2" maxlength="500" required></textarea>
                     <div class="ms-actions">
-                        <button type="submit" name="action" value="default_confirm" class="btn-ok" onclick="return confirm('Record this default? The member is emailed, cannot borrow other gadgets, and it stays until you lift it.');">Confirm default</button>
-                        <button type="submit" name="action" value="default_dismiss" class="btn-neutral" onclick="return confirm('Dismiss the flag? Nothing is recorded against the member.');">Dismiss</button>
+                        <button type="submit" name="action" value="default_confirm" class="btn-ok" data-confirm="Record this default? The member is emailed, cannot borrow other gadgets, and it stays until you lift it.">Confirm default</button>
+                        <button type="submit" name="action" value="default_dismiss" class="btn-neutral" data-confirm="Dismiss the flag? Nothing is recorded against the member.">Dismiss</button>
                     </div>
                 </form>
             <?php elseif ($df['status'] === 'Defaulted'): ?>
@@ -293,7 +293,7 @@ if ($asset):
                     <input type="hidden" name="action" value="default_clear"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
                     <label for="dfc">Lift the default: what did the member tell DCW Support?</label>
                     <textarea id="dfc" name="reason" rows="2" maxlength="500" required></textarea>
-                    <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Lift this default? The member is emailed and can borrow gadgets again.');">Lift the default</button></div>
+                    <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Lift this default? The member is emailed and can borrow gadgets again.">Lift the default</button></div>
                 </form>
             <?php else: ?>
                 <p class="ms-meta"><?= $df['status'] === 'Cleared'
@@ -311,14 +311,14 @@ if ($asset):
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                 <?= ms_csrf_field() ?>
                 <input type="hidden" name="action" value="cancel_recall"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
-                <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Cancel this recall? The gadget goes back to Issued.');">Cancel the recall</button></div>
+                <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Cancel this recall? The gadget goes back to Issued.">Cancel the recall</button></div>
             </form>
             <?php if ($rlate && $loan['holder_type'] === 'member' && empty($loan['custodian_member_id'])): ?>
                 <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                     <?= ms_csrf_field() ?>
                     <input type="hidden" name="action" value="remind_holder"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
                     <p class="ms-meta">The recall is overdue. A reminder is emailed to the holder (no more than one every 24 hours) and noted in the thread.<?= (int) $loan['agreement_version'] >= AssetModel::DEFAULT_MIN_AGREEMENT ? ' It includes the default warning.' : ' This loan is under an older agreement, so it carries no default warning and cannot be flagged as a default.' ?></p>
-                    <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Email the holder a reminder now?');">Remind the holder</button></div>
+                    <div class="ms-actions"><button type="submit" class="btn-ok" data-confirm="Email the holder a reminder now?">Remind the holder</button></div>
                 </form>
             <?php endif; ?>
             <?php if ($loan['holder_type'] === 'member'):
@@ -339,7 +339,7 @@ if ($asset):
                             <form method="post" action="<?= ms_e($self) ?>" style="display:inline">
                                 <?= ms_csrf_field() ?>
                                 <input type="hidden" name="action" value="hide_message"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="message_id" value="<?= (int) $m['id'] ?>">
-                                <button type="submit" class="btn-neutral" onclick="return confirm('Hide this message from the members? You will still see it.');">Hide</button>
+                                <button type="submit" class="btn-neutral" data-confirm="Hide this message from the members? You will still see it.">Hide</button>
                             </form>
                         <?php endif; ?></div>
                 <?php endforeach; ?>
@@ -369,13 +369,13 @@ if ($asset):
                         <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                             <?= ms_csrf_field() ?>
                             <input type="hidden" name="action" value="reverse_collection"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
-                            <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Reverse the collection? The gadget will be shown as still with the holder.');">Reverse the collection</button></div>
+                            <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Reverse the collection? The gadget will be shown as still with the holder.">Reverse the collection</button></div>
                         </form>
                     <?php else: ?>
                         <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                             <?= ms_csrf_field() ?>
                             <input type="hidden" name="action" value="pickup_clear"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
-                            <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Clear the pickup? The collector will be told, and a new collector will not see these messages.');">Clear the pickup</button></div>
+                            <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Clear the pickup? The collector will be told, and a new collector will not see these messages.">Clear the pickup</button></div>
                         </form>
                     <?php endif; ?>
                 <?php else: ?>
@@ -402,7 +402,7 @@ if ($asset):
                         <label for="pkn">When and where</label>
                         <textarea id="pkn" name="note" rows="2" maxlength="300" required placeholder="For example: at the next Mehfil-e-Wiki"></textarea>
                         <label class="ms-check"><input type="checkbox" name="override" value="1"><span>Assign anyway if this member already has another pickup in progress.</span></label>
-                        <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Ask this member to collect it?');">Ask this member</button></div>
+                        <div class="ms-actions"><button type="submit" class="btn-ok" data-confirm="Ask this member to collect it?">Ask this member</button></div>
                     </form>
                 <?php endif; ?>
             <?php endif; ?>
@@ -419,7 +419,7 @@ if ($asset):
                     <label for="rno">Note for the record (optional)</label>
                     <textarea id="rno" name="note" rows="2" maxlength="500"></textarea>
                     <p class="ms-meta">The member is emailed and sees a notice in My gadgets. They are reminded 2 days before, 1 day after and 7 days after the date; at 7 days the owners are told too.</p>
-                    <div class="ms-actions"><button type="submit" class="btn-bad" onclick="return confirm('Ask for this gadget back?');">Start the recall</button></div>
+                    <div class="ms-actions"><button type="submit" class="btn-bad" data-confirm="Ask for this gadget back?">Start the recall</button></div>
                 </form>
             </details>
         <?php endif; ?>
@@ -435,7 +435,7 @@ if ($asset):
             </div>
             <label for="rn">Note (optional)</label>
             <textarea id="rn" name="note" rows="3" maxlength="1000"></textarea>
-            <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Record this gadget as received?');">Record return</button></div>
+            <div class="ms-actions"><button type="submit" class="btn-ok" data-confirm="Record this gadget as received?">Record return</button></div>
         </form>
         <details class="edit">
             <summary>Lost or not returned</summary>
@@ -445,7 +445,7 @@ if ($asset):
                 <label for="ln">What happened?</label>
                 <textarea id="ln" name="note" rows="3" maxlength="1000" required></textarea>
                 <p class="ms-meta">This closes the loan and marks the gadget Lost. It leaves the public register.</p>
-                <div class="ms-actions"><button type="submit" class="btn-bad" onclick="return confirm('Mark this gadget as lost and close the loan?');">Mark as lost</button></div>
+                <div class="ms-actions"><button type="submit" class="btn-bad" data-confirm="Mark this gadget as lost and close the loan?">Mark as lost</button></div>
             </form>
         </details>
     </section>
@@ -473,7 +473,7 @@ if ($asset):
                 <textarea id="rpu" name="purpose" rows="2" maxlength="1000" required><?= ms_e($resv['purpose']) ?></textarea>
                 <label for="rac">Accessories handed over (optional)</label>
                 <input type="text" id="rac" name="accessories" maxlength="500" placeholder="Charger, bag, mouse">
-                <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Record this handover now?');">Record handover</button></div>
+                <div class="ms-actions"><button type="submit" class="btn-ok" data-confirm="Record this handover now?">Record handover</button></div>
             </form>
         <?php endif; ?>
     </section>
@@ -521,7 +521,7 @@ if ($asset):
             <?php if ($pickElig && $pickElig['basis'] === null && !$pickElig['struck'] && !$pickElig['holds']): ?>
                 <label class="ms-check"><input type="checkbox" name="override" value="1"><span>Issue anyway. I have checked this with the team.</span></label>
             <?php endif; ?>
-            <div class="ms-actions"><button type="submit" class="btn-ok" onclick="return confirm('Record this handover now?');">Record handover</button></div>
+            <div class="ms-actions"><button type="submit" class="btn-ok" data-confirm="Record this handover now?">Record handover</button></div>
         </form>
     </section>
     <?php endif; ?>
@@ -581,7 +581,7 @@ if ($asset):
             <input type="hidden" name="action" value="status"><input type="hidden" name="id" value="<?= (int) $id ?>">
             <select name="to" aria-label="New status"><?= $opts($moves, $moves[0]) ?></select>
             <input type="text" name="note" maxlength="300" placeholder="Note (optional)" aria-label="Note">
-            <button type="submit" class="btn-neutral" onclick="return confirm('Change the status of this gadget? Retired and Lost gadgets are taken off the public register.');">Change</button>
+            <button type="submit" class="btn-neutral" data-confirm="Change the status of this gadget? Retired and Lost gadgets are taken off the public register.">Change</button>
         </form>
     </section>
     <?php endif; ?>
@@ -667,10 +667,10 @@ if ($view === 'loans'):
                 <textarea id="dr<?= (int) $d['id'] ?>" name="reason" rows="2" maxlength="500" required></textarea>
                 <div class="ms-actions">
                     <?php if ($flag): ?>
-                        <button type="submit" name="action" value="default_confirm" class="btn-ok" onclick="return confirm('Record this default? The member is emailed and cannot borrow other gadgets until you lift it.');">Confirm default</button>
+                        <button type="submit" name="action" value="default_confirm" class="btn-ok" data-confirm="Record this default? The member is emailed and cannot borrow other gadgets until you lift it.">Confirm default</button>
                         <button type="submit" name="action" value="default_dismiss" class="btn-neutral">Dismiss</button>
                     <?php else: ?>
-                        <button type="submit" name="action" value="default_clear" class="btn-neutral" onclick="return confirm('Lift this default? The member is emailed and can borrow gadgets again.');">Lift the default</button>
+                        <button type="submit" name="action" value="default_clear" class="btn-neutral" data-confirm="Lift this default? The member is emailed and can borrow gadgets again.">Lift the default</button>
                     <?php endif; ?>
                 </div>
             </form>

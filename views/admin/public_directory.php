@@ -148,7 +148,7 @@ engage_header([
                                 <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
                                 <button type="submit" class="btn">Save</button>
                             </form>
-                            <form method="POST" action="/admin/public-directory" onsubmit="return confirm('Remove this username from the public list?');" style="display:inline;margin:0;">
+                            <form method="POST" action="/admin/public-directory" data-confirm="Remove this username from the public list?" style="display:inline;margin:0;">
                                 <?= CSRF::getInputField() ?>
                                 <input type="hidden" name="action" value="remove_legacy">
                                 <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">

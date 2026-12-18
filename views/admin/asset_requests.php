@@ -101,9 +101,9 @@ if ($req):
                 <label class="ms-check"><input type="checkbox" name="override" value="1"><span>Approve anyway. I have checked this with the team.</span></label>
             <?php endif; ?>
             <div class="ms-actions">
-                <button type="submit" name="decision" value="approve" class="btn-ok" onclick="return confirm('Approve this request? The gadget stays reserved for the member until you record the handover.');">Approve</button>
+                <button type="submit" name="decision" value="approve" class="btn-ok" data-confirm="Approve this request? The gadget stays reserved for the member until you record the handover.">Approve</button>
                 <button type="submit" name="decision" value="info" class="btn-neutral">Ask a question</button>
-                <button type="submit" name="decision" value="reject" class="btn-bad" onclick="return confirm('Reject this request and free the gadget?');">Reject</button>
+                <button type="submit" name="decision" value="reject" class="btn-bad" data-confirm="Reject this request and free the gadget?">Reject</button>
             </div>
         </form>
     </section>

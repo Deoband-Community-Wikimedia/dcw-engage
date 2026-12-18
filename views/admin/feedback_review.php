@@ -429,7 +429,7 @@ $svgStar = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.
             <?php endif; ?>
 
             <div class="side-actions">
-                <form method="POST" onsubmit="return confirm('Delete this response permanently?');"><?= CSRF::getInputField() ?>
+                <form method="POST" data-confirm="Delete this response permanently?"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="form_id" value="<?= (int) $formId ?>">
                     <input type="hidden" name="response_id" value="<?= (int) $resp['id'] ?>">

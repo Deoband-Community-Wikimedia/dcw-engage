@@ -707,7 +707,7 @@ engage_header([
                     <label class="chk"><input type="checkbox" name="link_confirm" value="1"> Link even if the email differs</label>
                     <?php if ($memberRow): ?>
                         <button name="action" value="relink_id" class="btn-ghost"
-                                onclick="return confirm('Change this member\'s ID? The email they already received shows the old one.');">Change Member ID</button>
+                                data-confirm="Change this member's ID? The email they already received shows the old one.">Change Member ID</button>
                     <?php else: ?>
                         <button name="action" value="link_id" class="btn-ghost"><?= $linkRow ? 'Update link' : 'Link Member ID' ?></button>
                         <?php if ($linkRow): ?><button name="action" value="unlink_id" class="btn-ghost" formnovalidate>Remove link</button><?php endif; ?>
@@ -728,7 +728,7 @@ engage_header([
                             <textarea name="reason" rows="3" required maxlength="2000"></textarea>
                         </div>
                         <button name="action" value="strike_reinstate" class="btn-ok"
-                                onclick="return confirm('Reinstate this member?');">Reinstate</button>
+                                data-confirm="Reinstate this member?">Reinstate</button>
                     </form>
                 <?php else: ?>
                     <p class="idline" style="margin-top:0;">Covers every chapter under <code><?= $h($pMid) ?></code>. Ends their session,
@@ -740,7 +740,7 @@ engage_header([
                             <textarea name="reason" rows="3" required maxlength="2000"></textarea>
                         </div>
                         <button name="action" value="strike" class="btn-bad"
-                                onclick="return confirm('Strike this member off? It applies to all their chapters and takes effect immediately.');">Strike off</button>
+                                data-confirm="Strike this member off? It applies to all their chapters and takes effect immediately.">Strike off</button>
                     </form>
                 <?php endif; ?>
             </div>
@@ -846,7 +846,7 @@ engage_header([
         <?php if ($fStatus !== ''): ?><input type="hidden" name="status" value="<?= $h($fStatus) ?>"><?php endif; ?>
         <input type="search" name="q" value="<?= $h($search) ?>" maxlength="100" autocomplete="off"
                placeholder="Search name, email, Wikimedia username or Member ID" aria-label="Search">
-        <select name="form" aria-label="Membership" onchange="this.form.submit()"><option value="">All memberships</option>
+        <select name="form" aria-label="Membership" data-autosubmit><option value="">All memberships</option>
             <?php foreach ($model->formSlugs() as $s): ?>
                 <option value="<?= $h($s) ?>" <?= $s === $fSlug ? 'selected' : '' ?>><?= $h($slugLabel($s)) ?></option>
             <?php endforeach; ?></select>
@@ -1018,7 +1018,7 @@ engage_header([
                         <input type="hidden" name="member_id" value="<?= $h($s['member_id']) ?>">
                         <input type="text" name="reason" placeholder="Reason" required maxlength="2000" aria-label="Reason for reinstating">
                         <button name="action" value="strike_lift" class="btn-ghost"
-                                onclick="return confirm('Reinstate this member?');">Reinstate</button>
+                                data-confirm="Reinstate this member?">Reinstate</button>
                     </form>
                 </td>
             </tr>

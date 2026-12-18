@@ -67,14 +67,14 @@ engage_header([
     <div class="panel-head"><h2>Sample member page</h2><p>Banner, cards, buttons, form fields and messages in this theme.</p></div>
 
     <div class="grid" style="margin-bottom:18px;">
-        <a class="prog featured" href="#" onclick="return false;">
+        <a class="prog featured" href="#" data-prevent>
             <span class="tag">Membership</span>
             <span class="tick"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
             <h3>Join or renew</h3>
             <p>The featured banner follows the accent color.</p>
             <span class="go">Open <span>&rarr;</span></span>
         </a>
-        <a class="prog" href="#" onclick="return false;">
+        <a class="prog" href="#" data-prevent>
             <span class="tag">Open</span>
             <span class="tick"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
             <h3>Program card</h3>
@@ -89,16 +89,16 @@ engage_header([
             <h2>Your membership is active</h2>
             <p>Valid until 31 December.</p>
         </div>
-        <a class="btn-pill" href="#" onclick="return false;">Renew</a>
+        <a class="btn-pill" href="#" data-prevent>Renew</a>
     </div>
 
     <div class="tiles">
-        <a class="tile" href="#" onclick="return false;">
+        <a class="tile" href="#" data-prevent>
             <span class="tick"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></span>
             <span><h3>Request support</h3><p>Ask the DCW team for help with a program.</p></span>
             <span class="arrow">&rarr;</span>
         </a>
-        <a class="tile" href="#" onclick="return false;">
+        <a class="tile" href="#" data-prevent>
             <span class="tick"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
             <span><h3>My certificates</h3><p>Download your certificates.</p></span>
             <span class="arrow">&rarr;</span>
@@ -118,7 +118,7 @@ engage_header([
             <button type="button" class="btn-ghost">Secondary</button>
             <button type="button" class="btn-danger-ghost">Cancel request</button>
         </div>
-        <p style="margin-top:18px;"><button type="submit" class="btn-solid" onclick="return false;">Primary button</button></p>
+        <p style="margin-top:18px;"><button type="submit" class="btn-solid" data-prevent>Primary button</button></p>
     </div>
 </section>
 <?php engage_footer(); ?>

@@ -187,7 +187,7 @@ engage_header([
                 <td class="act"><form method="POST" class="inline"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="session_id" value="<?= (int) $session['id'] ?>">
                     <input type="hidden" name="row_id" value="<?= (int) $a['id'] ?>">
-                    <button name="action" value="attendance_remove" class="btn-bad" onclick="return confirm('Remove this person from the session?');">Remove</button></form></td>
+                    <button name="action" value="attendance_remove" class="btn-bad" data-confirm="Remove this person from the session?">Remove</button></form></td>
             </tr>
         <?php endforeach; ?>
         </tbody></table></div>
@@ -273,7 +273,7 @@ engage_header([
                         <form method="POST" class="inline"><?= CSRF::getInputField() ?>
                             <input type="hidden" name="row_id" value="<?= (int) $t['id'] ?>">
                             <input type="text" name="reason" required maxlength="500" placeholder="Reason to remove" aria-label="Reason to remove" style="width:150px">
-                            <button name="action" value="tech_remove" class="btn-bad" onclick="return confirm('Remove from the technical list?');">Remove</button>
+                            <button name="action" value="tech_remove" class="btn-bad" data-confirm="Remove from the technical list?">Remove</button>
                         </form>
                     </td>
                 </tr>

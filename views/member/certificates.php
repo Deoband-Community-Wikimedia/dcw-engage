@@ -88,7 +88,7 @@ cert_rows_css();
             <form class="c-filter" method="get" action="/member/certificates" role="search">
                 <input type="search" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search by event name or certificate ID" aria-label="Search certificates" maxlength="100">
                 <?php if ($years): ?>
-                    <select name="year" aria-label="Year issued" onchange="this.form.submit()">
+                    <select name="year" aria-label="Year issued" data-autosubmit>
                         <option value="0">All years</option>
                         <?php foreach ($years as $y): ?>
                             <option value="<?= $y ?>"<?= $y === $year ? ' selected' : '' ?>><?= $y ?></option>

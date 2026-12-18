@@ -395,16 +395,16 @@ points_claim_css();
 
             <form class="mg-filter" method="get" action="/member/goodies">
                 <input type="hidden" name="view" value="history">
-                <select name="year" aria-label="Year" onchange="this.form.submit()">
+                <select name="year" aria-label="Year" data-autosubmit>
                     <option value="0">All years</option>
                     <?php foreach ($years as $y): ?><option value="<?= $y ?>"<?= $y === $fy ? ' selected' : '' ?>><?= $y ?></option><?php endforeach; ?>
                 </select>
-                <select name="type" aria-label="Earned or spent" onchange="this.form.submit()">
+                <select name="type" aria-label="Earned or spent" data-autosubmit>
                     <option value="">Earned and spent</option>
                     <option value="earned"<?= $ft === 'earned' ? ' selected' : '' ?>>Earned only</option>
                     <option value="spent"<?= $ft === 'spent' ? ' selected' : '' ?>>Spent only</option>
                 </select>
-                <select name="cat" aria-label="Category" onchange="this.form.submit()">
+                <select name="cat" aria-label="Category" data-autosubmit>
                     <option value="">All categories</option>
                     <?php foreach (PointsModel::CATEGORIES as $key => $label): ?><option value="<?= $key ?>"<?= $key === $fc ? ' selected' : '' ?>><?= htmlspecialchars($label) ?></option><?php endforeach; ?>
                 </select>

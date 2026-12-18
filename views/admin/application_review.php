@@ -362,7 +362,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
         <p class="confirm-intro">Please submit your response by <strong><?= $ph($pdlLabel) ?></strong>.</p>
     <?php endif; ?>
 
-    <form id="previewForm" onsubmit="return false;">
+    <form id="previewForm" data-prevent>
         <fieldset class="group">
             <legend>Your scholarship</legend>
             <div class="field">
@@ -940,14 +940,14 @@ engage_header([
             <?php endif; ?>
             <div class="actrow">
             <button name="action" value="approve" class="btn-ok"
-                    onclick="return confirm('Accept this application? <?= $lettersOn ? 'The award letter is emailed right now. ' : '' ?>It will be locked.');">Accept</button>
+                    data-confirm="Accept this application? <?= $lettersOn ? 'The award letter is emailed right now. ' : '' ?>It will be locked.">Accept</button>
             <?php if ($app['status'] !== 'Under Review'): ?>
                 <button name="action" value="review" class="btn-ghost">Mark under review</button>
             <?php endif; ?>
             <button name="action" value="reject" class="btn-bad"
-                    onclick="return confirm('Reject this application? <?= $lettersOn ? 'The decline letter is emailed right now. ' : '' ?>It will be locked.');">Reject</button>
+                    data-confirm="Reject this application? <?= $lettersOn ? 'The decline letter is emailed right now. ' : '' ?>It will be locked.">Reject</button>
             <button name="action" value="discard" class="btn-ghost"
-                    onclick="return confirm('Discard this application? The applicant will NOT be notified. You can restore it later.');">Discard</button>
+                    data-confirm="Discard this application? The applicant will NOT be notified. You can restore it later.">Discard</button>
             </div>
         </form>
         <form method="POST" class="actform"><?= CSRF::getInputField() ?>
@@ -974,7 +974,7 @@ engage_header([
                 <div class="hist-quote"><?= nl2br($h($lastAsk)) ?></div>
             <?php endif; ?>
             <button name="action" value="resend" class="btn-ghost"
-                    onclick="return confirm('Email this applicant a new link to their application?');">Email a new link</button>
+                    data-confirm="Email this applicant a new link to their application?">Email a new link</button>
         </form>
     </section>
     <?php elseif ($app['status'] === 'Discarded'): ?>
@@ -1010,7 +1010,7 @@ engage_header([
                 <div class="field" data-courier-only><label for="dtu">Tracking link (optional, must start with https://)</label>
                     <input type="text" id="dtu" name="tracking_url" maxlength="500" placeholder="https://" style="width:100%"></div>
                 <button name="action" value="dispatch" class="btn-ok"
-                        onclick="return confirm('Mark this application as dispatched?');">Mark as dispatched</button>
+                        data-confirm="Mark this application as dispatched?">Mark as dispatched</button>
             </form>
             <script>
             (function () {
@@ -1098,7 +1098,7 @@ engage_header([
                 <form method="POST" style="margin-top:16px;"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                     <button name="action" value="remind_confirm" class="btn-ghost"
-                            onclick="return confirm('Email this awardee their confirmation link?');"><?= $cState === 'none' ? 'Send confirmation link' : 'Send reminder' ?></button>
+                            data-confirm="Email this awardee their confirmation link?"><?= $cState === 'none' ? 'Send confirmation link' : 'Send reminder' ?></button>
                 </form>
             <?php endif; ?>
             <?php if ($confOn($app['form_id']) && $cState !== 'declined'): ?>
@@ -1109,7 +1109,7 @@ engage_header([
                         <input type="text" name="reason" style="width:100%">
                     </div>
                     <button name="action" value="mark_declined" class="btn-bad"
-                            onclick="return confirm('Mark this awardee as declined? Nothing is emailed and no place is released automatically. If they had confirmed, their travel and stay answers are removed.');">Mark as declined</button>
+                            data-confirm="Mark this awardee as declined? Nothing is emailed and no place is released automatically. If they had confirmed, their travel and stay answers are removed.">Mark as declined</button>
                 </form>
             <?php endif; ?>
         </section>
@@ -1361,7 +1361,7 @@ engage_header([
                     <?php endif; ?>
                     <?php if ($rowDecl): ?>
                     <form method="POST" class="rowform"
-                          onsubmit="return confirm('Mark this awardee as declined? Nothing is emailed and no place is released automatically. If they had confirmed, their travel and stay answers are removed.');"><?= CSRF::getInputField() ?>
+                          data-confirm="Mark this awardee as declined? Nothing is emailed and no place is released automatically. If they had confirmed, their travel and stay answers are removed."><?= CSRF::getInputField() ?>
                         <input type="hidden" name="action" value="bulk">
                         <input type="hidden" name="bulk_action" value="mark_declined">
                         <input type="hidden" name="ids[]" value="<?= (int) $r['id'] ?>">

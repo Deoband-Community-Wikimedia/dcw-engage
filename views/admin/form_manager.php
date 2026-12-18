@@ -386,7 +386,7 @@ engage_header([
     <p class="meta">
         <span>URL endpoint: <strong>/<?= htmlspecialchars($form['form_type']) ?></strong></span>
         <button type="button" class="copy-btn" data-url="<?= htmlspecialchars($publicUrl, ENT_QUOTES, 'UTF-8') ?>"
-            onclick="copyToClipboard(this.dataset.url, this)">
+            data-click="copyLinkFrom">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
@@ -448,7 +448,7 @@ engage_header([
                 <button type="submit" class="btn-solid sm"><?= $hasDeadline ? 'Extend deadline' : 'Set deadline' ?></button>
             </form>
             <?php if ($hasDeadline): ?>
-                <form method="POST" onsubmit="return confirm('Remove the deadline? The form will stay open until someone closes it.');">
+                <form method="POST" data-confirm="Remove the deadline? The form will stay open until someone closes it.">
                     <?= CSRF::getInputField() ?>
                     <input type="hidden" name="action" value="remove_deadline">
                     <button type="submit" class="btn-ghost sm">Remove deadline</button>
@@ -476,7 +476,7 @@ engage_header([
     <form method="GET" class="filters">
         <input type="hidden" name="id" value="<?= $fid ?>">
 
-        <select name="status" onchange="this.form.submit()">
+        <select name="status" data-autosubmit>
             <option value="">All statuses</option>
             <option value="New" <?= $filterStatus === 'New' ? 'selected' : '' ?>>New</option>
             <option value="Under Review" <?= $filterStatus === 'Under Review' ? 'selected' : '' ?>>Under Review</option>
@@ -489,7 +489,7 @@ engage_header([
             $paramName = 'filter_' . $sf['name'];
             $currentVal = $_GET[$paramName] ?? '';
             ?>
-            <select name="<?= htmlspecialchars($paramName) ?>" onchange="this.form.submit()">
+            <select name="<?= htmlspecialchars($paramName) ?>" data-autosubmit>
                 <option value="">All <?= htmlspecialchars($sf['label'] ?? $sf['name']) ?></option>
                 <?php foreach ($sf['options'] ?? [] as $opt): ?>
                     <option value="<?= htmlspecialchars($opt) ?>" <?= $currentVal === $opt ? 'selected' : '' ?>>
@@ -504,7 +504,7 @@ engage_header([
         <?php endif; ?>
     </form>
 
-    <form method="POST" id="bulkForm" class="bulkbar" onsubmit="return prepareBulkSubmit()">
+    <form method="POST" id="bulkForm" class="bulkbar" data-submit="prepareBulkSubmit">
         <?= CSRF::getInputField() ?>
         <input type="hidden" name="action" value="bulk_update_status">
         <div id="bulkIdsContainer"></div>
@@ -524,7 +524,7 @@ engage_header([
         <table class="tbl">
             <thead>
                 <tr>
-                    <th><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)" aria-label="Select all"></th>
+                    <th><input type="checkbox" id="selectAll" data-change="toggleSelectAll" aria-label="Select all"></th>
                     <th>Tracking ID</th>
                     <th>Applicant name</th>
                     <th>Status</th>
@@ -555,7 +555,7 @@ engage_header([
                     ?>
                     <tr>
                         <td><input type="checkbox" class="row-checkbox" value="<?= (int) $app['id'] ?>"
-                                onchange="updateBulkBar()" aria-label="Select this application"
+                                data-change="updateBulkBar" aria-label="Select this application"
                                 <?= $isDraft ? 'disabled title="The applicant is still working on this"' : '' ?>></td>
                         <td class="id"><?= htmlspecialchars($app['tracking_id'] ?? 'N/A') ?></td>
                         <td style="font-weight: 600;"><?= htmlspecialchars($app['applicant_name']) ?></td>
@@ -564,7 +564,7 @@ engage_header([
                         <td class="act">
                             <button type="button" class="btn-solid sm"
                                 data-view="<?= htmlspecialchars($viewPayload, ENT_QUOTES, 'UTF-8') ?>"
-                                onclick="viewData(JSON.parse(this.dataset.view))">View data</button>
+                                data-click="viewDataFrom">View data</button>
 
                             <?php if ($isDraft): ?>
                                 <span class="draft-note">Waiting for the applicant to submit</span>
@@ -599,7 +599,7 @@ engage_header([
 <!-- Data Viewer Modal -->
 <div id="dataModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-content">
-        <button type="button" class="close-btn" aria-label="Close" onclick="closeModal()">&times;</button>
+        <button type="button" class="close-btn" aria-label="Close" data-click="closeModal">&times;</button>
         <h2 id="modalTitle">Applicant data</h2>
         <div id="jsonViewer" class="data-grid"></div>
 
@@ -721,6 +721,10 @@ engage_header([
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') closeModal();
     });
+
+    // Called from data-click attributes (see assets/js/ui.js).
+    function copyLinkFrom(btn) { copyToClipboard(btn.dataset.url, btn); }
+    function viewDataFrom(btn) { viewData(JSON.parse(btn.dataset.view)); }
 
     function copyToClipboard(text, btn) {
         navigator.clipboard.writeText(text).then(() => {

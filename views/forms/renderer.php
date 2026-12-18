@@ -882,7 +882,7 @@ engage_header([
                                             <span class="dropzone-filesize"></span>
                                         </div>
                                         <button type="button" class="dropzone-remove" aria-label="Remove file"
-                                            onclick="removeDropzoneFile('<?= $fieldId ?>')">&times;</button>
+                                            data-click="removeDropzoneFileFrom" data-field="<?= $fieldId ?>">&times;</button>
                                     </div>
                                 </div>
 
@@ -958,6 +958,9 @@ engage_header([
         if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
         return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
+
+    // Called from a data-click attribute (see assets/js/ui.js).
+    function removeDropzoneFileFrom(btn) { removeDropzoneFile(btn.dataset.field); }
 
     function removeDropzoneFile(fieldId) {
         const input = document.getElementById(fieldId);

@@ -200,7 +200,7 @@ if (!$c):
     ?>
 <form method="POST" class="mstrip is-<?= $h($c['status']) ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status"><span class="pill"><?= $h(ucfirst($c['status'])) ?></span>
     <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
-    <div><?php foreach ($moves as $k => $l): ?><button class="<?= $k === 'closed' ? 'btn-danger-ghost caution' : 'btn-ghost' ?>" name="status" value="<?= $k ?>"<?= $k === 'closed' ? ' onclick="return confirm(\'Close this contest? Nobody can add entries after this.\')"' : '' ?>><?= $h($l) ?></button> <?php endforeach; ?></div></form>
+    <div><?php foreach ($moves as $k => $l): ?><button class="<?= $k === 'closed' ? 'btn-danger-ghost caution' : 'btn-ghost' ?>" name="status" value="<?= $k ?>"<?= $k === 'closed' ? ' data-confirm="Close this contest? Nobody can add entries after this."' : '' ?>><?= $h($l) ?></button> <?php endforeach; ?></div></form>
 <nav class="tabs"><?php foreach (['overview' => 'Overview', 'entries' => 'Entries', 'rewards' => 'Rewards', 'results' => 'Results'] as $k => $l): ?>
     <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="<?= $h($url($slug, $k)) ?>"><?= $l ?><?php if ($k === 'entries' && $counts['pending']): ?> <span class="count"><?= $counts['pending'] ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 
@@ -214,7 +214,7 @@ if (!$c):
     <div class="fcard wide">
         <h3>Public link</h3>
         <div class="copy-row"><input id="plink" type="text" readonly value="<?= $h($public) ?>">
-            <button type="button" class="btn-ghost" onclick="var i=document.getElementById('plink');i.select();var b=this;(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).catch(function(){document.execCommand('copy')});b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1800)">Copy</button>
+            <button type="button" class="btn-ghost" data-copy-from="plink">Copy</button>
             <?php if ($c['status'] !== 'draft'): ?><a class="btn-ghost" href="<?= $h($public) ?>" target="_blank" rel="noopener">View public page</a><?php endif; ?></div>
         <?php if ($c['status'] === 'draft'): ?><p class="hint">The public page appears once you open the contest.</p><?php endif; ?>
     </div>
@@ -250,7 +250,7 @@ if (!$c):
         <div class="actrow">
             <?php if ($c['status'] !== 'closed'): ?><a class="btn-ghost" href="<?= $h($url($slug, 'overview', '&edit=1')) ?>">Edit details</a><?php endif; ?>
             <form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="duplicate"><button class="btn-ghost">Duplicate</button></form>
-            <?php if ($c['status'] === 'draft'): ?><form method="POST" class="inline" onsubmit="return confirm('Delete this draft? This cannot be undone.')"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="delete"><button class="btn-danger-ghost">Delete draft</button></form><?php endif; ?>
+            <?php if ($c['status'] === 'draft'): ?><form method="POST" class="inline" data-confirm="Delete this draft? This cannot be undone."><?= CSRF::getInputField() ?><input type="hidden" name="action" value="delete"><button class="btn-danger-ghost">Delete draft</button></form><?php endif; ?>
         </div>
         <?php if ($c['status'] === 'closed'): ?><p class="hint">A closed contest's details are read-only.</p>
         <?php elseif ($c['status'] === 'open'): ?><p class="hint">The wiki, slug and start date are locked while the contest is open.</p><?php endif; ?>

@@ -207,7 +207,7 @@ function points_claim_render_detail(array $c, array $messages): void
 
         <?php if ($open): ?>
             <div class="pc-actions">
-                <form method="POST" action="/member/goodies?claim=<?= points_h(rawurlencode((string) $c['tracking_id'])) ?>" onsubmit="return confirm('Withdraw this claim?')">
+                <form method="POST" action="/member/goodies?claim=<?= points_h(rawurlencode((string) $c['tracking_id'])) ?>" data-confirm="Withdraw this claim?">
                     <?= CSRF::getInputField() ?>
                     <input type="hidden" name="action" value="claim_withdraw">
                     <input type="hidden" name="tracking" value="<?= points_h($c['tracking_id']) ?>">

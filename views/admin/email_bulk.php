@@ -111,7 +111,7 @@ echo ms_flash_html();
                     <button type="submit" name="act" value="preview" class="btn-neutral">Preview</button>
 <?php if ($preview): ?>
                     <button type="submit" name="act" value="queue" class="btn-ok"
-                            onclick="return confirm(<?= ms_e(json_encode('Queue this email for ' . $preview['count'] . ' members? Sent emails cannot be taken back.')) ?>);">Queue for <?= (int) $preview['count'] ?> members</button>
+                            data-confirm="<?= ms_e('Queue this email for ' . $preview['count'] . ' members? Sent emails cannot be taken back.') ?>">Queue for <?= (int) $preview['count'] ?> members</button>
 <?php endif; ?>
                 </div>
             </form>

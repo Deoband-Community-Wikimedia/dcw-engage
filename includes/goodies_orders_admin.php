@@ -175,7 +175,7 @@ function goodies_order_actions(array $o): void
         <?php else: ?>
             <form method="POST" action="/admin/goodies?tab=redemptions"><?= CSRF::getInputField() ?>
                 <input type="hidden" name="do" value="order_status"><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="to" value="<?= gd_h($next) ?>">
-                <button type="submit" class="gd-btn <?= $next === 'Cancelled' ? 'red' : 'line' ?>"<?= $next === 'Cancelled' ? ' onclick="return confirm(\'Cancel the WHOLE order and refund every item still open?\')"' : '' ?>><?= $next === 'Cancelled' ? 'Cancel whole order' : 'Mark ' . gd_h(strtolower($next)) ?></button>
+                <button type="submit" class="gd-btn <?= $next === 'Cancelled' ? 'red' : 'line' ?>"<?= $next === 'Cancelled' ? ' data-confirm="Cancel the WHOLE order and refund every item still open?"' : '' ?>><?= $next === 'Cancelled' ? 'Cancel whole order' : 'Mark ' . gd_h(strtolower($next)) ?></button>
             </form>
         <?php endif;
     endforeach;

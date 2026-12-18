@@ -187,7 +187,7 @@ echo ms_flash_html();
                     <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                         <?= ms_csrf_field() ?>
                         <input type="hidden" name="action" value="holder_handed_over"><input type="hidden" name="loan_id" value="<?= (int) $l['id'] ?>">
-                        <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Only tap this once you have physically handed the gadget over.');">I handed it over</button></div>
+                        <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Only tap this once you have physically handed the gadget over.">I handed it over</button></div>
                     </form>
                 <?php else: ?><p class="ms-meta">You said you handed it over. Waiting for <?= ms_e($pk['picker_name']) ?> to confirm.</p><?php endif; ?>
             <?php endif; ?>
@@ -346,7 +346,7 @@ echo ms_flash_html();
         <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
             <?= ms_csrf_field() ?>
             <input type="hidden" name="action" value="request_cancel"><input type="hidden" name="request_id" value="<?= (int) $openReq['id'] ?>">
-            <div class="ms-actions"><button type="submit" class="btn-neutral" onclick="return confirm('Cancel this request? The gadget will be available to others.');">Cancel this request</button></div>
+            <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Cancel this request? The gadget will be available to others.">Cancel this request</button></div>
         </form>
     </section>
 <?php endif; ?>
