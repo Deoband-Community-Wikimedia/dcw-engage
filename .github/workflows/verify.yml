@@ -19,6 +19,16 @@ jobs:
       uses: shivammathur/setup-php@v2
       with:
         php-version: '8.2'
+        extensions: pdo_sqlite   # the tests use an in-memory SQLite database
+
+    - name: Run unit tests
+      run: |
+        status=0
+        for t in tests/*_test.php; do
+          echo "== $t"
+          php "$t" || status=1
+        done
+        exit $status
 
     - name: Run PHP Syntax Check (Linting)
       run: |
