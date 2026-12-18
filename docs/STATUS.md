@@ -46,7 +46,7 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ Reimbursement five-day window uses the claim timezone, not UTC.
 - ✅ Member ID changes move all of the member's records; renewal of more than one chapter; payout correction after a failed payment.
 - ✅ Email preview, document type for attachment names, and the bulk email queue.
-- ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.//
+- ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.
 
 ## Not built yet
 
