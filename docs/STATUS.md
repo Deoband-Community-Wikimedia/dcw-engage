@@ -57,7 +57,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
 | Custom inline validation on forms | 🟡 | No dedicated client-side validation layer |
 | Malware scan on uploads | ⬜ | Uploads are not virus-scanned |
-| Rate limiting on public actions | 🟡 | Email codes are limited, member emails are capped per person per hour, bulk email is throttled; other public actions need an audit |
+| Rate limiting on public actions | 🟡 | Admin sign-in, application tracking and Member ID recovery are limited in the database by account and by IP, so clearing cookies no longer resets them (`includes/rate_limiter.php`). Email codes are limited, member emails are capped per person per hour, bulk email is throttled. Member sign-in still uses its own per-account lock; other public actions need an audit |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
 | Wording cleanup | ⬜ | Tracked separately |
 | Accessibility: markup in individual views | 🟡 | The shared script fixes labels and messages in the browser; about 96 unlinked labels remain in the page markup, mostly member support, member request and admin contests |
