@@ -297,6 +297,7 @@ function engage_footer() {
         });
     })();
 </script>
+<script src="<?= htmlspecialchars(engage_asset('/assets/js/a11y.js'), ENT_QUOTES) ?>" defer></script>
 </body>
 </html>
 <?php }
