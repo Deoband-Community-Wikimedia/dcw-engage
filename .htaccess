@@ -51,7 +51,7 @@ RewriteEngine On
 #    config/ holds private card data (card_titles.php, the Board's signature image); the card code reads
 #    it from disk, never through a URL. .git and .github are matched too, in case a repository folder
 #    ever reaches the server.
-RewriteRule ^(includes|models|views|vendor|migrations|config|bin|cron|docs|cache|\.git(hub)?)(/|$) - [F,L]
+RewriteRule ^(includes|models|views|vendor|migrations|config|bin|cron|docs|cache|tests|\.git(hub)?)(/|$) - [F,L]
 
 # 5b. Uploaded files (ID proofs, CVs, receipts) are never served directly. /file sends them after
 #     checking who is asking (views/file.php). This rule lives here, not in uploads/.htaccess,
