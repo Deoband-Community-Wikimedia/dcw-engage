@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/MemberAuthModel.php';
 require_once __DIR__ . '/../../includes/member_session.php';
 
@@ -47,36 +48,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Member sign in';
-$heading = 'Member sign in';
-$sub = 'Use the Member ID from your membership email and the password you chose.';
-require __DIR__ . '/_head.php';
+header('Cache-Control: no-store');
+engage_header([
+    'title'    => 'Member sign in',
+    'heading'  => 'Member sign in',
+    'lead'     => 'Use the Member ID from your membership email and the password you chose.',
+    'auth'     => true,
+    'noindex'  => true,
+    'referrer' => 'no-referrer',   // these URLs can carry one-time tokens
+]);
 ?>
-            <form method="POST" autocomplete="off">
-                <?= CSRF::getInputField() ?>
-                <input type="hidden" name="next" value="<?= htmlspecialchars($next, ENT_QUOTES) ?>">
+<div class="auth-card">
+    <?php if (!empty($notice)): ?><div class="alert ok" role="status"><?= htmlspecialchars($notice) ?></div><?php endif; ?>
+    <?php if (!empty($error)): ?><div class="alert error" role="alert"><?= htmlspecialchars($error) ?></div><?php endif; ?>
 
-                <label for="member_id">Member ID</label>
-                <input type="text" name="member_id" id="member_id" class="mono" required autofocus
-                       maxlength="12" placeholder="e.g. A48213977" autocapitalize="characters" spellcheck="false"
-                       value="<?= htmlspecialchars($memberId, ENT_QUOTES) ?>">
+    <form method="POST" autocomplete="off">
+        <?= CSRF::getInputField() ?>
+        <input type="hidden" name="next" value="<?= htmlspecialchars($next, ENT_QUOTES) ?>">
 
-                <label for="password">Password</label>
-                <input type="password" name="password" id="password" required autocomplete="current-password">
+        <label for="member_id">Member ID</label>
+        <input type="text" name="member_id" id="member_id" class="mono" required autofocus
+               maxlength="12" placeholder="e.g. A48213977" autocapitalize="characters" spellcheck="false"
+               value="<?= htmlspecialchars($memberId, ENT_QUOTES) ?>">
 
-                <label for="remember" style="display:flex;align-items:center;gap:8px;font-weight:400;margin:14px 0 4px;">
-                    <input type="checkbox" name="remember" id="remember" value="1" style="width:auto;margin:0;"
-                           <?= !empty($_POST['remember']) ? 'checked' : '' ?>>
-                    Keep me signed in for 6 months
-                </label>
-                <p style="margin:0 0 12px;font-size:13px;opacity:.75;">Only on your own device. Do not tick this on a shared or public computer.</p>
+        <label for="password">Password</label>
+        <input type="password" name="password" id="password" required autocomplete="current-password">
 
-                <button type="submit">Sign in</button>
-            </form>
+        <label for="remember" style="display:flex;align-items:center;gap:8px;font-weight:400;margin:14px 0 4px;">
+            <input type="checkbox" name="remember" id="remember" value="1" style="width:auto;margin:0;"
+                   <?= !empty($_POST['remember']) ? 'checked' : '' ?>>
+            Keep me signed in for 6 months
+        </label>
+        <p style="margin:0 0 12px;font-size:13px;opacity:.75;">Only on your own device. Do not tick this on a shared or public computer.</p>
 
-            <p class="links">
-                <a href="/member/forgot">First time here, or forgot your password?</a><br>
-                <a href="/member/forgot-id">Forgot your Member ID?</a><br>
-                <a href="/membership">Not a member yet? Join DCW</a>
-            </p>
-<?php require __DIR__ . '/_foot.php'; ?>
+        <button type="submit">Sign in</button>
+    </form>
+
+    <p class="links">
+        <a href="/member/forgot">First time here, or forgot your password?</a><br>
+        <a href="/member/forgot-id">Forgot your Member ID?</a><br>
+        <a href="/membership">Not a member yet? Join DCW</a>
+    </p>
+</div>
+<?php engage_footer(); ?>
