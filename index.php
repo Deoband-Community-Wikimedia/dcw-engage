@@ -244,6 +244,10 @@ if ($route === '/' || $route === '/index.php') {
 } elseif ($route === '/admin/email-member') {
     require __DIR__ . '/views/admin/email_member.php';
 
+// Owners only: queue one message to a group of members, sent slowly by cron/send_member_bulk.php.
+} elseif ($route === '/admin/email-bulk') {
+    require __DIR__ . '/views/admin/email_bulk.php';
+
 // Old address: coordinators' chapters are now managed on the Team page (the separate view was removed).
 } elseif ($route === '/admin/membership-access') {
     header('Location: /admin/team', true, 302);
