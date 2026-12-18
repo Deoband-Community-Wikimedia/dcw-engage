@@ -21,8 +21,9 @@
  * confirmation stands (confirmed / declined / awaiting / overdue). It never shows or builds the private
  * confirmation link: that stays in the award email, so knowing a tracking ID and an email is not enough to answer for someone.
  *
- * Session lockout mirrors Auth::attempt()'s cooldown. A session can be reset by clearing cookies, so this only slows
- * casual guessing; a per-IP limit would need shared storage (not added here).
+ * Two layers limit guessing. The session cooldown (mirrors Auth::attempt()) only slows casual guessing, because
+ * clearing cookies resets it. The database limits (includes/rate_limiter.php) do not reset: per IP, and per tracking
+ * ID across all addresses. Both count any failed lookup, so what they do never reveals whether an ID exists.
  */
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/engage_page.php';
@@ -32,6 +33,17 @@ require_once __DIR__ . '/../models/AwardConfirmationModel.php';
 
 const TRACK_MAX_ATTEMPTS = 5;
 const TRACK_LOCKOUT_SECONDS = 900;
+const TRACK_DB_MAX_PER_IP = 20;   // failed lookups from one address per window
+const TRACK_DB_MAX_PER_ID = 10;   // failed lookups for one tracking ID per window, from anywhere
+
+/** The database limits for one lookup. */
+function trackRules(string $trackingId): array {
+    $rules = [RateLimiter::rule('ip:' . RateLimiter::ip(), TRACK_DB_MAX_PER_IP, TRACK_LOCKOUT_SECONDS)];
+    if ($trackingId !== '') {
+        $rules[] = RateLimiter::rule('id:' . strtoupper($trackingId), TRACK_DB_MAX_PER_ID, TRACK_LOCKOUT_SECONDS);
+    }
+    return $rules;
+}
 
 // A result page shows one person's application status: never cached, never indexed.
 header('Cache-Control: no-store');
@@ -122,9 +134,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $wait = trackLockoutRemaining();
+    $rules = trackRules($trackingId);
+    $wait = max(trackLockoutRemaining(), RateLimiter::retryAfter('track', $rules));
     if ($wait > 0) {
-        $error = "Too many attempts. Please try again in " . ceil($wait / 60) . " minute(s).";
+        $error = "Too many attempts. Please try again in " . RateLimiter::minutes($wait) . ".";
     } elseif ($trackingId === '' || $email === '') {
         $error = "Please enter both your tracking ID and email address.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -139,9 +152,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($application) {
             unset($_SESSION['track_failures'], $_SESSION['track_locked_until']);
+            RateLimiter::clear('track', 'id:' . strtoupper($trackingId));   // the ID's count only, never the IP's
         } elseif ($error === '') {
             // Same message either way: never reveal whether the ID or the email didn't match.
             $error = "No record found for that tracking ID and email address.";
+            RateLimiter::hit('track', $rules);
             $_SESSION['track_failures'] = ($_SESSION['track_failures'] ?? 0) + 1;
             if ($_SESSION['track_failures'] >= TRACK_MAX_ATTEMPTS) {
                 $_SESSION['track_locked_until'] = time() + TRACK_LOCKOUT_SECONDS;

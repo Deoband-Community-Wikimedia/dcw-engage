@@ -36,9 +36,12 @@ $sent = false;
 $username = '';
 $email = '';
 
-// Light throttle: 5 attempts per 15 minutes per browser session. This is only a first line of
-// defence (a script can drop its cookie); if forgot.php already has a proper per-IP / per-email
-// limiter, call that here instead and delete this block.
+// Two layers. First, 5 attempts per 15 minutes per browser session (a script can drop its cookie, so this
+// only slows casual use). Second, database limits that clearing cookies does not reset (includes/rate_limiter.php):
+// per IP, and per email address so nobody can use this form to flood one person's inbox. Every attempt that
+// passes validation counts, whether or not a member matched, so the limits never reveal who is a member.
+const ID_RECOVERY_DB_MAX_PER_IP    = 10;   // per 15 minutes
+const ID_RECOVERY_DB_MAX_PER_EMAIL = 3;    // per hour
 $now = time();
 $_SESSION['id_recovery_hits'] = array_values(array_filter(
     $_SESSION['id_recovery_hits'] ?? [],
@@ -48,6 +51,10 @@ $_SESSION['id_recovery_hits'] = array_values(array_filter(
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = normaliseWikiUsernameInput((string) ($_POST['wiki_username'] ?? ''));
     $email = strtolower(trim((string) ($_POST['email'] ?? '')));
+    $dbRules = [
+        RateLimiter::rule('ip:' . RateLimiter::ip(), ID_RECOVERY_DB_MAX_PER_IP, 900),
+        RateLimiter::rule('email:' . $email, ID_RECOVERY_DB_MAX_PER_EMAIL, 3600),
+    ];
 
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
         $error = 'Your session expired. Please try again.';
@@ -57,8 +64,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter your Wikimedia username.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Please enter a valid email address.';
+    } elseif (($dbWait = RateLimiter::retryAfter('forgot_id', $dbRules)) > 0) {
+        $error = 'Too many attempts. Please try again in ' . RateLimiter::minutes($dbWait) . '.';
     } else {
         $_SESSION['id_recovery_hits'][] = $now;
+        RateLimiter::hit('forgot_id', $dbRules);
 
         try {
             $member = (new MemberModel())->findForIdReminder($username, $email);

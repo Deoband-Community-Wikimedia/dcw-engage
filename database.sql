@@ -14,7 +14,8 @@
 --
 --   1. Organizer accounts, roles and security   admin_users, admin_user_roles,
 --                                               admin_invites, password_resets,
---                                               audit_log, remember_tokens
+--                                               audit_log, remember_tokens,
+--                                               rate_limit_hits
 --   2. Forms and applications                   forms, applications,
 --                                               application_dispatches,
 --                                               application_notes, application_history,
@@ -198,6 +199,20 @@ CREATE TABLE IF NOT EXISTS `remember_tokens` (
   UNIQUE KEY `uq_remember_selector` (`selector`),
   KEY `idx_remember_user` (`user_type`,`user_id`),
   KEY `idx_remember_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Rate limiting for admin login, /track and /member/forgot-id. See includes/rate_limiter.php.
+--   bucket    which limit the hit counts against ('admin_login', 'track', 'forgot_id')
+--   key_hash  HMAC-SHA256 of the account or IP (never the plain value)
+--   hit_at    UTC. A limit is "N hits within W seconds". Rows older than a day are deleted while in use.
+CREATE TABLE IF NOT EXISTS `rate_limit_hits` (
+  `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `bucket` varchar(32) NOT NULL,
+  `key_hash` char(64) NOT NULL,
+  `hit_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_rate_lookup` (`bucket`,`key_hash`,`hit_at`),
+  KEY `idx_rate_hit_at` (`hit_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================

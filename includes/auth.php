@@ -19,6 +19,7 @@
  */
 
 require_once __DIR__ . '/remember.php';
+require_once __DIR__ . '/rate_limiter.php';
 
 class Auth {
     /**
@@ -50,11 +51,19 @@ class Auth {
         'technical_manager',
     ];
 
-    /** Failed attempts from one session before a cooldown starts. */
+    /** Failed attempts from one session before a cooldown starts (the first, cookie-based layer). */
     private const MAX_ATTEMPTS = 5;
 
-    /** How long that cooldown lasts, in seconds. */
+    /** How long that cooldown lasts, in seconds. Also the window of the database limits below. */
     private const LOCKOUT_SECONDS = 900;
+
+    /**
+     * Database-backed limits (includes/rate_limiter.php), which clearing cookies does not reset.
+     * Per account across all addresses, and per IP across all accounts. The IP limit is the higher one
+     * because several organizers can share one office or phone network.
+     */
+    private const DB_MAX_PER_ACCOUNT = 10;
+    private const DB_MAX_PER_IP      = 20;
 
     /**
      * A structurally valid bcrypt hash that no password matches.
@@ -76,9 +85,10 @@ class Auth {
      * login on this device, so an unticked box means what it says.
      */
     public static function attempt($email, $password, $remember = false) {
-        $wait = self::lockoutRemaining();
+        $rules = self::loginRules((string) $email);
+        $wait = max(self::lockoutRemaining(), RateLimiter::retryAfter('admin_login', $rules));
         if ($wait > 0) {
-            return "Too many failed attempts. Try again in " . ceil($wait / 60) . " minute(s).";
+            return "Too many failed attempts. Try again in " . RateLimiter::minutes($wait) . ".";
         }
 
         $db = DB::getInstance()->getConnection();
@@ -91,10 +101,14 @@ class Auth {
 
         if (!$admin || !$passwordOk) {
             self::recordFailure();
+            RateLimiter::hit('admin_login', $rules);
             return "Incorrect email or password.";
         }
 
         self::clearFailures();
+        // Clear this account's count only. The IP's count stays, so signing in to one's own account
+        // between guesses cannot reset the limit on guessing other accounts.
+        RateLimiter::clear('admin_login', self::accountKey((string) $email));
 
         // New session id on privilege change, so a fixated cookie is useless.
         session_regenerate_id(true);
@@ -395,6 +409,19 @@ class Auth {
             && strpos($next, '//') !== 0
             && strpos($next, "\n") === false
             && strpos($next, "\r") === false;
+    }
+
+    private static function accountKey(string $email): string {
+        return 'acct:' . strtolower(trim($email));
+    }
+
+    /** The database limits for one sign-in attempt: this account (when an email was typed) and this IP. */
+    private static function loginRules(string $email): array {
+        $rules = [RateLimiter::rule('ip:' . RateLimiter::ip(), self::DB_MAX_PER_IP, self::LOCKOUT_SECONDS)];
+        if (trim($email) !== '') {
+            $rules[] = RateLimiter::rule(self::accountKey($email), self::DB_MAX_PER_ACCOUNT, self::LOCKOUT_SECONDS);
+        }
+        return $rules;
     }
 
     private static function recordFailure() {

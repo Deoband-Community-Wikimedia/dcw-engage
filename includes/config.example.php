@@ -39,6 +39,11 @@ return [
         // Never reuse a key between environments and never commit the real one.
         'field_encryption_key'    => 'CHANGE-ME-generate-with-the-command-above',
         'otp_secret'              => 'replace-with-a-long-random-string',
+        // Rate limits (admin login, /track, Member ID recovery) are counted per IP address. Leave this unset
+        // unless the host puts every visitor behind a proxy or CDN, so REMOTE_ADDR is the proxy's address.
+        // Then name the server variable that carries the real client IP, for example 'HTTP_CF_CONNECTING_IP'.
+        // Set it ONLY if the host really sets that header: anyone can forge it otherwise.
+        // 'trusted_ip_header'    => 'HTTP_CF_CONNECTING_IP',
         'feedback_retention_months' => 12
     ],
 
