@@ -31,8 +31,15 @@ ServerSignature Off
 <IfModule mod_headers.c>
     Header set X-Frame-Options "SAMEORIGIN"
     Header set X-Content-Type-Options "nosniff"
-    Header set X-XSS-Protection "1; mode=block"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
+    Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+    # HSTS only on HTTPS responses (browsers ignore it over http). No "preload" until the whole domain is
+    # confirmed HTTPS-only; includeSubDomains is left out for the same reason.
+    Header always set Strict-Transport-Security "max-age=15552000" "expr=%{HTTPS} == 'on'"
+    # Report-Only: nothing is blocked yet. 'unsafe-inline' is allowed for now because the views still use
+    # inline handlers and style= (section C of the backlog); tighten once those are gone, then switch to
+    # Content-Security-Policy.
+    Header set Content-Security-Policy-Report-Only "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; script-src 'self' 'unsafe-inline'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
 </IfModule>
 
 RewriteEngine On
@@ -44,7 +51,7 @@ RewriteEngine On
 #    config/ holds private card data (card_titles.php, the Board's signature image); the card code reads
 #    it from disk, never through a URL. .git and .github are matched too, in case a repository folder
 #    ever reaches the server.
-RewriteRule ^(includes|models|views|vendor|migrations|config|bin|cron|docs|\.git(hub)?)(/|$) - [F,L]
+RewriteRule ^(includes|models|views|vendor|migrations|config|bin|cron|docs|cache|\.git(hub)?)(/|$) - [F,L]
 
 # 5b. Uploaded files (ID proofs, CVs, receipts) are never served directly. /file sends them after
 #     checking who is asking (views/file.php). This rule lives here, not in uploads/.htaccess,
