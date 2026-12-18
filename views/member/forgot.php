@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../models/MemberAuthModel.php';
 require_once __DIR__ . '/../../includes/mail/membership_mailer.php';
@@ -37,24 +38,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Set or reset password';
-$heading = 'Set or reset your password';
-$sub = 'Enter your Member ID and the email address you joined with. We will email you a link to choose a password.';
-require __DIR__ . '/_head.php';
+header('Cache-Control: no-store');
+engage_header([
+    'title'    => 'Set or reset password',
+    'heading'  => 'Set or reset your password',
+    'lead'     => 'Enter your Member ID and the email address you joined with. We will email you a link to choose a password.',
+    'auth'     => true,
+    'noindex'  => true,
+    'referrer' => 'no-referrer',   // these URLs can carry one-time tokens
+]);
 ?>
-        <form method="POST" autocomplete="off">
-            <?= CSRF::getInputField() ?>
+<div class="auth-card">
+    <?php if (!empty($notice)): ?><div class="alert ok" role="status"><?= htmlspecialchars($notice) ?></div><?php endif; ?>
+    <?php if (!empty($error)): ?><div class="alert error" role="alert"><?= htmlspecialchars($error) ?></div><?php endif; ?>
 
-            <label for="member_id">Member ID</label>
-            <input type="text" name="member_id" id="member_id" class="mono" required autofocus
-                   maxlength="12" placeholder="e.g. A48213977" autocapitalize="characters" spellcheck="false"
-                   value="<?= htmlspecialchars($memberId, ENT_QUOTES) ?>">
+    <form method="POST" autocomplete="off">
+        <?= CSRF::getInputField() ?>
 
-            <label for="email">Email</label>
-            <input type="email" name="email" id="email" required value="<?= htmlspecialchars($email, ENT_QUOTES) ?>">
+        <label for="member_id">Member ID</label>
+        <input type="text" name="member_id" id="member_id" class="mono" required autofocus
+               maxlength="12" placeholder="e.g. A48213977" autocapitalize="characters" spellcheck="false"
+               value="<?= htmlspecialchars($memberId, ENT_QUOTES) ?>">
 
-            <button type="submit">Email me a link</button>
-        </form>
+        <label for="email">Email</label>
+        <input type="email" name="email" id="email" required value="<?= htmlspecialchars($email, ENT_QUOTES) ?>">
 
-        <p class="links"><a href="/member/login">&larr; Back to sign in</a></p>
-<?php require __DIR__ . '/_foot.php'; ?>
+        <button type="submit">Email me a link</button>
+    </form>
+
+    <p class="links"><a href="/member/login">&larr; Back to sign in</a></p>
+</div>
+<?php engage_footer(); ?>
