@@ -48,11 +48,30 @@ register_shutdown_function(function (): void {
     }
 });
 
+/**
+ * Should cookies carry the Secure flag? Yes whenever the request is HTTPS (directly or behind a proxy that
+ * says so), and always when app.env is 'production', so a misreported HTTPS flag on shared hosting can't
+ * silently produce a non-Secure session cookie. Local development over plain http keeps working.
+ */
+function engage_cookie_secure(): bool {
+    static $secure = null;
+    if ($secure !== null) return $secure;
+    $https = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    $production = false;
+    $configFile = __DIR__ . '/config.php';
+    if (is_file($configFile)) {
+        $cfg = require $configFile;
+        $production = is_array($cfg) && (($cfg['app']['env'] ?? '') === 'production');
+    }
+    return $secure = ($https || $production);
+}
+
 // 1. Strict Session Management
 if (session_status() === PHP_SESSION_NONE) {
     session_start([
         'cookie_httponly' => true,
-        'cookie_secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on', // True if HTTPS
+        'cookie_secure' => engage_cookie_secure(),
         // Lax, not Strict: Strict withholds the cookie when someone arrives from a link in one of our emails
         // (magic links, status updates), so they look signed out on that first page. Lax still blocks the cookie
         // on cross-site POSTs, and every form carries a CSRF token as well.
