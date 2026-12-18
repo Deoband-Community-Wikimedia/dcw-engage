@@ -34,7 +34,10 @@ return [
         'magic_link_expiry_edit'  => '+2 hours',
         'invite_expiry'           => '+7 days',
         'email_verify_expiry'     => '+10 minutes',
-        'field_encryption_key'    => 'replace-with-a-long-random-string',
+        // MUST be base64 of exactly 32 random bytes, or the first bank-detail save fails.
+        // Generate one with:  php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
+        // Never reuse a key between environments and never commit the real one.
+        'field_encryption_key'    => 'CHANGE-ME-generate-with-the-command-above',
         'otp_secret'              => 'replace-with-a-long-random-string',
         'feedback_retention_months' => 12
     ],
