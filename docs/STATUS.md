@@ -22,36 +22,31 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Application review | ✅ | Single and bulk status changes, send back, notes, history, status emails, CSV export |
 | Scholarships | ✅ | Award and decline letters, awardee confirmation, reminders |
 | Swag | ✅ | Dispatch with courier details and email |
-| Membership | ✅ | Join and renew for four chapters, scoped review, Member IDs, cards with QR and PDF |
+| Membership | ✅ | Join and renew for four chapters (one renewal form per chapter), scoped review, Member IDs that carry a member's records, cards with QR and PDF |
 | Member portal | ✅ | Sign-in and recovery, dashboard, profile, Wikimedia activity, applications, certificates (needs configuration) |
 | Points and goodies | ✅ | Claims, awards with second review, catalogue, cart, stock, fulfilment |
 | Internet Support | ✅ | Eligibility, review, recharge, receipts |
-| Reimbursements | ✅ | Itemised claims, review, payment, receipt PDFs |
+| Reimbursements | ✅ | Itemised claims, review, payment, payout correction after a failed payment, receipt PDFs |
 | Gadgets | ✅ | Inventory, borrowing, reports, recalls, pickup, defaults |
 | Contests | ✅ | Writing contests with jury, leaderboard and rewards; photo contests with Commons import and jury rounds |
 | Events and records | ✅ | Event cards, Conversation Hour attendance, technical contributors |
-| Support | ✅ | Member conversations, email a member, problem reports, diagnostics |
+| Support | ✅ | Member conversations, email a member with preview, bulk email queue (owners), problem reports, diagnostics |
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
-| Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up |
+| Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
-## Recent interface improvements
+## Recent changes
 
-- ✅ Review cards shared by the public and admin contest pages (`includes/contest_review.php`); organisers can change decisions, jurors cannot.
-- ✅ New jury queue design with progress bar and status filter.
-- ✅ One admin contest list with "+ New contest".
-- ✅ Grouped dashboard sidebar, distinct icons and a "Needs action" list.
-- ✅ Photo contest admin in tabs (Overview, Images, Jury rounds, Rewards, Results).
-- ✅ New public contest cards and photo contest page.
-- ✅ Wikitext in contest rules, and clickable bare URLs (also affects form descriptions).
-- ✅ Compact sidebar, wider dashboard and full-width form rows.
+Audit follow-up (#314) and one shared layout (#255):
 
-## To verify
-
-- [ ] Save on each photo contest tab and confirm the tab is kept
-- [ ] Accept and reject as organiser and as juror
-- [ ] Vote and rank in a photo contest
-- [ ] Dashboard and contest pages on desktop and mobile
-- [ ] Email delivery on production, end to end
+- ✅ One look for every page: `assets/css/shell.css` (solid header, flat cards and buttons, compact tables), one content width, a side menu on signed-in pages, and a Back link on every page that is not a top-level one.
+- ✅ Accessibility script `assets/js/a11y.js`: links labels, hints and errors to their fields, announces messages and moves focus to the first error.
+- ✅ Dashboard "Waiting longest" list for applications; Event cards action on the title line.
+- ✅ Error pages (`engage_error()`) instead of bare `die()` text in views.
+- ✅ Submit tokens are signed, so long queues no longer lose them.
+- ✅ Reimbursement five-day window uses the claim timezone, not UTC.
+- ✅ Member ID changes move all of the member's records; renewal of more than one chapter; payout correction after a failed payment.
+- ✅ Email preview, document type for attachment names, and the bulk email queue.
+- ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.//
 
 ## Not built yet
 
@@ -62,13 +57,14 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
 | Custom inline validation on forms | 🟡 | No dedicated client-side validation layer |
 | Malware scan on uploads | ⬜ | Uploads are not virus-scanned |
-| Rate limiting on public actions | 🟡 | Email codes are limited; other public actions need an audit |
-| Accessibility pass | ⬜ | |
-| Consistent styling across all staff pages | 🟡 | Contest pages and dashboard done first |
+| Rate limiting on public actions | 🟡 | Email codes are limited, member emails are capped per person per hour, bulk email is throttled; other public actions need an audit |
+| Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
+| Wording cleanup | ⬜ | Tracked separately |
+| Accessibility: markup in individual views | 🟡 | The shared script fixes labels and messages in the browser; about 96 unlinked labels remain in the page markup, mostly member support, member request and admin contests |
+| Inline styles in individual views | 🟡 | Shared look is in place; some views still carry their own inline styles (goodies, membership review, member support) |
 
 ## Suggested next steps
-
-1. Deploy the interface changes, then work through "To verify".
-2. Apply the same buttons, inputs, cards and headers to the remaining staff pages.
+1. Clean up labels and inline styles view by view, starting with member support.
+2. Wording cleanup.
 3. Scope multi-step and nested forms.
 4. Audit upload safety and rate limiting.
