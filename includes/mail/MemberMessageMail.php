@@ -34,6 +34,14 @@ class MemberMessageMail {
         ];
     }
 
+    /**
+     * The attachment's final file name, exactly as the member receives it ("<Member name> - <Document>.pdf").
+     * The controller uses this for the audit log, so the log and the email can never disagree.
+     */
+    public static function attachmentName($memberName, array $attachment): string {
+        return self::fileName((string) $memberName, self::documentLabel($attachment));
+    }
+
     /** Builds the email: [clean subject, html, plain text, attachment file name or '']. Sends nothing. */
     private static function build($name, $subject, $message, ?array $attachment): array {
         $subject = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $subject));
@@ -45,7 +53,7 @@ class MemberMessageMail {
         $sentence = '';
         if ($attachment !== null) {
             $label    = self::documentLabel($attachment);
-            $fileName = self::fileName((string) $name, $label);
+            $fileName = self::attachmentName($name, $attachment);
             $sentence = 'Please find your ' . self::sentenceLabel($attachment, $label) . ' attached.';
         }
 
