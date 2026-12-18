@@ -40,6 +40,7 @@ const EM_HOURLY_MAX  = 20;
 
 $self  = '/admin/email-member';
 $model = new MemberMessageModel();
+$preview = null;   // set by the Preview button: ['subject', 'html', 'file']
 
 /**
  * Checks the uploaded file and returns [attachment|null, error]. No file chosen is fine: [null, ''].
@@ -101,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . $back); exit;
     }
     // A double click fires two valid requests. Only the first gets through: an email cannot be taken back.
-    if (!ms_submit_once()) {
+    if (!isset($_POST['preview']) && !ms_submit_once()) {
         header('Location: ' . $back); exit;
     }
 
@@ -122,6 +123,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter a subject (maximum ' . EM_SUBJECT_MAX . ' characters).';
     } elseif ($message === '' || mb_strlen($message) > EM_BODY_MAX) {
         $error = 'Please write a message (maximum ' . number_format(EM_BODY_MAX) . ' characters).';
+    } elseif (isset($_POST['preview'])) {
+        // Preview only: nothing is sent or stored, and the PDF has to be chosen again before sending.
+        [$att, $fileError] = em_read_upload($_FILES['attachment'] ?? null);
+        if ($fileError !== '') {
+            $error = $fileError;
+        } else {
+            if ($att) {
+                $att['doc_type']  = (string) ($_POST['doc_type'] ?? '');
+                $att['doc_other'] = trim((string) ($_POST['doc_other'] ?? ''));
+            }
+            $p = MemberMessageMail::preview($recipient['name'], $subject, $message, $att);
+            $preview = ['subject' => $subject, 'html' => $p['html'], 'file' => $p['file']];
+        }
     } elseif ($model->recentSendCount($me) >= EM_HOURLY_MAX) {
         $error = 'You have already sent ' . EM_HOURLY_MAX . ' emails in the last hour. Please try again a little later.';
     } else {
@@ -171,6 +185,9 @@ echo ms_flash_html();
         <section class="ms-card">
             <div class="panel-head">
                 <h2>Find a member</h2>
+<?php if (Auth::isOwner()): ?>
+                <p><a href="/admin/email-bulk">Email many members at once &rarr;</a></p>
+<?php endif; ?>
                 <p>Search by name, Member ID or Wikimedia username.</p>
             </div>
             <form method="get" action="<?= ms_e($self) ?>" class="ms-form ms-filters" role="search">
@@ -256,10 +273,26 @@ echo ms_flash_html();
                 <input type="text" id="em-other" name="doc_other" maxlength="40" value="<?= ms_e((string) ($_POST['doc_other'] ?? '')) ?>">
 
                 <div class="ms-actions">
+                    <button type="submit" name="preview" value="1" class="btn-neutral">Preview</button>
                     <button type="submit" class="btn-ok"
                             onclick="return confirm(<?= ms_e(json_encode('Send this email to ' . $toLabel . ' now? It cannot be taken back.')) ?>);">Send email</button>
                 </div>
             </form>
         </section>
+
+<?php if ($preview): ?>
+        <section class="ms-card">
+            <div class="panel-head">
+                <h2>Preview</h2>
+                <p>This is how the email will look. Nothing has been sent<?= $preview['file'] !== '' ? '. Choose the PDF again before sending; it is not kept' : '' ?>.</p>
+            </div>
+            <p class="ms-meta"><strong>Subject:</strong> <?= ms_e($preview['subject']) ?></p>
+<?php if ($preview['file'] !== ''): ?>
+            <p class="ms-meta"><strong>Attachment name:</strong> <?= ms_e($preview['file']) ?></p>
+<?php endif; ?>
+            <iframe title="Email preview" sandbox="" srcdoc="<?= ms_e($preview['html']) ?>"
+                    style="width:100%; height:640px; border:1px solid var(--line, #dde2ea); border-radius:8px; background:#fff;"></iframe>
+        </section>
+<?php endif; ?>
 <?php endif; ?>
 <?php engage_footer(); ?>

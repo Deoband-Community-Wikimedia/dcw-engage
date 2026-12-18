@@ -663,6 +663,11 @@ engage_header([
                                 'Send a message to a member, with an optional PDF such as a support letter. Their address is never shown.',
                                 '/admin/email-member');
                         }
+                        if ($canManageTeam) {
+                            lrow($icons, 'var(--leaf-dark)', 'chat', 'Email many members',
+                                'Queue one message to a chapter or to every active member. It is sent slowly in the background.',
+                                '/admin/email-bulk');
+                        }
                         if ($canProcessFinance) {
                             lrow($icons, 'var(--amber)', 'card', 'Finance queue',
                                 'Pay claims, recharge numbers and check receipts, one tab for each.', '/finance', $financeTotal);
