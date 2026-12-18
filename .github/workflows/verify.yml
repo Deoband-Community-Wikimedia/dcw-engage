@@ -7,21 +7,30 @@ on:
 
 jobs:
   php-syntax-check:
+    # Keep this job name stable: mark "PHP Syntax Check" as a required status check in
+    # Settings > Branches > main so a failing lint blocks the merge (and therefore the deploy).
     name: PHP Syntax Check
     runs-on: ubuntu-latest
     steps:
     - name: Get latest code
       uses: actions/checkout@v4
-      
+
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
         php-version: '8.2'
-        
+
     - name: Run PHP Syntax Check (Linting)
       run: |
-        find . -type f -name "*.php" -exec php -l {} \; 2>&1 | grep -v "No syntax errors detected" || true
-        if find . -type f -name "*.php" -exec php -l {} \; 2>&1 | grep -q "Parse error"; then
+        # Fail on ANY lint error (parse, fatal, compile), not just the words "Parse error".
+        status=0
+        while IFS= read -r -d '' file; do
+          if ! out=$(php -l "$file" 2>&1); then
+            echo "::error file=$file::$out"
+            status=1
+          fi
+        done < <(find . -type f -name "*.php" -not -path "./vendor/*" -not -path "./.git/*" -print0)
+        if [ "$status" -ne 0 ]; then
           echo "Syntax errors found! Please fix them before merging."
-          exit 1
         fi
+        exit $status
