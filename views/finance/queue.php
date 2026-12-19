@@ -270,6 +270,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = "That request was already handled by someone else.";
             }
 
+        } elseif ($result === 'no_receipt') {
+            // The recharge was paid but the applicant never sent a receipt. Final, with a reason that stays internal.
+            if ($notes === '') {
+                $error = "Add a note saying why you are closing this without a receipt. Only staff see it.";
+            } elseif (mb_strlen($notes) > InternetSupportModel::MAX_CLOSE_REASON_LENGTH) {
+                $error = "That note is too long (" . InternetSupportModel::MAX_CLOSE_REASON_LENGTH . " characters max).";
+            } elseif ($internetModel->closeWithoutReceipt($requestId, Auth::email())) {
+                $info = $internetModel->getForNotification($requestId);
+                AuditLog::record('internet.closed_no_receipt', Auth::id(), Auth::email(), $info['email'], 'Tracking: ' . $info['tracking_id'] . ' | ' . $notes);
+                $noteModel->add('internet', $requestId, Auth::email(), 'Closed without a receipt by finance: ' . mb_substr($notes, 0, 1500));
+                Mailer::sendInternetStatusUpdate($info['email'], $info['applicant_name'], $info['tracking_id'], InternetSupportModel::CLOSED_WITHOUT_RECEIPT);
+                $message = "Request {$info['tracking_id']} closed without a receipt. The applicant has been told; your note is visible to staff only.";
+            } else {
+                $error = "That request was already handled by someone else.";
+            }
+
         } elseif ($result === 'bounce') {
             if ($notes === '') {
                 $error = "Add a note saying what is wrong with the receipt. The applicant will see it.";
@@ -292,6 +308,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $reimbursementQueue = $reimbursementModel->listForFinanceQueue();
 $rechargeQueue      = $internetModel->listForRechargeQueue();
 $receiptQueue       = $internetModel->listForReceiptVerification();
+$awaitingReceipt    = $internetModel->listAwaitingReceipt();
+$overdueReceipts    = count(array_filter($awaitingReceipt, fn($r) => InternetSupportModel::isReceiptOverdue($r['recharged_at'])));
 
 $reimbursementCount = count($reimbursementQueue);
 $internetCount      = count($rechargeQueue) + count($receiptQueue);
@@ -338,6 +356,7 @@ engage_header([
         <?php if ($tab === 'internet'): ?>
             <a class="vsub" href="#recharge"><span>To recharge</span><span><?= count($rechargeQueue) ?></span></a>
             <a class="vsub" href="#receipts"><span>Receipts to check</span><span><?= count($receiptQueue) ?></span></a>
+            <a class="vsub" href="#awaiting"><span>Awaiting receipt</span><span><?= count($awaitingReceipt) ?></span></a>
         <?php endif; ?>
         <a class="vtab" href="/finance/contest-prizes"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $ico['card'] ?></svg><span>Contest prizes</span></a>
         <div class="vsep"></div>
@@ -449,6 +468,7 @@ engage_header([
         Recharges are listed by the date the applicant's current pack ends, soonest first; older requests with no date come last.
         The reason for a request isn't shown here; the review already happened.
         The amount shown is what the reviewer approved. If the operator's real price is different, enter what you actually recharged and give a reason: the applicant is told.
+        Recharged requests still waiting for the applicant's receipt are listed last.
     </p>
 
     <h2 class="sec-title" id="recharge">To recharge <span class="pill"><?= count($rechargeQueue) ?></span></h2>
@@ -569,6 +589,52 @@ engage_header([
                 <div class="qactions">
                     <button type="submit" name="result" value="close" class="btn-ok">Verify &amp; close</button>
                     <button type="submit" name="result" value="bounce" class="btn-bad">Send receipt back</button>
+                </div>
+            </form>
+        </div>
+    <?php endforeach; ?>
+
+    <h2 class="sec-title" id="awaiting">Awaiting receipt
+        <span class="pill"><?= count($awaitingReceipt) ?></span>
+        <?php if ($overdueReceipts > 0): ?><span class="pill" style="--tone:#c2410c;"><?= (int) $overdueReceipts ?> overdue</span><?php endif; ?>
+    </h2>
+    <p class="note">
+        Recharged, and the applicant has not uploaded a receipt yet. Requests waiting <?= (int) InternetSupportModel::RECEIPT_OVERDUE_DAYS ?> days or more are marked overdue.
+        If a receipt is not coming, close the request without one: the applicant is told and can make a new request.
+        Your note is kept for staff only.
+    </p>
+    <?php if (empty($awaitingReceipt)): ?><div class="empty-note">No recharged requests are waiting for a receipt.</div><?php endif; ?>
+
+    <?php foreach ($awaitingReceipt as $req):
+        $waited  = InternetSupportModel::daysWaiting($req['recharged_at']);
+        $overdue = InternetSupportModel::isReceiptOverdue($req['recharged_at']);
+        ?>
+        <div class="qcard check">
+            <div class="qhead">
+                <h3><?= $e($req['applicant_name']) ?> <code>#<?= $e($req['tracking_id']) ?></code></h3>
+                <span class="qamount" title="Amount recharged"><?= $e(rupees_label((int) $req['paid_paise'])) ?></span>
+            </div>
+
+            <div class="kv">
+                <div><span>Operator / pack</span><strong><?= $e($req['operator']) ?> — <?= $e($req['package_name']) ?></strong></div>
+                <div><span>Recharge reference</span><strong><?= $e((string) $req['recharge_reference']) ?></strong></div>
+                <div><span>Waiting</span><strong<?= $overdue ? ' style="color:#c2410c;"' : '' ?>><?= $waited === null ? 'Unknown' : (int) $waited . ($waited === 1 ? ' day' : ' days') ?><?= $overdue ? ' (overdue)' : '' ?></strong></div>
+                <?php if (!empty($req['finance_notes'])): ?>
+                    <div><span>Last receipt was sent back</span><strong><?= $e($req['finance_notes']) ?></strong></div>
+                <?php endif; ?>
+            </div>
+
+            <?php internal_notes_block('internet', (int) $req['id'], $noteModel->forRequest('internet', (int) $req['id']), 'result', 'internet'); ?>
+
+            <form method="POST" class="qform" data-confirm="Close this request without a receipt? The applicant will be told and can make a new request.">
+                <?= CSRF::getInputField() ?>
+                <?= CSRF::getSubmitField() ?>
+                <input type="hidden" name="queue" value="internet">
+                <input type="hidden" name="tab" value="internet">
+                <input type="hidden" name="request_id" value="<?= (int) $req['id'] ?>">
+                <textarea name="notes" required maxlength="<?= (int) InternetSupportModel::MAX_CLOSE_REASON_LENGTH ?>" placeholder="Why close without a receipt? (required; staff only, the applicant does not see it)"></textarea>
+                <div class="qactions">
+                    <button type="submit" name="result" value="no_receipt" class="btn-neutral">Close without receipt</button>
                 </div>
             </form>
         </div>

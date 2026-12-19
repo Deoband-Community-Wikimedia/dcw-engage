@@ -15,6 +15,13 @@ require_once __DIR__ . '/../includes/app_log.php';
  *   Info Requested --(support reviewer)--> Rejected | Discarded (applicant never replied)
  *   Awaiting Receipt --(applicant, via /member/request)--> Receipt Submitted
  *   Receipt Submitted --(finance)--> Closed | Awaiting Receipt (receipt bounced)
+ *   Awaiting Receipt --(finance, with a reason)--> Closed Without Receipt (applicant never uploaded one)
+ *
+ * "Closed Without Receipt" is the way out for a recharge whose receipt never comes. The money has
+ * already moved, so it is NOT a discard or a rejection: it is a final state like Closed, the applicant
+ * is told, and the reason is kept in the internal notes and the audit log. There is no automatic expiry,
+ * because closing a request whose money has moved is a finance decision. The finance queue lists every
+ * request in Awaiting Receipt and flags the ones waiting longer than RECEIPT_OVERDUE_DAYS.
  *
  * AMOUNTS. Three figures can exist for one request:
  *   - requested: package_price_paise, typed by the applicant
@@ -86,6 +93,18 @@ class InternetSupportModel {
     /** One request per email per this many days (rejected/discarded ones don't count). Policy default: change freely. */
     public const MIN_DAYS_BETWEEN_REQUESTS = 30;
 
+    /** Final status for a recharged request whose applicant never uploaded a receipt. Fits status varchar(30). */
+    public const CLOSED_WITHOUT_RECEIPT = 'Closed Without Receipt';
+
+    /** Statuses in which the recharge has been paid. Used wherever "money has moved" matters. */
+    public const MONEY_MOVED_STATUSES = ['Awaiting Receipt', 'Receipt Submitted', 'Closed', self::CLOSED_WITHOUT_RECEIPT];
+
+    /** Finance flags a request as overdue once it has waited this many days for the receipt. */
+    public const RECEIPT_OVERDUE_DAYS = 30;
+
+    /** Longest reason finance can give for closing without a receipt. */
+    public const MAX_CLOSE_REASON_LENGTH = 1000;
+
     private $db;
 
     public function __construct() {
@@ -131,7 +150,7 @@ class InternetSupportModel {
     public function hasOpenRequest($email) {
         $stmt = $this->db->prepare(
             "SELECT 1 FROM internet_requests
-             WHERE email = :email AND status NOT IN ('Rejected', 'Discarded', 'Closed')"
+             WHERE email = :email AND status NOT IN ('Rejected', 'Discarded', 'Closed', 'Closed Without Receipt')"
         );
         $stmt->execute(['email' => strtolower(trim($email))]);
         return (bool) $stmt->fetchColumn();
@@ -438,7 +457,7 @@ class InternetSupportModel {
                        r.recharge_notes, r.created_at,
                        (SELECT COUNT(*) FROM internet_requests p
                          WHERE p.email = r.email AND p.id <> r.id
-                           AND p.status IN ('Awaiting Receipt', 'Receipt Submitted', 'Closed')) AS prior_recharges
+                           AND p.status IN ('Awaiting Receipt', 'Receipt Submitted', 'Closed', 'Closed Without Receipt')) AS prior_recharges
                 FROM internet_requests r";
         $params = [];
 
@@ -1133,6 +1152,60 @@ class InternetSupportModel {
     }
 
     /**
+     * Requests that were recharged and are waiting for the applicant's receipt, longest wait first.
+     * Finance sees these so a receipt that never comes does not sit unnoticed. No phone, no reason.
+     * finance_notes is set when an earlier receipt was bounced.
+     */
+    public function listAwaitingReceipt(): array {
+        return $this->db->query(
+            "SELECT id, tracking_id, applicant_name, email, operator, package_name,
+                    COALESCE(paid_amount_paise, approved_amount_paise, package_price_paise) AS paid_paise,
+                    recharge_reference, recharged_at, finance_notes
+             FROM internet_requests
+             WHERE status = 'Awaiting Receipt'
+             ORDER BY recharged_at ASC, id ASC"
+        )->fetchAll();
+    }
+
+    /**
+     * Whole days since the recharge, or null when the date is missing. $rechargedAtUtc is the stored UTC value.
+     * $now exists so tests can fix the clock.
+     */
+    public static function daysWaiting(?string $rechargedAtUtc, ?DateTimeImmutable $now = null): ?int {
+        if ($rechargedAtUtc === null || trim($rechargedAtUtc) === '') return null;
+        try {
+            $from = new DateTimeImmutable($rechargedAtUtc, new DateTimeZone('UTC'));
+        } catch (Exception $e) {
+            return null;
+        }
+        $now = $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $secs = $now->getTimestamp() - $from->getTimestamp();
+        return $secs <= 0 ? 0 : intdiv($secs, 86400);
+    }
+
+    /** True once a request has waited RECEIPT_OVERDUE_DAYS or more for its receipt. */
+    public static function isReceiptOverdue(?string $rechargedAtUtc, ?DateTimeImmutable $now = null): bool {
+        $d = self::daysWaiting($rechargedAtUtc, $now);
+        return $d !== null && $d >= self::RECEIPT_OVERDUE_DAYS;
+    }
+
+    /**
+     * Finance gives up waiting for the receipt. Only from 'Awaiting Receipt' (one guarded UPDATE, so a
+     * double click or an applicant uploading at the same moment cannot do both). The reason is NOT stored
+     * here: the caller writes it to the internal notes and the audit log, so it is never shown to the applicant
+     * (finance_notes is applicant-facing and is left alone). Returns false when the request had moved on.
+     */
+    public function closeWithoutReceipt($requestId, $financeIdentifier): bool {
+        $stmt = $this->db->prepare(
+            "UPDATE internet_requests
+             SET status = 'Closed Without Receipt', closed_by = :who, closed_at = NOW()
+             WHERE id = :id AND status = 'Awaiting Receipt'"
+        );
+        $stmt->execute(['who' => $financeIdentifier, 'id' => (int) $requestId]);
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
      * $receiptsDownloaded: finance confirmed they saved the receipt. That
      * timestamp is what makes the file eligible for the purge cron.
      */
@@ -1254,7 +1327,7 @@ class InternetSupportModel {
         $stmt = $this->db->prepare(
             "SELECT tracking_id, package_name, package_price_paise, status, created_at,
                     COALESCE(approved_amount_paise, package_price_paise) AS approved_paise,
-                    CASE WHEN status IN ('Awaiting Receipt', 'Receipt Submitted', 'Closed')
+                    CASE WHEN status IN ('Awaiting Receipt', 'Receipt Submitted', 'Closed', 'Closed Without Receipt')
                          THEN COALESCE(paid_amount_paise, approved_amount_paise, package_price_paise)
                     END AS paid_paise
              FROM internet_requests

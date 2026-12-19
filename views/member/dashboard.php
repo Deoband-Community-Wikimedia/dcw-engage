@@ -80,7 +80,7 @@ $member = MemberSession::current();
 
 const DASH_CERT_PREVIEW = 5;   // how many certificates the dashboard shows
 const DASH_APP_PREVIEW  = 8;   // how many applications the dashboard shows
-const DASH_REQ_DONE     = ['Closed', 'Paid', 'Rejected'];   // finished requests, moved to the archive (exact status strings, see dash_status())
+const DASH_REQ_DONE     = ['Closed', 'Closed Without Receipt', 'Paid', 'Rejected'];   // finished requests, moved to the archive (exact status strings, see dash_status())
 
 $email        = strtolower((string) ($member['email'] ?? ''));
 $fullName     = trim((string) ($member['full_name'] ?? ''));

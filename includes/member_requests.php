@@ -17,6 +17,7 @@ function dash_status(string $type, string $status): array
             'Awaiting Receipt'     => ['Upload your receipt', 'var(--amber)', true],
             'Receipt Submitted'    => ['Receipt being checked', '#106b9a', false],
             'Closed'               => ['Completed', '#15803d', false],
+            'Closed Without Receipt' => ['Closed', '#64748b', false],
             'Rejected'             => ['Not approved', 'var(--accent)', false],
         ]
         : [

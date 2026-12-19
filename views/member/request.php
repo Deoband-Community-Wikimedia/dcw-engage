@@ -673,7 +673,7 @@ engage_header([
             Tracking ID: <code><?= $e($internet['tracking_id']) ?></code><br>
             <?php
             $st = (string) $internet['status'];
-            $internetMoneyMoved = in_array($st, ['Awaiting Receipt', 'Receipt Submitted', 'Closed'], true);
+            $internetMoneyMoved = in_array($st, InternetSupportModel::MONEY_MOVED_STATUSES, true);
             foreach (member_amount_rows(
                 'Amount requested', (int) $internet['package_price_paise'],
                 (int) $internet['approved_paise'], (int) $internet['paid_paise'],
@@ -689,7 +689,7 @@ engage_header([
             <?php if ($internet['status'] === 'Rejected' && !empty($internet['admin_notes'])): ?>
                 Reviewer notes: <?= nl2br($e($internet['admin_notes'])) ?><br>
             <?php endif; ?>
-            <?php if (!empty($internet['recharge_reference']) && in_array($internet['status'], ['Awaiting Receipt', 'Receipt Submitted', 'Closed'], true)): ?>
+            <?php if (!empty($internet['recharge_reference']) && in_array($internet['status'], InternetSupportModel::MONEY_MOVED_STATUSES, true)): ?>
                 Recharge reference: <strong><?= $e($internet['recharge_reference']) ?></strong><br>
             <?php endif; ?>
             Submitted: <?= $e(dash_date($internet['created_at'])) ?>
@@ -718,6 +718,8 @@ engage_header([
             </fieldset>
         <?php elseif ($internet['status'] === 'Receipt Submitted'): ?>
             <p style="font-size:14px; color:var(--muted);">Your receipt is with our finance team. Nothing more is needed from you.</p>
+        <?php elseif ($internet['status'] === InternetSupportModel::CLOSED_WITHOUT_RECEIPT): ?>
+            <p style="font-size:14px; color:var(--muted);">This request was closed because we did not receive the recharge receipt. Nothing more is needed from you. If you think this is a mistake, write to us through Support.</p>
         <?php elseif ($internet['status'] === 'Info Requested' && $internetDraft): ?>
             <?php $d = $internetDraft; ?>
             <fieldset class="group" style="padding-bottom:18px;">
