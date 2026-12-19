@@ -102,31 +102,31 @@ function contest_form(array $v, ?array $c, string $action): void
     <h3>Basics</h3>
     <?php if ($lock): ?><p class="hint">The wiki, slug and start date are locked while the contest is open, because entries depend on them.</p><?php endif; ?>
     <div class="row">
-        <div class="field wide-field"><label>Name</label><input name="name" type="text" value="<?= $h($v['name']) ?>" required maxlength="160"></div>
-        <div class="field"><label>Slug (web address)</label><input name="slug" type="text" value="<?= $h($v['slug']) ?>" required maxlength="60"<?= $d ?>><span class="hint">Filled in from the name. a-z, 0-9, hyphens.</span></div>
+        <div class="field wide-field"><label for="contests-name">Name</label><input id="contests-name" name="name" type="text" value="<?= $h($v['name']) ?>" required maxlength="160"></div>
+        <div class="field"><label for="contests-slug">Slug (web address)</label><input id="contests-slug" name="slug" type="text" value="<?= $h($v['slug']) ?>" required maxlength="60"<?= $d ?>><span class="hint">Filled in from the name. a-z, 0-9, hyphens.</span></div>
     </div>
     <div class="row">
-        <div class="field"><label>Wiki (one, fixed for this contest)</label>
-            <select name="wiki_choice"<?= $d ?>>
+        <div class="field"><label for="contests-wiki-choice">Wiki (one, fixed for this contest)</label>
+            <select id="contests-wiki-choice" name="wiki_choice"<?= $d ?>>
                 <?php foreach (ContestModel::WIKIS as $host => $label): ?><option value="<?= $h($host) ?>"<?= $v['wiki'] === $host ? ' selected' : '' ?>><?= $h($label) ?> (<?= $h($host) ?>)</option><?php endforeach; ?>
                 <option value="other"<?= $isOther ? ' selected' : '' ?>>Other Wikimedia wiki&hellip;</option>
             </select></div>
-        <div class="field wiki-other"<?= $isOther ? '' : ' hidden' ?>><label>Wiki address</label><input name="wiki_other" type="text" value="<?= $isOther ? $h($v['wiki']) : '' ?>" placeholder="pa.wikipedia.org"<?= $d ?>></div>
+        <div class="field wiki-other"<?= $isOther ? '' : ' hidden' ?>><label for="contests-wiki-other">Wiki address</label><input id="contests-wiki-other" name="wiki_other" type="text" value="<?= $isOther ? $h($v['wiki']) : '' ?>" placeholder="pa.wikipedia.org"<?= $d ?>></div>
     </div>
     <div class="row">
-        <div class="field"><label>Starts (IST)</label><input name="starts_at" type="datetime-local" value="<?= $h($v['starts_at']) ?>" required<?= $d ?>></div>
-        <div class="field"><label>Ends (IST)</label><input name="ends_at" type="datetime-local" value="<?= $h($v['ends_at']) ?>" required></div>
+        <div class="field"><label for="contests-starts-at">Starts (IST)</label><input id="contests-starts-at" name="starts_at" type="datetime-local" value="<?= $h($v['starts_at']) ?>" required<?= $d ?>></div>
+        <div class="field"><label for="contests-ends-at">Ends (IST)</label><input id="contests-ends-at" name="ends_at" type="datetime-local" value="<?= $h($v['ends_at']) ?>" required></div>
     </div>
     <div class="row">
-        <div class="field"><label>Jury usernames (one per line)</label><textarea name="jurors" rows="4"><?= $h($v['jurors']) ?></textarea><span class="hint">Jurors review entries from the public contest page after signing in. They can enter the contest too, but cannot review their own entries. A jury decision is final; only organisers and owners can change it here.</span></div>
-        <div class="field wide-field"><label>Rules</label><textarea name="rules" rows="4"><?= $h($v['rules']) ?></textarea></div>
+        <div class="field"><label for="contests-jurors">Jury usernames (one per line)</label><textarea id="contests-jurors" name="jurors" rows="4"><?= $h($v['jurors']) ?></textarea><span class="hint">Jurors review entries from the public contest page after signing in. They can enter the contest too, but cannot review their own entries. A jury decision is final; only organisers and owners can change it here.</span></div>
+        <div class="field wide-field"><label for="contests-rules">Rules</label><textarea id="contests-rules" name="rules" rows="4"><?= $h($v['rules']) ?></textarea></div>
     </div>
     <h3>Scoring</h3>
     <div class="row">
-        <div class="field"><label>Minimum words, new page</label><input name="min_new_words" type="number" min="0" value="<?= $h($v['min_new_words']) ?>" required></div>
-        <div class="field"><label>Score, new page</label><input name="points_new" type="number" min="0" value="<?= $h($v['points_new']) ?>" required></div>
-        <div class="field"><label>Minimum words, expanded</label><input name="min_expand_words" type="number" min="0" value="<?= $h($v['min_expand_words']) ?>" required></div>
-        <div class="field"><label>Score, expanded</label><input name="points_expand" type="number" min="0" value="<?= $h($v['points_expand']) ?>" required></div>
+        <div class="field"><label for="contests-min-new-words">Minimum words, new page</label><input id="contests-min-new-words" name="min_new_words" type="number" min="0" value="<?= $h($v['min_new_words']) ?>" required></div>
+        <div class="field"><label for="contests-points-new">Score, new page</label><input id="contests-points-new" name="points_new" type="number" min="0" value="<?= $h($v['points_new']) ?>" required></div>
+        <div class="field"><label for="contests-min-expand-words">Minimum words, expanded</label><input id="contests-min-expand-words" name="min_expand_words" type="number" min="0" value="<?= $h($v['min_expand_words']) ?>" required></div>
+        <div class="field"><label for="contests-points-expand">Score, expanded</label><input id="contests-points-expand" name="points_expand" type="number" min="0" value="<?= $h($v['points_expand']) ?>" required></div>
     </div>
     <?php if ($lock): ?><p class="hint">Changing the scoring while the contest is open applies to every entry, including ones already reviewed.</p><?php endif; ?>
     <button type="submit"><?= $c ? 'Save changes' : 'Save as draft' ?></button>
@@ -300,7 +300,7 @@ if (!$c):
         <?php if ($c['status'] === 'closed' && $rewards): $standings = $rm->standings($id); $n = 0; ?>
         <form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="publish"><h3>Publish results</h3><p class="intro">Filled in by score. Change a name to settle a tie. This cannot be undone.</p>
             <?php foreach ($rewards as $pos => $r): $pick = $standings[$n++]['member_id'] ?? ''; ?>
-                <div class="field"><label><?= $h($r['label']) ?></label><select name="win[<?= $pos ?>]"><option value="">Nobody</option><?php foreach ($standings as $b): ?><option value="<?= $h($b['member_id']) ?>"<?= $b['member_id'] === $pick ? ' selected' : '' ?>><?= $h($b['username']) ?> (<?= (int) $b['score'] ?>)</option><?php endforeach; ?></select></div>
+                <div class="field"><label for="win-<?= $h($pos) ?>"><?= $h($r['label']) ?></label><select name="win[<?= $pos ?>]" id="win-<?= $h($pos) ?>"><option value="">Nobody</option><?php foreach ($standings as $b): ?><option value="<?= $h($b['member_id']) ?>"<?= $b['member_id'] === $pick ? ' selected' : '' ?>><?= $h($b['username']) ?> (<?= (int) $b['score'] ?>)</option><?php endforeach; ?></select></div>
             <?php endforeach; ?><button type="submit">Publish results</button></form>
         <?php else: ?><p class="hint">Close the contest<?= $rewards ? '' : ' and set the rewards' ?> to publish the results.</p><?php endif; ?>
     <?php endif; ?>

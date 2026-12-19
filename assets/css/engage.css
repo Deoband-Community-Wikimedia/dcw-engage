@@ -375,7 +375,7 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
 .back-link:hover { text-decoration: underline; }
 
 .field { margin-bottom: 20px; }
-.field > label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.field > label, .field > .lbl { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
 .field input[type=text], .field input[type=tel], .field input[type=email], .field input[type=number],
 .field input[type=date], .field select, .field textarea {
     width: 100%; min-height: 46px; padding: 12px 14px; background: #fff; color: var(--ink);

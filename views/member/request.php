@@ -371,7 +371,7 @@ $renderThread = function (array $thread) use ($e) {
     }
 };
 $yesNoSelect = function ($name, $val) use ($e) {
-    $h = '<select name="' . $e($name) . '" required>';
+    $h = '<select name="' . $e($name) . '" id="is-' . $e($name) . '" required>';
     foreach (['' => '— Choose —', 'yes' => 'Yes', 'no' => 'No'] as $k => $label) {
         $h .= '<option value="' . $k . '"' . ((string) $val === (string) $k ? ' selected' : '') . '>' . $e($label) . '</option>';
     }
@@ -381,7 +381,7 @@ $yesNoSelect = function ($name, $val) use ($e) {
 // A request from before the eligibility questions existed has no stored answer, so it stays a select.
 $yesNoOrLocked = function ($name, $val, $locked) use ($e, $yesNoSelect) {
     if ($locked && $val !== '') {
-        return '<input type="text" value="' . ($val === 'yes' ? 'Yes' : 'No') . '" readonly>'
+        return '<input type="text" id="is-' . $e($name) . '" value="' . ($val === 'yes' ? 'Yes' : 'No') . '" readonly>'
              . '<span class="hint">Fixed when you made the request. It can&rsquo;t be changed here.</span>';
     }
     return $yesNoSelect($name, $val);
@@ -519,12 +519,12 @@ engage_header([
                     <input type="hidden" name="id" value="<?= $e($reimbursement['tracking_id']) ?>">
 
                     <div class="field">
-                        <label>Event name <span class="req-star">*</span></label>
-                        <input type="text" name="event_name" maxlength="255" value="<?= $e($reimbDraft['event_name']) ?>" required>
+                        <label for="request-event-name">Event name <span class="req-star">*</span></label>
+                        <input id="request-event-name" type="text" name="event_name" maxlength="255" value="<?= $e($reimbDraft['event_name']) ?>" required>
                     </div>
                     <div class="field">
-                        <label>Event date <span class="req-star">*</span></label>
-                        <input type="date" name="event_date" max="<?= $e($todayIst) ?>" value="<?= $e($reimbDraft['event_date']) ?>" required>
+                        <label for="request-event-date">Event date <span class="req-star">*</span></label>
+                        <input id="request-event-date" type="date" name="event_date" max="<?= $e($todayIst) ?>" value="<?= $e($reimbDraft['event_date']) ?>" required>
                     </div>
 
                     <h3>Expenses</h3>
@@ -534,8 +534,8 @@ engage_header([
                     <div class="total-bar"><span>Running total</span><strong>₹<span id="rb-total">0.00</span></strong></div>
 
                     <div class="field">
-                        <label>Note to the reviewer <span class="req-star">*</span></label>
-                        <textarea name="reply" rows="4" maxlength="<?= ReimbursementModel::MAX_MESSAGE_LENGTH ?>" required placeholder="Answer the question above and/or say what you changed."><?= $e($_POST['reply'] ?? '') ?></textarea>
+                        <label for="request-reply">Note to the reviewer <span class="req-star">*</span></label>
+                        <textarea id="request-reply" name="reply" rows="4" maxlength="<?= ReimbursementModel::MAX_MESSAGE_LENGTH ?>" required placeholder="Answer the question above and/or say what you changed."><?= $e($_POST['reply'] ?? '') ?></textarea>
                     </div>
                     <button type="submit" id="rb-submit">Resubmit for review</button>
                 </form>
@@ -594,10 +594,24 @@ engage_header([
                             list.querySelectorAll('.rb-remove-item').forEach(function (b) { b.style.display = n <= 1 ? 'none' : ''; });
                         }
 
+                        // A cloned row cannot carry fixed ids, so each label is tied to its field here.
+                        function linkRowLabels(row, prefix) {
+                            var n = 0;
+                            row.querySelectorAll('.field').forEach(function (f) {
+                                var label = f.querySelector('label');
+                                var control = f.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea');
+                                if (!label || !control) return;
+                                n += 1;
+                                control.id = prefix + '-' + n;
+                                label.setAttribute('for', control.id);
+                            });
+                        }
+
                         function addRow(data) {
                             var k = counter++;
                             var clone = document.getElementById('rb-item-template').content.cloneNode(true);
                             var row = clone.querySelector('.rb-item');
+                            linkRowLabels(row, 'rb' + k);
 
                             var id = row.querySelector('.rb-id');            id.name = 'rows[' + k + '][id]';
                             var cat = row.querySelector('.rb-category');     cat.name = 'rows[' + k + '][category]';
@@ -737,79 +751,79 @@ engage_header([
 
                     <div class="row">
                         <div class="field">
-                            <label>Your full name <span class="req-star">*</span></label>
-                            <input type="text" name="applicant_name" required maxlength="255" value="<?= $e($d['applicant_name']) ?>">
+                            <label for="request-applicant-name">Your full name <span class="req-star">*</span></label>
+                            <input id="request-applicant-name" type="text" name="applicant_name" required maxlength="255" value="<?= $e($d['applicant_name']) ?>">
                         </div>
                         <div class="field">
-                            <label>Wikimedia username</label>
-                            <input type="text" value="<?= $e($d['wikimedia_username']) ?>" readonly>
+                            <label for="is-wikimedia-username">Wikimedia username</label>
+                            <input type="text" id="is-wikimedia-username" value="<?= $e($d['wikimedia_username']) ?>" readonly>
                             <span class="hint">Taken from your verified profile. It can't be changed here.</span>
                         </div>
                     </div>
 
                     <div class="row">
                         <div class="field">
-                            <label>Mobile number to be recharged</label>
-                            <input type="tel" name="phone" maxlength="20" placeholder="Leave blank to keep <?= $e($d['phone_masked']) ?>" value="">
+                            <label for="request-phone">Mobile number to be recharged</label>
+                            <input id="request-phone" type="tel" name="phone" maxlength="20" placeholder="Leave blank to keep <?= $e($d['phone_masked']) ?>" value="">
                             <span class="hint">Enter a number only if you need to correct it. Visible only to the finance team.</span>
                         </div>
                         <div class="field">
-                            <label>Mobile operator <span class="req-star">*</span></label>
-                            <input type="text" name="operator" required maxlength="50" value="<?= $e($d['operator']) ?>">
+                            <label for="request-operator">Mobile operator <span class="req-star">*</span></label>
+                            <input id="request-operator" type="text" name="operator" required maxlength="50" value="<?= $e($d['operator']) ?>">
                         </div>
                     </div>
 
                     <div class="field">
-                        <label>Data pack required <span class="req-star">*</span></label>
-                        <input type="text" name="package_name" required minlength="3" maxlength="120" value="<?= $e($d['package_name']) ?>">
+                        <label for="request-package-name">Data pack required <span class="req-star">*</span></label>
+                        <input id="request-package-name" type="text" name="package_name" required minlength="3" maxlength="120" value="<?= $e($d['package_name']) ?>">
                     </div>
 
                     <div class="row">
                         <div class="field">
-                            <label>Pack price (₹) <span class="req-star">*</span></label>
-                            <input type="number" name="amount" required min="1" <?= $isMaxRupees > 0 ? 'max="' . $isMaxRupees . '"' : '' ?> step="0.01" value="<?= $e($d['amount']) ?>">
+                            <label for="request-amount">Pack price (₹) <span class="req-star">*</span></label>
+                            <input id="request-amount" type="number" name="amount" required min="1" <?= $isMaxRupees > 0 ? 'max="' . $isMaxRupees . '"' : '' ?> step="0.01" value="<?= $e($d['amount']) ?>">
                             <?php if ($isMaxRupees > 0): ?><span class="hint">Maximum limit is ₹<?= number_format($isMaxRupees) ?>.</span><?php endif; ?>
                         </div>
                         <div class="field">
-                            <label>Validity (days)</label>
-                            <input type="number" name="validity_days" min="1" max="365" step="1" placeholder="optional" value="<?= $e($d['validity_days']) ?>">
+                            <label for="request-validity-days">Validity (days)</label>
+                            <input id="request-validity-days" type="number" name="validity_days" min="1" max="365" step="1" placeholder="optional" value="<?= $e($d['validity_days']) ?>">
                         </div>
                     </div>
 
                     <div class="field">
-                        <label>When does your current pack expire?<?= $d['pack_ends_on'] !== '' ? ' <span class="req-star">*</span>' : '' ?></label>
+                        <label for="request-pack-ends-on">When does your current pack expire?<?= $d['pack_ends_on'] !== '' ? ' <span class="req-star">*</span>' : '' ?></label>
                         <?php $minDate = ($d['pack_ends_on'] !== '' && $d['pack_ends_on'] < $packEndMin) ? $d['pack_ends_on'] : $packEndMin; ?>
-                        <input type="date" name="pack_ends_on" <?= $d['pack_ends_on'] !== '' ? 'required' : '' ?>
+                        <input id="request-pack-ends-on" type="date" name="pack_ends_on" <?= $d['pack_ends_on'] !== '' ? 'required' : '' ?>
                                min="<?= $e($minDate) ?>" max="<?= $e($packEndMax) ?>" value="<?= $e($d['pack_ends_on']) ?>">
                     </div>
 
                     <div class="field">
-                        <label>80+ manual edits last month <span class="req-star">*</span></label>
+                        <label for="is-edits_80">80+ manual edits last month <span class="req-star">*</span></label>
                         <?= $yesNoSelect('edits_80', $d['edits_80']) ?>
                     </div>
                     <div class="field">
-                        <label>Attended last 3 Conversation Hours <span class="req-star">*</span></label>
+                        <label for="is-attended_ch">Attended last 3 Conversation Hours <span class="req-star">*</span></label>
                         <?= $yesNoOrLocked('attended_ch', $d['attended_ch'], $chLocked) ?>
                     </div>
                     <div class="field">
-                        <label>Active on DCW technical projects <span class="req-star">*</span></label>
+                        <label for="is-tech_contributor">Active on DCW technical projects <span class="req-star">*</span></label>
                         <?= $yesNoOrLocked('tech_contributor', $d['tech_contributor'], $chLocked) ?>
                     </div>
                     <div class="field">
-                        <label>Why you need support <span class="req-star">*</span></label>
-                        <textarea name="reason" rows="4" maxlength="<?= InternetSupportModel::MAX_REASON_LENGTH ?>" required><?= $e($d['reason']) ?></textarea>
+                        <label for="request-reason">Why you need support <span class="req-star">*</span></label>
+                        <textarea id="request-reason" name="reason" rows="4" maxlength="<?= InternetSupportModel::MAX_REASON_LENGTH ?>" required><?= $e($d['reason']) ?></textarea>
                     </div>
                     <div class="field">
-                        <label>Contributions in the last three months <span class="req-star">*</span></label>
-                        <textarea name="contributions" rows="4" maxlength="<?= InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" required><?= $e($d['contributions']) ?></textarea>
+                        <label for="request-contributions">Contributions in the last three months <span class="req-star">*</span></label>
+                        <textarea id="request-contributions" name="contributions" rows="4" maxlength="<?= InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" required><?= $e($d['contributions']) ?></textarea>
                     </div>
                     <div class="field">
-                        <label>Plans for the support period <span class="req-star">*</span></label>
-                        <textarea name="plans" rows="4" maxlength="<?= InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" required><?= $e($d['plans']) ?></textarea>
+                        <label for="request-plans">Plans for the support period <span class="req-star">*</span></label>
+                        <textarea id="request-plans" name="plans" rows="4" maxlength="<?= InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" required><?= $e($d['plans']) ?></textarea>
                     </div>
                     <div class="field">
-                        <label>Note to the reviewer <span class="req-star">*</span></label>
-                        <textarea name="reply" rows="4" maxlength="<?= InternetSupportModel::MAX_MESSAGE_LENGTH ?>" required placeholder="Answer the question above and/or say what you changed."><?= $e($_POST['reply'] ?? '') ?></textarea>
+                        <label for="request-reply-2">Note to the reviewer <span class="req-star">*</span></label>
+                        <textarea id="request-reply-2" name="reply" rows="4" maxlength="<?= InternetSupportModel::MAX_MESSAGE_LENGTH ?>" required placeholder="Answer the question above and/or say what you changed."><?= $e($_POST['reply'] ?? '') ?></textarea>
                     </div>
                     <button type="submit">Resubmit for review</button>
                 </form>

@@ -523,8 +523,8 @@ engage_header([
                     <?php elseif ($type === 'checkbox_group'):
                         $picked = is_array($_POST[$name] ?? null) ? $_POST[$name] : [];
                         ?>
-                        <label><?= $labelHtml ?><?= $star ?></label>
-                        <div class="opt-group">
+                        <span class="lbl" id="<?= $safeName ?>-label"><?= $labelHtml ?><?= $star ?></span>
+                        <div class="opt-group" role="group" aria-labelledby="<?= $safeName ?>-label">
                             <?php foreach (($field['options'] ?? []) as $opt): ?>
                                 <label class="opt">
                                     <input type="checkbox" name="<?= $safeName ?>[]" value="<?= htmlspecialchars($opt) ?>"

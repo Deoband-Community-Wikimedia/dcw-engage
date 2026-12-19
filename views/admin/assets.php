@@ -251,14 +251,14 @@ if ($asset):
     <section class="sect">
         <h3>On loan</h3>
         <div class="fields">
-            <div><label>Holder</label><?= $holder($loan) ?><?= !empty($loan['exempt']) ? ' <span class="tag ok">Owner: exempt from reports</span>' : '' ?></div>
-            <div><label>Status</label><?= ms_e($loan['status']) ?></div>
-            <div><label>Handed over</label><?= ms_e(ms_date($loan['issued_on'])) ?> by <?= ms_e($loan['handover_by']) ?></div>
-            <div><label>Due back</label><?= ms_e($loan['due_back_on'] ? ms_date($loan['due_back_on']) : '—') ?></div>
-            <div><label>Condition at handover</label><?= ms_e($loan['condition_at_issue']) ?></div>
-            <div><label>Accessories</label><?= ms_e($loan['accessories'] ?: '—') ?></div>
-            <div><label>Agreement</label><?= $loan['agreement_ack_at'] ? 'Accepted ' . ms_e(ms_date($loan['agreement_ack_at'], true)) . ' (v' . (int) $loan['agreement_version'] . ')' : ($loan['holder_type'] === 'team' ? 'Not needed (team account)' : 'Waiting for the member') ?></div>
-            <div><label>Purpose</label><?= ms_e($loan['purpose'] ?: '—') ?></div>
+            <div><span class="lab">Holder</span><?= $holder($loan) ?><?= !empty($loan['exempt']) ? ' <span class="tag ok">Owner: exempt from reports</span>' : '' ?></div>
+            <div><span class="lab">Status</span><?= ms_e($loan['status']) ?></div>
+            <div><span class="lab">Handed over</span><?= ms_e(ms_date($loan['issued_on'])) ?> by <?= ms_e($loan['handover_by']) ?></div>
+            <div><span class="lab">Due back</span><?= ms_e($loan['due_back_on'] ? ms_date($loan['due_back_on']) : '—') ?></div>
+            <div><span class="lab">Condition at handover</span><?= ms_e($loan['condition_at_issue']) ?></div>
+            <div><span class="lab">Accessories</span><?= ms_e($loan['accessories'] ?: '—') ?></div>
+            <div><span class="lab">Agreement</span><?= $loan['agreement_ack_at'] ? 'Accepted ' . ms_e(ms_date($loan['agreement_ack_at'], true)) . ' (v' . (int) $loan['agreement_version'] . ')' : ($loan['holder_type'] === 'team' ? 'Not needed (team account)' : 'Waiting for the member') ?></div>
+            <div><span class="lab">Purpose</span><?= ms_e($loan['purpose'] ?: '—') ?></div>
         </div>
         <?php if ($loan['status'] === 'Awaiting acknowledgement' && $loan['holder_type'] === 'member'):
             $lastRem = $model->lastAckReminders([(int) $loan['id']])[(int) $loan['id']] ?? null; ?>

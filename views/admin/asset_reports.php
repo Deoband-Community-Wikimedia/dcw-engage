@@ -60,17 +60,17 @@ if ($rep):
                 <?= $rep['reviewed_at'] ? ' <span class="tag ok">Reviewed by ' . ms_e($rep['reviewed_by']) . '</span>' : '' ?><?php endif; ?>
             <a href="/admin/assets?id=<?= (int) $rep['asset_id'] ?>">Open the gadget</a></p></div>
         <div class="fields">
-            <div><label>Member</label><?= $who($rep) ?></div>
-            <div><label>Due</label><?= ms_e(ms_date($rep['due_on'])) ?></div>
-            <div><label>Submitted</label><?= $rep['submitted_at'] ? ms_e(ms_date($rep['submitted_at'], true)) : '—' ?></div>
-            <div><label>Condition at handover</label><?= ms_e($rep['condition_at_issue']) ?></div>
+            <div><span class="lab">Member</span><?= $who($rep) ?></div>
+            <div><span class="lab">Due</span><?= ms_e(ms_date($rep['due_on'])) ?></div>
+            <div><span class="lab">Submitted</span><?= $rep['submitted_at'] ? ms_e(ms_date($rep['submitted_at'], true)) : '—' ?></div>
+            <div><span class="lab">Condition at handover</span><?= ms_e($rep['condition_at_issue']) ?></div>
         </div>
         <?php if ($rep['submitted_at'] !== null): ?>
             <div class="fields">
-                <div><label>How often used</label><?= ms_e($rep['usage_level']) ?></div>
-                <div><label>Condition now</label><?= ms_e($rep['condition_now']) ?></div>
-                <div><label>Still needed</label><?= $rep['still_needed'] ? 'Yes' : 'No' ?></div>
-                <div><label>Evidence</label><?= $rep['evidence_url'] ? '<a href="' . ms_e($rep['evidence_url']) . '" target="_blank" rel="noopener nofollow">' . ms_e(mb_strimwidth($rep['evidence_url'], 0, 60, '…')) . '</a>' : '—' ?></div>
+                <div><span class="lab">How often used</span><?= ms_e($rep['usage_level']) ?></div>
+                <div><span class="lab">Condition now</span><?= ms_e($rep['condition_now']) ?></div>
+                <div><span class="lab">Still needed</span><?= $rep['still_needed'] ? 'Yes' : 'No' ?></div>
+                <div><span class="lab">Evidence</span><?= $rep['evidence_url'] ? '<a href="' . ms_e($rep['evidence_url']) . '" target="_blank" rel="noopener nofollow">' . ms_e(mb_strimwidth($rep['evidence_url'], 0, 60, '…')) . '</a>' : '—' ?></div>
             </div>
             <h3>Where and how it was used</h3>
             <p class="qtext"><?= nl2br(ms_e($rep['used_where'])) ?></p>

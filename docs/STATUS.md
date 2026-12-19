@@ -54,7 +54,7 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ The member sign-in page gives one message for a wrong password and for a locked account, so it no longer shows that a Member ID exists; a locked account also takes the same time to answer as a wrong password.
 - ✅ Workflows run with a read-only `GITHUB_TOKEN` (`permissions: contents: read`).
 - ✅ `/file` releases the session lock before it streams a receipt or an application file.
-- ✅ `app_log()` folds every kind of line break (CRLF, CR, LF) into one line in unredacted dev lines too; the chapter names on `/membership` come from `MemberModel::CHAPTER_NAMES`; tests for attachment file names (`tests/member_message_test.php`).
+- ✅ `app_log()` folds every kind of line break (CRLF, CR, LF) into one line in unredacted dev lines too; the chapter names on `/membership` come from `MemberModel::CHAPTER_NAMES`; tests for attachment file names (`tests/member_message_test.php`); form labels in `views/` are linked to their fields, with a markup check in `tests/label_lint_test.php`.
 - ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.
 
 ## Not built yet
@@ -69,12 +69,12 @@ Audit follow-up (#314) and one shared layout (#255):
 | Rate limiting on public actions | 🟡 | Admin sign-in, application tracking and Member ID recovery are limited in the database by account and by IP, so clearing cookies no longer resets them (`includes/rate_limiter.php`). Email codes are limited, member emails are capped per person per hour, bulk email is throttled. Member sign-in still uses its own per-account lock; other public actions need an audit |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
 | Wording cleanup | 🟡 | "Kindly" and "Notice:" are removed. Sentence case for headings, buttons and email subjects (several are in Title Case) is still to do |
-| Accessibility: markup in individual views | 🟡 | The shared script fixes labels and messages in the browser; about 96 unlinked labels remain in the page markup, mostly member support, member request and admin contests |
+| Accessibility: markup in individual views | 🟡 | Labels in the page markup are now linked to their fields (`for` and `id`), and captions for groups use `span.lbl` with `aria-labelledby`; `tests/label_lint_test.php` keeps it that way. Still open: `aria-invalid` and an error summary in the markup |
 | Enforcing Content-Security-Policy | 🟡 | Inline event handlers are gone (`assets/js/ui.js`, `data-*` attributes). Still blocking enforcement: about 42 inline `<script>` blocks in 29 files, about 408 `style=` attributes and 5 `<style>` blocks in browser pages, and about 64 `.style` assignments in scripts. The header stays Report-Only until those are gone |
 | Inline styles in individual views | 🟡 | Shared look is in place; some views still carry their own inline styles (goodies, membership review, member support) |
 
 ## Suggested next steps
-1. Clean up labels and inline styles view by view, starting with member support.
+1. Clean up inline styles view by view, starting with member support. Add `aria-invalid` and an error summary to the markup.
 2. Sentence case for headings, buttons and email subjects.
 3. Scope multi-step and nested forms.
 4. Audit upload safety and rate limiting.

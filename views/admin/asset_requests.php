@@ -64,12 +64,12 @@ if ($req):
     <section class="sect">
         <div class="head-row"><p class="meta"><?= $pill($req['status']) ?> <a href="/admin/assets?id=<?= (int) $req['asset_id'] ?>">Open the gadget</a></p></div>
         <div class="fields">
-            <div><label>Member</label><?= $who($req) ?></div>
-            <div><label>Qualified as</label><?= ms_e($req['eligibility_basis']) ?></div>
-            <div><label>Needed from</label><?= ms_e(ms_date($req['needed_from'])) ?></div>
-            <div><label>Return by</label><?= ms_e(ms_date($req['expected_return'])) ?></div>
-            <div><label>Asked on</label><?= ms_e(ms_date($req['created_at'], true)) ?></div>
-            <div><label>Rules right now</label>
+            <div><span class="lab">Member</span><?= $who($req) ?></div>
+            <div><span class="lab">Qualified as</span><?= ms_e($req['eligibility_basis']) ?></div>
+            <div><span class="lab">Needed from</span><?= ms_e(ms_date($req['needed_from'])) ?></div>
+            <div><span class="lab">Return by</span><?= ms_e(ms_date($req['expected_return'])) ?></div>
+            <div><span class="lab">Asked on</span><?= ms_e(ms_date($req['created_at'], true)) ?></div>
+            <div><span class="lab">Rules right now</span>
                 <?php if ($el['basis']): ?><span class="tag ok">Meets: <?= ms_e($el['basis']) ?></span>
                 <?php else: ?><span class="tag warn">Meets no borrowing rule</span><?php endif; ?>
                 <?php foreach ($el['reasons'] as $why): ?><br><small><?= ms_e($why) ?></small><?php endforeach; ?></div>

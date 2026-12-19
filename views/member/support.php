@@ -573,15 +573,15 @@ engage_header([
                     <legend>Eligibility</legend>
                     <?php foreach ($askQuestions as $name => $label): ?>
                         <div class="field">
-                            <label><?= htmlspecialchars($label) ?> <span class="req-star">*</span></label>
-                            <div class="choices">
+                            <span class="lbl" id="ask-<?= htmlspecialchars($name) ?>"><?= htmlspecialchars($label) ?> <span class="req-star">*</span></span>
+                            <div class="choices" role="radiogroup" aria-labelledby="ask-<?= htmlspecialchars($name) ?>">
                                 <label><input type="radio" name="<?= $name ?>" value="yes" required <?= $checked($name, 'yes') ?>> Yes</label>
                                 <label><input type="radio" name="<?= $name ?>" value="no" <?= $checked($name, 'no') ?>> No</label>
                             </div>
                         </div>
                     <?php endforeach; ?>
                         <div class="field">
-                            <label>Conversation Hours (verified by us)</label>
+                            <span class="lbl">Conversation Hours (verified by us)</span>
                             <ul style="list-style:none; margin:6px 0 0; padding:0;">
                             <?php foreach ($elig['sessions'] as $s): ?>
                                 <li style="margin:4px 0;">
@@ -597,7 +597,7 @@ engage_header([
                                 <?= count($elig['sessions']) < CommunityRecordsModel::WINDOW ? ' Fewer than ' . CommunityRecordsModel::WINDOW . ' Conversation Hours have been recorded so far, so attendance cannot be factored in yet.' : '' ?></span>
                         </div>
                         <div class="field">
-                            <label>Technical contributor status (verified by us)</label>
+                            <span class="lbl">Technical contributor status (verified by us)</span>
                             <span><?= $elig['tech'] ? '&#10003; You are listed as a technical contributor.' : 'You are not listed as a technical contributor.' ?></span>
                         </div>
                     <div id="ineligible-note" class="alert error" style="display:<?= $chBlocked ? 'block' : 'none' ?>;">
@@ -609,25 +609,25 @@ engage_header([
 
                 <div class="row">
                     <div class="field">
-                        <label>Your full name <span class="req-star">*</span></label>
-                        <input type="text" name="applicant_name" required maxlength="255" value="<?= $oldName() ?>">
+                        <label for="support-applicant-name">Your full name <span class="req-star">*</span></label>
+                        <input id="support-applicant-name" type="text" name="applicant_name" required maxlength="255" value="<?= $oldName() ?>">
                     </div>
                     <div class="field">
-                        <label>Wikimedia username</label>
-                        <input type="text" value="<?= htmlspecialchars($verifiedUsername) ?>" readonly>
+                        <label for="is-wikimedia-username">Wikimedia username</label>
+                        <input type="text" id="is-wikimedia-username" value="<?= htmlspecialchars($verifiedUsername) ?>" readonly>
                         <span class="hint">Verified via your profile. <a href="/member/profile">Modify username</a> (new accounts require re-verification).</span>
                     </div>
                 </div>
 
                 <div class="row">
                     <div class="field">
-                        <label>Mobile number to be recharged <span class="req-star">*</span></label>
-                        <input type="tel" name="phone" required maxlength="20" placeholder="10-digit mobile number" value="<?= $old('phone') ?>">
+                        <label for="support-phone">Mobile number to be recharged <span class="req-star">*</span></label>
+                        <input id="support-phone" type="tel" name="phone" required maxlength="20" placeholder="10-digit mobile number" value="<?= $old('phone') ?>">
                         <span class="hint">This number is strictly visible only to the finance team.</span>
                     </div>
                     <div class="field">
-                        <label>Mobile operator <span class="req-star">*</span></label>
-                        <input type="text" name="operator" required maxlength="50" list="operator-list" placeholder="e.g. Jio" value="<?= $old('operator') ?>">
+                        <label for="support-operator">Mobile operator <span class="req-star">*</span></label>
+                        <input id="support-operator" type="text" name="operator" required maxlength="50" list="operator-list" placeholder="e.g. Jio" value="<?= $old('operator') ?>">
                         <datalist id="operator-list">
                             <option value="Jio">
                             <option value="Airtel">
@@ -638,25 +638,25 @@ engage_header([
                 </div>
 
                 <div class="field">
-                    <label>Data pack required <span class="req-star">*</span></label>
-                    <input type="text" name="package_name" required minlength="3" maxlength="120" placeholder="e.g. 1.5 GB/day recharge" value="<?= $old('package_name') ?>">
+                    <label for="support-package-name">Data pack required <span class="req-star">*</span></label>
+                    <input id="support-package-name" type="text" name="package_name" required minlength="3" maxlength="120" placeholder="e.g. 1.5 GB/day recharge" value="<?= $old('package_name') ?>">
                     <span class="hint">Specify the plan exactly as listed by your operator.</span>
                 </div>
 
                 <div class="row">
                     <div class="field">
-                        <label>Pack price (₹) <span class="req-star">*</span></label>
-                        <input type="number" name="amount" required min="1" max="<?= (int) $maxAmountRupees ?>" step="0.01" value="<?= $old('amount') ?>">
+                        <label for="support-amount">Pack price (₹) <span class="req-star">*</span></label>
+                        <input id="support-amount" type="number" name="amount" required min="1" max="<?= (int) $maxAmountRupees ?>" step="0.01" value="<?= $old('amount') ?>">
                         <span class="hint">Maximum limit is ₹<?= number_format($maxAmountRupees) ?>.</span>
                     </div>
                     <div class="field">
-                        <label>Validity (days)</label>
-                        <input type="number" name="validity_days" min="1" max="365" step="1" placeholder="optional" value="<?= $old('validity_days') ?>">
+                        <label for="support-validity-days">Validity (days)</label>
+                        <input id="support-validity-days" type="number" name="validity_days" min="1" max="365" step="1" placeholder="optional" value="<?= $old('validity_days') ?>">
                     </div>
                 </div>
 
                 <div class="field">
-                    <label>When does your current pack expire? <span class="req-star">*</span></label>
+                    <label for="pack-ends-on">When does your current pack expire? <span class="req-star">*</span></label>
                     <input type="date" name="pack_ends_on" id="pack-ends-on" required
                            min="<?= htmlspecialchars($packEndMin) ?>" max="<?= htmlspecialchars($packEndMax) ?>" value="<?= $old('pack_ends_on') ?>">
                     <span class="hint">We aim to complete the recharge by this date. Please submit your application at least <?= $packNoticeDays ?> days in advance.</span>
@@ -668,17 +668,17 @@ engage_header([
 
                 <h3>Request details</h3>
                 <div class="field">
-                    <label>Why do you require internet support? <span class="req-star">*</span></label>
-                    <textarea name="reason" required minlength="<?= (int) InternetSupportModel::MIN_REASON_LENGTH ?>" maxlength="<?= (int) InternetSupportModel::MAX_REASON_LENGTH ?>" rows="5"><?= $old('reason') ?></textarea>
+                    <label for="support-reason">Why do you require internet support? <span class="req-star">*</span></label>
+                    <textarea id="support-reason" name="reason" required minlength="<?= (int) InternetSupportModel::MIN_REASON_LENGTH ?>" maxlength="<?= (int) InternetSupportModel::MAX_REASON_LENGTH ?>" rows="5"><?= $old('reason') ?></textarea>
                     <span class="hint">Please describe the specific motivation behind your request. For instance, how this support will assist you in your contributions.</span>
                 </div>
                 <div class="field">
-                    <label>Your contributions over the past three months relevant to DCW growth <span class="req-star">*</span></label>
-                    <textarea name="contributions" required minlength="<?= (int) InternetSupportModel::MIN_NARRATIVE_LENGTH ?>" maxlength="<?= (int) InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" rows="5"><?= $old('contributions') ?></textarea>
+                    <label for="support-contributions">Your contributions over the past three months relevant to DCW growth <span class="req-star">*</span></label>
+                    <textarea id="support-contributions" name="contributions" required minlength="<?= (int) InternetSupportModel::MIN_NARRATIVE_LENGTH ?>" maxlength="<?= (int) InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" rows="5"><?= $old('contributions') ?></textarea>
                 </div>
                 <div class="field">
-                    <label>Your plans for the period for which you are seeking internet support <span class="req-star">*</span></label>
-                    <textarea name="plans" required minlength="<?= (int) InternetSupportModel::MIN_NARRATIVE_LENGTH ?>" maxlength="<?= (int) InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" rows="5"><?= $old('plans') ?></textarea>
+                    <label for="support-plans">Your plans for the period for which you are seeking internet support <span class="req-star">*</span></label>
+                    <textarea id="support-plans" name="plans" required minlength="<?= (int) InternetSupportModel::MIN_NARRATIVE_LENGTH ?>" maxlength="<?= (int) InternetSupportModel::MAX_NARRATIVE_LENGTH ?>" rows="5"><?= $old('plans') ?></textarea>
                 </div>
 
                 <button type="submit"<?= $chBlocked ? ' disabled' : '' ?>>Submit request</button>
@@ -737,12 +737,12 @@ engage_header([
                 <input type="hidden" name="action" value="submit_reimbursement">
 
                 <div class="field">
-                    <label>Your full name <span class="req-star">*</span></label>
-                    <input type="text" name="applicant_name" required value="<?= $oldName() ?>">
+                    <label for="support-applicant-name-2">Your full name <span class="req-star">*</span></label>
+                    <input id="support-applicant-name-2" type="text" name="applicant_name" required value="<?= $oldName() ?>">
                 </div>
 
                 <div class="field">
-                    <label>Was this a DCW-aligned, DCW-organised, or DCW-associated event? <span class="req-star">*</span></label>
+                    <label for="dcw-event">Was this a DCW-aligned, DCW-organised, or DCW-associated event? <span class="req-star">*</span></label>
                     <select name="dcw_event" id="dcw-event" required>
                         <option value="">Select option…</option>
                         <option value="yes"<?= $postedDcw === 'yes' ? ' selected' : '' ?>>Yes</option>
@@ -755,12 +755,12 @@ engage_header([
 
                 <div class="row">
                     <div class="field">
-                        <label>Event name <span class="req-star">*</span></label>
-                        <input type="text" name="event_name" required maxlength="255" placeholder="e.g. Wiki Loves Monuments 2026 Workshop" value="<?= $old('event_name') ?>">
+                        <label for="support-event-name">Event name <span class="req-star">*</span></label>
+                        <input id="support-event-name" type="text" name="event_name" required maxlength="255" placeholder="e.g. Wiki Loves Monuments 2026 Workshop" value="<?= $old('event_name') ?>">
                     </div>
                     <div class="field">
-                        <label>Event date <span class="req-star">*</span></label>
-                        <input type="date" name="event_date" required
+                        <label for="support-event-date">Event date <span class="req-star">*</span></label>
+                        <input id="support-event-date" type="date" name="event_date" required
                                min="<?= htmlspecialchars($minEventDate) ?>" max="<?= htmlspecialchars($maxEventDate) ?>" value="<?= $old('event_date') ?>">
                         <span class="hint">Claims must be submitted within <?= (int) ReimbursementModel::CLAIM_WINDOW_DAYS ?> days of the event.</span>
                     </div>
@@ -781,15 +781,15 @@ engage_header([
                 </div>
 
                 <div id="upi-fields" style="display:none;">
-                    <div class="field"><label>UPI ID</label><input type="text" name="upi_id" placeholder="name@bank" value="<?= $old('upi_id') ?>"></div>
+                    <div class="field"><label for="support-upi-id">UPI ID</label><input id="support-upi-id" type="text" name="upi_id" placeholder="name@bank" value="<?= $old('upi_id') ?>"></div>
                 </div>
                 <div id="bank-fields" style="display:none;">
-                    <div class="field"><label>Account holder name</label><input type="text" name="bank_account_name" value="<?= $old('bank_account_name') ?>"></div>
+                    <div class="field"><label for="support-bank-account-name">Account holder name</label><input id="support-bank-account-name" type="text" name="bank_account_name" value="<?= $old('bank_account_name') ?>"></div>
                     <div class="row">
-                        <div class="field"><label>Account number</label><input type="text" name="bank_account_number" autocomplete="off"></div>
-                        <div class="field"><label>Confirm account number</label><input type="text" name="bank_account_number_confirm" autocomplete="off"></div>
+                        <div class="field"><label for="support-bank-account-number">Account number</label><input id="support-bank-account-number" type="text" name="bank_account_number" autocomplete="off"></div>
+                        <div class="field"><label for="support-bank-account-number-confirm">Confirm account number</label><input id="support-bank-account-number-confirm" type="text" name="bank_account_number_confirm" autocomplete="off"></div>
                     </div>
-                    <div class="field"><label>IFSC code</label><input type="text" name="bank_ifsc" style="text-transform:uppercase;" value="<?= $old('bank_ifsc') ?>"></div>
+                    <div class="field"><label for="support-bank-ifsc">IFSC code</label><input id="support-bank-ifsc" type="text" name="bank_ifsc" style="text-transform:uppercase;" value="<?= $old('bank_ifsc') ?>"></div>
                 </div>
 
                 <button type="submit" id="submit-btn" style="margin-top:6px;">Submit reimbursement request</button>
@@ -836,10 +836,25 @@ engage_header([
                 // cannot be refilled by a browser, so a kept receipt is represented by a server-side token.
                 const INITIAL_ROWS = <?= json_encode($formRows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
+                // A cloned row cannot carry fixed ids, so each label is tied to its field here.
+                let lineItemSeq = 0;
+                function linkRowLabels(row, prefix) {
+                    let n = 0;
+                    row.querySelectorAll('.field').forEach(function (f) {
+                        const label = f.querySelector('label');
+                        const control = f.querySelector('input:not([type=hidden]):not([type=checkbox]), select, textarea');
+                        if (!label || !control) return;
+                        n += 1;
+                        control.id = prefix + '-' + n;
+                        label.setAttribute('for', control.id);
+                    });
+                }
+
                 function addLineItem(data) {
                     const template = document.getElementById('line-item-template');
                     const clone = template.content.cloneNode(true);
                     const row = clone.querySelector('.line-item');
+                    linkRowLabels(row, 'li' + (++lineItemSeq));
 
                     row.querySelector('.remove-line-item').addEventListener('click', function (e) {
                         e.target.closest('.line-item').remove();

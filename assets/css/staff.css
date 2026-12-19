@@ -251,7 +251,7 @@ body.admin .alert.error { background: var(--accent-tint); border-color: #F0B5B0;
 .sect:has(> .qcard) { padding-bottom: 8px; }
 .hint { display: block; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.fields label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.fields label, .fields .lab { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .fields input { width: 100%; }
 .idform { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
 .idform input[type=text] { flex: 1 1 200px; min-width: 0; }
