@@ -1,0 +1,19 @@
+# Weekly pull requests for out-of-date packages and workflow actions, so security fixes in PHPMailer, mPDF
+# and the GitHub Actions used by verify.yml / deploy.yml do not wait for someone to remember.
+# Dependabot only opens pull requests. Nothing deploys until a person merges one.
+version: 2
+updates:
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"

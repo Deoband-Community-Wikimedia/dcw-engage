@@ -46,6 +46,10 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ Reimbursement five-day window uses the claim timezone, not UTC.
 - ✅ Member ID changes move all of the member's records; renewal of more than one chapter; payout correction after a failed payment.
 - ✅ Email preview, document type for attachment names, and the bulk email queue.
+- ✅ `cron/scrub_pii.php --dry-run` (reports, changes nothing; unknown flags are refused) with tests for its redaction rules (`includes/pii_scrub.php`). Keep it off cron until a person has read a dry run on the live data.
+- ✅ `app_errors.log` rotates at 5 MB and keeps the 5 newest rotated files (names still end in `.log`).
+- ✅ `field_encryption_key` is empty in `config.example.php` and checked on `/admin/tech-diagnostics`.
+- ✅ Dependabot (Composer and GitHub Actions) and a deploy allow-list that leaves docs, migrations, `database.sql` and the Composer manifests off the server.
 - ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.
 
 ## Not built yet

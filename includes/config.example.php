@@ -34,10 +34,12 @@ return [
         'magic_link_expiry_edit'  => '+2 hours',
         'invite_expiry'           => '+7 days',
         'email_verify_expiry'     => '+10 minutes',
-        // MUST be base64 of exactly 32 random bytes, or the first bank-detail save fails.
+        // REQUIRED, and left empty on purpose: a key published in this file would be shared by everyone who
+        // copies it. It MUST be base64 of exactly 32 random bytes, or the first bank-detail save fails
+        // (/admin/tech-diagnostics shows whether the key is usable).
         // Generate one with:  php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
         // Never reuse a key between environments and never commit the real one.
-        'field_encryption_key'    => 'CHANGE-ME-generate-with-the-command-above',
+        'field_encryption_key'    => '',
         'otp_secret'              => 'replace-with-a-long-random-string',
         // Rate limits (admin login, /track, Member ID recovery) are counted per IP address. Leave this unset
         // unless the host puts every visitor behind a proxy or CDN, so REMOTE_ADDR is the proxy's address.

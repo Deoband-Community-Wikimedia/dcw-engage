@@ -172,7 +172,7 @@ Copy the configuration template and edit it for your environment:
 cp includes/config.example.php includes/config.php
 ```
 
-Set the application URL and environment, database credentials, SMTP settings, and security secrets in `includes/config.php`. The same file holds the membership card signer, Wikimedia OAuth and WhatsApp group link settings. Use strong, unique secrets for `field_encryption_key` and `otp_secret`; configure the field-encryption key as a base64-encoded 32-byte key. Keep `config.php` private and never commit it. The example configuration is not suitable for production unchanged.
+Set the application URL and environment, database credentials, SMTP settings, and security secrets in `includes/config.php`. The same file holds the membership card signer, Wikimedia OAuth and WhatsApp group link settings. Use strong, unique secrets for `field_encryption_key` and `otp_secret`; configure the field-encryption key as a base64-encoded 32-byte key (`field_encryption_key` is empty in the example on purpose; generate one with `php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"`, and `/admin/tech-diagnostics` shows whether the key in use is valid). Keep `config.php` private and never commit it. The example configuration is not suitable for production unchanged.
 
 Email-dependent features—including verification, invitations, password recovery, and notifications—require working SMTP settings.
 
@@ -240,7 +240,7 @@ Run these from the CLI through the host's scheduler, after reviewing each script
 | `cron/asset_daily.php` | Daily | Closes stale borrow requests, handles usage reports, recall reminders and alerts, and deletes old recall chats |
 | `cron/fetch_wiki_activity.php` | Nightly | Refreshes activity for members with verified usernames |
 | `cron/fetch_contests.php` | Regularly while contests run | Refreshes participants' contest pages |
-| `cron/scrub_pii.php` | Daily | Scrubs aged applications, removes orphaned uploads and clears old goodies delivery details |
+| `cron/scrub_pii.php` | Daily | Scrubs aged applications, removes orphaned uploads and clears old goodies delivery details. Run `php cron/scrub_pii.php --dry-run` first: it prints what a real run would do and changes nothing |
 | `cron/scrub_feedback.php` | Daily | Anonymises old feedback and clears its verification records |
 | `cron/send_member_bulk.php` | Every 5 minutes | Sends queued bulk member emails, 30 per run (`BULK_PER_RUN`), retrying failures up to 3 times |
 | `bin/expire_info_requests.php` | Daily | Closes unanswered sent-back reimbursements |

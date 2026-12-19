@@ -8,6 +8,7 @@
  * Details of a failure go to the server log instead.
  */
 require_once __DIR__ . '/app_log.php';
+require_once __DIR__ . '/crypto.php';
 class PortalDiagnostics {
     /** Tables the portal needs. Add any others your install relies on. */
     const EXPECTED_TABLES = [
@@ -115,6 +116,15 @@ class PortalDiagnostics {
         $r[] = self::c('Session cookie is Secure', !empty($p['secure']) ? 'ok' : 'warn', !empty($p['secure']) ? 'Yes' : 'No. Set it once the site is HTTPS-only.');
         $strict = (string) ini_get('session.use_strict_mode') === '1';
         $r[] = self::c('Strict session mode', $strict ? 'ok' : 'warn', $strict ? 'On' : 'Off');
+
+        // Bank details are encrypted with this key. A missing or malformed key only shows up when someone
+        // saves their payout details, so check it here. The key itself is never shown.
+        $keyProblem = Crypto::keyProblem();
+        $r[] = self::c('Field encryption key (bank details)', $keyProblem === null ? 'ok' : 'fail',
+            $keyProblem === null ? 'Set and valid'
+                : ($keyProblem === 'missing'
+                    ? 'Not set. Reimbursement payout details cannot be saved. Add security.field_encryption_key to config.php.'
+                    : 'Not valid. It must be base64 of exactly 32 bytes. Reimbursement payout details cannot be saved.'));
         return $r;
     }
 
