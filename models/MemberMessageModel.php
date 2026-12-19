@@ -9,7 +9,7 @@
  *   recipientFor()    the address and name to send to, looked up on the server from the Member ID.
  *   recentSendCount() how many emails one staff account has sent lately (the hourly limit).
  *
- * Matching is done in PHP, like MemberModel::filterBySearch(), so a collation problem in another table can
+ * Matching is done in PHP, like the membership review search, so a collation problem in another table can
  * never break the page. "_" and " " are treated as the same, as Wikimedia does.
  *
  * One Member ID can have several rows in `members` (one per chapter). The address used is the Generic
