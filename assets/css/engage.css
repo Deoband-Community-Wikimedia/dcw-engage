@@ -888,6 +888,10 @@ main.wrap .rv-back { margin-bottom: 12px; }
     outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 .ms-form textarea { min-height: 160px; resize: vertical; }
+.em-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.em-toolbar button { min-width: 40px; min-height: 36px; padding: 4px 10px; border: 1px solid var(--line, #cbd5e1); border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.em-toolbar button:hover { background: #f1f5f9; }
+.em-toolbar button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .ms-form .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; font-weight: 400; }
 
 .ms-types { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }

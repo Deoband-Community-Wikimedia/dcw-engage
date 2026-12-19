@@ -269,8 +269,15 @@ echo ms_flash_html();
                        value="<?= ms_e($keep['subject']) ?>">
 
                 <label for="em-message">Message</label>
-                <textarea id="em-message" name="message" rows="9" maxlength="<?= (int) EM_BODY_MAX ?>" required><?= ms_e($keep['message']) ?></textarea>
-                <p class="ms-meta">Plain text. The email greets the member by name.</p>
+                <div class="em-toolbar" id="em-toolbar" role="toolbar" aria-label="Formatting" aria-controls="em-message" hidden>
+                    <button type="button" data-em="bold" aria-label="Bold" title="Bold"><strong>B</strong></button>
+                    <button type="button" data-em="italic" aria-label="Italic" title="Italic"><em>I</em></button>
+                    <button type="button" data-em="bullets" aria-label="Bulleted list" title="Bulleted list">&bull; List</button>
+                    <button type="button" data-em="numbers" aria-label="Numbered list" title="Numbered list">1. List</button>
+                    <button type="button" data-em="link" aria-label="Link" title="Link">Link</button>
+                </div>
+                <textarea id="em-message" name="message" rows="9" maxlength="<?= (int) EM_BODY_MAX ?>" required aria-describedby="em-message-help"><?= ms_e($keep['message']) ?></textarea>
+                <p class="ms-meta" id="em-message-help">Plain text with a few marks: <code>**bold**</code>, <code>*italic*</code>, lines starting with <code>- </code> or <code>1. </code> for lists, and <code>[text](https://example.org)</code> for a link (https: or mailto: only). The email greets the member by name. Use Preview to see the result.</p>
 
                 <label for="em-file">PDF (optional)</label>
                 <input type="file" id="em-file" name="attachment" accept="application/pdf,.pdf">
@@ -287,6 +294,58 @@ echo ms_flash_html();
                     <input type="text" id="em-other" name="doc_other" maxlength="<?= (int) EM_DOC_OTHER_MAX ?>" value="<?= ms_e((string) ($_POST['doc_other'] ?? '')) ?>">
                 </div>
                 <script>
+                // Formatting buttons: they only type the marks into the box, so the message stays plain text and works
+                // without JavaScript too (the toolbar stays hidden then). Nothing is sent from here.
+                (function () {
+                    var box = document.getElementById('em-message'), bar = document.getElementById('em-toolbar');
+                    if (!box || !bar || typeof box.setRangeText !== 'function') return;
+                    var max = parseInt(box.getAttribute('maxlength') || '0', 10);
+                    function put(start, end, text, selStart, selEnd) {
+                        if (max && box.value.length - (end - start) + text.length > max) return;   // would pass the limit
+                        box.focus();
+                        box.setRangeText(text, start, end, 'end');
+                        box.setSelectionRange(selStart, selEnd);
+                        box.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    function wrap(mark, sample) {
+                        var a = box.selectionStart, b = box.selectionEnd, sel = box.value.slice(a, b);
+                        var inner = sel || sample;
+                        put(a, b, mark + inner + mark, a + mark.length, a + mark.length + inner.length);
+                    }
+                    function lines(makePrefix, isPrefixed, stripPrefix) {
+                        var v = box.value, a = box.selectionStart, b = box.selectionEnd;
+                        var from = v.lastIndexOf('\n', a - 1) + 1;
+                        var to = v.indexOf('\n', b); if (to < 0) to = v.length;
+                        var rows = v.slice(from, to).split('\n');
+                        var all = rows.every(function (r) { return r.trim() === '' || isPrefixed(r); });
+                        var out = rows.map(function (r, i) {
+                            if (r.trim() === '') return r;
+                            return all ? stripPrefix(r) : makePrefix(i) + stripPrefix(r);
+                        }).join('\n');
+                        put(from, to, out, from, from + out.length);
+                    }
+                    var bullet = /^\s{0,3}[-*\u2022]\s+/, number = /^\s{0,3}\d{1,3}[.)]\s+/;
+                    var actions = {
+                        bold: function () { wrap('**', 'bold text'); },
+                        italic: function () { wrap('*', 'italic text'); },
+                        bullets: function () { lines(function () { return '- '; }, function (r) { return bullet.test(r); }, function (r) { return r.replace(bullet, '').replace(number, ''); }); },
+                        numbers: function () {
+                            var n = 0;
+                            lines(function () { n += 1; return n + '. '; }, function (r) { return number.test(r); }, function (r) { return r.replace(number, '').replace(bullet, ''); });
+                        },
+                        link: function () {
+                            var a = box.selectionStart, b = box.selectionEnd, sel = box.value.slice(a, b) || 'link text';
+                            var text = '[' + sel + '](https://)';
+                            var urlStart = a + sel.length + 3;
+                            put(a, b, text, urlStart, urlStart + 8);
+                        }
+                    };
+                    bar.addEventListener('click', function (e) {
+                        var btn = e.target.closest ? e.target.closest('button[data-em]') : null;
+                        if (btn && actions[btn.getAttribute('data-em')]) actions[btn.getAttribute('data-em')]();
+                    });
+                    bar.hidden = false;
+                })();
                 // Show the name field only for "Other". Without JavaScript it simply stays visible.
                 (function () {
                     var sel = document.getElementById('em-doc'), wrap = document.getElementById('em-other-wrap');
