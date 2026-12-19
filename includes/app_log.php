@@ -44,10 +44,54 @@ function app_log($message, bool $redact = true) {
 "], ' | ', (string) $message);
     $line = '[' . date('Y-m-d H:i:s') . '] ' . $text . PHP_EOL;
     $path = app_log_path();
+    app_log_rotate_if_needed($path);
     if (@file_put_contents($path, $line, FILE_APPEND | LOCK_EX) === false && $path !== APP_LOG_DEFAULT) {
         // The configured file can't be written (missing folder, permissions): never lose the line.
         @file_put_contents(APP_LOG_DEFAULT, $line, FILE_APPEND | LOCK_EX);
     }
+}
+
+/**
+ * Keep the log from growing for ever. Once the file is over APP_LOG_MAX_BYTES it is renamed to
+ * <name>-YYYYmmdd-HHiiss-xxxx.<ext> (so app_errors.log becomes app_errors-20261219-101500-3f9a.log) and a new
+ * file starts. The .log ending is kept on purpose: .htaccess refuses *.log over HTTP, and a name ending in a
+ * timestamp would be served. Only the newest APP_LOG_KEEP rotated files are kept.
+ *
+ * No lock: if two requests rotate at the same moment the worst case is one extra, nearly empty rotated file.
+ * Nothing is lost and a log call never fails because of this. Checked on the first call of a request and then
+ * every 100th, so a busy page does not stat the file on every line.
+ */
+define('APP_LOG_MAX_BYTES', 5 * 1024 * 1024);
+define('APP_LOG_KEEP', 5);
+
+function app_log_rotate_if_needed(string $path, ?int $maxBytes = null, ?int $keep = null): bool {
+    static $calls = 0;
+    if ($maxBytes === null && $calls++ % 100 !== 0) return false;
+    $maxBytes = $maxBytes ?? APP_LOG_MAX_BYTES;
+    $keep = $keep ?? APP_LOG_KEEP;
+
+    clearstatcache(true, $path);
+    $size = @filesize($path);
+    if ($size === false || $size <= $maxBytes) return false;
+
+    $dir  = dirname($path);
+    $ext  = pathinfo($path, PATHINFO_EXTENSION);
+    $base = pathinfo($path, PATHINFO_FILENAME);
+    $suffix = $ext === '' ? '' : '.' . $ext;
+    $rotated = $dir . '/' . $base . '-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(2)) . $suffix;
+    if (!@rename($path, $rotated)) return false;   // can't rotate (permissions): keep appending, never lose a line
+
+    // Drop the oldest rotated files beyond $keep. The timestamp in the name sorts oldest first.
+    $pattern = '/^' . preg_quote($base, '/') . '-\d{8}-\d{6}-[0-9a-f]{4}' . preg_quote($suffix, '/') . '$/';
+    $old = [];
+    foreach ((array) @scandir($dir) as $entry) {
+        if (preg_match($pattern, (string) $entry)) $old[] = $entry;
+    }
+    sort($old);
+    foreach (array_slice($old, 0, max(0, count($old) - max(1, $keep))) as $entry) {
+        @unlink($dir . '/' . $entry);
+    }
+    return true;
 }
 
 /** The app folder's own log, refused over HTTP by the *.log rule in .htaccess. */

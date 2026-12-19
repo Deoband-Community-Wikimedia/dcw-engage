@@ -44,3 +44,22 @@ jobs:
           echo "Syntax errors found! Please fix them before merging."
         fi
         exit $status
+
+  composer-audit:
+    # Reports known security advisories for the packages in composer.lock (PHPMailer, mPDF and what they pull
+    # in). Deliberately NOT a required check: an advisory can appear overnight without any code change, and
+    # that must not block an unrelated pull request. Look at it when it turns red, and update the package.
+    name: Composer Audit
+    runs-on: ubuntu-latest
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v4
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        tools: composer
+
+    - name: Check packages for known vulnerabilities
+      run: composer audit --locked --no-interaction

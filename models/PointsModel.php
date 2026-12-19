@@ -1780,14 +1780,17 @@ class PointsModel
     /**
      * For the retention cron: removes shipping details from orders that are finished (Delivered or
      * Cancelled) and untouched for $days days. Wire it into your existing cron/ scrubbing job.
+     *
+     * With $dryRun = true nothing is changed: it returns how many orders a real run would clear.
      */
-    public function scrubShipping(int $days = 30): int
+    public function scrubShipping(int $days = 30, bool $dryRun = false): int
     {
-        $st = $this->pdo->prepare(
-            "UPDATE redemptions SET shipping_json = NULL
-             WHERE shipping_json IS NOT NULL AND status IN ('Delivered','Cancelled')
-               AND updated_at < (NOW() - INTERVAL " . max(1, (int) $days) . ' DAY)'
-        );
+        $where = "shipping_json IS NOT NULL AND status IN ('Delivered','Cancelled')
+               AND updated_at < (NOW() - INTERVAL " . max(1, (int) $days) . ' DAY)';
+        if ($dryRun) {
+            return (int) $this->pdo->query('SELECT COUNT(*) FROM redemptions WHERE ' . $where)->fetchColumn();
+        }
+        $st = $this->pdo->prepare('UPDATE redemptions SET shipping_json = NULL WHERE ' . $where);
         $st->execute();
         return $st->rowCount();
     }

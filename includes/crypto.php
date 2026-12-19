@@ -81,6 +81,35 @@ class Crypto {
         return $plaintext;
     }
 
+    /**
+     * Why a configured key cannot be used, or null if it can: 'missing' (not set or empty) or 'invalid'
+     * (not base64, or not exactly 32 bytes once decoded). Pure: reads no config and never throws, so it can
+     * be tested and used by the diagnostics page. The value itself is never returned or logged.
+     */
+    public static function validateEncodedKey($encoded): ?string {
+        if (!is_string($encoded) || $encoded === '') {
+            return 'missing';
+        }
+        $decoded = base64_decode($encoded, true);
+        if ($decoded === false || strlen($decoded) !== 32) {
+            return 'invalid';
+        }
+        return null;
+    }
+
+    /**
+     * Problem with the key in config.php, as validateEncodedKey() reports it, or null when it is usable.
+     * For the technical manager's diagnostics: lets a bad key show up before the first bank-detail save fails.
+     */
+    public static function keyProblem(): ?string {
+        $configFile = __DIR__ . '/config.php';
+        if (!is_file($configFile)) {
+            return 'missing';
+        }
+        $config = require $configFile;
+        return self::validateEncodedKey(is_array($config) ? ($config['security']['field_encryption_key'] ?? null) : null);
+    }
+
     private static function key(): string {
         static $key = null;
 
@@ -92,22 +121,21 @@ class Crypto {
             $config = require __DIR__ . '/config.php';
             $encoded = $config['security']['field_encryption_key'] ?? null;
 
-            if (!$encoded) {
+            $problem = self::validateEncodedKey($encoded);
+            if ($problem === 'missing') {
                 throw new \RuntimeException(
                     "Missing config: security.field_encryption_key. Generate one with " .
                     "php -r \"echo base64_encode(random_bytes(32)), PHP_EOL;\" " .
                     "and add it to config.php before storing or reading any bank details."
                 );
             }
-
-            $decoded = base64_decode($encoded, true);
-            if ($decoded === false || strlen($decoded) !== 32) {
+            if ($problem === 'invalid') {
                 throw new \RuntimeException(
                     "Invalid security.field_encryption_key: must be base64 of exactly 32 bytes."
                 );
             }
 
-            $key = $decoded;
+            $key = base64_decode($encoded, true);
         }
 
         return $key;
