@@ -141,7 +141,7 @@ class FeedbackMailer {
 
         return CoreMail::send([
             'to'         => $addresses,
-            'subject'    => 'New Feedback Received: ' . $formTitle,
+            'subject'    => 'New feedback received: ' . $formTitle,
             'html'       => $html,
             'alt'        => $alt,
             'dev_result' => true,

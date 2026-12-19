@@ -390,19 +390,19 @@ engage_header([
         <div class="builder-section-actions" style="text-align: center; margin-top: 24px;">
             <button type="button" class="btn-outline" id="add_question_btn"
                 style="display: none; border-radius: 50px; padding: 12px 30px;">
-                + Add Question
+                + Add question
             </button>
 
             <button type="button" class="btn-outline" id="add_section_btn"
                 style="border-radius: 50px; padding: 12px 30px;">
-                + Add Section
+                + Add section
             </button>
         </div>
 
         <!-- Floating Save Actions -->
         <div class="floating-action">
             <button type="button" class="btn-outline" id="preview_form_btn">Preview</button>
-            <button type="submit" class="btn-primary">Save Form &amp; Publish</button>
+            <button type="submit" class="btn-primary">Save form &amp; publish</button>
         </div>
     </form>
 

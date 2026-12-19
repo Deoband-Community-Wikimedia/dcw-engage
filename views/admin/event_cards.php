@@ -366,7 +366,7 @@ engage_header([
                                     <span><?= $h($a['applicant_name']) ?> <small>(<?= $h($a['tracking_id']) ?>)</small></span></label>
                             <?php endforeach; ?>
                         </div>
-                        <button type="submit" class="b">Add selected as Mentees</button>
+                        <button type="submit" class="b">Add selected as mentees</button>
                     </form>
                 <?php endif; ?>
             <?php endif; ?>

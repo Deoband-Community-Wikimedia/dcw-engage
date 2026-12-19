@@ -40,7 +40,7 @@ if (class_exists('MemberSession') && session_status() === PHP_SESSION_ACTIVE) {
 }
 
 $nfOptions = [
-    'title'   => 'Page Not Found',
+    'title'   => 'Page not found',
     'heading' => 'Page not found',
     'crumbs'  => [['Home', '/'], ['Page not found']],
 ];

@@ -467,7 +467,7 @@ engage_header([
                 </div>
             </div>
 
-            <button type="submit">Send Verification Code</button>
+            <button type="submit">Send verification code</button>
 
             <p class="privacy-note">
                 Your name and email address are used to verify you, to send you a receipt and, if necessary, to follow up with you.
@@ -564,7 +564,7 @@ engage_header([
                 <?php endforeach; ?>
             <?php endforeach; ?>
 
-            <button type="submit" <?= $isPreview ? 'disabled title="Disabled in preview mode"' : '' ?>>Submit Feedback</button>
+            <button type="submit" <?= $isPreview ? 'disabled title="Disabled in preview mode"' : '' ?>>Submit feedback</button>
 
             <p class="privacy-note">
                 Your name and email address are used to send you a receipt and, if necessary, to follow up with you.

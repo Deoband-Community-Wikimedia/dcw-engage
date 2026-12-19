@@ -176,7 +176,7 @@ $label_html = fn($s) => MiniWikiText::inline(htmlspecialchars((string) $s, ENT_Q
 
 engage_header([
     'page'    => 'form-resume',
-    'title'   => 'Edit Application - ' . ($schema['title'] ?? 'Application'),
+    'title'   => 'Edit application - ' . ($schema['title'] ?? 'Application'),
     'heading' => $schema['title'] ?? 'Application',
     'kicker'  => 'Edit your application',
     'crumbs'  => [['Home', '/'], ['Edit application']],

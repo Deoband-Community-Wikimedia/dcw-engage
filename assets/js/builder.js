@@ -33,7 +33,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
                     <button type="button" class="btn-outline btn-sm label-fmt-btn" data-wrap="''" title="Italic" style="font-style:italic; padding:2px 8px;">I</button>
                     <button type="button" class="btn-outline btn-sm label-fmt-link" title="Link" style="padding:2px 8px;">Link</button>
                 </div>
-                <input type="text" class="field-title-input field-label" placeholder="Question Title (e.g. Full Name)" value="${label.replace(/"/g, '&quot;')}" required>
+                <input type="text" class="field-title-input field-label" placeholder="Question title (e.g. Full name)" value="${label.replace(/"/g, '&quot;')}" required>
             </div>
             <div style="flex: 1;">
                 <select class="field-type" data-field-id="${fieldCounter}">
@@ -288,7 +288,7 @@ function createSection(sectionData = {}) {
                 <button type="button" class="btn-outline btn-sm label-fmt-link" title="Link" style="padding:2px 8px;">Link</button>
             </div>
 
-            <input type="text" id="section_title_${sectionCounter}" class="section-title" placeholder="e.g. Personal Details" value="${String(sectionData.title || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">
+            <input type="text" id="section_title_${sectionCounter}" class="section-title" placeholder="e.g. Personal details" value="${String(sectionData.title || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">
 
             <label for="section_description_${sectionCounter}">Section introduction (optional)</label>
             <textarea id="section_description_${sectionCounter}" class="section-description" rows="2" placeholder="Briefly explain this section to applicants">${String(sectionData.description || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
@@ -302,7 +302,7 @@ function createSection(sectionData = {}) {
         </div>
 
         <div class="section-fields"></div>
-        <button type="button" class="btn-outline btn-sm add-section-field">+ Add Question to Section</button>
+        <button type="button" class="btn-outline btn-sm add-section-field">+ Add question to section</button>
     `;
 
     sectionsContainer.appendChild(section);

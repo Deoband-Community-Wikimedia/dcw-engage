@@ -88,7 +88,7 @@ class InternetSupportMail {
                 break;
 
             case 'Awaiting Receipt':
-                $subject = 'Recharge completed – Please upload the receipt';
+                $subject = 'Recharge completed – please upload the receipt';
                 $refHtml = $reference !== ''
                     ? "<p><strong>Recharge Reference No.:</strong> " . $e($reference) . "</p>" : '';
                 $line = "The recharge for your request <strong>$tid</strong> has been successfully completed. Sign in to your member account and upload the operator's receipt or payment confirmation to help us complete the request.";
@@ -98,7 +98,7 @@ class InternetSupportMail {
                 break;
 
             case 'Receipt Rejected':
-                $subject = 'Action required: Please re-upload your recharge receipt';
+                $subject = 'Action required: please re-upload your recharge receipt';
                 $line = "We were unable to accept the receipt uploaded for request <strong>$tid</strong>. Sign in to your member account and upload a clear and valid receipt at your earliest convenience.";
                 $alt  = "We were unable to accept the receipt uploaded for request $trackingId. Sign in to your member account and upload a clear and valid receipt ($trackUrl) at your earliest convenience.";
                 $extra = $button;
