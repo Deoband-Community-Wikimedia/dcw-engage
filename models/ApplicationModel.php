@@ -716,16 +716,101 @@ class ApplicationModel {
     }
 
     /**
-     * Get applications for a specific form
+     * Every application of one form, with form_data, newest first. Only the CSV export needs this:
+     * the form manager list pages through formManagerRows() instead. $status '' = all statuses.
      */
-    public function getApplicationsByFormId($formId) {
+    public function getApplicationsByFormId($formId, string $status = '') {
+        $sql = "SELECT * FROM applications WHERE form_id = :form_id";
+        $args = ['form_id' => $formId];
+        if ($status !== '') {
+            $sql .= " AND status = :s";
+            $args['s'] = $status;
+        }
+        $stmt = $this->db->prepare($sql . " ORDER BY created_at DESC");
+        $stmt->execute($args);
+        return $stmt->fetchAll();
+    }
+
+    // ---------------------------------------------------------------------
+    // Form manager list (views/admin/form_manager.php): filtered and paged in SQL
+    // ---------------------------------------------------------------------
+
+    /** Rows per page on the form manager list. */
+    public const FORM_MANAGER_PER_PAGE = 50;
+
+    /** Statuses the form manager "status" filter accepts. Anything else is ignored. */
+    public const FORM_MANAGER_STATUS_FILTERS = ['New', 'Under Review', 'Accepted', 'Rejected', 'Draft'];
+
+    /**
+     * id => status for every application of one form. No form_data, so the page can check on each POST
+     * that an id belongs to this form without loading every answer.
+     */
+    public function statusMapByForm($formId): array {
+        $stmt = $this->db->prepare("SELECT id, status FROM applications WHERE form_id = :f");
+        $stmt->execute(['f' => $formId]);
+        $out = [];
+        foreach ($stmt as $r) {
+            $out[(int) $r['id']] = (string) $r['status'];
+        }
+        return $out;
+    }
+
+    /**
+     * WHERE clause (without the word WHERE) and bound arguments for the form manager list.
+     * $status: one of FORM_MANAGER_STATUS_FILTERS, or '' / anything else for no status filter.
+     * $answerFilters: [field name => expected answer]. The caller passes only names that are select fields
+     * of the form's schema; the name still never goes into the SQL text, it is bound as a JSON path.
+     * The answer is compared exactly (binary collation), like the old PHP === check.
+     * Pure function, so the tests can read the SQL without a database.
+     */
+    public static function formManagerWhere(int $formId, string $status, array $answerFilters): array {
+        $where = ['a.form_id = :f'];
+        $args = ['f' => $formId];
+        if (in_array($status, self::FORM_MANAGER_STATUS_FILTERS, true)) {
+            $where[] = 'a.status = :s';
+            $args['s'] = $status;
+        }
+        $i = 0;
+        foreach ($answerFilters as $name => $expected) {
+            if (!is_string($expected) || $expected === '') continue;
+            $name = (string) $name;
+            // JSON path with a quoted key: $."club". Backslash and double quote are escaped inside the quotes.
+            $where[] = "JSON_UNQUOTE(JSON_EXTRACT(a.form_data, :p$i)) = :v$i COLLATE utf8mb4_bin";
+            $args["p$i"] = '$."' . addcslashes($name, '\\"') . '"';
+            $args["v$i"] = $expected;
+            $i++;
+        }
+        return [implode(' AND ', $where), $args];
+    }
+
+    /** Page count and the page to show, clamped into range: [pages, page]. At least one page. */
+    public static function formManagerPaging(int $total, int $page, int $perPage = self::FORM_MANAGER_PER_PAGE): array {
+        $perPage = max(1, $perPage);
+        $pages = max(1, (int) ceil(max(0, $total) / $perPage));
+        return [$pages, min(max(1, $page), $pages)];
+    }
+
+    /** How many applications of one form match the form manager filters. */
+    public function formManagerCount(int $formId, string $status, array $answerFilters): int {
+        [$where, $args] = self::formManagerWhere($formId, $status, $answerFilters);
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM applications a WHERE $where");
+        $stmt->execute($args);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** One page of the form manager list, newest first (with form_data: the "View data" window needs it). */
+    public function formManagerRows(int $formId, string $status, array $answerFilters, int $limit, int $offset): array {
+        [$where, $args] = self::formManagerWhere($formId, $status, $answerFilters);
+        $limit = max(1, $limit);
+        $offset = max(0, $offset);
         $stmt = $this->db->prepare("
-            SELECT *
-            FROM applications
-            WHERE form_id = :form_id
-            ORDER BY created_at DESC
+            SELECT a.id, a.tracking_id, a.email, a.applicant_name, a.status, a.form_data, a.created_at
+            FROM applications a
+            WHERE $where
+            ORDER BY a.created_at DESC, a.id DESC
+            LIMIT $limit OFFSET $offset
         ");
-        $stmt->execute(['form_id' => $formId]);
+        $stmt->execute($args);
         return $stmt->fetchAll();
     }
 
