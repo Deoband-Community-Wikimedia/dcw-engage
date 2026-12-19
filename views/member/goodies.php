@@ -574,7 +574,7 @@ points_claim_css();
         <div class="mg-dbody">
             <p class="desc" id="mg-d-desc"></p>
             <label id="mg-d-varwrap">Size or option<select id="mg-d-var"></select></label>
-            <div id="mg-d-qtywrap"><label>Quantity</label>
+            <div id="mg-d-qtywrap"><label for="mg-d-qty">Quantity</label>
                 <span class="mg-qty"><button type="button" id="mg-d-minus" aria-label="One fewer">−</button><input type="number" id="mg-d-qty" min="1" value="1" inputmode="numeric" aria-label="Quantity"><button type="button" id="mg-d-plus" aria-label="One more">+</button></span></div>
             <p class="fine" id="mg-d-note" role="status"></p>
             <div class="acts">
