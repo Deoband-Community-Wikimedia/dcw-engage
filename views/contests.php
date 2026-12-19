@@ -137,8 +137,8 @@ else: ?>
     <?php else: ?>
         <?php if ($open && !$joined): ?><div class="empty-note">Press Join contest above to add entries.</div>
         <?php elseif ($running && $joined): ?><form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add">
-            <div class="field"><label>Page title</label>
-                <input type="text" name="entry" required placeholder="Page title or address"><span class="hint">Wiki: <?= $h($c['wikis']) ?> (set for this contest). We check it straight away against the contest rules.</span></div>
+            <div class="field"><label for="contests-entry">Page title</label>
+                <input id="contests-entry" type="text" name="entry" required placeholder="Page title or address"><span class="hint">Wiki: <?= $h($c['wikis']) ?> (set for this contest). We check it straight away against the contest rules.</span></div>
             <button type="submit">Add entry</button></form><?php endif; ?>
         <?php $mine = $m->pages((int) $c['id'], $u['key']); if (!$mine): ?><div class="empty-note">No entries yet.</div><?php else: ?>
         <div class="tbl-wrap"><table class="tbl"><tr><th>Page</th><th>Type</th><th class="num">Words</th><th>Status</th><th></th></tr>
