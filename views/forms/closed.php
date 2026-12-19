@@ -19,7 +19,7 @@ if (!headers_sent()) {
 }
 
 engage_header([
-    'title'   => 'Applications Closed',
+    'title'   => 'Applications closed',
     'heading' => 'Applications are closed',
     'crumbs'  => [['Home', '/'], ['Applications closed']],
 ]);

@@ -155,13 +155,13 @@ class ApplicationMail {
             $line      = "Thank you for resubmitting your application for <strong>" . $e($formTitle) . "</strong>. We have successfully received your revised application.";
             $linePlain = "Thank you for resubmitting your application for $formTitle. We have successfully received your revised application.";
             $closing   = "The reviewers will look at it again, and we will notify you via email once a decision has been made.";
-            $subject   = "Revised Application Received - $formTitle";
+            $subject   = "Revised application received - $formTitle";
             $devLabel  = "Revised application confirmation";
         } else {
             $line      = "Thank you for submitting your application for <strong>" . $e($formTitle) . "</strong>. We have successfully received your details.";
             $linePlain = "Thank you for submitting your application for $formTitle. We have successfully received your details.";
             $closing   = "We will notify you via email once a decision has been made. We appreciate your interest and participation.";
-            $subject   = "Application Received - $formTitle";
+            $subject   = "Application received - $formTitle";
             $devLabel  = "Confirmation email";
         }
 
@@ -591,12 +591,12 @@ class ApplicationMail {
         if ($revised) {
             $lineHtml  = "A <strong>revised application</strong> has been resubmitted for <strong>" . $e($formTitle) . "</strong>, following the request for additional information.";
             $linePlain = "A revised application has been resubmitted for $formTitle, following the request for additional information.";
-            $subject   = "Revised Application Received: $formTitle ($trackingId)";
+            $subject   = "Revised application received: $formTitle ($trackingId)";
             $devLabel  = "Revised application alert";
         } else {
             $lineHtml  = "A new application has been submitted for <strong>" . $e($formTitle) . "</strong>.";
             $linePlain = "A new application has been submitted for $formTitle.";
-            $subject   = "New Application Received: $formTitle ($trackingId)";
+            $subject   = "New application received: $formTitle ($trackingId)";
             $devLabel  = "Organizer alert";
         }
 

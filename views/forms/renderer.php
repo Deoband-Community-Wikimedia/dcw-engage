@@ -902,9 +902,9 @@ engage_header([
 
                 <div class="btnrow">
                     <button type="submit" name="intent" value="draft" formnovalidate class="btn-outline"
-                        <?= !empty($previewSchema) ? 'disabled title="Disabled in preview mode"' : '' ?>>Save as Draft</button>
+                        <?= !empty($previewSchema) ? 'disabled title="Disabled in preview mode"' : '' ?>>Save as draft</button>
                     <button type="submit" name="intent" value="submit"
-                        <?= !empty($previewSchema) ? 'disabled title="Disabled in preview mode"' : '' ?>>Submit Application</button>
+                        <?= !empty($previewSchema) ? 'disabled title="Disabled in preview mode"' : '' ?>>Submit application</button>
                 </div>
             </form>
         <?php endif; ?>

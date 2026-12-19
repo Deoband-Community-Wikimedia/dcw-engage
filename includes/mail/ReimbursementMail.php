@@ -22,7 +22,7 @@ class ReimbursementMail {
 
         return CoreMail::send([
             'to' => $email, 'to_name' => $applicantName,
-            'subject' => "Reimbursement Request Received - $eventTitle",
+            'subject' => "Reimbursement request received - $eventTitle",
             'html' => $inner, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Reimbursement confirmation email for $email ($trackingId, $eventTitle)",
         ]);

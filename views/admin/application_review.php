@@ -340,7 +340,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
 
         engage_header([
             'page'    => 'application-review',
-            'title'   => 'Preview: Confirm your scholarship - ' . $ptitle,
+            'title'   => 'Preview: confirm your scholarship - ' . $ptitle,
             'heading' => $ptitle,
             'kicker'  => 'Confirm your scholarship',
             'lead'    => $pdlLabel !== '' ? 'Please submit your response by ' . $pdlLabel . '.' : '',
