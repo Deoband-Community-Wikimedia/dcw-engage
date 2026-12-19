@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/../models/TechIssueModel.php';
 require_once __DIR__ . '/engage_page.php';
+require_once __DIR__ . '/dates.php';
 
 function tech_flash(string $type, string $message): void {
     $_SESSION['tech_flash'] = ['type' => $type, 'message' => $message];
@@ -20,9 +21,7 @@ function tech_flash_html(): void {
 
 /** Stored UTC, shown in IST, like the rest of Engage. */
 function tech_date(?string $utc): string {
-    if (!$utc) return '';
-    return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))
-        ->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y, g:i a');
+    return ist_datetime($utc);
 }
 
 function tech_status_tone(string $status): string {

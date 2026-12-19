@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/MemberModel.php';   // chapterOfSlug(): which chapter a membership slug belongs to
+require_once __DIR__ . '/../includes/dates.php';
 
 class FormModel {
     /**
@@ -156,11 +157,7 @@ class FormModel {
 
     /** Stored UTC deadline -> text in IST, e.g. "9 Oct 2026, 5:30 PM IST" ('' when none). */
     public static function formatIst($utc): string {
-        $ts = self::utcToTs($utc);
-        if ($ts === null) return '';
-        return (new DateTimeImmutable('@' . $ts))
-            ->setTimezone(new DateTimeZone(self::DISPLAY_TZ))
-            ->format('j M Y, g:i A') . ' IST';
+        return ist_label($utc);
     }
 
     /**

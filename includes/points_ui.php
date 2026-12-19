@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/dates.php';
+
 // includes/points_ui.php
 // Shared by /member/goodies (latest activity and the full history) and /member/dashboard (Goodies card).
 // Turns the rows from PointsModel::ledgerDetailed() / pendingForMember() into something a member can read:
@@ -28,8 +30,7 @@ function points_cat_emoji(string $cat, string $code = ''): string
 /** "j M Y" in India time for a UTC timestamp. */
 function points_date(?string $utc, string $fmt = 'j M Y'): string
 {
-    if (!$utc) return '';
-    return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format($fmt);
+    return ist_format($utc, $fmt);
 }
 
 /** The Conversation Hour session an award came from ("Title · 30 Oct 2026"), or ''. */

@@ -27,7 +27,7 @@ if ($wa && $wa['username'] !== $wmName) $wa = null;   // username changed since 
             </ul>
         <?php endif; ?>
         <p class="d-more" style="text-align:left">
-            Updated <?= htmlspecialchars((new DateTimeImmutable($wa['fetched_at'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y, H:i')) ?> IST.
+            Updated <?= htmlspecialchars(ist_format($wa['fetched_at'], 'j M Y, H:i')) ?> IST.
             Days are counted in UTC.<?= $wa['complete'] ? '' : ' Some wikis could not be read, so the 30-day figure may be low.' ?>
         </p>
     <?php endif; ?>

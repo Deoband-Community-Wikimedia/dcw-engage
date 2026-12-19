@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../dates.php';
+
 // includes/mail/CoreMail.php
 //
 // The one place that knows how to talk to SMTP and how an email looks.
@@ -119,12 +121,8 @@ class CoreMail {
      * zones so it doesn't depend on the server's default PHP time zone.
      */
     public static function formatExpiryIST($utcDatetime) {
-        try {
-            $dt = new DateTimeImmutable($utcDatetime, new DateTimeZone('UTC'));
-            return $dt->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y, g:i A') . ' IST';
-        } catch (Exception $e) {
-            return (string) $utcDatetime . ' UTC';
-        }
+        $text = ist_label($utcDatetime);
+        return $text !== '' ? $text : (string) $utcDatetime . ' UTC';   // unreadable: show it as stored, labelled UTC
     }
 
     /**

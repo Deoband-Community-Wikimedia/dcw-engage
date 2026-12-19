@@ -191,7 +191,7 @@ $openClaims = $claims === null ? 0 : count(array_filter($claims, fn($c) => in_ar
 $claimsReply = $claims === null ? 0 : count(array_filter($claims, fn($c) => $c['status'] === 'Needs info'));
 
 $ist  = new DateTimeZone('Asia/Kolkata');
-$when = fn($ts) => $ts ? (new DateTimeImmutable((string) $ts, new DateTimeZone('UTC')))->setTimezone($ist)->format('j M Y') : '';
+$when = fn($ts) => ist_format($ts);
 
 // ---- Catalogue: goal, count, order ---------------------------------------------------------------
 $goal       = PointsModel::nextGoal($goodies, $balance, $canRedeem);

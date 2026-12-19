@@ -12,7 +12,7 @@ $updated = $rows ? max(array_column($rows, 'fetched_at')) : null;
 $h = fn($v) => htmlspecialchars((string) $v);
 $user = trim((string) ($_GET['user'] ?? ''));
 if ($user !== '') $rows = array_values(array_filter($rows, fn($r) => $r['username'] === $user));
-$asOf = fn($t) => (new DateTimeImmutable($t, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y, H:i') . ' IST';
+$asOf = fn($t) => ist_label($t, 'j M Y, H:i');
 
 engage_header(['title' => 'Member activity', 'heading' => 'Member activity', 'noindex' => true,
     'lead' => 'Public Wikimedia edit counts of our members.', 'back' => ['Members', '/members']]);

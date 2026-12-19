@@ -16,6 +16,7 @@
  * This class only deals with credentials; sessions, pages and CSRF belong in the views.
  */
 require_once __DIR__ . '/MemberStrikeModel.php';
+require_once __DIR__ . '/../includes/dates.php';
 
 class MemberAuthModel {
     const MIN_PASSWORD_LENGTH = 10;
@@ -59,10 +60,7 @@ class MemberAuthModel {
      * gives '4 Oct 2026, 3:45 PM IST'. Pass another PHP date format to change the layout.
      */
     public static function formatIst(?string $utc, string $format = 'j M Y, g:i A'): string {
-        if ($utc === null || $utc === '') return '';
-        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))
-            ->setTimezone(new DateTimeZone(self::DISPLAY_TZ))
-            ->format($format) . ' IST';
+        return ist_label($utc, $format);
     }
 
     /** Member IDs are typed by hand: ignore case and stray spaces. */

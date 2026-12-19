@@ -13,7 +13,8 @@ requireRole(['membership_reviewer', 'owner']);
 $records = new CommunityRecordsModel();
 $by = currentAdminIdentifier();
 $h = fn($v) => htmlspecialchars((string) $v);
-$fmt = fn($d) => $d ? date('j M Y', strtotime((string) $d)) : '';
+$fmt = fn($d) => $d ? date('j M Y', strtotime((string) $d)) : '';   // a date column: no time of day, no zone
+$fmtAt = fn($t) => ist_format($t);                                   // a datetime column: stored in UTC, shown in IST
 
 $tab = (string) ($_GET['tab'] ?? 'sessions');
 if (!in_array($tab, ['sessions', 'tech'], true)) $tab = 'sessions';
@@ -183,7 +184,7 @@ engage_header([
                     <?php if ($a['full_name'] !== ''): ?><span class="sub"><?= $h($a['full_name']) ?></span><?php endif; ?>
                     <?php if (!$a['member_id'] && !$a['pm']): ?><span class="sub">No member yet</span><?php endif; ?></td>
                 <td><span class="tag <?= $a['status'] === 'excused' ? 'warn' : 'ok' ?>"><?= $h(ucfirst($a['status'])) ?></span><?= $a['note'] !== '' ? '<span class="sub">' . $h($a['note']) . '</span>' : '' ?></td>
-                <td><?= $h($a['logged_by']) ?><span class="sub"><?= $h($fmt($a['logged_at'])) ?></span></td>
+                <td><?= $h($a['logged_by']) ?><span class="sub"><?= $h($fmtAt($a['logged_at'])) ?></span></td>
                 <td class="act"><form method="POST" class="inline"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="session_id" value="<?= (int) $session['id'] ?>">
                     <input type="hidden" name="row_id" value="<?= (int) $a['id'] ?>">
@@ -260,7 +261,7 @@ engage_header([
                 <tr>
                     <td><code><?= $h($t['member_id']) ?></code><span class="sub"><?= $h($t['username']) ?></span></td>
                     <td style="white-space:pre-wrap"><?= $h($t['reason']) ?></td>
-                    <td><?= $h($t['added_by']) ?><span class="sub"><?= $h($fmt($t['added_at'])) ?></span></td>
+                    <td><?= $h($t['added_by']) ?><span class="sub"><?= $h($fmtAt($t['added_at'])) ?></span></td>
                     <td><?php if ($lapsed): ?><span class="tag bad">Lapsed <?= $h($fmt($t['confirmed_until'])) ?></span>
                         <?php elseif ($t['confirmed_until']): ?><span class="tag ok">Until <?= $h($fmt($t['confirmed_until'])) ?></span>
                         <?php else: ?><span class="tag ok">No end date</span><?php endif; ?></td>
@@ -287,8 +288,8 @@ engage_header([
             <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Member</th><th>Originally added</th><th>Removed</th><th>Reason</th></tr></thead><tbody>
             <?php foreach ($gone as $t): ?>
                 <tr><td><code><?= $h($t['member_id']) ?></code><span class="sub"><?= $h($t['username']) ?></span></td>
-                    <td><?= $h($t['added_by']) ?><span class="sub"><?= $h($fmt($t['added_at'])) ?></span></td>
-                    <td><?= $h($t['removed_by']) ?><span class="sub"><?= $h($fmt($t['removed_at'])) ?></span></td>
+                    <td><?= $h($t['added_by']) ?><span class="sub"><?= $h($fmtAt($t['added_at'])) ?></span></td>
+                    <td><?= $h($t['removed_by']) ?><span class="sub"><?= $h($fmtAt($t['removed_at'])) ?></span></td>
                     <td style="white-space:pre-wrap"><?= $h($t['removed_reason']) ?></td></tr>
             <?php endforeach; ?>
             </tbody></table></div>

@@ -10,15 +10,14 @@
  * ms_styles() is kept (and returns nothing) so pages that still call it keep working.
  */
 require_once __DIR__ . '/engage_page.php';
+require_once __DIR__ . '/dates.php';
 
 function ms_e($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
 
 /** UTC from the database, shown in IST. */
 function ms_date(?string $utc, bool $withTime = false): string
 {
-    if (!$utc) return '';
-    $d = new DateTimeImmutable($utc, new DateTimeZone('UTC'));
-    return $d->setTimezone(new DateTimeZone('Asia/Kolkata'))->format($withTime ? 'j M Y, g:i a' : 'j M Y');
+    return ist_format($utc, $withTime ? IST_DATETIME_FORMAT : IST_DATE_FORMAT);
 }
 
 /**

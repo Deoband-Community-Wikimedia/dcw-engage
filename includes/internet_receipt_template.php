@@ -17,6 +17,8 @@
  * Internal notes are never included.
  */
 
+require_once __DIR__ . '/dates.php';
+
 /**
  * Fetches the DCW logo into memory as a base64 data URI. Never throws: a
  * missing or unreachable logo must not stop finance getting the receipt, so
@@ -42,12 +44,7 @@ function internet_receipt_logo_data_uri(): ?string {
  * Returns an em dash for empty input so callers need no empty-check.
  */
 function internet_receipt_format_ist(?string $utcDatetime, string $format): string {
-    if (empty($utcDatetime)) {
-        return '—';
-    }
-
-    $dt = new DateTimeImmutable($utcDatetime, new DateTimeZone('UTC'));
-    return $dt->setTimezone(new DateTimeZone('Asia/Kolkata'))->format($format);
+    return ist_format($utcDatetime, $format, '—');
 }
 
 /** Requested / approved / recharged, falling back so older rows print unchanged. */
