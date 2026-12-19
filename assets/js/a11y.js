@@ -65,7 +65,7 @@
       if (cap) text = cap.textContent;
     }
     if (!text && id) {
-      var lab = document.querySelector('label[for="' + id.replace(/"/g, '\\"') + '"]');
+      var lab = document.querySelector('label[for="' + CSS.escape(id) + '"]');
       if (lab) text = lab.textContent;
     }
     if (!text) text = el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || 'This field';
