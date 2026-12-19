@@ -388,6 +388,14 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
     outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 .field .hint { display: block; margin-top: 5px; font-size: 13.5px; color: var(--muted); }
+/* Validation messages. a11y.js adds .field-error under a field and .error-summary at the top of the form. */
+.field-error { display: block; margin-top: 5px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.field [aria-invalid="true"] { border-color: var(--accent); }
+.error-summary { margin: 0 0 20px; padding: 14px 16px; border: 1.5px solid #f0c2bd; border-left-width: 6px; border-radius: 10px; background: var(--accent-tint); color: var(--accent-dark); }
+.error-summary:focus { outline: 3px solid var(--primary); outline-offset: 2px; }
+.error-summary-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
+.error-summary ul { margin: 0; padding-left: 20px; }
+.error-summary a { color: var(--accent-dark); font-weight: 600; text-decoration: underline; }
 .field .req-star, .req-star { color: var(--accent-light); }
 .row { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .row .field { flex: 1 1 180px; }
