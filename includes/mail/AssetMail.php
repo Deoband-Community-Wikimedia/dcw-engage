@@ -34,7 +34,7 @@ class AssetMail {
              . "Sign in to check its condition and accept the loan agreement. Your loan will begin once you confirm.\n$url\n";
         return CoreMail::send([
             'to' => $email, 'to_name' => $name,
-            'subject' => 'DCW Gadget Handed Over to You',
+            'subject' => 'DCW gadget handed over to you',
             'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget issued email to $email ($tag): $url",
         ]);
@@ -55,7 +55,7 @@ class AssetMail {
              . "Sign in to confirm the gadget's condition and accept the agreement. Your loan will begin only after you do so.\n$url\n";
         return CoreMail::send([
             'to' => $email, 'to_name' => $name,
-            'subject' => 'Reminder: Please Accept Your Gadget Loan Agreement',
+            'subject' => 'Reminder: please accept your gadget loan agreement',
             'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget agreement reminder to $email ($tag): $url",
         ]);
@@ -70,7 +70,7 @@ class AssetMail {
         $alt = CoreMail::greeting($name, false) . "\n\nDCW has received $gadget (Tag: $tag) back. Thank you for taking good care of it and for your contributions to the community.\n" . self::url() . "\n";
         return CoreMail::send([
             'to' => $email, 'to_name' => $name,
-            'subject' => 'DCW Has Received Your Gadget Back',
+            'subject' => 'DCW has received your gadget back',
             'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget returned email to $email ($tag)",
         ]);
@@ -82,10 +82,10 @@ class AssetMail {
      */
     public static function requestUpdate($email, $name, $tracking, $kind) {
         $text = [
-            'approved' => ['Your Gadget Request Has Been Approved', 'Your request <strong>%s</strong> has been approved. The DCW team will coordinate the handover with you, and we will send another email once the gadget is handed over.'],
-            'rejected' => ['Update on Your Gadget Request', 'Your request <strong>%s</strong> could not be approved at this time. Sign in to view the reason.'],
-            'info'     => ['Clarification Needed on Your Gadget Request', 'The DCW team has a question about your request <strong>%s</strong>. Sign in and share your reply so we can take this forward.'],
-            'expired'  => ['Your Gadget Request Has Closed', 'Your request <strong>%s</strong> has been closed as there was no response or handover within the stipulated time. The gadget is now open to other members again, and you are welcome to raise a fresh request whenever needed.'],
+            'approved' => ['Your gadget request has been approved', 'Your request <strong>%s</strong> has been approved. The DCW team will coordinate the handover with you, and we will send another email once the gadget is handed over.'],
+            'rejected' => ['Update on your gadget request', 'Your request <strong>%s</strong> could not be approved at this time. Sign in to view the reason.'],
+            'info'     => ['Clarification needed on your gadget request', 'The DCW team has a question about your request <strong>%s</strong>. Sign in and share your reply so we can take this forward.'],
+            'expired'  => ['Your gadget request has closed', 'Your request <strong>%s</strong> has been closed as there was no response or handover within the stipulated time. The gadget is now open to other members again, and you are welcome to raise a fresh request whenever needed.'],
         ][$kind] ?? null;
         if (!$text) return false;
         $url = self::url();
@@ -101,10 +101,10 @@ class AssetMail {
     /** Quarterly report reminder. $kind: open | soon | due | late. $dueLabel is a plain date like "14 Jan 2027". */
     public static function reportReminder($email, $name, $tag, $kind, $dueLabel) {
         $text = [
-            'open' => ['Your Quarterly Gadget Report Is Now Open', 'It is time to submit your quarterly usage report for <strong>%1$s</strong>. It takes only a few minutes and is due on or before <strong>%2$s</strong>.'],
-            'soon' => ['Your Gadget Report Is Due Soon', 'This is a gentle reminder that your quarterly report for <strong>%1$s</strong> is due on or before <strong>%2$s</strong>.'],
-            'due'  => ['Your Gadget Report Is Due Today', 'Your quarterly report for <strong>%1$s</strong> is due today, <strong>%2$s</strong>. Submit it at your earliest convenience.'],
-            'late' => ['Your Gadget Report Is Overdue', 'Your quarterly report for <strong>%1$s</strong> was due on <strong>%2$s</strong> and has not yet come in. Submit it at the earliest, as overdue reports can lead to the gadget being recalled.'],
+            'open' => ['Your quarterly gadget report is now open', 'It is time to submit your quarterly usage report for <strong>%1$s</strong>. It takes only a few minutes and is due on or before <strong>%2$s</strong>.'],
+            'soon' => ['Your gadget report is due soon', 'This is a gentle reminder that your quarterly report for <strong>%1$s</strong> is due on or before <strong>%2$s</strong>.'],
+            'due'  => ['Your gadget report is due today', 'Your quarterly report for <strong>%1$s</strong> is due today, <strong>%2$s</strong>. Submit it at your earliest convenience.'],
+            'late' => ['Your gadget report is overdue', 'Your quarterly report for <strong>%1$s</strong> was due on <strong>%2$s</strong> and has not yet come in. Submit it at the earliest, as overdue reports can lead to the gadget being recalled.'],
         ][$kind] ?? null;
         if (!$text) return false;
         $url = self::url();
@@ -129,7 +129,7 @@ class AssetMail {
         $html = '<p>The following quarterly gadget reports are now 14 days overdue:</p><ul>' . $li . '</ul>'
               . '<p>Follow up with the members concerned and consider recalling any gadget that is not in active use.</p>' . CoreMail::button($url, 'View Reports');
         return CoreMail::send([
-            'to' => (array) $emails, 'subject' => count($rows) . ' Gadget Report(s) Overdue by 14 Days',
+            'to' => (array) $emails, 'subject' => count($rows) . ' gadget report(s) overdue by 14 days',
             'html' => $html, 'alt' => "The following quarterly gadget reports are now 14 days overdue:\n$alt\n$url\n",
             'dev_result' => true, 'dev_log' => 'Gadget staff alert: ' . count($rows) . ' overdue report(s)',
         ]);
@@ -147,7 +147,7 @@ class AssetMail {
         $alt = CoreMail::greeting($name, false) . "\n\nDCW has requested the return of $gadget (Tag: $tag). Reason: $reasonLabel.\n"
              . "Return it, along with all accessories, on or before $dueLabel. Sign in to let us know when and where you can hand it over.\n" . ($w[1] !== '' ? $w[1] . "\n" : '') . "$url\n";
         return CoreMail::send([
-            'to' => $email, 'to_name' => $name, 'subject' => 'DCW Has Requested the Return of Your Gadget',
+            'to' => $email, 'to_name' => $name, 'subject' => 'DCW has requested the return of your gadget',
             'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget recall email to $email ($tag), due $dueLabel",
         ]);
@@ -156,9 +156,9 @@ class AssetMail {
     /** Recall reminder. $kind: soon | late | final. */
     public static function recallReminder($email, $name, $tag, $kind, $dueLabel, $policy = false) {
         $text = [
-            'soon'  => ['Reminder: Please Return Your Gadget Soon', 'This is a gentle reminder that <strong>%1$s</strong> is due back with DCW on or before <strong>%2$s</strong>. Sign in to confirm when and where you can hand it over.'],
-            'late'  => ['Your Gadget Return Is Overdue', '<strong>%1$s</strong> was due back with DCW on <strong>%2$s</strong>. Return it at the earliest and sign in to let us know when and where you can hand it over.'],
-            'final' => ['Final Notice: Please Return Your Gadget', 'This is a final notice. <strong>%1$s</strong> was due back with DCW on <strong>%2$s</strong> and has still not been returned. Reach out to DCW Support and return it right away. %3$s'],
+            'soon'  => ['Reminder: please return your gadget soon', 'This is a gentle reminder that <strong>%1$s</strong> is due back with DCW on or before <strong>%2$s</strong>. Sign in to confirm when and where you can hand it over.'],
+            'late'  => ['Your gadget return is overdue', '<strong>%1$s</strong> was due back with DCW on <strong>%2$s</strong>. Return it at the earliest and sign in to let us know when and where you can hand it over.'],
+            'final' => ['Final notice: please return your gadget', 'This is a final notice. <strong>%1$s</strong> was due back with DCW on <strong>%2$s</strong> and has still not been returned. Reach out to DCW Support and return it right away. %3$s'],
         ][$kind] ?? null;
         if (!$text) return false;
         $url = self::url();
@@ -188,7 +188,7 @@ class AssetMail {
         $html = '<p>The following recalled gadgets are now 7 days past their return date, and the members concerned have been sent a final notice:</p><ul>' . $li . '</ul>'
               . '<p>Follow up with the members directly.</p>' . CoreMail::button($url, 'View Loans');
         return CoreMail::send([
-            'to' => (array) $emails, 'subject' => count($rows) . ' Recalled Gadget(s) Not Returned',
+            'to' => (array) $emails, 'subject' => count($rows) . ' recalled gadget(s) not returned',
             'html' => $html, 'alt' => "The following recalled gadgets are now 7 days past their return date:\n$alt\n$url\n",
             'dev_result' => true, 'dev_log' => 'Gadget owner recall alert: ' . count($rows),
         ]);
@@ -206,7 +206,7 @@ class AssetMail {
         $alt = CoreMail::greeting($name, false) . "\n\nGadget $tag was due back with DCW on $dueLabel and is now $days overdue. Sign in and let us know when and where you can hand it over.\n"
              . ($w[1] !== '' ? $w[1] . "\n" : '') . "$url\n";
         return CoreMail::send([
-            'to' => $email, 'to_name' => $name, 'subject' => 'Reminder: Your DCW Gadget Is Overdue', 'html' => $html, 'alt' => $alt,
+            'to' => $email, 'to_name' => $name, 'subject' => 'Reminder: your DCW gadget is overdue', 'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget overdue reminder to $email ($tag)",
         ]);
     }
@@ -219,7 +219,7 @@ class AssetMail {
         $html = '<p>' . CoreMail::greeting($name) . '</p><p>' . sprintf(CoreMail::e($t), '<strong>' . CoreMail::e($tag) . '</strong>') . '</p>' . CoreMail::button($url, 'Review the Agreement');
         $alt = CoreMail::greeting($name, false) . "\n\n" . sprintf($t, $tag) . "\n$url\n";
         return CoreMail::send([
-            'to' => $email, 'to_name' => $name, 'subject' => 'DCW Gadget Loan Agreement Updated', 'html' => $html, 'alt' => $alt,
+            'to' => $email, 'to_name' => $name, 'subject' => 'DCW gadget loan agreement updated', 'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget agreement update to $email ($tag)",
         ]);
     }
@@ -233,7 +233,7 @@ class AssetMail {
         $html = '<p>' . CoreMail::greeting($name) . '</p><p>' . sprintf(CoreMail::e($t), '<strong>' . CoreMail::e($tag) . '</strong>') . '</p>' . CoreMail::button($url, 'Write to DCW Support');
         $alt = CoreMail::greeting($name, false) . "\n\n" . sprintf($t, $tag) . "\n$url\n";
         return CoreMail::send([
-            'to' => $email, 'to_name' => $name, 'subject' => 'Your DCW Gadget Loan Is in Default', 'html' => $html, 'alt' => $alt,
+            'to' => $email, 'to_name' => $name, 'subject' => 'Your DCW gadget loan is in default', 'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget default notice to $email ($tag)",
         ]);
     }
@@ -245,7 +245,7 @@ class AssetMail {
         $html = '<p>' . CoreMail::greeting($name) . '</p><p>' . sprintf(CoreMail::e($t), '<strong>' . CoreMail::e($tag) . '</strong>') . '</p>' . CoreMail::button($url, 'Open My Gadgets');
         $alt = CoreMail::greeting($name, false) . "\n\n" . sprintf($t, $tag) . "\n$url\n";
         return CoreMail::send([
-            'to' => $email, 'to_name' => $name, 'subject' => 'Your DCW Gadget Default Has Been Lifted', 'html' => $html, 'alt' => $alt,
+            'to' => $email, 'to_name' => $name, 'subject' => 'Your DCW gadget default has been lifted', 'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget default cleared to $email ($tag)",
         ]);
     }
@@ -261,7 +261,7 @@ class AssetMail {
               . CoreMail::button($url, 'Open My Gadgets');
         $alt = CoreMail::greeting($name, false) . "\n\nYou have a new message about gadget $tag. Sign in to read it.\n$url\n";
         return CoreMail::send([
-            'to' => $email, 'to_name' => $name, 'subject' => 'New Message About a DCW Gadget',
+            'to' => $email, 'to_name' => $name, 'subject' => 'New message about a DCW gadget',
             'html' => $html, 'alt' => $alt,
             'dev_result' => true, 'dev_log' => "Gadget chat notice to $email ($tag)",
         ]);
@@ -271,10 +271,10 @@ class AssetMail {
     public static function pickupUpdate($email, $name, $tag, $kind, $dueLabel = '') {
         $due = $dueLabel !== '' ? ' It is due back with DCW on or before <strong>' . CoreMail::e($dueLabel) . '</strong>.' : '';
         $text = [
-            'assigned'  => ['DCW Has Asked You to Collect a Gadget', 'DCW has requested you to collect gadget <strong>%1$s</strong> from another member on DCW\'s behalf.%2$s Sign in to accept or decline, and coordinate the handover in the message thread. No email addresses are shared.'],
-            'cleared'   => ['Gadget Collection Cancelled', 'You no longer need to collect gadget <strong>%1$s</strong>, as DCW has made another arrangement. Thank you for offering to help out.'],
-            'cancelled' => ['Gadget Collection Cancelled', 'The return request for gadget <strong>%1$s</strong> has been cancelled, so you no longer need to collect it. Thank you for offering to help out.'],
-            'delivered' => ['Thank You: Gadget Delivered to DCW', 'DCW has received gadget <strong>%1$s</strong> from you. Thank you for helping with the return.'],
+            'assigned'  => ['DCW has asked you to collect a gadget', 'DCW has requested you to collect gadget <strong>%1$s</strong> from another member on DCW\'s behalf.%2$s Sign in to accept or decline, and coordinate the handover in the message thread. No email addresses are shared.'],
+            'cleared'   => ['Gadget collection cancelled', 'You no longer need to collect gadget <strong>%1$s</strong>, as DCW has made another arrangement. Thank you for offering to help out.'],
+            'cancelled' => ['Gadget collection cancelled', 'The return request for gadget <strong>%1$s</strong> has been cancelled, so you no longer need to collect it. Thank you for offering to help out.'],
+            'delivered' => ['Thank you: gadget delivered to DCW', 'DCW has received gadget <strong>%1$s</strong> from you. Thank you for helping with the return.'],
         ][$kind] ?? null;
         if (!$text) return false;
         $url = self::url();
@@ -296,7 +296,7 @@ class AssetMail {
         $url = CoreMail::appUrl() . '/admin/assets?view=loans';
         $html = '<p>These gadget recalls need the DCW team\'s attention:</p><ul>' . $li . '</ul>' . CoreMail::button($url, 'View Loans');
         return CoreMail::send([
-            'to' => (array) $emails, 'subject' => count($rows) . ' Gadget Recall(s) Need Attention',
+            'to' => (array) $emails, 'subject' => count($rows) . ' gadget recall(s) need attention',
             'html' => $html, 'alt' => "These gadget recalls need the DCW team's attention:\n$alt\n$url\n",
             'dev_result' => true, 'dev_log' => 'Gadget staff chat alert: ' . count($rows),
         ]);
