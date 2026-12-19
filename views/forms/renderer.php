@@ -505,7 +505,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $name = $field['name'];
                 if (($field['type'] ?? '') === 'file' && !empty($_FILES[$name]['name'])) {
                     try {
-                        $path = $fileUploader->handleUpload($_FILES[$name], $name, $applicantName, $formType);
+                        $path = $fileUploader->handleUpload($_FILES[$name], $name);
                         if ($path) {
                             $postData[$name] = $path;
                             $uploadedPaths[] = $path;

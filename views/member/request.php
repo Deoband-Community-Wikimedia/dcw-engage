@@ -164,7 +164,7 @@ if ($isRb) {
                 foreach ($fileKeys as $i => $fileKey) {
                     if ($fileKey === null) continue;
                     // The tracking ID goes in the filename instead of a name: unique, and no personal data in the URL.
-                    $path = $uploader->handleUpload($_FILES[$fileKey], $fileKey, $trackingKey, 'reimbursement');
+                    $path = $uploader->handleUpload($_FILES[$fileKey], $fileKey, $trackingKey);
                     if ($path) {
                         $modelItems[$i]['receipt_path'] = $path;
                         $newUploads[] = $path;
@@ -260,7 +260,7 @@ if ($isRb) {
             try {
                 require_once __DIR__ . '/../../models/FileUploader.php';
                 // The tracking ID goes in the filename instead of a name: unique, and no personal data in the URL.
-                $path = (new FileUploader())->handleUpload($_FILES['receipt'] ?? [], 'receipt', $trackingKey, 'internet');
+                $path = (new FileUploader())->handleUpload($_FILES['receipt'] ?? [], 'receipt', $trackingKey);
                 if (!$path) $error = "Please choose a file to upload.";
             } catch (Exception $ex) {
                 // FileUploader messages are written for the user (size, type, etc).
