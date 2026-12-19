@@ -58,10 +58,8 @@ $allowedStatuses = ['New', 'Under Review', 'Accepted', 'Rejected'];
 // crafted POST could change, email about, or annotate an application from another form.
 // A Draft is still being written (or was sent back) by the applicant: it cannot be decided
 // here, so Draft ids are refused by the status handlers below.
-$formApplications = $appModel->getApplicationsByFormId($formId);
-$ownedIds = array_map('intval', array_column($formApplications, 'id'));
-$statusById = [];
-foreach ($formApplications as $a) $statusById[(int) $a['id']] = $a['status'];
+$statusById = $appModel->statusMapByForm($formId);
+$ownedIds = array_keys($statusById);
 
 // Determine select-type fields in the schema (used to build filter dropdowns).
 // Defined early so it's available both to buildFilterQueryString() below
@@ -69,7 +67,7 @@ foreach ($formApplications as $a) $statusById[(int) $a['id']] = $a['status'];
 $selectFields = array_filter($form['schema']['fields'] ?? [], fn($f) => ($f['type'] ?? '') === 'select');
 
 /**
- * Rebuilds the current filter query string (status + any dynamic field filters)
+ * Rebuilds the current filter query string (status, any dynamic field filters and the page)
  * so filters can be preserved across redirects after actions like bulk update.
  */
 function buildFilterQueryString()
@@ -83,6 +81,8 @@ function buildFilterQueryString()
         if (!empty($_GET[$paramName]))
             $params[$paramName] = $_GET[$paramName];
     }
+    if ((int) ($_GET['page'] ?? 1) > 1)
+        $params['page'] = (int) $_GET['page'];
     return $params ? '&' . http_build_query($params) : '';
 }
 
@@ -253,8 +253,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$applications = $appModel->getApplicationsByFormId($formId);
-
 // Handle CSV Export (not available for membership forms)
 if (isset($_GET['action']) && $_GET['action'] === 'export') {
     if ($isMembershipForm) {
@@ -262,13 +260,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'export') {
     }
     // Optional roster export: only applications with an allowed status (e.g. ?status=Accepted)
     $exportStatus = $_GET['status'] ?? '';
-    if ($exportStatus !== '' && in_array($exportStatus, $allowedStatuses, true)) {
-        $applications = array_values(array_filter($applications, function ($a) use ($exportStatus) {
-            return $a['status'] === $exportStatus;
-        }));
-    } else {
+    if ($exportStatus === '' || !in_array($exportStatus, $allowedStatuses, true)) {
         $exportStatus = '';
     }
+    $applications = $appModel->getApplicationsByFormId($formId, $exportStatus);
     $exportSuffix = $exportStatus === '' ? '_Export.csv' : '_' . preg_replace('/[^a-zA-Z0-9]+/', '_', $exportStatus) . '_Export.csv';
 
     header('Content-Type: text/csv; charset=utf-8');
@@ -309,32 +304,33 @@ if (isset($_GET['action']) && $_GET['action'] === 'export') {
 }
 
 // Read filters from query string
-$filterStatus = $_GET['status'] ?? '';
+$filterStatus = is_string($_GET['status'] ?? '') ? ($_GET['status'] ?? '') : '';
 $activeFieldFilters = [];
 foreach ($selectFields as $sf) {
     $paramName = 'filter_' . $sf['name'];
-    if (!empty($_GET[$paramName])) {
+    if (!empty($_GET[$paramName]) && is_string($_GET[$paramName])) {
         $activeFieldFilters[$sf['name']] = $_GET[$paramName];
     }
 }
 
-// Apply status filter
-if (!empty($filterStatus)) {
-    $applications = array_filter($applications, fn($app) => $app['status'] === $filterStatus);
+// The list is filtered and paged in SQL: one COUNT and one page of rows, never every application.
+$perPage = ApplicationModel::FORM_MANAGER_PER_PAGE;
+if (!in_array($filterStatus, ApplicationModel::FORM_MANAGER_STATUS_FILTERS, true)) {
+    $filterStatus = '';
 }
+$totalResponses = count($statusById);
+$matching = $appModel->formManagerCount((int) $formId, $filterStatus, $activeFieldFilters);
+[$pages, $page] = ApplicationModel::formManagerPaging($matching, (int) ($_GET['page'] ?? 1), $perPage);
+$applications = $appModel->formManagerRows((int) $formId, $filterStatus, $activeFieldFilters, $perPage, ($page - 1) * $perPage);
 
-// Apply dynamic field filters (e.g. club/role), reading from form_data JSON
-if (!empty($activeFieldFilters)) {
-    $applications = array_filter($applications, function ($app) use ($activeFieldFilters) {
-        $data = json_decode($app['form_data'], true);
-        foreach ($activeFieldFilters as $fieldName => $expectedValue) {
-            if (!isset($data[$fieldName]) || $data[$fieldName] !== $expectedValue) {
-                return false;
-            }
-        }
-        return true;
-    });
-}
+// Link to another page of the same filtered list.
+$pageUrl = function (int $p) use ($formId, $filterStatus, $activeFieldFilters): string {
+    $q = ['id' => $formId];
+    if ($filterStatus !== '') $q['status'] = $filterStatus;
+    foreach ($activeFieldFilters as $name => $val) $q['filter_' . $name] = $val;
+    if ($p > 1) $q['page'] = $p;
+    return '?' . http_build_query($q);
+};
 
 // Safe copy of the id for use inside HTML attributes.
 $fid = htmlspecialchars((string) $formId, ENT_QUOTES, 'UTF-8');
@@ -393,7 +389,7 @@ engage_header([
             </svg>
             <span>Copy link</span>
         </button>
-        <span>&bull; Total responses: <strong><?= count($applications) ?></strong></span>
+        <span>&bull; Total responses: <strong><?= (int) $totalResponses ?></strong></span>
         <?php if ($isUnlisted): ?>
             <span class="link-only-tag" title="Live, but not listed on the home page. Only people with the link can find it.">Link only</span>
         <?php endif; ?>
@@ -524,7 +520,7 @@ engage_header([
         <table class="tbl">
             <thead>
                 <tr>
-                    <th><input type="checkbox" id="selectAll" data-change="toggleSelectAll" aria-label="Select all"></th>
+                    <th><input type="checkbox" id="selectAll" data-change="toggleSelectAll" aria-label="Select all on this page"></th>
                     <th>Tracking ID</th>
                     <th>Applicant name</th>
                     <th>Status</th>
@@ -594,6 +590,16 @@ engage_header([
             </tbody>
         </table>
     </div>
+
+    <?php if ($pages > 1): ?>
+        <nav class="rv-pager" aria-label="Pages">
+            <a class="btn-ghost sm<?= $page <= 1 ? ' off' : '' ?>" href="<?= htmlspecialchars($pageUrl($page - 1), ENT_QUOTES, 'UTF-8') ?>"<?= $page <= 1 ? ' aria-disabled="true" tabindex="-1"' : '' ?>>Previous</a>
+            <span>Page <?= $page ?> of <?= $pages ?> &middot; <?= $matching ?> <?= $matching === 1 ? 'response' : 'responses' ?></span>
+            <a class="btn-ghost sm<?= $page >= $pages ? ' off' : '' ?>" href="<?= htmlspecialchars($pageUrl($page + 1), ENT_QUOTES, 'UTF-8') ?>"<?= $page >= $pages ? ' aria-disabled="true" tabindex="-1"' : '' ?>>Next</a>
+        </nav>
+    <?php elseif ($matching > 0 && ($filterStatus !== '' || !empty($activeFieldFilters))): ?>
+        <p class="meta"><?= $matching ?> of <?= (int) $totalResponses ?> responses match the filters.</p>
+    <?php endif; ?>
 </section>
 
 <!-- Data Viewer Modal -->
