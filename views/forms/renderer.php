@@ -829,8 +829,8 @@ engage_header([
                             if (!is_array($selectedValues))
                                 $selectedValues = [];
                             ?>
-                            <label><?= MiniWikiText::inline(htmlspecialchars($label, ENT_QUOTES, 'UTF-8')) ?><?= $star ?></label>
-                            <div class="opt-group">
+                            <span class="lbl" id="<?= $safeName ?>-label"><?= MiniWikiText::inline(htmlspecialchars($label, ENT_QUOTES, 'UTF-8')) ?><?= $star ?></span>
+                            <div class="opt-group" role="group" aria-labelledby="<?= $safeName ?>-label">
                                 <?php foreach ($field['options'] ?? [] as $opt): ?>
                                     <label class="opt">
                                         <input type="checkbox" name="<?= $safeName ?>[]"
