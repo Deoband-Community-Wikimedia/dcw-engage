@@ -43,6 +43,7 @@ class InternetSupportMail {
      *   'Receipt Rejected'     - notification-only pseudo-status: finance bounced
      *                            the uploaded receipt ($note says why)
      *   'Closed'               - all done
+     *   'Closed Without Receipt' - finance closed it because no receipt arrived (no reason in the email)
      *
      * 'Recharge Failed' and 'Discarded' are refused here (return false): the first is
      * finance-to-reviewer plumbing, the second must be silent.
@@ -107,6 +108,13 @@ class InternetSupportMail {
                 $subject = 'Your internet support request is now closed';
                 $line = "Your internet support request (Tracking ID: $tid) has been successfully closed. Thank you for your patience and cooperation!";
                 $alt  = "Your internet support request (Tracking ID: $trackingId) has been successfully closed. Thank you for your patience and cooperation!";
+                $extra = '';
+                break;
+
+            case 'Closed Without Receipt':
+                $subject = 'Your internet support request is now closed';
+                $line = "Your internet support request (Tracking ID: $tid) has been closed. We did not receive the operator's receipt for the recharge, so there is nothing more you need to do. If you think this is a mistake, write to us through Support.";
+                $alt  = "Your internet support request (Tracking ID: $trackingId) has been closed. We did not receive the operator's receipt for the recharge, so there is nothing more you need to do. If you think this is a mistake, write to us through Support.";
                 $extra = '';
                 break;
 
