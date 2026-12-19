@@ -370,7 +370,10 @@ engage_header([
     <?php if ($fbScreen === 'sent'): ?>
         <div class="alert ok">
             <h3>Thank you for sharing your feedback!</h3>
-            <p>We have emailed you a receipt. No further action is required on your part.</p>
+            <?= engage_next_steps([
+                'We have emailed you a receipt for your records.',
+                'The team reads every response. You do not need to do anything else.',
+            ], ['Back to home' => '/']) ?>
         </div>
 
     <?php elseif ($fbScreen === 'code'): ?>

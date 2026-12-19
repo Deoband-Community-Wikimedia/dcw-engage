@@ -669,10 +669,29 @@ engage_header([
                 <?php /* Organizer-written message (wikitext, escaped by MiniWikiText), replaces the default "no further action" line. */ ?>
                 <div class="success-message"><?= MiniWikiText::render($schema['success_message']) ?></div>
             <?php else: ?>
-            <p><?= $isDraftPost
-                ? 'We have emailed you a secure link enabling you to return and complete this application at your convenience.'
-                : 'We have emailed you a confirmation receipt. No further action is required at this time.' ?></p>
             <?php endif; ?>
+            <?php
+            $nsLinks = [];
+            if ($isDraftPost) {
+                $nsLife = engage_magic_link_lifetime(true);
+                $nsSteps = [
+                    'We have emailed you a secure link. Open it to carry on where you stopped' . ($nsLife !== '' ? " (it works for $nsLife)." : '.'),
+                    'Your application is not submitted yet, and nobody reviews it until you submit it.',
+                ];
+                if (!empty($form['deadline_at'])) {
+                    $nsSteps[] = 'Submit it before applications close on ' . FormModel::formatIst($form['deadline_at']) . '.';
+                }
+            } else {
+                $nsSteps = [
+                    'We have emailed you a receipt. Keep your tracking ID (' . $trackingId . '); it is also in that email.',
+                    'The team will review your application and email you when its status changes.',
+                    'You can check the status at any time with your tracking ID.',
+                ];
+                $nsLinks['Check status'] = '/track?id=' . rawurlencode((string) $trackingId);
+                if ($loggedMember !== null) $nsLinks['My applications'] = '/member/applications';
+            }
+            echo engage_next_steps($nsSteps, $nsLinks);
+            ?>
         </div>
     <?php else: ?>
 

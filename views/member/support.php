@@ -508,6 +508,17 @@ engage_header([
             Your tracking ID is <code><?= htmlspecialchars($success['tracking_id']) ?></code>.<br>
             A confirmation has been emailed to you. You can track this request at any time from
             <a href="<?= htmlspecialchars(member_request_url($success['tracking_id'])) ?>">your dashboard</a><?= $successType === 'reimbursement' ? " (we will also email you once it has been reviewed)." : '.' ?>
+            <?= engage_next_steps($successType === 'reimbursement'
+                ? [
+                    'A reviewer will check your claim. They may approve it, reject it or send it back to you with a question.',
+                    'If it is sent back, reply within 7 days, or it is closed.',
+                    'Once approved, finance pays it and you will see the status change on your dashboard.',
+                ]
+                : [
+                    'A reviewer will check your request. They may approve it, reject it or ask you for more information.',
+                    'Once it is approved, finance recharges the connection.',
+                    'You will then be asked to upload the recharge receipt; the request is not finished until finance accepts it.',
+                ]) ?>
         </div>
         <a class="back-link" href="/member/dashboard">&larr; Return to my dashboard</a>
     </div>
