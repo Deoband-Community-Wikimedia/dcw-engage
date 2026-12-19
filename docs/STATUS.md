@@ -2,7 +2,7 @@
 
 Living document: what is built, what is in progress and what is left. See [README.md](../README.md) for feature detail and setup.
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 Legend: ✅ built · 🟡 partial or waiting · ⬜ not started
 
@@ -30,7 +30,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Gadgets | ✅ | Inventory, borrowing, reports, recalls, pickup, defaults |
 | Contests | ✅ | Writing contests with jury, leaderboard and rewards; photo contests with Commons import and jury rounds |
 | Events and records | ✅ | Event cards, Conversation Hour attendance, technical contributors |
-| Support | ✅ | Member conversations, email a member with preview, bulk email queue (owners), problem reports, diagnostics |
+| Support | ✅ | Member conversations, email a member with formatting (bold, italic, lists, links) and preview, bulk email queue (owners), problem reports, diagnostics |
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
 | Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
@@ -55,6 +55,12 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ Workflows run with a read-only `GITHUB_TOKEN` (`permissions: contents: read`).
 - ✅ `/file` releases the session lock before it streams a receipt or an application file.
 - ✅ `app_log()` folds every kind of line break (CRLF, CR, LF) into one line in unredacted dev lines too; the chapter names on `/membership` come from `MemberModel::CHAPTER_NAMES`; tests for attachment file names (`tests/member_message_test.php`); form labels in `views/` are linked to their fields, with a markup check in `tests/label_lint_test.php`.
+- ✅ Browser validation failures show a message under each bad field and an error summary at the top of the form, and set `aria-invalid` (`assets/js/a11y.js`). Server-printed errors are left as they were. A hand-run check is in `tests/js/a11y_validation_test.js` (needs `jsdom`; not part of CI).
+- ✅ Sentence case for email subjects, buttons and headings, with `tests/sentence_case_test.php` to keep it that way. Names and defined terms (DCW, Member ID, Conversation Hour) are on an allow-list in that test.
+- ✅ One India-time helper, `includes/dates.php` (`ist_format()`, `ist_datetime()`, `ist_label()`). The older formatters call it, so there is one conversion. Empty or unreadable values now give an empty string instead of the current time. Community records showed the wrong day for `logged_at`, `added_at` and `removed_at` late in the UTC day; fixed (`tests/dates_test.php`).
+- ✅ Success screens say what happens next (`includes/next_steps.php`): application received, draft saved, feedback sent, edits saved, Internet Support and reimbursement requests, with a link to check status.
+- ✅ Uploads: the extension has to match the file's detected content (a PNG renamed `.pdf` is refused), names with several dots are accepted, and stored names are `application_<tracking ID>_<field>_<random>` with no applicant name or Member ID (`tests/file_uploader_test.php`).
+- ✅ Email a member: `**bold**`, `*italic*`, bullet and numbered lines and `[text](https://…)` links, escaped before any mark is turned into HTML. The text part and the inbox preview line carry no marks. Toolbar buttons type the marks into the box and stay hidden without JavaScript (`tests/member_message_format_test.php`; hand-run `tests/js/email_toolbar_test.js`).
 - ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.
 
 ## Not built yet
@@ -64,17 +70,20 @@ Audit follow-up (#314) and one shared layout (#255):
 | Multi-step forms with progress | ⬜ | Sections show on one page |
 | Rating scale and radio fields | ⬜ | Dropdown and checkboxes are available |
 | Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
-| Custom inline validation on forms | 🟡 | No dedicated client-side validation layer |
-| Malware scan on uploads | ⬜ | Uploads are not virus-scanned |
+| Custom inline validation on forms | 🟡 | Browser checks (required, pattern) now show field messages and a summary. Still open: rules beyond what the browser checks, and server-side errors, which are still one banner at the top rather than a message per field. Not yet tried with real screen readers |
+| Malware scan on uploads | ⬜ | Uploads are checked by content type (and the extension has to match), but not virus-scanned |
+| Upload file names | 🟡 | Names carry the tracking ID where it exists. A new application has none until it is saved, so its files are named `application_new_…`; existing files keep their old names |
 | Rate limiting on public actions | 🟡 | Admin sign-in, application tracking and Member ID recovery are limited in the database by account and by IP, so clearing cookies no longer resets them (`includes/rate_limiter.php`). Email codes are limited, member emails are capped per person per hour, bulk email is throttled. Member sign-in still uses its own per-account lock; other public actions need an audit |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
-| Wording cleanup | 🟡 | "Kindly" and "Notice:" are removed. Sentence case for headings, buttons and email subjects (several are in Title Case) is still to do |
-| Accessibility: markup in individual views | 🟡 | Labels in the page markup are now linked to their fields (`for` and `id`), and captions for groups use `span.lbl` with `aria-labelledby`; `tests/label_lint_test.php` keeps it that way. Still open: `aria-invalid` and an error summary in the markup |
+| Accessibility: markup in individual views | 🟡 | Labels in the page markup are now linked to their fields (`for` and `id`), and captions for groups use `span.lbl` with `aria-labelledby`; `tests/label_lint_test.php` keeps it that way. Browser validation problems now get `aria-invalid` and a summary. Still open: tying server-side errors to individual fields |
 | Enforcing Content-Security-Policy | 🟡 | Inline event handlers are gone (`assets/js/ui.js`, `data-*` attributes). Still blocking enforcement: about 42 inline `<script>` blocks in 29 files, about 408 `style=` attributes and 5 `<style>` blocks in browser pages, and about 64 `.style` assignments in scripts. The header stays Report-Only until those are gone |
+| Email a member: live preview | ⬜ | Formatting is built and the Preview button shows exactly what is sent. Not built: a live preview that updates as you type (`POST /admin/email-member?preview=1`). Still to do by a person: check the email in Gmail, Outlook and Apple Mail, including dark mode |
+| Date formatting callers | 🟡 | The 13 older formatters now delegate to `includes/dates.php`; switching their callers to `ist_format()` directly and removing them is optional clean-up |
 | Inline styles in individual views | 🟡 | Shared look is in place; some views still carry their own inline styles (goodies, membership review, member support) |
 
 ## Suggested next steps
-1. Clean up inline styles view by view, starting with member support. Add `aria-invalid` and an error summary to the markup.
-2. Sentence case for headings, buttons and email subjects.
+1. Clean up inline styles view by view, starting with member support.
+2. Check the new success screens, validation summary and email formatting on staging, in real browsers and mail clients.
 3. Scope multi-step and nested forms.
-4. Audit upload safety and rate limiting.
+4. Audit upload safety (malware scan) and rate limiting.
+5. Build the live preview for email a member.
