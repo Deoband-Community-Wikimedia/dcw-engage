@@ -271,8 +271,8 @@ engage_header([
                     $selectedValues = $_SERVER['REQUEST_METHOD'] === 'POST' ? ($_POST[$name] ?? []) : ($formData[$name] ?? []);
                     if (!is_array($selectedValues)) $selectedValues = [];
                     ?>
-                    <label><?= $label_html($label) ?><?= $star ?></label>
-                    <div class="choices stack">
+                    <span class="lbl" id="<?= $e($name) ?>-label"><?= $label_html($label) ?><?= $star ?></span>
+                    <div class="choices stack" role="group" aria-labelledby="<?= $e($name) ?>-label">
                         <?php foreach ($field['options'] ?? [] as $opt): ?>
                             <label>
                                 <input type="checkbox" name="<?= $e($name) ?>[]" value="<?= $e($opt) ?>"
