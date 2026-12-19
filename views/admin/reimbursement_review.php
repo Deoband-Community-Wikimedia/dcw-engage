@@ -296,7 +296,7 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
 
         <?php if (!empty($messages)): ?>
             <div class="field">
-                <label>Conversation with the applicant (the applicant sees reviewers as "DCW reviewer")</label>
+                <span class="lbl">Conversation with the applicant (the applicant sees reviewers as "DCW reviewer")</span>
                 <?php foreach ($messages as $m): ?>
                     <p class="note" style="margin:.25rem 0;">
                         <strong><?= $m['sender'] === 'reviewer' ? 'Reviewer' . (!empty($m['author']) ? ' (' . $h($m['author']) . ')' : '') : 'Applicant' ?></strong>
@@ -315,8 +315,8 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
             <?= CSRF::getSubmitField() ?>
             <input type="hidden" name="request_id" value="<?= (int) $req['id'] ?>">
             <div class="field">
-                <label>Event name (fix it if it was mistyped; the applicant will see the new name)</label>
-                <input type="text" name="event_name" maxlength="255" value="<?= $h($req['event_name']) ?>">
+                <label for="reimburs-event-name">Event name (fix it if it was mistyped; the applicant will see the new name)</label>
+                <input id="reimburs-event-name" type="text" name="event_name" maxlength="255" value="<?= $h($req['event_name']) ?>">
             </div>
             <div class="actrow">
                 <button type="submit" name="decision" value="rename_event" class="btn-neutral">Save event name</button>
@@ -330,8 +330,8 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
             <?= CSRF::getSubmitField() ?>
             <input type="hidden" name="request_id" value="<?= (int) $req['id'] ?>">
             <div class="field">
-                <label>Ask the applicant for corrected payout details. Say what went wrong (the applicant sees it after signing in; it is not emailed).</label>
-                <textarea name="question" rows="2" minlength="5" maxlength="1000"></textarea>
+                <label for="reimburs-question">Ask the applicant for corrected payout details. Say what went wrong (the applicant sees it after signing in; it is not emailed).</label>
+                <textarea id="reimburs-question" name="question" rows="2" minlength="5" maxlength="1000"></textarea>
             </div>
             <div class="actrow">
                 <button type="submit" name="decision" value="request_payment_fix" class="btn-neutral">Ask for corrected payout details</button>
@@ -345,8 +345,8 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
             <?= CSRF::getSubmitField() ?>
             <input type="hidden" name="request_id" value="<?= (int) $req['id'] ?>">
             <div class="field">
-                <label>Send back to the applicant to fix and resubmit. Your question (the applicant sees it after signing in; it is not emailed). They have <?= (int) ReimbursementModel::INFO_EXPIRY_DAYS ?> days to reply.</label>
-                <textarea name="question" rows="2" minlength="5" maxlength="1000"></textarea>
+                <label for="reimburs-question-2">Send back to the applicant to fix and resubmit. Your question (the applicant sees it after signing in; it is not emailed). They have <?= (int) ReimbursementModel::INFO_EXPIRY_DAYS ?> days to reply.</label>
+                <textarea id="reimburs-question-2" name="question" rows="2" minlength="5" maxlength="1000"></textarea>
             </div>
             <div class="actrow">
                 <button type="submit" name="decision" value="request_info" class="btn-neutral">Send back for fixes</button>
@@ -360,17 +360,17 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
             <input type="hidden" name="request_id" value="<?= (int) $req['id'] ?>">
             <?php if (!$waiting): ?>
             <div class="field">
-                <label>Amount to approve (₹): starts as <?= $req['approved_amount_paise'] !== null ? 'the earlier approval' : 'the full claim' ?>; you can approve more or less if the claim doesn't match the receipts</label>
-                <input type="text" name="approved_amount" inputmode="decimal" value="<?= $h(paise_to_rupees($prefillPaise)) ?>">
+                <label for="reimburs-approved-amount">Amount to approve (₹): starts as <?= $req['approved_amount_paise'] !== null ? 'the earlier approval' : 'the full claim' ?>; you can approve more or less if the claim doesn't match the receipts</label>
+                <input id="reimburs-approved-amount" type="text" name="approved_amount" inputmode="decimal" value="<?= $h(paise_to_rupees($prefillPaise)) ?>">
             </div>
             <div class="field">
-                <label>Reason, required if the amount differs from the claimed ₹<?= number_format($claimedPaise / 100, 2) ?> (the applicant sees it)</label>
-                <input type="text" name="amount_note" maxlength="500">
+                <label for="reimburs-amount-note">Reason, required if the amount differs from the claimed ₹<?= number_format($claimedPaise / 100, 2) ?> (the applicant sees it)</label>
+                <input id="reimburs-amount-note" type="text" name="amount_note" maxlength="500">
             </div>
             <?php endif; ?>
             <div class="field">
-                <label>Notes (required if rejecting: the applicant sees them. Optional if discarding: audit trail only)</label>
-                <textarea name="notes" rows="2"></textarea>
+                <label for="reimburs-notes">Notes (required if rejecting: the applicant sees them. Optional if discarding: audit trail only)</label>
+                <textarea id="reimburs-notes" name="notes" rows="2"></textarea>
             </div>
             <div class="actrow">
                 <?php if (!$waiting): ?>
