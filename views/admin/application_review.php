@@ -934,8 +934,8 @@ engage_header([
                 <p class="qmeta" style="margin:0 0 14px;">Scholarship letters are on for this program. <strong>Accept</strong> emails the committee&rsquo;s award letter and <strong>Reject</strong> emails its decline letter, instead of the standard status email.</p>
             <?php else: ?>
             <div class="field">
-                <label>Note to include in the email to the applicant (optional)</label>
-                <input type="text" name="note" style="width:100%">
+                <label for="applicat-note">Note to include in the email to the applicant (optional)</label>
+                <input id="applicat-note" type="text" name="note" style="width:100%">
             </div>
             <?php endif; ?>
             <div class="actrow">
@@ -953,8 +953,8 @@ engage_header([
         <form method="POST" class="actform"><?= CSRF::getInputField() ?>
             <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
             <div class="field">
-                <label>Ask for more information (emails the applicant your message and a one-time link to edit and resubmit)</label>
-                <textarea name="message" rows="3" placeholder="e.g. Please upload a clearer copy of your ID."></textarea>
+                <label for="applicat-message">Ask for more information (emails the applicant your message and a one-time link to edit and resubmit)</label>
+                <textarea id="applicat-message" name="message" rows="3" placeholder="e.g. Please upload a clearer copy of your ID."></textarea>
             </div>
             <button name="action" value="info" class="btn-ghost">Send back for more information</button>
         </form>
@@ -966,8 +966,8 @@ engage_header([
             <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
             <?php $lastAsk = $model->lastInfoMessage((int) $app['id']); ?>
             <div class="field">
-                <label><?= $lastAsk !== null ? 'Add a note (optional). The original request is included automatically.' : 'Note to include in the email (optional)' ?></label>
-                <input type="text" name="message" style="width:100%">
+                <label for="applicat-message-2"><?= $lastAsk !== null ? 'Add a note (optional). The original request is included automatically.' : 'Note to include in the email (optional)' ?></label>
+                <input id="applicat-message-2" type="text" name="message" style="width:100%">
             </div>
             <?php if ($lastAsk !== null): ?>
                 <p class="qmeta" style="margin:0 0 4px;">The email will also say what was asked earlier:</p>
@@ -1105,8 +1105,8 @@ engage_header([
                 <form method="POST" class="actform"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                     <div class="field">
-                        <label>Declined by email or phone? Record it here (reason optional, nothing is emailed)</label>
-                        <input type="text" name="reason" style="width:100%">
+                        <label for="applicat-reason">Declined by email or phone? Record it here (reason optional, nothing is emailed)</label>
+                        <input id="applicat-reason" type="text" name="reason" style="width:100%">
                     </div>
                     <button name="action" value="mark_declined" class="btn-bad"
                             data-confirm="Mark this awardee as declined? Nothing is emailed and no place is released automatically. If they had confirmed, their travel and stay answers are removed.">Mark as declined</button>
