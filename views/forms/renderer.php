@@ -47,7 +47,7 @@ if (!empty($previewSchema)) {
     $form = $formModel->getFormByType($formType);
 
     if (!$form) {
-        // Kindly note whether the form is closed rather than non-existent, ensuring that a form
+        // Note whether the form is closed rather than non-existent, ensuring that a form
         // which was live and is now closed displays an appropriate message instead of a plain 404.
         $inactiveForm = $formModel->getAnyFormByType($formType);
 
@@ -274,9 +274,9 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $verifyName = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($_POST['verify_name'] ?? '')));
 
         if ($verifyName === '' || mb_strlen($verifyName) > 100) {
-            $errors['email'] = "Kindly enter your name (maximum 100 characters).";
+            $errors['email'] = "Enter your name (maximum 100 characters).";
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = "Kindly enter a valid email address.";
+            $errors['email'] = "Enter a valid email address.";
         } else {
             try {
                 $email = strtolower($email);
@@ -288,13 +288,13 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['otp_pending'][$form['id']] = $otpPending;
             } catch (Exception $e) {
                 app_log("Email verification request failed for form '$formType' <$email>: " . $e->getMessage());
-                $errors['system'] = "An error occurred while dispatching your verification email. Kindly try again.";
+                $errors['system'] = "An error occurred while dispatching your verification email. Try again.";
             }
         }
     } elseif ($postAction === 'verify_code') {
         // The address comes from the session, never from the request.
         if ($otpPending === null || ($otpPending['email'] ?? '') === '') {
-            $errors['system'] = "Your verification session has expired. Kindly start again.";
+            $errors['system'] = "Your verification session has expired. Start again.";
             unset($_SESSION['otp_pending'][$form['id']]);
             $otpPending = null;
         } else {
@@ -322,7 +322,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($postAction === 'resend_verification') {
         if ($otpPending === null || ($otpPending['email'] ?? '') === '') {
-            $errors['system'] = "Your verification session has expired. Kindly start again.";
+            $errors['system'] = "Your verification session has expired. Start again.";
             unset($_SESSION['otp_pending'][$form['id']]);
             $otpPending = null;
         } else {
@@ -331,7 +331,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // cooldown and hourly cap on top of this.
             $left = EmailVerificationModel::RESEND_COOLDOWN_SECONDS - (time() - (int) ($otpPending['sent_at'] ?? 0));
             if ($left > 0) {
-                $errors['system'] = "Kindly wait a moment before requesting another code.";
+                $errors['system'] = "Wait a moment before requesting another code.";
             } else {
                 try {
                     $sendVerification((string) $otpPending['email'], (string) $otpPending['name']);
@@ -342,7 +342,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     $otpNotice = "If the address is correct, a new code is on its way.";
                 } catch (Exception $e) {
                     app_log("Email verification resend failed for form '$formType' <" . $otpPending['email'] . ">: " . $e->getMessage());
-                    $errors['system'] = "An error occurred while dispatching your verification email. Kindly try again.";
+                    $errors['system'] = "An error occurred while dispatching your verification email. Try again.";
                 }
             }
         }
@@ -352,7 +352,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $verifiedName = '';
         $otpPending = null;
     } elseif ($verifiedEmail === '') {
-        $errors['system'] = "Kindly verify your email address first.";
+        $errors['system'] = "Verify your email address first.";
     } else {
         // Beyond this point, the email address originally typed by the applicant is disregarded. The
         // verified email address is what gets saved and processed, preventing request tampering from
@@ -394,7 +394,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $token = $appModel->generateMagicLink($existing['id'], false);
                 require_once __DIR__ . '/../../includes/mailer.php';
                 Mailer::sendMagicLink($email, $existing['applicant_name'] ?? 'Applicant', $token);
-                $success = "We have resent the magic link to $email. Kindly check your inbox.";
+                $success = "We have resent the magic link to $email. Check your inbox.";
             } else {
                 $errors['email'] = "No existing application was found associated with that email address.";
             }
@@ -417,7 +417,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($email)) {
             $errors['email'] = "An email address is required.";
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = "Kindly enter a valid email address.";
+            $errors['email'] = "Enter a valid email address.";
         }
 
         require_once __DIR__ . '/../../models/ApplicationModel.php';
@@ -488,7 +488,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($errors)) {
             $existing = $appModel->getApplicationByEmail($form['id'], $email);
             if ($existing) {
-                $errors['email'] = "You have already submitted an application for this program. Kindly check your email for the magic link to edit your application.";
+                $errors['email'] = "You have already submitted an application for this program. Check your email for the magic link to edit your application.";
                 $errors['show_resend'] = true;
             }
         }
@@ -678,7 +678,6 @@ engage_header([
 
         <?php if ($primaryError !== '' || $hiddenErrors): ?>
             <div class="alert error">
-                <strong>Notice:</strong>
                 <?php if ($primaryError !== ''): ?><?= htmlspecialchars($primaryError) ?><?php endif; ?>
                 <?php foreach ($hiddenErrors as $hiddenMsg): ?>
                     <div><?= htmlspecialchars($hiddenMsg) ?></div>
@@ -718,7 +717,7 @@ engage_header([
                 </form>
             </div>
 
-            <p style="margin:0 0 10px; font-size:14px; color:var(--muted);">Not received yet? Kindly check your spam folder, or request a new code.</p>
+            <p style="margin:0 0 10px; font-size:14px; color:var(--muted);">Not received yet? Check your spam folder, or request a new code.</p>
             <div class="otp-actions">
                 <form method="POST">
                     <?= CSRF::getInputField() ?>
@@ -846,7 +845,7 @@ engage_header([
 
                             <?php if ($type === 'select'): ?>
                                 <select name="<?= $safeName ?>" id="<?= $safeName ?>" <?= $required ?>>
-                                    <option value="">-- Kindly Select --</option>
+                                    <option value="">-- Select --</option>
                                     <?php foreach ($field['options'] ?? [] as $opt): ?>
                                         <option value="<?= htmlspecialchars($opt) ?>" <?= $rawValue === $opt ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($opt) ?></option>

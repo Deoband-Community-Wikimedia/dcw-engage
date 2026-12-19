@@ -80,8 +80,8 @@ class InternetSupportMail {
 
             case 'Info Requested':
                 $subject = 'Further information required for your internet support request';
-                $line = "The reviewer has requested additional information regarding your internet support request (Tracking ID: $tid). Kindly sign in to your member account, open the request, review the query, and submit your response. Please note that your request cannot be processed further until this detail is provided.";
-                $alt  = "The reviewer has requested additional information regarding your internet support request (Tracking ID: $trackingId). Kindly sign in to your member account, open the request ($trackUrl), review the query, and submit your response. Please note that your request cannot be processed further until this detail is provided.";
+                $line = "The reviewer has requested additional information regarding your internet support request (Tracking ID: $tid). Sign in to your member account, open the request, review the query, and submit your response. Please note that your request cannot be processed further until this detail is provided.";
+                $alt  = "The reviewer has requested additional information regarding your internet support request (Tracking ID: $trackingId). Sign in to your member account, open the request ($trackUrl), review the query, and submit your response. Please note that your request cannot be processed further until this detail is provided.";
                 $extra = $button;
                 $note = '';   // the question itself never goes in the email
                 break;
@@ -90,16 +90,16 @@ class InternetSupportMail {
                 $subject = 'Recharge completed – Please upload the receipt';
                 $refHtml = $reference !== ''
                     ? "<p><strong>Recharge Reference No.:</strong> " . $e($reference) . "</p>" : '';
-                $line = "The recharge for your request <strong>$tid</strong> has been successfully completed. Kindly sign in to your member account and upload the operator's receipt or payment confirmation to help us complete the request.";
-                $alt  = "The recharge for your request $trackingId has been successfully completed. Kindly sign in to your member account and upload the operator's receipt or payment confirmation ($trackUrl)."
+                $line = "The recharge for your request <strong>$tid</strong> has been successfully completed. Sign in to your member account and upload the operator's receipt or payment confirmation to help us complete the request.";
+                $alt  = "The recharge for your request $trackingId has been successfully completed. Sign in to your member account and upload the operator's receipt or payment confirmation ($trackUrl)."
                       . ($reference !== '' ? "\nRecharge Reference No.: $reference" : '');
                 $extra = $refHtml . $button;
                 break;
 
             case 'Receipt Rejected':
                 $subject = 'Action required: Please re-upload your recharge receipt';
-                $line = "We were unable to accept the receipt uploaded for request <strong>$tid</strong>. Kindly sign in to your member account and upload a clear and valid receipt at your earliest convenience.";
-                $alt  = "We were unable to accept the receipt uploaded for request $trackingId. Kindly sign in to your member account and upload a clear and valid receipt ($trackUrl) at your earliest convenience.";
+                $line = "We were unable to accept the receipt uploaded for request <strong>$tid</strong>. Sign in to your member account and upload a clear and valid receipt at your earliest convenience.";
+                $alt  = "We were unable to accept the receipt uploaded for request $trackingId. Sign in to your member account and upload a clear and valid receipt ($trackUrl) at your earliest convenience.";
                 $extra = $button;
                 break;
 

@@ -161,6 +161,9 @@ if (!$allowed) {
     file_not_found();
 }
 
+// Access is decided: release the session lock so a large download does not hold up the person's other pages.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
 $finfo = new finfo(FILEINFO_MIME_TYPE);
 $mime  = $finfo->file($full) ?: 'application/octet-stream';
 

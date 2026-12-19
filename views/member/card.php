@@ -135,7 +135,7 @@ cert_rows_css();
     <div class="alert ok">Your card has been replaced. The old QR code no longer works.</div>
 <?php endif; ?>
 <?php if ($error !== ''): ?>
-    <div class="alert error"><strong>Notice:</strong> <?= $h($error) ?></div>
+    <div class="alert error"><?= $h($error) ?></div>
 <?php endif; ?>
 
 <?php if ($data !== null): ?>

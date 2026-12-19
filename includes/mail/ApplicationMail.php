@@ -39,14 +39,14 @@ class ApplicationMail {
 
         $inner = "
             <p>Dear $greetHtml,</p>
-            <p>Please use the verification code below to initiate your application for <strong>$safeTitle</strong>. Kindly enter it on the page where you provided your email address.</p>
+            <p>Please use the verification code below to initiate your application for <strong>$safeTitle</strong>. Enter it on the page where you provided your email address.</p>
             <div style='background:#f1f7fb; border-left:4px solid #106b9a; padding:16px 18px; margin:0 0 20px; text-align:center;'>
                 <span style='font-family:Menlo,Consolas,monospace; font-size:28px; font-weight:bold; letter-spacing:4px; color:#0f172a;'>" . $e($shownCode) . "</span>
             </div>
             <p><strong>Note: This code is valid until $expiresTime</strong> and can be used only once. Please do not share it with anyone.</p>
-            <p style='margin-bottom:0;'>If you did not initiate this request, you may kindly ignore this email. No further action will be taken and no application will be created.</p>";
+            <p style='margin-bottom:0;'>If you did not initiate this request, you can ignore this email. No further action will be taken and no application will be created.</p>";
 
-        $alt = "Dear $greetName,\n\nPlease use the verification code below to initiate your application for $formTitle. Kindly enter it on the page where you provided your email address.\n\nVerification code: $shownCode\n\nNote: This code is valid until $expiresTime and can be used only once. Please do not share it with anyone.\n\nIf you did not initiate this request, you may kindly ignore this email. No further action will be taken.\n\nDeoband Community Wikimedia";
+        $alt = "Dear $greetName,\n\nPlease use the verification code below to initiate your application for $formTitle. Enter it on the page where you provided your email address.\n\nVerification code: $shownCode\n\nNote: This code is valid until $expiresTime and can be used only once. Please do not share it with anyone.\n\nIf you did not initiate this request, you can ignore this email. No further action will be taken.\n\nDeoband Community Wikimedia";
 
         $mail = [
             'to' => $email, 'subject' => 'Your verification code - DCW Engage',
@@ -90,13 +90,13 @@ class ApplicationMail {
             <p>Dear <strong>" . $e($greetName) . "</strong>,</p>
             <p>Someone, hopefully you, started an application for <strong>" . $e($event) . "</strong> using this email address. This address already belongs to a DCW member account, so no verification code was sent. Please sign in with your Member ID instead, and you may continue your application from there.</p>
             " . CoreMail::button($signInUrl, 'Sign in to continue') . "
-            <p>If the button does not work, kindly copy this link into your browser:<br><a href='$url' style='color:#106b9a; word-break:break-all;'>$url</a></p>
+            <p>If the button does not work, copy this link into your browser:<br><a href='$url' style='color:#106b9a; word-break:break-all;'>$url</a></p>
             $forgotHtml
-            <p style='margin-bottom:0;'>If you did not start this application, you may kindly ignore this email. Nothing has been created.</p>";
+            <p style='margin-bottom:0;'>If you did not start this application, you can ignore this email. Nothing has been created.</p>";
 
         $alt = "Dear $greetName,\n\nSomeone, hopefully you, started an application for $event using this email address. This address already belongs to a DCW member account, so no verification code was sent. Please sign in with your Member ID instead, and you may continue your application from there:\n$signInUrl\n"
              . ($forgotUrl !== '' ? "\nFirst-time signing in, or forgot your password? Set or reset it here: $forgotUrl\n" : '')
-             . "\nIf you did not start this application, you may kindly ignore this email. Nothing has been created.\n\nDeoband Community Wikimedia";
+             . "\nIf you did not start this application, you can ignore this email. Nothing has been created.\n\nDeoband Community Wikimedia";
 
         $mail = [
             'to' => $email,
@@ -125,9 +125,9 @@ class ApplicationMail {
             <p>Your application draft has been saved successfully. We have generated a secure access link for you to resume and update your application prior to the deadline.</p>
             <div class='btn-wrapper'><a href='$url' class='btn'>Access My Application</a></div>
             <p>If the button above does not work, please copy and paste the following link into your browser:<br><br><a href='$url' style='color: #106b9a; word-break: break-all;'>$url</a></p>
-            <p style='margin-bottom:0;'>For security purposes, this link will expire automatically. Kindly do not share this link with anyone.</p>";
+            <p style='margin-bottom:0;'>For security purposes, this link will expire automatically. Do not share this link with anyone.</p>";
 
-        $alt = "Dear $applicantName,\n\nYour application draft has been saved successfully. Please use the link below to resume your application:\n$appUrl\n\nFor security purposes, this link will expire automatically. Kindly do not share this link with anyone.\n\nWarm regards,\nDeoband Community Wikimedia";
+        $alt = "Dear $applicantName,\n\nYour application draft has been saved successfully. Please use the link below to resume your application:\n$appUrl\n\nFor security purposes, this link will expire automatically. Do not share this link with anyone.\n\nWarm regards,\nDeoband Community Wikimedia";
 
         return CoreMail::send([
             'to' => $email, 'to_name' => $applicantName,
@@ -236,9 +236,9 @@ class ApplicationMail {
             <p>Please use the secure link below to update your application and resubmit it at your earliest convenience.</p>
             <div class='btn-wrapper'><a href='$url' class='btn'>Update My Application</a></div>
             <p>If the button above does not work, please copy and paste the following link into your browser:<br><br><a href='$url' style='color: #106b9a; word-break: break-all;'>$url</a></p>
-            <p style='margin-bottom:0;'>For security purposes, this link will expire automatically. Kindly do not share this link with anyone.</p>";
+            <p style='margin-bottom:0;'>For security purposes, this link will expire automatically. Do not share this link with anyone.</p>";
 
-        $alt = "Dear $applicantName,\n\nThe reviewers require additional information regarding your application for $formTitle (Tracking ID: $trackingId).\n\nRequired Information:\n$message\n\nPlease update and resubmit your application here:\n$appUrl\n\nFor security purposes, this link will expire automatically. Kindly do not share this link with anyone.\n\nDeoband Community Wikimedia";
+        $alt = "Dear $applicantName,\n\nThe reviewers require additional information regarding your application for $formTitle (Tracking ID: $trackingId).\n\nRequired Information:\n$message\n\nPlease update and resubmit your application here:\n$appUrl\n\nFor security purposes, this link will expire automatically. Do not share this link with anyone.\n\nDeoband Community Wikimedia";
 
         return CoreMail::send([
             'to' => $email, 'to_name' => $applicantName,
@@ -608,7 +608,7 @@ class ApplicationMail {
             <strong>Email Address:</strong> " . $e($applicantEmail) . "</p>
             " . CoreMail::button($manageUrl, 'Review Application');
 
-        $alt = "Dear Organizer,\n\n$linePlain\nTracking ID: $trackingId\nApplicant Name: $applicantName ($applicantEmail)\n\nKindly review it here: $manageUrl";
+        $alt = "Dear Organizer,\n\n$linePlain\nTracking ID: $trackingId\nApplicant Name: $applicantName ($applicantEmail)\n\nReview it here: $manageUrl";
 
         return CoreMail::send([
             'to' => $recipients,

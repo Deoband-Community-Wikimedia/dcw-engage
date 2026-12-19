@@ -364,7 +364,7 @@ engage_header([
     <?php endif; ?>
 
     <?php if (!empty($fbErrors['system'])): ?>
-        <div class="alert error"><strong>Notice:</strong> <?= htmlspecialchars($fbErrors['system']) ?></div>
+        <div class="alert error"><?= htmlspecialchars($fbErrors['system']) ?></div>
     <?php endif; ?>
 
     <?php if ($fbScreen === 'sent'): ?>

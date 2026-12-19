@@ -204,7 +204,7 @@ engage_header([
 $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 ?>
 <div class="fcard">
-    <?php if ($error): ?><div class="alert error" role="alert"><strong>Notice:</strong> <?= $e($error) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="alert error" role="alert"><?= $e($error) ?></div><?php endif; ?>
 
     <?php if ($application):
         [$statusLabel, $statusNote] = trackStatusView((string) $application['status']); ?>

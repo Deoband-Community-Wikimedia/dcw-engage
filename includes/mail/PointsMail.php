@@ -54,8 +54,8 @@ class PointsMail {
             $button = 'Read the reason';
         } else {
             $subject = "A reviewer requires further information regarding your claim - $trackingId";
-            $line = "A reviewer requires a little more information before arriving at a decision on your claim <strong>" . $e($trackingId) . "</strong>. Kindly open it, review their message, and reply.";
-            $plain = "A reviewer requires a little more information before arriving at a decision on your claim $trackingId. Kindly open it, review their message, and reply.";
+            $line = "A reviewer requires a little more information before arriving at a decision on your claim <strong>" . $e($trackingId) . "</strong>. Open it, review their message, and reply.";
+            $plain = "A reviewer requires a little more information before arriving at a decision on your claim $trackingId. Open it, review their message, and reply.";
             $button = 'Read and reply';
         }
 

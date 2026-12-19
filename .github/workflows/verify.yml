@@ -5,6 +5,10 @@ on:
     branches:
       - main
 
+# The jobs only read the repository, so the token gets no more than that.
+permissions:
+  contents: read
+
 jobs:
   php-syntax-check:
     # Keep this job name stable: mark "PHP Syntax Check" as a required status check in

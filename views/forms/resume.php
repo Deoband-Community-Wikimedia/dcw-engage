@@ -205,7 +205,6 @@ engage_header([
 
     <?php if (!empty($errors['system']) || $hiddenErrors): ?>
         <div class="alert error">
-            <strong>Notice:</strong>
             <?php if (!empty($errors['system'])): ?><?= $e($errors['system']) ?><?php endif; ?>
             <?php foreach ($hiddenErrors as $hiddenMsg): ?>
                 <div><?= $e($hiddenMsg) ?></div>

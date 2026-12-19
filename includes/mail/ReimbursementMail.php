@@ -81,8 +81,8 @@ class ReimbursementMail {
 
          case 'Info Requested':
                 $subject = 'Additional information required for your reimbursement request';
-                $line = "The reviewer has requested additional information regarding your reimbursement request for <strong>$event</strong> (Tracking ID: $tid). Kindly log in to your member account, open the request, review the query, and share your response. Please note that processing is on hold until these details are provided.";
-                $alt  = "The reviewer has requested additional information regarding your reimbursement request for $eventTitle (Tracking ID: $trackingId). Kindly log in to your member account, open the request ($trackUrl), review the query, and share your response. Please note that processing is on hold until these details are provided.";
+                $line = "The reviewer has requested additional information regarding your reimbursement request for <strong>$event</strong> (Tracking ID: $tid). Log in to your member account, open the request, review the query, and share your response. Please note that processing is on hold until these details are provided.";
+                $alt  = "The reviewer has requested additional information regarding your reimbursement request for $eventTitle (Tracking ID: $trackingId). Log in to your member account, open the request ($trackUrl), review the query, and share your response. Please note that processing is on hold until these details are provided.";
                 // The reply deadline. After this many days without a reply the request is closed as unsuccessful.
                 $days = class_exists('ReimbursementModel') ? ReimbursementModel::INFO_EXPIRY_DAYS : 7;
                 $line .= " Please respond within $days days, failing which the request will be closed as unsuccessful.";

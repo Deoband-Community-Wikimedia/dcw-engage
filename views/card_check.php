@@ -66,9 +66,9 @@ $look = [
     'valid'    => ['#047857', 'Valid DCW member',       'This membership is active.',                                      'Active',          'ok'],
     'expired'  => ['#b45309', 'Membership expired',     'This member’s tenure has lapsed.',                                'Expired',         'warn'],
     'inactive' => ['#b91c1c', 'Not an active member',   'This membership is currently inactive.',                          'Inactive',        'bad'],
-    'unknown'  => ['#b91c1c', 'Invalid card',           'This card is not recognised. The card may have been reissued or cancelled. Kindly ask the person for their latest card.', 'Not valid', 'bad'],
-    'busy'     => ['#b45309', 'Please wait a moment',   'Too many verification attempts from this network. Kindly try again after a minute.', 'Try again', 'warn'],
-    'error'    => ['#b45309', 'Unable to verify',       'Something went wrong. Kindly try again in a short while.',        'Error',           'warn'],
+    'unknown'  => ['#b91c1c', 'Invalid card',           'This card is not recognised. The card may have been reissued or cancelled. Ask the person for their latest card.', 'Not valid', 'bad'],
+    'busy'     => ['#b45309', 'Please wait a moment',   'Too many verification attempts from this network. Try again after a minute.', 'Try again', 'warn'],
+    'error'    => ['#b45309', 'Unable to verify',       'Something went wrong. Try again in a short while.',        'Error',           'warn'],
 ];
 [$accent, $headline, $subline, $chip, $iconKey] = $look[$state];
 

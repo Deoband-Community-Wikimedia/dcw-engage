@@ -54,8 +54,8 @@ if (!MemberCardModel::allow()) {
 $look = [
     'valid'   => ['#047857', 'Valid event card',    'This card is on the list for the event below.',                                                    'Recognised',  'ok'],
     'unknown' => ['#b91c1c', 'Card not recognised', 'This card is not valid. It may have been replaced, or the person is no longer on the list.',      'Not valid',   'bad'],
-    'busy'    => ['#b45309', 'Please wait a moment', 'Too many checks from this network. Kindly scan again after a minute.',                            'Try again',   'warn'],
-    'error'   => ['#b45309', 'Unable to verify',    'Something went wrong. Kindly try again in a short while.',                                          'Error',       'warn'],
+    'busy'    => ['#b45309', 'Please wait a moment', 'Too many checks from this network. Scan again after a minute.',                            'Try again',   'warn'],
+    'error'   => ['#b45309', 'Unable to verify',    'Something went wrong. Try again in a short while.',                                          'Error',       'warn'],
 ];
 [$accent, $headline, $subline, $chip, $iconKey] = $look[$state];
 
