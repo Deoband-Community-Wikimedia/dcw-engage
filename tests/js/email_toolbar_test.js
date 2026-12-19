@@ -6,7 +6,7 @@
 // Exits with status 1 if any check fails.
 const {JSDOM}=require('jsdom');const fs=require('fs');
 const src=fs.readFileSync(require('path').join(__dirname,'../../views/admin/email_member.php'),'utf8');
-const js=src.match(/<script>\s*\/\/ Formatting buttons[\s\S]*?<\/script>/)[0].replace(/<\/?script>/g,'');
+const js=src.match(/<script>\s*\/\/ Formatting buttons[\s\S]*?<\/script>/i)[0].replace(/<\/?script>/gi,'');
 const html=`<div id="em-toolbar" hidden><button type="button" data-em="bold">B</button><button type="button" data-em="italic">I</button><button type="button" data-em="bullets">b</button><button type="button" data-em="numbers">n</button><button type="button" data-em="link">l</button></div><textarea id="em-message" maxlength="60"></textarea>`;
 const w=new JSDOM(html,{runScripts:'outside-only'}).window;w.eval(js);
 const d=w.document,box=d.getElementById('em-message'),bar=d.getElementById('em-toolbar');
