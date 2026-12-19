@@ -495,7 +495,7 @@ engage_header([
 <?php if (!$memberActive): ?>
     <div class="fcard">
         <div class="alert error" style="margin:0;">
-            <strong>Notice:</strong> <?= htmlspecialchars($inactiveReason) ?>
+            <?= htmlspecialchars($inactiveReason) ?>
             Support requests are exclusively for members with an active membership.
             <a href="/membership" style="color:#991b1b;">Renew your membership</a> to proceed.
         </div>
@@ -516,7 +516,7 @@ engage_header([
     <?php if ($requestedClosed): ?>
         <div class="fcard" style="max-width:none; padding:18px 22px;">
             <div class="alert error" style="margin:0;">
-                <strong>Notice:</strong> <?= htmlspecialchars($typeMeta[$requested]['title']) ?> requests are currently closed.
+                <?= htmlspecialchars($typeMeta[$requested]['title']) ?> requests are currently closed.
             </div>
         </div>
     <?php endif; ?>
@@ -541,7 +541,7 @@ engage_header([
         <a class="back-link" href="/member/support">&larr; Select a different type of support</a>
 
         <?php if (!empty($errors['system'])): ?>
-            <div class="alert error"><strong>Notice:</strong> <?= htmlspecialchars($errors['system']) ?></div>
+            <div class="alert error"><?= htmlspecialchars($errors['system']) ?></div>
         <?php endif; ?>
 
         <?php if ($type === 'internet'): ?>

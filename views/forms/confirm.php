@@ -186,7 +186,7 @@ engage_header([
     'title'   => 'Confirm your scholarship - ' . $title,
     'heading' => $title,
     'kicker'  => 'Confirm your scholarship',
-    'lead'    => (!$locked && $deadlineLabel !== '') ? 'Kindly ensure you submit your response by ' . $deadlineLabel . '.' : '',
+    'lead'    => (!$locked && $deadlineLabel !== '') ? 'Submit your response by ' . $deadlineLabel . '.' : '',
     'crumbs'  => [['Home', '/'], ['Confirm your scholarship']],
     'noindex' => true,
 ]);
@@ -220,7 +220,7 @@ engage_header([
             <?php if ($row['response'] === 'confirmed'): ?>
                 You confirmed your acceptance on <?= $e($respondedAt) ?>. You may modify your responses anytime until <strong><?= $e($deadlineLabel) ?></strong>.
             <?php else: ?>
-                Kindly submit your response on or before <strong><?= $e($deadlineLabel) ?></strong>.
+                Submit your response on or before <strong><?= $e($deadlineLabel) ?></strong>.
             <?php endif; ?>
         </p>
     <?php endif; ?>

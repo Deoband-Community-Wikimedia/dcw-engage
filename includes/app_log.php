@@ -30,7 +30,15 @@ function app_log_redact($message): string {
     $s = preg_replace('/\b[a-fA-F0-9]{24,}\b/', '[token]', $s);
     $s = preg_replace('/\b[A-Z0-9]{4}-[A-Z0-9]{4}\b/', '[code]', $s);
     $s = preg_replace('/(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/', '[phone]', $s);
-    return str_replace(["\r\n", "\r", "\n"], ' | ', $s);
+    return app_log_single_line($s);
+}
+
+/**
+ * Turn every line break (CRLF, bare CR, LF) into " | ", so one log entry always stays on one line and a value
+ * can't forge a new entry. Used for redacted and unredacted lines alike.
+ */
+function app_log_single_line($message): string {
+    return str_replace(["\r\n", "\r", "\n"], ' | ', (string) $message);
 }
 
 /**
@@ -38,10 +46,7 @@ function app_log_redact($message): string {
  * where the verification code or link is needed to test a flow). Everything else is always redacted.
  */
 function app_log($message, bool $redact = true) {
-    $text = $redact ? app_log_redact($message) : str_replace(["
-", "
-", "
-"], ' | ', (string) $message);
+    $text = $redact ? app_log_redact($message) : app_log_single_line($message);
     $line = '[' . date('Y-m-d H:i:s') . '] ' . $text . PHP_EOL;
     $path = app_log_path();
     app_log_rotate_if_needed($path);

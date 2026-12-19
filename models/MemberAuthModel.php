@@ -129,7 +129,9 @@ class MemberAuthModel {
         $m = $this->findByMemberId($memberId);
 
         if ($m && !empty($m['locked_until']) && self::utcTs($m['locked_until']) > time()) {
-            // 'until' is the time the lock ends, in IST, ready to show on the login page.
+            // Same amount of work as a wrong password below, so the answer time does not show that the ID exists.
+            password_hash($password, PASSWORD_DEFAULT);
+            // 'until' is the time the lock ends, in IST. The login page does not show it: see views/member/login.php.
             return ['status' => 'locked', 'member' => null, 'until' => self::formatIst($m['locked_until'], 'g:i A')];
         }
 

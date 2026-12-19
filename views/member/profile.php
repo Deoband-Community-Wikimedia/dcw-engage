@@ -158,7 +158,7 @@ cert_rows_css();   // .d-btn buttons and icons
     <div class="alert ok">We have emailed a link to <strong><?= $h($email) ?></strong>. If you asked a moment ago, please use that one. It can take a minute to arrive, so check your spam folder too.</div>
 <?php endif; ?>
 <?php if ($error !== ''): ?>
-    <div class="alert error"><strong>Notice:</strong> <?= $h($error) ?></div>
+    <div class="alert error"><?= $h($error) ?></div>
 <?php endif; ?>
 
 <div class="pf">

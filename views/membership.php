@@ -28,11 +28,12 @@ require_once __DIR__ . '/../models/MemberModel.php';   // static helpers only; n
  * (any status except rejected). They see a notice and a renewal link instead. The renderer
  * sends them back here with ?held=<chapter> if they reach the form URL directly.
  */
-const MEMBERSHIP_NEW = [
-    'generic'       => ['DCW Generic Community', 'membership-generic'],
-    'amu'           => ['Wiki Club AMU', 'membership-amu'],
-    'jamia'         => ['Wiki Club Jamia', 'membership-jamia'],
-    'photographers' => ['DCW Photographers Club', 'membership-photographers'],
+// Display names come from MemberModel::CHAPTER_NAMES (loaded above), the one list of chapter names.
+const MEMBERSHIP_NEW = [   // chapter key => [display name, application form slug]
+    'generic'       => [MemberModel::CHAPTER_NAMES['generic'],       'membership-generic'],
+    'amu'           => [MemberModel::CHAPTER_NAMES['amu'],           'membership-amu'],
+    'jamia'         => [MemberModel::CHAPTER_NAMES['jamia'],         'membership-jamia'],
+    'photographers' => [MemberModel::CHAPTER_NAMES['photographers'], 'membership-photographers'],
 ];
 const MEMBERSHIP_RENEWAL_SLUG = 'membership-renewal-2026';
 const MEMBERSHIP_RENEWAL_YEAR = '2026';   // change with the slug above, once per cycle
@@ -145,7 +146,7 @@ engage_header([
 ?>
 <div class="fcard">
     <?php if ($error): ?>
-        <div class="alert error"><strong>Notice:</strong> <?= htmlspecialchars($error) ?></div>
+        <div class="alert error"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
     <?php if ($alreadyKey !== ''): ?>

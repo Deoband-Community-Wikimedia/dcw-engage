@@ -406,7 +406,7 @@ engage_header([
 ]);
 ?>
 <div class="fcard">
-    <?php if ($error): ?><div class="alert error"><strong>Notice:</strong> <?= $e($error) ?></div><?php endif; ?>
+    <?php if ($error): ?><div class="alert error"><?= $e($error) ?></div><?php endif; ?>
     <?php if ($uploadMessage): ?><div class="alert ok"><?= $e($uploadMessage) ?></div><?php endif; ?>
 
     <?php if ($notFound): ?>

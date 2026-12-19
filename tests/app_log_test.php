@@ -30,6 +30,16 @@ $dir = sys_get_temp_dir() . '/dcw_log_test_' . bin2hex(random_bytes(4));
 mkdir($dir, 0777, true);
 $log = $dir . '/app_errors.log';
 
+// --- one entry stays on one line, whatever kind of line break it holds -------------------------------------
+check('LF becomes " | "', app_log_single_line("a\nb") === 'a | b');
+check('CRLF becomes one " | "', app_log_single_line("a\r\nb") === 'a | b');
+check('a bare CR becomes " | " (it must not survive)', app_log_single_line("a\rb") === 'a | b');
+check('mixed line breaks', app_log_single_line("a\r\nb\rc\nd") === 'a | b | c | d');
+check('no line break of any kind is left',
+    preg_match('/[\r\n]/', app_log_single_line("x\r\ny\rz\nw\n\n")) === 0);
+check('non-strings are turned into text', app_log_single_line(42) === '42');
+check('the redacted path folds a bare CR too', app_log_redact("one\rtwo") === 'one | two');
+
 // --- a log under the limit is left alone -----------------------------------------------------------------
 file_put_contents($log, str_repeat('x', 100));
 check('under the limit: nothing rotated', app_log_rotate_if_needed($log, 1000, 5) === false);
