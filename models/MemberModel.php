@@ -8,8 +8,8 @@
  *   applicationsPage()  queue rows (scope, slug, status, search), 50 per page
  *   membersPage()       one entry per Member ID, built from the members table, 50 per page
  *   statusCounts() / peopleCount() / countAwaiting()   sidebar and dashboard numbers
- * listApplications(), heldPairs(), membershipsByEmail() and memberInfoMap() load everything and are kept only for
- * older callers; delete them once nothing uses them.
+ *   memberStats()      home page numbers (people, active, memberships) from one aggregate query
+ * Nothing here loads every application or every member into PHP.
  */
 require_once __DIR__ . '/MemberStrikeModel.php';
 require_once __DIR__ . '/../includes/audit.php';
@@ -55,9 +55,6 @@ class MemberModel {
 
     /** Number of random digits after the letter, e.g. A48213977 (9 characters in total). */
     const MEMBER_ID_DIGITS = 8;
-
-    /** Most rows a list call returns. */
-    const LIST_LIMIT = 500;
 
     /**
      * Key of the Member ID answer in a renewal form's form_data. The form builder makes a key
@@ -637,90 +634,6 @@ class MemberModel {
         return $out;
     }
 
-    /**
-     * Applications for the review queue and the members list. LOADS EVERYTHING that matches, then filters in PHP,
-     * and stops at 500. Kept for older callers; the review pages use applicationsPage() / membersPage().
-     */
-    public function listApplications(string $slug, string $status, ?array $scope, string $q = ''): array {
-        $sql = "SELECT a.id, a.applicant_name, a.email, a.status, a.tracking_id, a.created_at, a.form_data, f.form_type,
-                (SELECT d.decided_at FROM membership_decisions d
-                  WHERE d.application_id = a.id AND d.decision = 'approved' ORDER BY d.id DESC LIMIT 1) AS approved_at,
-                (SELECT d.decided_by FROM membership_decisions d
-                  WHERE d.application_id = a.id AND d.decision = 'approved' ORDER BY d.id DESC LIMIT 1) AS approved_by
-                FROM applications a JOIN forms f ON a.form_id = f.id
-                WHERE f.form_type LIKE 'membership-%'
-                AND (a.status <> 'Draft' OR EXISTS (SELECT 1 FROM membership_decisions d
-                     WHERE d.application_id = a.id AND d.decision = 'info_requested'))";
-        $p = [];
-        if ($slug !== '') { $sql .= ' AND f.form_type = :slug'; $p['slug'] = $slug; }
-        if ($status === 'todo') {
-            $sql .= " AND a.status IN ('New','Submitted')";
-        } elseif ($status !== '') {
-            $sql .= ' AND a.status = :st'; $p['st'] = $status;
-        }
-
-        $st = $this->db->prepare($sql . ' ORDER BY a.created_at DESC');
-        $st->execute($p);
-        $rows = array_values(array_filter($st->fetchAll(), fn($r) => self::inScope($r, $scope)));
-
-        $q = trim($q);
-        if ($q !== '') $rows = $this->filterBySearch($rows, $q);
-
-        return array_slice($rows, 0, self::LIST_LIMIT);
-    }
-
-    /**
-     * Keep the rows that match a search. A row matches when the text is found (ignoring case, and
-     * treating "_" and " " as the same, as Wikimedia does) in:
-     *   - the applicant's name, email or tracking ID
-     *   - any answer on the application (including the Wikimedia username they gave)
-     *   - the Member ID on the application, or any Member ID held under that email
-     *   - the Wikimedia username on the profile of any ID held under that email
-     */
-    private function filterBySearch(array $rows, string $q): array {
-        $norm = fn($s) => str_replace('_', ' ', mb_strtolower(trim((string) $s)));
-        $needle = $norm($q);
-        if ($needle === '') return $rows;
-
-        $byEmail = $this->membershipsByEmail();
-
-        // Wikimedia usernames from the profiles, by Member ID. Optional: if this lookup fails,
-        // everything else still searches.
-        $names = [];
-        try {
-            foreach ($this->db->query('SELECT member_id, wikimedia_username FROM member_profile') as $r) {
-                $names[(string) $r['member_id']] = (string) $r['wikimedia_username'];
-            }
-        } catch (Throwable $e) {
-            if (function_exists('app_log')) app_log('Search: profile usernames not searched: ' . $e->getMessage());
-        }
-
-        return array_values(array_filter($rows, function (array $r) use ($needle, $norm, $byEmail, $names): bool {
-            $hay = [$r['applicant_name'] ?? '', $r['email'] ?? '', $r['tracking_id'] ?? ''];
-
-            $answers = json_decode((string) ($r['form_data'] ?? ''), true);
-            if (is_array($answers)) {
-                foreach ($answers as $v) {   // values only, so field names never match
-                    if (is_array($v)) $v = implode(' ', array_filter($v, 'is_scalar'));
-                    if (is_scalar($v)) $hay[] = (string) $v;
-                }
-            }
-
-            $stated = self::statedMemberId($r);
-            if ($stated !== null) $hay[] = $stated;
-
-            foreach ($byEmail[strtolower((string) ($r['email'] ?? ''))] ?? [] as $m) {
-                $hay[] = $m['member_id'];
-                $hay[] = $names[$m['member_id']] ?? '';
-            }
-
-            foreach ($hay as $s) {
-                if ($s !== '' && mb_strpos($norm($s), $needle) !== false) return true;
-            }
-            return false;
-        }));
-    }
-
     public function getApplication(int $id, ?array $scope) {
         $st = $this->db->prepare("SELECT a.*, f.form_type, f.schema_json
             FROM applications a JOIN forms f ON a.form_id = f.id
@@ -1026,23 +939,6 @@ class MemberModel {
         return $row;
     }
 
-    /**
-     * lower-cased email => memberships (member_id, chapter, status, expires_at) for EVERY member.
-     * Kept for older callers; the review pages use membershipsForEmails() for the rows on one page.
-     */
-    public function membershipsByEmail(): array {
-        $out = [];
-        $q = $this->db->query("SELECT email, member_id, chapter, status, expires_at FROM members
-            ORDER BY (chapter = 'generic') DESC, id ASC");
-        foreach ($q as $r) {
-            $out[strtolower((string) $r['email'])][] = [
-                'member_id' => (string) $r['member_id'], 'chapter' => $r['chapter'],
-                'status' => $r['status'], 'expires_at' => $r['expires_at'],
-            ];
-        }
-        return $out;
-    }
-
     /** The Member ID attached to an application (typed on the renewal form, or set for a join), or null. Never throws. */
     public static function statedMemberId(array $app): ?string {
         try { return self::applicationMemberId($app); } catch (InvalidArgumentException $e) { return null; }
@@ -1066,23 +962,31 @@ class MemberModel {
         }
     }
 
-    /** "email|chapter" => true for EVERY membership. Kept for older callers; see heldPairsFor(). */
-    public function heldPairs(): array {
-        $out = [];
-        foreach ($this->db->query('SELECT email, chapter FROM members') as $r) {
-            $out[strtolower((string) $r['email']) . '|' . $r['chapter']] = true;
-        }
-        return $out;
+    /**
+     * Numbers for the home page, from one aggregate query (no member rows are loaded):
+     *   people       distinct Member IDs ever issued (one ID is one person, whatever clubs it covers)
+     *   active       distinct Member IDs with at least one membership whose expires_at is still in the future
+     *   memberships  membership rows (an ID in three clubs counts three times)
+     * expires_at is stored in UTC. $nowUtc exists so tests can fix the clock; leave it out in real code.
+     */
+    public function memberStats(?string $nowUtc = null): array {
+        return self::statsFrom($this->db, $nowUtc);
     }
 
-    /** "email|chapter" => ['member_id' => ..., 'expires_at' => ...] for EVERY membership. Kept for older callers. */
-    public function memberInfoMap(): array {
-        $out = [];
-        foreach ($this->db->query('SELECT email, chapter, member_id, expires_at FROM members') as $r) {
-            $out[strtolower((string) $r['email']) . '|' . $r['chapter']] =
-                ['member_id' => (string) $r['member_id'], 'expires_at' => (string) $r['expires_at']];
-        }
-        return $out;
+    /** The query behind memberStats(), on any PDO connection (the tests run it on SQLite). */
+    public static function statsFrom(PDO $db, ?string $nowUtc = null): array {
+        $st = $db->prepare("
+            SELECT SUM(CASE WHEN TRIM(member_id) <> '' THEN 1 ELSE 0 END) AS memberships,
+                   COUNT(DISTINCT NULLIF(TRIM(member_id), '')) AS people,
+                   COUNT(DISTINCT CASE WHEN expires_at > :now THEN NULLIF(TRIM(member_id), '') END) AS active
+            FROM members");
+        $st->execute(['now' => $nowUtc ?? gmdate('Y-m-d H:i:s')]);
+        $r = $st->fetch() ?: [];
+        return [
+            'people'      => (int) ($r['people'] ?? 0),
+            'active'      => (int) ($r['active'] ?? 0),
+            'memberships' => (int) ($r['memberships'] ?? 0),
+        ];
     }
 
     /** Plain-words description of an application, for the review screens. */
