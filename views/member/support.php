@@ -304,7 +304,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
                 // The Member ID goes in the filename, not the email: no personal data in the URL.
                 if ($hasNewFile) {
                     try {
-                        $path = $fileUploader->handleUpload($_FILES[$fileKey], $fileKey, $memberId, 'reimbursement') ?: '';
+                        $path = $fileUploader->handleUpload($_FILES[$fileKey], $fileKey) ?: '';
                         if ($path !== '') {
                             if ($token !== '') {
                                 reimbursementDeleteUpload($pending[$token]['path']);

@@ -1,14 +1,6 @@
 <?php
 class FileUploader {
     private $uploadDir;
-    private $allowedExtensions = ['pdf', 'jpg', 'jpeg', 'png', 'docx', 'doc'];
-    private $allowedMimes = [
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/msword'
-    ];
     private $maxSize = 10485760; // 10MB
 
     public function __construct($uploadDir = __DIR__ . '/../uploads/') {
@@ -18,7 +10,63 @@ class FileUploader {
         }
     }
 
-    public function handleUpload($fileArray, $fieldName, $applicantName, $formSlug) {
+    /**
+     * Allowed extensions and the content types a genuine file of that kind is detected as. The detected type
+     * (read from the file's bytes, not its name) has to be one of the types listed for the extension it was
+     * uploaded with, so a PNG renamed to ".pdf" is refused instead of stored as a PDF.
+     */
+    private const TYPES_BY_EXTENSION = [
+        'pdf'  => ['application/pdf'],
+        'jpg'  => ['image/jpeg'],
+        'jpeg' => ['image/jpeg'],
+        'png'  => ['image/png'],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+        'doc'  => ['application/msword'],
+    ];
+
+    /**
+     * The lower-case extension to store, after checking the original name and the detected content type.
+     *
+     * The original name is only read, never stored (stored names are generated), so a name with several dots
+     * ("my.resume.v2.pdf", "photo.final.jpg") is accepted: only the last part is the extension. Control
+     * characters are ignored. Throws an Exception with a message fit to show the person.
+     */
+    public static function checkFile(string $originalName, string $detectedMime): string
+    {
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', '', $originalName);
+        $ext = strtolower(pathinfo(basename(str_replace('\\', '/', $clean)), PATHINFO_EXTENSION));
+        if (!isset(self::TYPES_BY_EXTENSION[$ext])) {
+            throw new Exception("Invalid file extension. Allowed: " . implode(', ', array_keys(self::TYPES_BY_EXTENSION)));
+        }
+        if ($detectedMime === '' || !in_array($detectedMime, array_merge(...array_values(self::TYPES_BY_EXTENSION)), true)) {
+            throw new Exception("Invalid file format. Detected MIME type is not allowed.");
+        }
+        if (!in_array($detectedMime, self::TYPES_BY_EXTENSION[$ext], true)) {
+            throw new Exception("The file's content does not match its extension (.$ext). Save or export it again in that format.");
+        }
+        return $ext;
+    }
+
+    /**
+     * Stored file name: application_<TRACKING-ID>_<field>_<random>.<ext>. It holds no applicant name and no
+     * member ID. $reference is the tracking ID when the caller has one; for a new submission the ID does not
+     * exist until the application is saved, so the name carries "new" instead. The random part keeps names
+     * unguessable and stops a second upload to the same field overwriting the first.
+     */
+    public static function storedName(string $reference, string $fieldName, string $ext, string $random): string
+    {
+        $ref = preg_match('/^[A-Za-z0-9]{1,6}-[A-Za-z0-9-]{1,40}\z/', $reference) ? strtoupper($reference) : 'new';
+        $field = trim(preg_replace('/[^a-zA-Z0-9_-]/', '_', strtolower($fieldName)), '_');
+        if ($field === '') $field = 'file';
+        return sprintf('application_%s_%s_%s.%s', $ref, substr($field, 0, 60), $random, $ext);
+    }
+
+    /**
+     * Validate one uploaded file and move it into the uploads folder. Returns its path ('uploads/...'), or null
+     * when the optional field was left empty. $reference is the tracking ID if known, otherwise ''.
+     * $formSlug is accepted for older callers and no longer appears in the file name.
+     */
+    public function handleUpload($fileArray, $fieldName, $reference = '', $formSlug = '') {
         if (!isset($fileArray['error']) || is_array($fileArray['error'])) {
             throw new Exception("Invalid file structure for field: $fieldName");
         }
@@ -39,34 +87,11 @@ class FileUploader {
             throw new Exception("File exceeded maximum size (10MB).");
         }
 
-        // Check extension
-        $ext = strtolower(pathinfo($fileArray['name'], PATHINFO_EXTENSION));
-        if (!in_array($ext, $this->allowedExtensions)) {
-            throw new Exception("Invalid file extension. Allowed: " . implode(', ', $this->allowedExtensions));
-        }
+        // Real content type from the file's bytes, checked against the extension it was uploaded with.
+        $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($fileArray['tmp_name']);
+        $ext = self::checkFile((string) ($fileArray['name'] ?? ''), $mime);
 
-        // Check double extensions (e.g. file.php.pdf)
-        $parts = explode('.', $fileArray['name']);
-        if (count($parts) > 2) {
-            throw new Exception("Invalid file name format (multiple extensions detected).");
-        }
-
-        // Check MIME type using finfo
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-        $mime = $finfo->file($fileArray['tmp_name']);
-        if ($mime === false || !in_array($mime, $this->allowedMimes)) {
-            throw new Exception("Invalid file format. Detected MIME type is not allowed.");
-        }
-
-        // Sanitize applicant name for filename
-        $safeName = preg_replace('/[^a-zA-Z0-9_-]/', '_', strtolower($applicantName));
-        $safeSlug = preg_replace('/[^a-zA-Z0-9_-]/', '_', strtolower($formSlug));
-        $safeField = preg_replace('/[^a-zA-Z0-9_-]/', '_', strtolower((string) $fieldName));
-        $timestamp = time();
-        // Random part: names can't be guessed, and two uploads in the same second never overwrite each other.
-        $random = bin2hex(random_bytes(8));
-
-        $newFileName = sprintf('%s_%s_%s_%s_%s.%s', $safeSlug, $safeName, $safeField, $timestamp, $random, $ext);
+        $newFileName = self::storedName((string) $reference, (string) $fieldName, $ext, bin2hex(random_bytes(8)));
         $destination = $this->uploadDir . $newFileName;
 
         if (!move_uploaded_file($fileArray['tmp_name'], $destination)) {

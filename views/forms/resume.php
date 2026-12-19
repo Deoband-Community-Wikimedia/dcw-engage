@@ -110,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
             if (($field['type'] ?? '') === 'file') {
                 if (!empty($_FILES[$fieldName]['name'])) {
                     try {
-                        $path = $fileUploader->handleUpload($_FILES[$fieldName], $fieldName, $name, $application['form_type']);
+                        $path = $fileUploader->handleUpload($_FILES[$fieldName], $fieldName, (string) ($application['tracking_id'] ?? ''));
                         if ($path) {
                             $postData[$fieldName] = $path;
                         }
