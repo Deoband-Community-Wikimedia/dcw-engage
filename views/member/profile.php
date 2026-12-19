@@ -292,8 +292,8 @@ cert_rows_css();   // .d-btn buttons and icons
                 </div>
 
                 <div class="field">
-                    <label>Where you contribute</label>
-                    <div class="pf-areas">
+                    <span class="lbl" id="pf-areas-label">Where you contribute</span>
+                    <div class="pf-areas" role="group" aria-labelledby="pf-areas-label">
                         <?php foreach (MemberProfileModel::AREAS as $key => $text): ?>
                             <label><input type="checkbox" name="areas[]" value="<?= $h($key) ?>"<?= in_array($key, $typedAreas, true) ? ' checked' : '' ?>> <?= $h($text) ?></label>
                         <?php endforeach; ?>
