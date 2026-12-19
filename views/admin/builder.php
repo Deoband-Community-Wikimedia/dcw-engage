@@ -287,7 +287,7 @@ engage_header([
                 placeholder="Banner Image URL (Optional, e.g. https://example.com/banner.jpg)"
                 style="width: 100%; padding: 12px; margin-bottom: 20px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'Inter', sans-serif; font-size: 14px;">
 
-            <label>Form type</label>
+            <label for="form_kind">Form type</label>
             <?php /* Disabled when editing: a disabled select is not posted, and the server keeps the saved type anyway. */ ?>
             <select name="form_kind" id="form_kind" <?= isset($_GET['edit']) ? 'disabled' : '' ?>
                 style="margin-bottom: 0;">
@@ -305,7 +305,7 @@ engage_header([
             </span>
             <div style="height: 20px;"></div>
 
-            <label>URL Slug (Identifier)</label>
+            <label for="form_type">URL Slug (Identifier)</label>
             <input type="text" name="form_type" id="form_type" required placeholder="e.g. fellowship-2026"
                 style="margin-bottom: 0;">
             <span class="hint">Users will access this form at: /&lt;slug&gt;</span>
@@ -313,14 +313,14 @@ engage_header([
                 <span class="hint b-slug-hint"><?= htmlspecialchars($slugHint) ?></span>
             <?php endif; ?>
 
-            <label style="margin-top: 20px;">Alert Emails (Optional)</label>
+            <label for="notify_emails" style="margin-top: 20px;">Alert Emails (Optional)</label>
             <input type="text" name="notify_emails" id="notify_emails"
                 placeholder="e.g. clublead@dcwwiki.org, coordinator@dcwwiki.org"
                 value="<?= htmlspecialchars($existingNotifyEmails, ENT_QUOTES) ?>" style="margin-bottom: 0;">
             <span class="hint">Organizers notified when someone submits this form. Comma-separate multiple addresses.
                 Leave blank for none.</span>
 
-            <label style="margin-top: 20px;">Deadline (Optional)</label>
+            <label for="deadline_at" style="margin-top: 20px;">Deadline (Optional)</label>
             <?php /* No min when the saved deadline has already passed: the browser would refuse to save any other edit to a closed form. The server checks a CHANGED deadline is in the future. */ ?>
             <input type="datetime-local" name="deadline_at" id="deadline_at"
                 value="<?= htmlspecialchars($deadlineValue, ENT_QUOTES) ?>" <?= ($deadlineValue === '' || $deadlineValue >= $deadlineMin) ? ' min="' . htmlspecialchars($deadlineMin, ENT_QUOTES) . '"' : '' ?>
