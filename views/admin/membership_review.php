@@ -544,8 +544,8 @@ engage_header([
                 <form method="POST"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                     <div class="field">
-                        <label>Sent to the applicant with a link to edit and resubmit</label>
-                        <textarea name="message" rows="3" placeholder="e.g. Please upload a clearer photo of your student ID."></textarea>
+                        <label for="membersh-message">Sent to the applicant with a link to edit and resubmit</label>
+                        <textarea id="membersh-message" name="message" rows="3" placeholder="e.g. Please upload a clearer photo of your student ID."></textarea>
                     </div>
                     <button name="action" value="info" class="btn-ghost">Send back</button>
                 </form>
@@ -555,8 +555,8 @@ engage_header([
                 <form method="POST"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                     <div class="field">
-                        <label>Reason (sent to the applicant)</label>
-                        <textarea name="reason" rows="3"></textarea>
+                        <label for="membersh-reason">Reason (sent to the applicant)</label>
+                        <textarea id="membersh-reason" name="reason" rows="3"></textarea>
                     </div>
                     <button name="action" value="reject" class="btn-bad">Reject</button>
                 </form>
@@ -724,8 +724,8 @@ engage_header([
                     <form method="POST"><?= CSRF::getInputField() ?>
                         <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                         <div class="field" style="margin-top:12px;">
-                            <label>Reason for reinstating (kept in the record)</label>
-                            <textarea name="reason" rows="3" required maxlength="2000"></textarea>
+                            <label for="membersh-reason-2">Reason for reinstating (kept in the record)</label>
+                            <textarea id="membersh-reason-2" name="reason" rows="3" required maxlength="2000"></textarea>
                         </div>
                         <button name="action" value="strike_reinstate" class="btn-ok"
                                 data-confirm="Reinstate this member?">Reinstate</button>
@@ -736,8 +736,8 @@ engage_header([
                     <form method="POST"><?= CSRF::getInputField() ?>
                         <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                         <div class="field" style="margin-top:12px;">
-                            <label>Reason (kept in the record, not emailed)</label>
-                            <textarea name="reason" rows="3" required maxlength="2000"></textarea>
+                            <label for="membersh-reason-3">Reason (kept in the record, not emailed)</label>
+                            <textarea id="membersh-reason-3" name="reason" rows="3" required maxlength="2000"></textarea>
                         </div>
                         <button name="action" value="strike" class="btn-bad"
                                 data-confirm="Strike this member off? It applies to all their chapters and takes effect immediately.">Strike off</button>
