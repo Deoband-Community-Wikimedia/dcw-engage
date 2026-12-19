@@ -125,8 +125,8 @@ engage_header([
         <form method="POST"><?= CSRF::getInputField() ?>
             <input type="hidden" name="session_id" value="<?= (int) $session['id'] ?>">
             <div class="fields">
-                <div><label>Title</label><input type="text" name="title" required maxlength="255" value="<?= $h($session['title']) ?>"></div>
-                <div><label>Date held</label><input type="date" name="held_on" required max="<?= $h($today) ?>" value="<?= $h($session['held_on']) ?>"></div>
+                <div><label for="communit-title">Title</label><input id="communit-title" type="text" name="title" required maxlength="255" value="<?= $h($session['title']) ?>"></div>
+                <div><label for="communit-held-on">Date held</label><input id="communit-held-on" type="date" name="held_on" required max="<?= $h($today) ?>" value="<?= $h($session['held_on']) ?>"></div>
             </div>
             <div class="idform"><button name="action" value="session_update" class="btn-ghost">Save</button></div>
         </form>
@@ -212,8 +212,8 @@ engage_header([
             <h3>New Conversation Hour</h3>
             <form method="POST"><?= CSRF::getInputField() ?>
                 <div class="fields">
-                    <div><label>Title</label><input type="text" name="title" required maxlength="255" placeholder="e.g. Wikidata basics"></div>
-                    <div><label>Date held</label><input type="date" name="held_on" required max="<?= $h($today) ?>"></div>
+                    <div><label for="communit-title-2">Title</label><input id="communit-title-2" type="text" name="title" required maxlength="255" placeholder="e.g. Wikidata basics"></div>
+                    <div><label for="communit-held-on-2">Date held</label><input id="communit-held-on-2" type="date" name="held_on" required max="<?= $h($today) ?>"></div>
                 </div>
                 <div class="idform"><button name="action" value="session_create" class="btn-solid">Create and add attendance</button></div>
             </form>
@@ -241,9 +241,9 @@ engage_header([
             <h3>Add a technical contributor</h3>
             <form method="POST"><?= CSRF::getInputField() ?>
                 <div class="fields">
-                    <div><label>Member ID or verified Wikimedia username</label><input type="text" name="who" required maxlength="255" autocomplete="off"></div>
-                    <div><label>Why (recorded)</label><input type="text" name="reason" required maxlength="500" placeholder="e.g. Maintains the DCW tools repo"></div>
-                    <div><label>Confirmed until (optional)</label><input type="date" name="until" min="<?= $h($today) ?>"></div>
+                    <div><label for="communit-who">Member ID or verified Wikimedia username</label><input id="communit-who" type="text" name="who" required maxlength="255" autocomplete="off"></div>
+                    <div><label for="communit-reason">Why (recorded)</label><input id="communit-reason" type="text" name="reason" required maxlength="500" placeholder="e.g. Maintains the DCW tools repo"></div>
+                    <div><label for="communit-until">Confirmed until (optional)</label><input id="communit-until" type="date" name="until" min="<?= $h($today) ?>"></div>
                 </div>
                 <div class="idform"><button name="action" value="tech_add" class="btn-solid">Add to list</button></div>
             </form>
