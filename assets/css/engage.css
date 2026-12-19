@@ -259,6 +259,12 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
 .alert { padding: 12px 14px; border-radius: 10px; font-size: 14px; font-weight: 500; margin-bottom: 20px; border: 1.5px solid; }
 .alert.error { background: var(--accent-tint); border-color: #f0c2bd; color: var(--accent-dark); }
 .alert.ok { background: var(--leaf-tint); border-color: #bfdfca; color: #2F6B45; }
+/* "What happens next" on success screens (includes/next_steps.php). */
+.next-steps { margin-top: 14px; }
+.next-steps h4 { margin: 0 0 6px; font-size: 15px; }
+.next-steps ol { margin: 0; padding-left: 20px; }
+.next-steps li { margin: 3px 0; }
+.next-steps-links { margin: 12px 0 0; }
 
 /* ---------- Compact tiles (workspace) ---------- */
 .wrap.wide { max-width: 1180px; }

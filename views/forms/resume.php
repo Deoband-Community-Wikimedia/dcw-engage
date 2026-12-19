@@ -198,6 +198,17 @@ engage_header([
 
     <?php if ($success): ?>
         <div class="alert ok"><strong>Success:</strong> <?= $e($success) ?></div>
+        <?php if ($wasDraft): ?>
+            <?= engage_next_steps([
+                'Your changes are saved, but the application is not submitted yet.',
+                'Use the emailed link to come back to it, and submit it when it is ready.',
+            ]) ?>
+        <?php else: ?>
+            <?= engage_next_steps([
+                'Your changes are saved and the team will see the updated application.',
+                'We will email you when its status changes.',
+            ], ['Check status' => '/track?id=' . rawurlencode((string) ($trackingId ?? ($application['tracking_id'] ?? '')))]) ?>
+        <?php endif; ?>
         <?php if (!$wasDraft && !empty($schema['success_message'])): ?>
             <div class="alert ok success-message"><?= MiniWikiText::render($schema['success_message']) ?></div>
         <?php endif; ?>
