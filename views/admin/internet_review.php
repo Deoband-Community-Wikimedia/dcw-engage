@@ -230,7 +230,7 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
         <?php if ($snap): ?>
             <div class="qtext" style="margin-top:12px;">
                 <strong>Checked by the system when this was submitted</strong>
-                <span style="color:var(--muted);">(<?= htmlspecialchars((new DateTimeImmutable((string) $snap['checked_at']))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y, g:i a')) ?> IST)</span><br>
+                <span style="color:var(--muted);">(<?= htmlspecialchars(ist_datetime($snap['checked_at'])) ?> IST)</span><br>
                 <?php if (($snap['route'] ?? '') === 'technical' && !empty($snap['tech'])): ?>
                     On the technical contributors list. Added by <?= htmlspecialchars((string) $snap['tech']['added_by']) ?>
                     on <?= htmlspecialchars(date('j M Y', strtotime((string) $snap['tech']['added_at']))) ?>:

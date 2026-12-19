@@ -13,6 +13,7 @@ date_default_timezone_set('UTC');
 // 0b. Errors are logged, never shown (#183). Visitors see a short reference instead of file paths or SQL;
 // the same reference is in app_errors.log. Uncaught exceptions and fatal errors both end up here.
 require_once __DIR__ . '/app_log.php';   // app_log() / app_log_exception(), available on every page
+require_once __DIR__ . '/dates.php';     // ist_format() and friends: stored UTC shown in India time
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 ini_set('zend.exception_ignore_args', '1');   // stack traces never carry argument values (passwords, tokens)

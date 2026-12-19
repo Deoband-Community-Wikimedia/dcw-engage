@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/dates.php';
+
 // includes/goodies_orders_admin.php
 // The Orders tab of /admin/goodies: moving an order along, refunding part of it, and recording HOW it is sent.
 //
@@ -91,8 +93,7 @@ function goodies_orders_assets(): void
 function goodies_order_info(array $o): void
 {
     if (empty($o['delivery_method'])) return;
-    $when = !empty($o['dispatched_at'])
-        ? (new DateTimeImmutable((string) $o['dispatched_at'], new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y, g:i a') : '';
+    $when = ist_datetime($o['dispatched_at'] ?? null);
     echo '<p>';
     if ($o['delivery_method'] === 'hand') {
         echo '🤝 <strong>By hand</strong>: ' . gd_h($o['handover_note']);

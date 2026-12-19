@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/dates.php';
+
 // includes/goodies_claims_admin.php
 // The "Claims" tab of /admin/goodies (support_reviewer and owner). Kept out of goodies.php because that page is
 // already long. goodies.php calls goodies_claims_post() for any POST whose "do" starts with "claim_", and
@@ -60,8 +62,7 @@ function goodies_claims_render(PointClaimModel $claims, string $status, array $o
         $failed = true;
     }
     $own  = array_fill_keys(array_map(fn($m) => strtoupper(trim((string) $m)), $ownIds), true);
-    $ist  = new DateTimeZone('Asia/Kolkata');
-    $when = fn($ts) => $ts ? (new DateTimeImmutable((string) $ts, new DateTimeZone('UTC')))->setTimezone($ist)->format('j M Y, g:i a') : '';
+    $when = fn($ts) => ist_datetime($ts);
     $hues = ['learn' => 205, 'contribute' => 165, 'community' => 28, 'organisation' => 275];
     $open = ($counts['Submitted'] ?? 0) + ($counts['Needs info'] ?? 0);
     $bulkable = array_filter($rows, fn($r) => in_array($r['status'], PointClaimModel::OPEN, true) && !isset($own[strtoupper((string) $r['member_id'])]));

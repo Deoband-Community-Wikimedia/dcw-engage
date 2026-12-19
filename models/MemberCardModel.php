@@ -5,6 +5,7 @@ require_once __DIR__ . '/MemberAuthModel.php';
 require_once __DIR__ . '/MemberModel.php';
 require_once __DIR__ . '/MemberProfileModel.php';
 require_once __DIR__ . '/MemberStrikeModel.php';
+require_once __DIR__ . '/../includes/dates.php';
 
 /**
  * DCW Engage - membership cards (the QR code a member shows).
@@ -346,16 +347,7 @@ class MemberCardModel
     /** A stored UTC datetime as a date in India time, e.g. "31 Mar 2027". Empty if there is none. */
     private static function istDate(string $utc): string
     {
-        $utc = trim($utc);
-        if ($utc === '' || strpos($utc, '0000-00-00') === 0) {
-            return '';
-        }
-        try {
-            return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))
-                ->setTimezone(new DateTimeZone(MemberAuthModel::DISPLAY_TZ))->format('j M Y');
-        } catch (Throwable $e) {
-            return '';
-        }
+        return ist_format($utc);
     }
 
     // ---- Internals -------------------------------------------------------------------------------

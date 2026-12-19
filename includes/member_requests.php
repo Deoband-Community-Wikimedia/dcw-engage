@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/dates.php';
+
 // includes/member_requests.php
 // Shared by /member/dashboard, /member/applications and /member/request.
 // Applicants never see internal states ("Recharge Failed", "Payment Failed" go back to reviewers),
@@ -49,14 +51,12 @@ function dash_app_status(string $status, bool $canResume): array
 
 function dash_date(?string $utc): string
 {
-    if (!$utc) return '';
-    return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y');
+    return ist_format($utc);
 }
 
 function dash_datetime(?string $utc): string
 {
-    if (!$utc) return '';
-    return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y, g:i A') . ' IST';
+    return ist_label($utc);
 }
 
 /** Path to one request's page on the member side. */

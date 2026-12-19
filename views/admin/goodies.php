@@ -497,8 +497,7 @@ if ($tab === 'award') {
 $chAttendId = 0;
 foreach ($types as $t) if ((string) $t['code'] === 'ch_attend') $chAttendId = (int) $t['id'];
 
-$ist = new DateTimeZone('Asia/Kolkata');
-$when = fn($ts) => $ts ? (new DateTimeImmutable((string) $ts, new DateTimeZone('UTC')))->setTimezone($ist)->format('j M Y, g:i a') : '';
+$when = fn($ts) => ist_datetime($ts);
 
 // One hue per category, in the order PointsModel::CATEGORIES lists them. Drives the colour bar and the points pill.
 $gdHues = [205, 165, 28, 275, 340, 48, 190];

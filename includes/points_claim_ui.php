@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/dates.php';
+
 // includes/points_claim_ui.php
 // The member's side of claiming points, shown inside /member/goodies:
 //   /member/goodies?view=claim        the claim form, the member's claims, and the ways to earn that are not claimable
@@ -157,7 +159,7 @@ function points_claim_render_other(array $others): void
 function points_claim_render_detail(array $c, array $messages): void
 {
     [$label, $tone] = points_claim_status($c);
-    $ist = fn($ts, $f = 'j M Y, g:i a') => $ts ? (new DateTimeImmutable((string) $ts, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format($f) : '';
+    $ist = fn($ts, $f = IST_DATETIME_FORMAT) => ist_format($ts, $f);
     $open = in_array($c['status'], PointClaimModel::OPEN, true);
     ?>
     <section class="pc-card">

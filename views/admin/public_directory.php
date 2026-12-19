@@ -64,9 +64,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 /** A stored UTC datetime as a plain date in India time. */
 function pdir_date(?string $utc): string
 {
-    if ($utc === null || $utc === '') return '';
-    return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))
-        ->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y');
+    return ist_format($utc);
 }
 
 // One row per person: the model returns one row per club, so group them by username.

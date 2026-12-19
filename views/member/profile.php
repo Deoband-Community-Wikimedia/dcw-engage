@@ -96,9 +96,7 @@ $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 /** A stored UTC datetime as a plain date in India time, e.g. "14 Oct 2026". */
 function pf_date(?string $utc): string
 {
-    if ($utc === null || $utc === '') return '';
-    return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))
-        ->setTimezone(new DateTimeZone('Asia/Kolkata'))->format('j M Y');
+    return ist_format($utc);
 }
 
 $username   = (string) ($profile['wikimedia_username'] ?? '');

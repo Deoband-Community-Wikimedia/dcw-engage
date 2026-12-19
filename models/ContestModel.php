@@ -2,6 +2,7 @@
 require_once __DIR__ . '/WikiActivityModel.php';
 require_once __DIR__ . '/../includes/wiki_words.php';
 require_once __DIR__ . '/../includes/audit.php';
+require_once __DIR__ . '/../includes/dates.php';
 
 class ContestModel
 {
@@ -23,7 +24,7 @@ class ContestModel
     /** The database holds UTC; people type and read IST. */
     public static function ist(string $utc, string $format = 'j M Y, g:i a'): string
     {
-        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Asia/Kolkata'))->format($format);
+        return ist_format($utc, $format);
     }
 
     /** A datetime-local value typed in IST, or null if it is not one. */
