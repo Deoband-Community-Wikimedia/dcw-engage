@@ -40,6 +40,12 @@ return [
         // Generate one with:  php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
         // Never reuse a key between environments and never commit the real one.
         'field_encryption_key'    => '',
+        // Two-factor sign-in (an authenticator app) is required for owners and finance. It needs the key above and
+        // migrations/2026_12_21_admin_2fa.sql; without either it simply does not run. Set this to false ONLY as an
+        // emergency way out if two-factor itself is broken (for example, nobody can get past the code step):
+        // it turns the code step and the set-up requirement off for everyone until you set it back to true.
+        // Individual lost phones are fixed from the Team page ("Reset two-factor") or  php bin/reset_2fa.php.
+        'two_factor_required'     => true,
         'otp_secret'              => 'replace-with-a-long-random-string',
         // Rate limits (admin login, /track, Member ID recovery) are counted per IP address. Leave this unset
         // unless the host puts every visitor behind a proxy or CDN, so REMOTE_ADDR is the proxy's address.

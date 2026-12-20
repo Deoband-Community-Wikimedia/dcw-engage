@@ -102,7 +102,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - **Community records:** Conversation Hour attendance and the technical contributors list.
 - **Member support:** members raise questions, suggestions and complaints; DCW Support replies, assigns and sets status.
 - **Email a member:** send a message with an optional PDF, named by document type, without revealing the member's address. A Preview button shows the exact email first.
-- **Email many members (owners only, `/admin/email-bulk`):** preview and queue one text message to all active members or one chapter. A cron job sends it slowly in the background; queued messages can be cancelled and progress is shown on the page.
+- **Email many members (owners only, `/admin/email-bulk`):** preview and queue one message to all active members or one chapter, optionally narrowed to chosen members (filter, select all or none), with an optional PDF named for each member. A cron job sends it slowly in the background; queued messages can be cancelled and progress is shown on the page. The PDF is kept only until the message is done or cancelled.
 - **Technical issues:** staff and members report problems; the technical team triages them and runs portal diagnostics.
 
 ## Roles and access
@@ -252,6 +252,8 @@ Other tools: `bin/create_admin.php` (create an owner or reset a password), `bin/
 
 - `migrations/2026_12_reimbursement_payment_fix.sql` (payout correction after a failed payment)
 - `migrations/2026_12_member_bulk_email.sql` (bulk email queue), then schedule `cron/send_member_bulk.php`
+- `migrations/2026_12_20_member_bulk_attachment.sql` (PDF on bulk email; adds columns to the table above)
+- `migrations/2026_12_21_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
 
 Do not run migration or data-maintenance scripts blindly against production.
 

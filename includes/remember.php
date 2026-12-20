@@ -84,15 +84,16 @@ class Remember {
      * Remember this device. Call right after a successful sign in, before any output.
      * $pwStamp is the account's password stamp (admin_users.password_changed_at or members.password_set_at),
      * so a later password change makes this token useless.
+     * $days: how long it lasts, when shorter than DAYS (owners and finance: see Auth::rememberDays()).
      */
-    public static function issue(string $type, int $userId, $pwStamp): void {
+    public static function issue(string $type, int $userId, $pwStamp, ?int $days = null): void {
         if (headers_sent()) return;
         try {
             $db       = self::db();
             $now      = self::now();
             $selector = bin2hex(random_bytes(12));
             $validator = bin2hex(random_bytes(32));
-            $expires  = time() + self::DAYS * 86400;
+            $expires  = time() + ($days !== null ? max(1, min($days, self::DAYS)) : self::DAYS) * 86400;
 
             // Housekeeping, so no cron job is needed.
             $db->prepare('DELETE FROM remember_tokens WHERE expires_at < :n')->execute(['n' => $now]);
@@ -141,7 +142,7 @@ $db->prepare('INSERT INTO remember_tokens
         }
 
         try {
-            $st = self::db()->prepare('SELECT id, user_id, validator_hash, pw_stamp, last_used_at
+            $st = self::db()->prepare('SELECT id, user_id, validator_hash, pw_stamp, created_at, last_used_at
                 FROM remember_tokens WHERE selector = :s AND user_type = :t AND expires_at > :n');
             $st->execute(['s' => $m[1], 't' => $type, 'n' => self::now()]);
             $row = $st->fetch();
@@ -160,6 +161,7 @@ $db->prepare('INSERT INTO remember_tokens
                 'id'           => (int) $row['id'],
                 'user_id'      => (int) $row['user_id'],
                 'pw_stamp'     => $row['pw_stamp'],
+                'created_at'   => (string) $row['created_at'],
                 'last_used_at' => (string) $row['last_used_at'],
                 'type'         => $type,
                 'raw'          => $raw,
@@ -170,8 +172,12 @@ $db->prepare('INSERT INTO remember_tokens
         }
     }
 
-    /** The device was used: push the expiry 6 months ahead of now (at most once a day). */
-    public static function touch(array $tok): void {
+    /**
+     * The device was used: push the expiry 6 months ahead of now (at most once a day).
+     * $slide false leaves the expiry where it is (owners and finance, whose remembered login is a fixed few days).
+     */
+    public static function touch(array $tok, bool $slide = true): void {
+        if (!$slide) return;
         if (self::ts((string) $tok['last_used_at']) > time() - self::SLIDE_AFTER_SECONDS) return;
         try {
             $expires = time() + self::DAYS * 86400;

@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/InviteModel.php';
 require_once __DIR__ . '/../../models/MemberModel.php';
+require_once __DIR__ . '/../../models/TwoFactorModel.php';
 
 // Authenticated *and* an owner. Everything below can grant or remove access.
 Auth::requireOwner();
@@ -91,6 +92,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         team_flash('error', 'Your session expired. Please try again.');
         header('Location: /admin/team');
         exit;
+    }
+
+    // Inviting, changing roles, removing someone and resetting two-factor decide who can get in. They need a sign-in or
+    // password confirmation from the last 15 minutes. This runs BEFORE the one-time token is used below: the confirm
+    // page repeats this form, token included, so nothing is retyped. Revoking an invitation only reduces access.
+    $action = $_POST['action'] ?? '';
+    if (in_array($action, ['invite', 'update_roles', 'remove', 'reset_2fa'], true)) {
+        Auth::requireRecentAuth();
     }
 
     // A double click fires two valid requests. The first consumes the token;
@@ -215,6 +224,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ok ? 'success' : 'error',
             $ok ? 'Invitation revoked.' : 'That invitation was already used or revoked.'
         );
+    } elseif ($action === 'reset_2fa') {
+        // Lost phone and no recovery codes. The person is signed out everywhere and, if their role needs two-factor,
+        // sets it up again at their next sign-in (nothing else can get them past Auth::check()).
+        $targetId = (int) ($_POST['admin_id'] ?? 0);
+        if ($targetId === (int) Auth::id()) {
+            team_flash('error', 'Use Account security to change your own two-factor sign-in.');
+        } else {
+            $st = DB::getInstance()->getConnection()->prepare('SELECT email FROM admin_users WHERE id = :id');
+            $st->execute(['id' => $targetId]);
+            $targetEmail = $st->fetchColumn();
+            if ($targetEmail === false) {
+                team_flash('error', 'That account no longer exists.');
+            } else {
+                (new TwoFactorModel())->remove($targetId);
+                Auth::endSessionsFor($targetId);
+                AuditLog::record('2fa.reset', Auth::id(), Auth::email(), $targetEmail, 'Two-factor removed by an owner; all sessions ended');
+                team_flash('success', 'Two-factor reset for ' . $targetEmail . '. They are signed out everywhere and will set it up again when they sign in.');
+            }
+        }
     } elseif ($action === 'remove') {
         $result = $invites->removeOrganizer($_POST['admin_id'] ?? 0, Auth::id());
 
@@ -239,6 +267,18 @@ unset($_SESSION['team_flash']);
 
 $pending    = $invites->listPending();
 $organizers = $invites->listOrganizers();
+
+// Who has two-factor on (the Two-factor column). Empty, and shown as "Not available yet", until the migration is run.
+$tfActive = TwoFactorModel::active();
+$tfEnrolled = [];
+if ($tfActive) {
+    try {
+        $tfEnrolled = array_flip((new TwoFactorModel())->enrolledIds());
+    } catch (Throwable $e) {
+        app_log_ignored('team.php:enrolledIds', $e);
+        $tfActive = false;
+    }
+}
 
 engage_header([
     'title'   => 'Team',
@@ -367,6 +407,7 @@ engage_header([
                 <tr>
                     <th>Email</th>
                     <th>Roles</th>
+                    <th>Two-factor</th>
                     <th>Last signed in</th>
                     <th class="r">Action</th>
                 </tr>
@@ -374,6 +415,8 @@ engage_header([
             <tbody>
             <?php foreach ($organizers as $person): ?>
                 <?php
+                    $tfOn = isset($tfEnrolled[(int) $person['id']]);
+                    $tfNeeded = TwoFactorModel::rolesRequire($person['role_list']);
                     $isSelf = (int) $person['id'] === (int) Auth::id();
                     $isCoord = in_array('membership_coordinator', $person['role_list'], true);
                     $personChapters = [];
@@ -417,6 +460,17 @@ engage_header([
                         <?php endif; ?>
                     </td>
                     <td>
+                        <?php if (!$tfActive): ?>
+                            <span class="sub">Not available yet</span>
+                        <?php elseif ($tfOn): ?>
+                            <span class="pill pill-ok">On</span>
+                        <?php elseif ($tfNeeded): ?>
+                            <span class="sub warn-text">Required, not set up</span>
+                        <?php else: ?>
+                            <span class="sub">Off</span>
+                        <?php endif; ?>
+                    </td>
+                    <td>
                         <?php if ($person['last_login']): ?>
                             <?= htmlspecialchars(date('j M Y', strtotime($person['last_login']))) ?>
                         <?php else: ?>
@@ -427,6 +481,16 @@ engage_header([
                         <?php if ($isSelf): ?>
                             <span style="color:#cbd5e1;">&mdash;</span>
                         <?php else: ?>
+                            <?php if ($tfOn): ?>
+                            <form method="POST" style="margin:0 0 6px;">
+                                <?= CSRF::getInputField() ?>
+                                <?= CSRF::getSubmitField() ?>
+                                <input type="hidden" name="action" value="reset_2fa">
+                                <input type="hidden" name="admin_id" value="<?= (int) $person['id'] ?>">
+                                <button type="submit" class="tb-btn"
+                                        data-confirm="Reset two-factor for this person? They are signed out everywhere and set it up again at their next sign-in.">Reset two-factor</button>
+                            </form>
+                            <?php endif; ?>
                             <form method="POST" style="margin:0;">
                                 <?= CSRF::getInputField() ?>
                                 <?= CSRF::getSubmitField() ?>

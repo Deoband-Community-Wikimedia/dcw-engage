@@ -30,7 +30,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Gadgets | ✅ | Inventory, borrowing, reports, recalls, pickup, defaults |
 | Contests | ✅ | Writing contests with jury, leaderboard and rewards; photo contests with Commons import and jury rounds |
 | Events and records | ✅ | Event cards, Conversation Hour attendance, technical contributors |
-| Support | ✅ | Member conversations, email a member with formatting (bold, italic, lists, links) and preview, bulk email queue (owners), problem reports, diagnostics |
+| Support | ✅ | Member conversations, email a member with formatting (bold, italic, lists, links) and a live preview, bulk email queue with PDF and chosen recipients (owners), problem reports, diagnostics |
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
 | Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
@@ -87,3 +87,5 @@ Audit follow-up (#314) and one shared layout (#255):
 3. Scope multi-step and nested forms.
 4. Audit upload safety (malware scan) and rate limiting.
 5. Build the live preview for email a member.
+
+**Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. Still open: enforce the CSP (inline handlers and styles), breached-password check, key rotation.

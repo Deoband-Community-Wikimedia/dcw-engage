@@ -231,6 +231,7 @@ body.admin .alert.error { background: var(--accent-tint); border-color: #F0B5B0;
 .pill-membership_coordinator { --tone: var(--leaf); }
 .pill-technical_manager      { --tone: var(--deep-3); }
 .pill-expired                { --tone: var(--accent); }
+.pill-ok                     { --tone: var(--leaf-dark); }
 
 /* ---------- Shared building blocks the staff pages use ---------- */
 .sect {

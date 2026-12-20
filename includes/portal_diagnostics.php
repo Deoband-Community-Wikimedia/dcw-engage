@@ -9,6 +9,7 @@
  */
 require_once __DIR__ . '/app_log.php';
 require_once __DIR__ . '/crypto.php';
+require_once __DIR__ . '/../models/TwoFactorModel.php';
 class PortalDiagnostics {
     /** Tables the portal needs. Add any others your install relies on. */
     const EXPECTED_TABLES = [
@@ -125,6 +126,30 @@ class PortalDiagnostics {
                 : ($keyProblem === 'missing'
                     ? 'Not set. Reimbursement payout details cannot be saved. Add security.field_encryption_key to config.php.'
                     : 'Not valid. It must be base64 of exactly 32 bytes. Reimbursement payout details cannot be saved.'));
+
+        // Two-factor sign-in for owners and finance. When it cannot run (no key, tables missing, or switched off in
+        // config) nobody is asked for a code and nobody is locked out, so say plainly that the protection is OFF.
+        $why = TwoFactorModel::inactiveReason();
+        $labels = [
+            'no_config'    => 'No config.php.',
+            'switched_off' => 'Switched off: security.two_factor_required is false in config.php. Owners and finance sign in with a password only.',
+            'no_key'       => 'Not running: it needs a valid security.field_encryption_key (above). Owners and finance sign in with a password only.',
+            'no_tables'    => 'Not running: run migrations/2026_12_21_admin_2fa.sql. Owners and finance sign in with a password only until then.',
+        ];
+        $r[] = self::c('Two-factor sign-in (owners and finance)', $why === null ? 'ok' : 'fail', $why === null ? 'Running' : ($labels[$why] ?? 'Not running.'));
+        if ($why === null) {
+            try {
+                $db = DB::getInstance()->getConnection();
+                $missing = (int) $db->query("SELECT COUNT(DISTINCT u.id) FROM admin_users u
+                    LEFT JOIN admin_user_roles r ON r.admin_id = u.id
+                    LEFT JOIN admin_2fa t ON t.admin_id = u.id
+                    WHERE t.admin_id IS NULL AND (u.role IN ('owner','finance') OR r.role IN ('owner','finance'))")->fetchColumn();
+                $r[] = self::c('Owners and finance without two-factor', $missing === 0 ? 'ok' : 'warn',
+                    $missing === 0 ? 'None' : $missing . ' account(s) must set it up the next time they sign in. See the Team page.');
+            } catch (Throwable $e) {
+                app_log_ignored('portal_diagnostics:2fa', $e);
+            }
+        }
         return $r;
     }
 
