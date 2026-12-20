@@ -5,14 +5,31 @@ require_once __DIR__ . '/MemberModel.php';   // CHAPTER_NAMES only
 /**
  * Bulk email to members. A message is queued with its recipients; cron/send_member_bulk.php sends a few
  * at a time. Active members only, one email per address, struck-off members left out (and checked again
- * at send time). Text only: no attachment.
+ * at send time).
+ *
+ * Recipients: everyone in the audience, or a hand-picked part of it. A pick can only NARROW the audience: the
+ * Member IDs sent by the browser are intersected with the audience computed here, so nobody outside it (a
+ * struck-off or expired member, another chapter) can be added by editing the request.
+ *
+ * One optional PDF. The cron sends later, so the file has to be kept until then (unlike a single email, where
+ * it is only read from PHP's temporary file). It is saved in uploads/bulk_email/ (not reachable from the web,
+ * not served by /file) and DELETED as soon as the message is done or cancelled; the cron also sweeps any that
+ * are left. Each member receives it named "<their name> - <document type>.pdf", like a single email.
  */
 class MemberBulkMailModel
 {
     const MAX_ATTEMPTS = 3;
+    /** Where queued PDFs are kept, relative to the app root. */
+    const ATTACHMENT_DIR = 'uploads/bulk_email';
     private PDO $db;
+    private string $root;
 
-    public function __construct() { $this->db = DB::getInstance()->getConnection(); }
+    /** $db and $root are only given by tests. */
+    public function __construct(?PDO $db = null, ?string $root = null)
+    {
+        $this->db   = $db ?? DB::getInstance()->getConnection();
+        $this->root = rtrim($root ?? dirname(__DIR__), '/');
+    }
 
     /** 'all' or a chapter key => label. */
     public static function audiences(): array
@@ -20,8 +37,11 @@ class MemberBulkMailModel
         return ['all' => 'All active members'] + array_map(fn($n) => $n . ' members', MemberModel::CHAPTER_NAMES);
     }
 
-    /** Who would receive it: [['member_id','name','email'], ...], one per address, struck-off excluded. */
-    public function recipients(string $audience): array
+    /**
+     * Who would receive it: [['member_id','name','email'], ...], one per address, struck-off excluded.
+     * $only (Member IDs) narrows the audience to those people; null means everyone in it.
+     */
+    public function recipients(string $audience, ?array $only = null): array
     {
         if ($audience !== 'all' && !isset(MemberModel::CHAPTER_NAMES[$audience])) return [];
         $sql = "SELECT member_id, full_name, email FROM members WHERE status = 'active'"
@@ -31,33 +51,97 @@ class MemberBulkMailModel
         $st->execute($audience === 'all' ? [] : ['c' => $audience]);
         $struck = array_flip($this->db->query('SELECT DISTINCT member_id FROM member_strikes WHERE lifted_at IS NULL')
                                       ->fetchAll(PDO::FETCH_COLUMN));
+        $keep = $only === null ? null : array_flip(array_map('strval', $only));
         $out = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $email = strtolower(trim((string) $r['email']));
+            if ($keep !== null && !isset($keep[(string) $r['member_id']])) continue;
             if (isset($out[$email]) || isset($struck[$r['member_id']]) || !filter_var($email, FILTER_VALIDATE_EMAIL)) continue;
             $out[$email] = ['member_id' => $r['member_id'], 'name' => (string) $r['full_name'], 'email' => $email];
         }
         return array_values($out);
     }
 
-    /** Queues the message for everyone in the audience. Returns [id, number of recipients]. */
-    public function queue(string $subject, string $body, string $audience, string $by): array
+    /**
+     * Queues the message. Returns [id, number of recipients].
+     * $only: Member IDs picked by hand (narrows the audience), or null for everyone in it.
+     * $attachment: null, or the checked PDF from em_read_upload() plus 'doc_type' and 'doc_other'. It is copied
+     * into ATTACHMENT_DIR here; if anything fails afterwards the copy is removed again.
+     */
+    public function queue(string $subject, string $body, string $audience, string $by, ?array $attachment = null, ?array $only = null): array
     {
-        $people = $this->recipients($audience);
+        $people = $this->recipients($audience, $only);
         if (!$people) throw new InvalidArgumentException('That audience has no one to email.');
+        $stored = null;
         $this->db->beginTransaction();
         try {
-            $this->db->prepare('INSERT INTO member_bulk_emails (subject, body, audience, created_by, total) VALUES (?,?,?,?,?)')
-                     ->execute([$subject, $body, $audience, $by, count($people)]);
+            $this->db->prepare('INSERT INTO member_bulk_emails (subject, body, audience, created_by, total, doc_type, doc_other) VALUES (?,?,?,?,?,?,?)')
+                     ->execute([$subject, $body, $audience, $by, count($people),
+                                $attachment ? (string) ($attachment['doc_type'] ?? '') : '',
+                                $attachment ? (string) ($attachment['doc_other'] ?? '') : '']);
             $id = (int) $this->db->lastInsertId();
+
+            if ($attachment) {
+                $stored = $this->store((string) $attachment['path'], $id);
+                $this->db->prepare('UPDATE member_bulk_emails SET attachment_path = ?, attachment_size = ?, attachment_sha = ? WHERE id = ?')
+                         ->execute([$stored, (int) ($attachment['size'] ?? 0), (string) ($attachment['sha'] ?? ''), $id]);
+            }
+
             $ins = $this->db->prepare('INSERT INTO member_bulk_recipients (bulk_id, member_id, email, name) VALUES (?,?,?,?)');
             foreach ($people as $p) $ins->execute([$id, $p['member_id'], $p['email'], $p['name']]);
             $this->db->commit();
             return [$id, count($people)];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) $this->db->rollBack();
+            if ($stored !== null) @unlink($this->root . '/' . $stored);
             throw $e;
         }
+    }
+
+    /** Copies the checked PDF into ATTACHMENT_DIR under a name nobody can guess. Returns the path relative to the app root. */
+    private function store(string $source, int $bulkId): string
+    {
+        $dir = $this->root . '/' . self::ATTACHMENT_DIR;
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            throw new RuntimeException('Cannot create the bulk email folder.');
+        }
+        $rel = self::ATTACHMENT_DIR . '/bulk_' . $bulkId . '_' . bin2hex(random_bytes(8)) . '.pdf';
+        $ok = is_uploaded_file($source) ? move_uploaded_file($source, $this->root . '/' . $rel) : @copy($source, $this->root . '/' . $rel);
+        if (!$ok) throw new RuntimeException('Cannot save the PDF.');
+        @chmod($this->root . '/' . $rel, 0640);
+        return $rel;
+    }
+
+    /**
+     * The attachment to send for a queued row (as nextBatch() returns it): ['path','doc_type','doc_other','type'],
+     * null when the message has none, or false when it should have one but the file is gone.
+     */
+    public function attachmentFor(array $row)
+    {
+        $rel = (string) ($row['attachment_path'] ?? '');
+        if ($rel === '') return null;
+        // Only ever a file inside ATTACHMENT_DIR, whatever the column holds.
+        if (strpos($rel, self::ATTACHMENT_DIR . '/') !== 0 || strpos($rel, '..') !== false) return false;
+        $full = $this->root . '/' . $rel;
+        if (!is_file($full)) return false;
+        return ['path' => $full, 'doc_type' => (string) ($row['doc_type'] ?? ''), 'doc_other' => (string) ($row['doc_other'] ?? ''), 'type' => 'application/pdf'];
+    }
+
+    /** Deletes the PDF of every message that is no longer queued (done or cancelled). Returns how many files went. */
+    public function purgeFinishedAttachments(): int
+    {
+        $rows = $this->db->query("SELECT id, attachment_path FROM member_bulk_emails
+                                  WHERE attachment_path IS NOT NULL AND status <> 'queued'")->fetchAll(PDO::FETCH_ASSOC);
+        $n = 0;
+        foreach ($rows as $r) {
+            $rel = (string) $r['attachment_path'];
+            if (strpos($rel, self::ATTACHMENT_DIR . '/') === 0 && strpos($rel, '..') === false) {
+                $full = $this->root . '/' . $rel;
+                if (is_file($full) && @unlink($full)) $n++;
+            }
+            $this->db->prepare('UPDATE member_bulk_emails SET attachment_path = NULL WHERE id = ?')->execute([(int) $r['id']]);
+        }
+        return $n;
     }
 
     /** Recent messages with progress counts. */
@@ -75,13 +159,16 @@ class MemberBulkMailModel
     {
         $st = $this->db->prepare("UPDATE member_bulk_emails SET status = 'cancelled' WHERE id = ? AND status = 'queued'");
         $st->execute([$id]);
-        return $st->rowCount() === 1;
+        $done = $st->rowCount() === 1;
+        if ($done) $this->purgeFinishedAttachments();
+        return $done;
     }
 
     /** The next recipients to send to, oldest message first. */
     public function nextBatch(int $n): array
     {
-        $st = $this->db->prepare("SELECT r.id, r.member_id, r.email, r.name, b.id AS bulk_id, b.subject, b.body
+        $st = $this->db->prepare("SELECT r.id, r.member_id, r.email, r.name, b.id AS bulk_id, b.subject, b.body,
+                   b.attachment_path, b.doc_type, b.doc_other
             FROM member_bulk_recipients r JOIN member_bulk_emails b ON b.id = r.bulk_id
             WHERE b.status = 'queued' AND r.status = 'pending' ORDER BY b.id, r.id LIMIT " . max(1, $n));
         $st->execute();
@@ -109,5 +196,11 @@ class MemberBulkMailModel
             ->fetchAll(PDO::FETCH_COLUMN);
         foreach ($ids as $id) $this->db->prepare("UPDATE member_bulk_emails SET status = 'done' WHERE id = ?")->execute([$id]);
         return array_map('intval', $ids);
+    }
+
+    /** Stops a queued message whose PDF has gone missing, so nobody gets the text without the document it promises. */
+    public function cancelMissingAttachment(int $id): void
+    {
+        $this->db->prepare("UPDATE member_bulk_emails SET status = 'cancelled' WHERE id = ? AND status = 'queued'")->execute([$id]);
     }
 }

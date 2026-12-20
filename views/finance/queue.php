@@ -61,6 +61,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
+    // Paying out is the one thing here that cannot be taken back. It needs a sign-in or password confirmation from
+    // the last 15 minutes (Auth::requireRecentAuth()). Before the token below is used: the confirm page repeats this
+    // form, token included, so the amount and reference are not retyped. Sending back and notes need nothing extra.
+    if (in_array((string) ($_POST['result'] ?? ''), ['paid', 'done'], true)) {
+        Auth::requireRecentAuth();
+    }
+
     // Double-submit guard (a double click on "Mark paid" / "Recharge done"
     // must never fire twice). The model methods are idempotent as well.
     if (!CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {

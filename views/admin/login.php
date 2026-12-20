@@ -15,11 +15,12 @@ if (Auth::check()) {
     exit;
 }
 
-$error = '';
-
 // One-shot confirmation handed over by the reset page.
 $notice = $_SESSION['login_notice'] ?? '';
 unset($_SESSION['login_notice']);
+// One-shot problem handed over by the two-factor page (too many wrong codes, or the sign-in timed out).
+$error = $_SESSION['login_error'] ?? '';
+unset($_SESSION['login_error']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
@@ -32,7 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if ($error === null) {
-            header('Location: ' . $next);
+            // A correct password for an account with two-factor (or that must set it up) is not a sign-in yet:
+            // the second step finishes it. Everyone else is signed in now.
+            header('Location: ' . (Auth::pending() ? '/admin/2fa?next=' . urlencode($next) : $next));
             exit;
         }
     }
@@ -69,9 +72,9 @@ engage_header([
         <label for="remember" style="display:flex;align-items:center;gap:8px;font-weight:400;margin:14px 0 4px;">
             <input type="checkbox" name="remember" id="remember" value="1" style="width:auto;margin:0;"
                    <?= !empty($_POST['remember']) ? 'checked' : '' ?>>
-            Keep me signed in for 6 months
+            Keep me signed in
         </label>
-        <p class="hint" style="margin-top:0;">Only on your own device. Do not tick this on a shared or public computer.</p>
+        <p class="hint" style="margin-top:0;">Only on your own device. Do not tick this on a shared or public computer. Stays signed in for up to 6 months, or 7 days for owners and finance.</p>
 
         <button type="submit" class="btn-primary">Sign in</button>
     </form>

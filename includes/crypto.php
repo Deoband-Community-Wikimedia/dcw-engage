@@ -110,8 +110,29 @@ class Crypto {
         return self::validateEncodedKey(is_array($config) ? ($config['security']['field_encryption_key'] ?? null) : null);
     }
 
+    /**
+     * A keyed hash of $data for one $purpose (for example "2fa-recovery"), as hex. Used where a value must be looked
+     * up but never stored readable, such as two-factor recovery codes: the database holds only this hash, and without
+     * the key in config.php it cannot be checked against guesses. Each purpose gets its own sub-key, so a hash made
+     * for one purpose is useless for another.
+     */
+    public static function hmac(string $purpose, string $data): string {
+        return hash_hmac('sha256', $data, hash_hmac('sha256', 'dcw-engage:' . $purpose, self::key(), true));
+    }
+
+    /** Tests only: use this raw 32-byte key instead of the one in config.php (null goes back to config.php). */
+    public static function useKeyForTests(?string $raw): void {
+        self::$testKey = $raw;
+    }
+
+    private static ?string $testKey = null;
+
     private static function key(): string {
         static $key = null;
+
+        if (self::$testKey !== null) {
+            return self::$testKey;
+        }
 
         if ($key === null) {
             if (!function_exists('openssl_encrypt')) {

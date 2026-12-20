@@ -14,6 +14,7 @@
 --
 --   1. Organizer accounts, roles and security   admin_users, admin_user_roles,
 --                                               admin_invites, password_resets,
+--                                               admin_2fa, admin_recovery_codes,
 --                                               audit_log, remember_tokens,
 --                                               rate_limit_hits
 --   2. Forms and applications                   forms, applications,
@@ -177,6 +178,30 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
   KEY `idx_audit_action` (`action`),
   KEY `actor_id` (`actor_id`),
   CONSTRAINT `audit_log_ibfk_1` FOREIGN KEY (`actor_id`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Two-factor sign-in (TOTP) for staff. See includes/totp.php and models/TwoFactorModel.php.
+-- One row per staff account that has two-factor on. No row = off. The secret is AES-256-GCM encrypted
+-- (includes/crypto.php); last_step is the newest 30-second step already accepted, so a code cannot be used twice.
+CREATE TABLE IF NOT EXISTS `admin_2fa` (
+  `admin_id` int(11) NOT NULL,
+  `secret_enc` varbinary(255) NOT NULL,
+  `last_step` bigint(20) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`admin_id`),
+  CONSTRAINT `fk_admin_2fa_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ten single-use recovery codes per account, for a lost phone. Only a keyed hash is stored, never the code.
+CREATE TABLE IF NOT EXISTS `admin_recovery_codes` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `admin_id` int(11) NOT NULL,
+  `code_hash` char(64) NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_recovery_code` (`admin_id`,`code_hash`),
+  CONSTRAINT `fk_admin_recovery_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- "Keep me signed in": one row per remembered device (organizer or member). See includes/remember.php.
@@ -1752,6 +1777,11 @@ CREATE TABLE IF NOT EXISTS `member_bulk_emails` (
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `status` enum('queued','done','cancelled') NOT NULL DEFAULT 'queued',
   `total` int(10) UNSIGNED NOT NULL DEFAULT 0,
+  `attachment_path` varchar(255) DEFAULT NULL,        -- uploads/bulk_email/..., deleted when the message is done or cancelled
+  `attachment_size` int(10) UNSIGNED DEFAULT NULL,
+  `attachment_sha` char(12) DEFAULT NULL,
+  `doc_type` varchar(20) NOT NULL DEFAULT '',         -- names the PDF each member gets (key of MemberMessageMail::documentTypes())
+  `doc_other` varchar(60) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `idx_bulk_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

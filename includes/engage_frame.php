@@ -259,6 +259,7 @@ function engage_nav_items(string $aud, array $c = []): array {
         $items[] = ['post' => '/member/logout', 'label' => 'Sign out on all devices', 'fields' => ['all' => '1']];
     } elseif ($aud === 'staff') {
         $items[] = ['sep' => true];
+        $items[] = $link('Account security', '/admin/security');
         $items[] = ['post' => '/admin/logout', 'label' => 'Sign out'];
         $items[] = ['post' => '/admin/logout', 'label' => 'Sign out on all devices', 'fields' => ['all' => '1']];
     }

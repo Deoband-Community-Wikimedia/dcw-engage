@@ -8,6 +8,7 @@ requireRole(['finance', 'owner']);
 $rm = new ContestRewardModel(); $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
+    Auth::requireRecentAuth();   // paying a prize: a sign-in or password confirmation from the last 15 minutes (before the token is used)
     try {
         if (CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {
             $id = (int) $_POST['winner_id'];

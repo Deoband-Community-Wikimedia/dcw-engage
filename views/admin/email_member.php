@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../includes/member_support_helpers.php';   // ms_* h
 require_once __DIR__ . '/../../models/MemberModel.php';                // MemberModel::CHAPTER_NAMES only
 require_once __DIR__ . '/../../models/MemberMessageModel.php';
 require_once __DIR__ . '/../../includes/mail/MemberMessageMail.php';
+require_once __DIR__ . '/../../includes/member_email_flow.php';        // EM_* limits and the compose, upload and preview rules
 
 /**
  * DCW Engage - email a member (/admin/email-member).
@@ -32,75 +33,22 @@ require_once __DIR__ . '/../../includes/mail/MemberMessageMail.php';
  *   - The audit log records who, which Member ID, the subject, and the PDF's final sent name (the name the member
  *     received), size and a short hash. It never records the message text or the file.
  *
+ * Live preview: the page's script posts the typed text to /admin/email-member?preview=1 (a pause after typing),
+ *   and shows the answer in a sandboxed frame. It uses the same builder as the send, writes no audit row, logs no
+ *   message text and does not count towards EM_HOURLY_MAX. A chosen PDF is not uploaded for it. The Preview
+ *   button below still works without JavaScript.
+ *
  * Role check: support_reviewer or owner (the same as Goodies).
  */
+// The live preview answers JSON (401/403 instead of a redirect), so it runs before the page's own sign-in check.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['preview'] ?? '') === '1') {
+    em_live_preview_endpoint();   // sends its answer and stops
+}
 requireRole(['support_reviewer', 'owner']);
-
-const EM_SUBJECT_MAX = 150;
-const EM_BODY_MAX    = 5000;
-const EM_FILE_MAX    = 2097152;   // 2 MB
-const EM_HOURLY_MAX  = 20;
-const EM_DOC_OTHER_MAX = 60;
 
 $self  = '/admin/email-member';
 $model = new MemberMessageModel();
 $preview = null;   // set by the Preview button: ['subject', 'html', 'file']
-
-/**
- * Adds the document type to an attachment and checks it. Returns an error text, or '' when fine.
- * An unknown doc_type is rejected; doc_other is trimmed, cleaned of control characters and limited in length.
- */
-function em_apply_doc_type(array &$att): string
-{
-    $type = (string) ($_POST['doc_type'] ?? '');
-    if (!array_key_exists($type, MemberMessageMail::documentTypes())) return 'Choose a valid document type.';
-    $other = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($_POST['doc_other'] ?? '')));
-    $att['doc_type']  = $type;
-    $att['doc_other'] = mb_substr($other, 0, EM_DOC_OTHER_MAX);
-    return '';
-}
-
-/**
- * Checks the uploaded file and returns [attachment|null, error]. No file chosen is fine: [null, ''].
- * The attachment points at PHP's own temporary file; nothing is moved or saved.
- */
-function em_read_upload($f): array
-{
-    if (!is_array($f) || (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return [null, ''];
-
-    $err = (int) $f['error'];
-    if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) return [null, 'That PDF is too large. The limit is 2 MB.'];
-    if ($err !== UPLOAD_ERR_OK) return [null, 'The file could not be uploaded. Please try again.'];
-
-    $tmp = (string) ($f['tmp_name'] ?? '');
-    if ($tmp === '' || !is_uploaded_file($tmp)) return [null, 'The file could not be read. Please try again.'];
-
-    $size = (int) filesize($tmp);
-    if ($size <= 0) return [null, 'That file is empty.'];
-    if ($size > EM_FILE_MAX) return [null, 'That PDF is too large. The limit is 2 MB.'];
-
-    // The real content must be a PDF, whatever the file is called.
-    $fh = fopen($tmp, 'rb');
-    $head = $fh ? (string) fread($fh, 5) : '';
-    if ($fh) fclose($fh);
-    $mime = class_exists('finfo') ? (string) (new finfo(FILEINFO_MIME_TYPE))->file($tmp) : 'application/pdf';
-    if ($head !== '%PDF-' || $mime !== 'application/pdf') return [null, 'Only a PDF can be attached.'];
-
-    // The upload's own name, cleaned. Used only internally: the member sees the name built by
-    // MemberMessageMail::attachmentName() from the Document type instead.
-    $orig = basename(str_replace('\\', '/', (string) ($f['name'] ?? '')));
-    $base = trim((string) preg_replace('/[^A-Za-z0-9._ -]+/', '_', (string) preg_replace('/\.pdf$/i', '', $orig)), " ._-");
-    if ($base === '') $base = 'document';
-    $name = mb_substr($base, 0, 70) . '.pdf';
-
-    return [[
-        'path' => $tmp,
-        'name' => $name,
-        'type' => 'application/pdf',
-        'size' => $size,
-        'sha'  => substr((string) hash_file('sha256', $tmp), 0, 12),
-    ], ''];
-}
 
 $error = '';
 $keep  = ['subject' => '', 'message' => ''];
@@ -125,27 +73,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . $back); exit;
     }
 
-    $subject = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($_POST['subject'] ?? '')));
-    $message = trim(str_replace(["\r\n", "\r"], "\n", (string) ($_POST['message'] ?? '')));
+    $subject = em_clean_subject((string) ($_POST['subject'] ?? ''));
+    $message = em_clean_message((string) ($_POST['message'] ?? ''));
     $keep = ['subject' => $subject, 'message' => $message];
 
     $recipient = MemberMessageModel::isMemberId($selectedId) ? $model->recipientFor($selectedId) : null;
     $me = (string) Auth::email();
 
-    if (!$recipient) {
-        $error = 'Choose a member first.';
-    } elseif ($recipient['struck']) {
-        $error = 'This member is struck off, so no email can be sent from here.';
-    } elseif (!filter_var($recipient['email'], FILTER_VALIDATE_EMAIL)) {
-        $error = 'There is no valid email address on file for this member, so nothing can be sent.';
-    } elseif ($subject === '' || mb_strlen($subject) > EM_SUBJECT_MAX) {
-        $error = 'Please enter a subject (maximum ' . EM_SUBJECT_MAX . ' characters).';
-    } elseif ($message === '' || mb_strlen($message) > EM_BODY_MAX) {
-        $error = 'Please write a message (maximum ' . number_format(EM_BODY_MAX) . ' characters).';
+    $docType  = (string) ($_POST['doc_type'] ?? '');
+    $docOther = (string) ($_POST['doc_other'] ?? '');
+
+    if (($composeError = em_compose_error($recipient, $subject, $message)) !== '') {
+        $error = $composeError;
     } elseif (isset($_POST['preview'])) {
         // Preview only: nothing is sent or stored, and the PDF has to be chosen again before sending.
         [$att, $fileError] = em_read_upload($_FILES['attachment'] ?? null);
-        if ($fileError === '' && $att) $fileError = em_apply_doc_type($att);
+        if ($fileError === '' && $att) $fileError = em_apply_doc_type($att, $docType, $docOther);
         if ($fileError !== '') {
             $error = $fileError;
         } else {
@@ -156,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'You have already sent ' . EM_HOURLY_MAX . ' emails in the last hour. Please try again a little later.';
     } else {
         [$att, $fileError] = em_read_upload($_FILES['attachment'] ?? null);
-        if ($fileError === '' && $att) $fileError = em_apply_doc_type($att);
+        if ($fileError === '' && $att) $fileError = em_apply_doc_type($att, $docType, $docOther);
         if ($fileError !== '') {
             $error = $fileError;
         } else {
@@ -168,9 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($sent) {
-                $detail = 'Subject: ' . mb_strimwidth($subject, 0, 120, '…')
-                        . ($att ? ' | PDF: ' . MemberMessageMail::attachmentName($recipient['name'], $att) . ', ' . $att['size'] . ' bytes, sha256 ' . $att['sha'] : ' | no attachment');
-                AuditLog::record(MemberMessageModel::AUDIT_ACTION, Auth::id(), $me, $recipient['member_id'], mb_strimwidth($detail, 0, 500, '…'));
+                AuditLog::record(MemberMessageModel::AUDIT_ACTION, Auth::id(), $me, $recipient['member_id'], em_audit_detail($recipient['name'], $subject, $att));
                 ms_flash('ok', 'Email sent to ' . ($recipient['name'] !== '' ? $recipient['name'] . ' ' : '') . '(' . $recipient['member_id'] . ').'
                     . ($att ? ' The PDF was attached and has not been stored.' : ''));
                 header('Location: ' . $self); exit;
@@ -259,7 +200,8 @@ echo ms_flash_html();
                 <p>The email says it comes from the DCW team and tells the member to sign in and write to DCW Support for further help. Replies are not collected.</p>
             </div>
             <?php if ($error !== ''): ?><div class="ms-error" role="alert"><?= ms_e($error) ?></div><?php endif; ?>
-            <form method="post" action="<?= ms_e($self) ?>" enctype="multipart/form-data" class="ms-form" autocomplete="off">
+            <form method="post" action="<?= ms_e($self) ?>" enctype="multipart/form-data" class="ms-form" autocomplete="off"
+                  id="em-form" data-preview-url="<?= ms_e($self . '?preview=1') ?>">
                 <?= ms_csrf_field() ?>
                 <input type="hidden" name="member_id" value="<?= ms_e($selected['member_id']) ?>">
                 <input type="hidden" name="q" value="<?= ms_e($q) ?>">
@@ -277,7 +219,7 @@ echo ms_flash_html();
                     <button type="button" data-em="link" aria-label="Link" title="Link">Link</button>
                 </div>
                 <textarea id="em-message" name="message" rows="9" maxlength="<?= (int) EM_BODY_MAX ?>" required aria-describedby="em-message-help"><?= ms_e($keep['message']) ?></textarea>
-                <p class="ms-meta" id="em-message-help">Plain text with a few marks: <code>**bold**</code>, <code>*italic*</code>, lines starting with <code>- </code> or <code>1. </code> for lists, and <code>[text](https://example.org)</code> for a link (https: or mailto: only). The email greets the member by name. Use Preview to see the result.</p>
+                <p class="ms-meta" id="em-message-help">Plain text with a few marks: <code>**bold**</code>, <code>*italic*</code>, lines starting with <code>- </code> or <code>1. </code> for lists, and <code>[text](https://example.org)</code> for a link (https: or mailto: only). The email greets the member by name. The preview below updates as you type.</p>
 
                 <label for="em-file">PDF (optional)</label>
                 <input type="file" id="em-file" name="attachment" accept="application/pdf,.pdf">
@@ -293,67 +235,6 @@ echo ms_flash_html();
                     <label for="em-other">Document name (only for “Other”)</label>
                     <input type="text" id="em-other" name="doc_other" maxlength="<?= (int) EM_DOC_OTHER_MAX ?>" value="<?= ms_e((string) ($_POST['doc_other'] ?? '')) ?>">
                 </div>
-                <script>
-                // Formatting buttons: they only type the marks into the box, so the message stays plain text and works
-                // without JavaScript too (the toolbar stays hidden then). Nothing is sent from here.
-                (function () {
-                    var box = document.getElementById('em-message'), bar = document.getElementById('em-toolbar');
-                    if (!box || !bar || typeof box.setRangeText !== 'function') return;
-                    var max = parseInt(box.getAttribute('maxlength') || '0', 10);
-                    function put(start, end, text, selStart, selEnd) {
-                        if (max && box.value.length - (end - start) + text.length > max) return;   // would pass the limit
-                        box.focus();
-                        box.setRangeText(text, start, end, 'end');
-                        box.setSelectionRange(selStart, selEnd);
-                        box.dispatchEvent(new Event('input', { bubbles: true }));
-                    }
-                    function wrap(mark, sample) {
-                        var a = box.selectionStart, b = box.selectionEnd, sel = box.value.slice(a, b);
-                        var inner = sel || sample;
-                        put(a, b, mark + inner + mark, a + mark.length, a + mark.length + inner.length);
-                    }
-                    function lines(makePrefix, isPrefixed, stripPrefix) {
-                        var v = box.value, a = box.selectionStart, b = box.selectionEnd;
-                        var from = v.lastIndexOf('\n', a - 1) + 1;
-                        var to = v.indexOf('\n', b); if (to < 0) to = v.length;
-                        var rows = v.slice(from, to).split('\n');
-                        var all = rows.every(function (r) { return r.trim() === '' || isPrefixed(r); });
-                        var out = rows.map(function (r, i) {
-                            if (r.trim() === '') return r;
-                            return all ? stripPrefix(r) : makePrefix(i) + stripPrefix(r);
-                        }).join('\n');
-                        put(from, to, out, from, from + out.length);
-                    }
-                    var bullet = /^\s{0,3}[-*\u2022]\s+/, number = /^\s{0,3}\d{1,3}[.)]\s+/;
-                    var actions = {
-                        bold: function () { wrap('**', 'bold text'); },
-                        italic: function () { wrap('*', 'italic text'); },
-                        bullets: function () { lines(function () { return '- '; }, function (r) { return bullet.test(r); }, function (r) { return r.replace(bullet, '').replace(number, ''); }); },
-                        numbers: function () {
-                            var n = 0;
-                            lines(function () { n += 1; return n + '. '; }, function (r) { return number.test(r); }, function (r) { return r.replace(number, '').replace(bullet, ''); });
-                        },
-                        link: function () {
-                            var a = box.selectionStart, b = box.selectionEnd, sel = box.value.slice(a, b) || 'link text';
-                            var text = '[' + sel + '](https://)';
-                            var urlStart = a + sel.length + 3;
-                            put(a, b, text, urlStart, urlStart + 8);
-                        }
-                    };
-                    bar.addEventListener('click', function (e) {
-                        var btn = e.target.closest ? e.target.closest('button[data-em]') : null;
-                        if (btn && actions[btn.getAttribute('data-em')]) actions[btn.getAttribute('data-em')]();
-                    });
-                    bar.hidden = false;
-                })();
-                // Show the name field only for "Other". Without JavaScript it simply stays visible.
-                (function () {
-                    var sel = document.getElementById('em-doc'), wrap = document.getElementById('em-other-wrap');
-                    if (!sel || !wrap) return;
-                    function sync() { wrap.hidden = sel.value !== 'other'; }
-                    sel.addEventListener('change', sync); sync();
-                })();
-                </script>
 
                 <div class="ms-actions">
                     <button type="submit" name="preview" value="1" class="btn-neutral">Preview</button>
@@ -362,6 +243,18 @@ echo ms_flash_html();
                 </div>
             </form>
         </section>
+
+        <section class="ms-card" id="em-live" aria-labelledby="em-live-h" hidden>
+            <div class="panel-head">
+                <h2 id="em-live-h">Preview</h2>
+                <p class="ms-meta" id="em-live-note">Updates as you type. Nothing is sent. A chosen PDF shows here as its attachment name only.</p>
+            </div>
+            <div class="ms-error" id="em-live-error" role="alert" hidden></div>
+            <p class="ms-meta" id="em-live-subject-row" hidden><strong>Subject:</strong> <span id="em-live-subject"></span></p>
+            <p class="ms-meta" id="em-live-file-row" hidden><strong>Attachment name:</strong> <span id="em-live-file"></span></p>
+            <iframe id="em-live-frame" class="em-frame" title="Email preview" sandbox=""></iframe>
+        </section>
+        <script src="<?= ms_e(engage_asset('/assets/js/email-member.js')) ?>" defer></script>
 
 <?php if ($preview): ?>
         <section class="ms-card">
@@ -373,8 +266,7 @@ echo ms_flash_html();
 <?php if ($preview['file'] !== ''): ?>
             <p class="ms-meta"><strong>Attachment name:</strong> <?= ms_e($preview['file']) ?></p>
 <?php endif; ?>
-            <iframe title="Email preview" sandbox="" srcdoc="<?= ms_e($preview['html']) ?>"
-                    style="width:100%; height:640px; border:1px solid var(--line, #dde2ea); border-radius:8px; background:#fff;"></iframe>
+            <iframe class="em-frame" title="Email preview" sandbox="" srcdoc="<?= ms_e($preview['html']) ?>"></iframe>
         </section>
 <?php endif; ?>
 <?php endif; ?>

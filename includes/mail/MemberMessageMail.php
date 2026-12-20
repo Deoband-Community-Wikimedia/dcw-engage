@@ -146,6 +146,15 @@ class MemberMessageMail {
      *                       ]
      */
     public static function send($email, $name, $subject, $message, ?array $attachment = null) {
+        return CoreMail::send(self::outgoing($email, $name, $subject, $message, $attachment));
+    }
+
+    /**
+     * Everything send() hands to CoreMail::send(), without sending it: recipient, subject, html, plain text and
+     * the attachment (with its final file name). send() is exactly CoreMail::send(outgoing(...)), so a test can
+     * read the file name the member will receive here and compare it with what the audit log records.
+     */
+    public static function outgoing($email, $name, $subject, $message, ?array $attachment = null): array {
         [$subject, $html, $alt, $fileName] = self::build($name, $subject, $message, $attachment);
 
         $opts = [
@@ -165,7 +174,7 @@ class MemberMessageMail {
                 'type' => (string) ($attachment['type'] ?? 'application/pdf'),
             ]];
         }
-        return CoreMail::send($opts);
+        return $opts;
     }
 
     /** Hidden first line of the message, shown as the inbox preview. */
