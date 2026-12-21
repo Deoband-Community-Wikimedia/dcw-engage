@@ -1,5 +1,5 @@
 // Browser checks for assets/js/email-bulk.js (the "Choose recipients" list on /admin/email-bulk).
-// Not part of CI; run by hand after changing that script:
+// Runs in CI (verify.yml); to run it by hand:
 //
 //     npm install --no-save jsdom && node tests/js/email_bulk_test.js
 const {JSDOM} = require('jsdom');

@@ -10,6 +10,29 @@ permissions:
   contents: read
 
 jobs:
+  browser-checks:
+    name: Browser Checks
+    runs-on: ubuntu-latest
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v7
+
+    - name: Setup Node
+      uses: actions/setup-node@v6
+      with:
+        node-version: '22'
+
+    - name: Run browser checks
+      run: |
+        # No package.json in this project, so jsdom is installed here at a pinned version.
+        npm install --no-save --ignore-scripts jsdom@26.1.0
+        status=0
+        for t in tests/js/*_test.js; do
+          echo "== $t"
+          node "$t" || status=1
+        done
+        exit $status
+
   php-syntax-check:
     # Keep this job name stable: mark "PHP Syntax Check" as a required status check in
     # Settings > Branches > main so a failing lint blocks the merge (and therefore the deploy).

@@ -1,5 +1,4 @@
-// Browser check for the validation summary in assets/js/a11y.js. Not part of CI (the project has no Node tooling);
-// run it by hand after changing that file:
+// Browser check for the validation summary in assets/js/a11y.js. Runs in CI (verify.yml); to run it by hand:
 //
 //     npm install --no-save jsdom && node tests/js/a11y_validation_test.js
 //
@@ -12,7 +11,10 @@ const html=`<body><form id="f" action="/x"><div class="field"><label for="a">Eve
 <div class="field"><label for="srv">Server</label><input id="srv" name="srv"><span class="field-error">Server says no</span></div>
 <button id="go">Send</button></form></body>`;
 const dom=new JSDOM(html,{runScripts:'outside-only',pretendToBeVisual:true});
-const w=dom.window;w.eval(js);
+const w=dom.window;
+// jsdom has no CSS.escape (browsers do); the ids in this page only need this much.
+w.CSS={escape:s=>String(s).replace(/[^\w-]/g,'\\$&')};
+w.eval(js);
 const d=w.document,f=d.getElementById('f');
 const wait=()=>new Promise(r=>setTimeout(r,20));
 (async()=>{
