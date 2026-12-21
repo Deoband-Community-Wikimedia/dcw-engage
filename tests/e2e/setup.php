@@ -20,6 +20,7 @@ $pass = getenv('E2E_DB_PASSWORD') ?: '';
 $config = require $root . '/includes/config.example.php';
 $config['db'] = ['host' => '127.0.0.1', 'name' => 'engage', 'user' => $user, 'password' => $pass, 'charset' => 'utf8mb4'];
 $config['security']['field_encryption_key'] = base64_encode(random_bytes(32));
+$config['security']['breached_password_check'] = false;   // no outside calls from CI
 // Written in the layout the scripts search and replace to switch two_factor_required and csp_mode.
 $php = var_export($config, true);
 $php = preg_replace("/'two_factor_required' => /", "'two_factor_required'     => ", $php);

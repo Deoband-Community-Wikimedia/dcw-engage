@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../includes/password_breach.php';
+
 /**
  * DCW Engage - Member login (Member ID + password).
  *
@@ -78,6 +80,9 @@ class MemberAuthModel {
         }
         if ($memberId !== null && strcasecmp($password, $memberId) === 0) {
             return 'Your password cannot be the same as your Member ID.';
+        }
+        if (PasswordBreach::isBreached($password)) {
+            return PasswordBreach::MESSAGE;
         }
         return null;
     }

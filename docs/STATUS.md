@@ -100,7 +100,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | PHPUnit | ⬜ | Tests are plain PHP scripts |
 | Migration runner | ⬜ | Migrations are run by hand |
 | `application_files` table | ⬜ | `/file` access and review search still use `LIKE` on JSON answers |
-| Breached-password check, encryption key rotation | ⬜ | Rotation must also cover two-factor secrets and recovery codes |
+| Encryption key rotation | ⬜ | Rotation must also cover two-factor secrets and recovery codes |
 | `public/` web root | ⬜ | Internal folders are blocked by `.htaccess` |
 
 ## Needs a person

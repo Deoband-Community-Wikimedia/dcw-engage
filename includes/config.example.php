@@ -51,6 +51,8 @@ return [
         // normal use, every role), fix what shows up, then set 'enforce'. 'off' sends no header at all (an emergency
         // way out if enforcing ever breaks a page).
         'csp_mode'                => 'report-only',
+        // New passwords are checked against Have I Been Pwned (only 5 characters of a hash are sent).
+        'breached_password_check' => true,
         'otp_secret'              => 'replace-with-a-long-random-string',
         // Rate limits (admin login, /track, Member ID recovery) are counted per IP address. Leave this unset
         // unless the host puts every visitor behind a proxy or CDN, so REMOTE_ADDR is the proxy's address.

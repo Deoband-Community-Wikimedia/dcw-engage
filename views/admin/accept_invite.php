@@ -39,6 +39,8 @@ if ($invite && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Password must be at least ' . InviteModel::MIN_PASSWORD_LENGTH . ' characters.';
     } elseif ($password !== $confirm) {
         $error = 'Those passwords do not match.';
+    } elseif (PasswordBreach::isBreached($password)) {
+        $error = PasswordBreach::MESSAGE;
     } else {
         $account = $invites->redeem($token, $password);
 
