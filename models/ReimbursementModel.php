@@ -193,7 +193,7 @@ class ReimbursementModel {
      * @throws \InvalidArgumentException on any validation failure
      * @return array ['id' => int, 'tracking_id' => string, 'total_paise' => int]
      */
-    public function createRequest($settings, $email, $applicantName, $eventName, $eventDate, array $payment, array $lineItems) {
+    public function createRequest($settings, $email, $applicantName, $eventName, $eventDate, array $payment, array $lineItems, string $reservedId = '') {
         $eventName = self::normalizeEventName($eventName);
         if ($eventName === '') {
             throw new \InvalidArgumentException('Please enter the name of the event.');
@@ -265,7 +265,8 @@ class ReimbursementModel {
             $bankAccountNumberEnc = Crypto::encrypt($accountNumber);
         }
 
-        $trackingId = $this->generateTrackingId();
+        // Use the ID reserved for the receipt file names, unless it is malformed or has been taken since.
+        $trackingId = $this->isFreeTrackingId($reservedId) ? $reservedId : $this->generateTrackingId();
 
         // Check-then-insert is not safe on its own: two submissions that arrive together (same member on two
         // devices, or a host whose sessions do not serialize requests) both see "no claim yet" and both insert.
@@ -368,6 +369,20 @@ class ReimbursementModel {
         }
 
         return $raw;
+    }
+
+    /** An ID for a claim that is not saved yet, so its receipt files can carry it. createRequest() takes it back. */
+    public function reserveTrackingId(): string {
+        return $this->generateTrackingId();
+    }
+
+    private function isFreeTrackingId(string $id): bool {
+        if (!preg_match('/^RB-[0-9A-F]{8}\z/', $id)) {
+            return false;
+        }
+        $stmt = $this->db->prepare("SELECT 1 FROM reimbursement_requests WHERE tracking_id = :t");
+        $stmt->execute(['t' => $id]);
+        return !$stmt->fetchColumn();
     }
 
     private function generateTrackingId() {
