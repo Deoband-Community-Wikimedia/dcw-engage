@@ -5,10 +5,11 @@
 // Exits with status 1 if any check fails.
 const {JSDOM}=require('jsdom');const fs=require('fs');
 const js=fs.readFileSync(require('path').join(__dirname,'../../assets/js/a11y.js'),'utf8');
-const html=`<body><form id="f" action="/x"><div class="field"><label for="a">Event name <span class="req-star">*</span></label><input id="a" name="a" required></div>
+const html=`<body><form id="f" action="/x"><div class="error-summary" data-server>Server summary</div><div class="field"><label for="a">Event name <span class="req-star">*</span></label><input id="a" name="a" required></div>
 <div class="field"><label for="p">Phone</label><input id="p" name="p" type="tel" required pattern="[0-9]{10}" title="10 digits"></div>
 <div class="field"><span class="lbl" id="g">Pick one *</span><div role="radiogroup" aria-labelledby="g"><input type="radio" name="r" value="1" required><input type="radio" name="r" value="2"></div></div>
 <div class="field"><label for="srv">Server</label><input id="srv" name="srv"><span class="field-error">Server says no</span></div>
+<div class="field"><label for="old">Old</label><input id="old" name="old"><span class="error-text">Old style error</span></div>
 <button id="go">Send</button></form></body>`;
 const dom=new JSDOM(html,{runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window;
@@ -20,11 +21,13 @@ const wait=()=>new Promise(r=>setTimeout(r,20));
 (async()=>{
  let ok=0,bad=0;const T=(n,c)=>{c?ok++:(bad++,console.log('FAIL',n))};
  T('server field aria-invalid at load',d.getElementById('srv').getAttribute('aria-invalid')==='true');
+ T('error-text field marked invalid',d.getElementById('old').getAttribute('aria-invalid')==='true'&&d.getElementById('old').hasAttribute('aria-describedby'));
  let submitted=false;f.addEventListener('submit',e=>{submitted=true;e.preventDefault()});
  d.getElementById('go').click();await wait();
  T('blocked',!submitted);
  const sum=d.querySelector('.error-summary');
  T('summary exists',!!sum);
+ T('server summary replaced',!d.querySelector('.error-summary[data-server]'));
  T('summary first child',f.firstElementChild===sum);
  T('3 links',sum&&sum.querySelectorAll('a').length===3);
  T('title plural',/3 problems/.test(sum.textContent));

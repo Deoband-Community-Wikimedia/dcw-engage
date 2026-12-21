@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/field_errors.php';
 require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/applicant_name.php';
@@ -225,6 +226,7 @@ engage_header([
 
     <form method="POST" enctype="multipart/form-data">
         <?= CSRF::getInputField() ?>
+        <?= $isLocked ? '' : engage_error_summary($errors, $schemaSections) ?>
 
         <fieldset class="group">
             <legend>Contact</legend>
@@ -271,7 +273,7 @@ engage_header([
                     ?>
                     <div class="choices stack">
                         <label for="<?= $e($name) ?>">
-                            <input type="checkbox" name="<?= $e($name) ?>" id="<?= $e($name) ?>" value="Yes"
+                            <input type="checkbox" name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $e($name) ?>" value="Yes"
                                 <?= $isChecked ? 'checked' : '' ?> <?= $required ?> <?= $disabledAttr ?>>
                             <span><?= $label_html($label) ?><?= $star ?></span>
                         </label>
@@ -283,10 +285,10 @@ engage_header([
                     if (!is_array($selectedValues)) $selectedValues = [];
                     ?>
                     <span class="lbl" id="<?= $e($name) ?>-label"><?= $label_html($label) ?><?= $star ?></span>
-                    <div class="choices stack" role="group" aria-labelledby="<?= $e($name) ?>-label">
+                    <div class="choices stack" role="group" aria-labelledby="<?= $e($name) ?>-label" id="<?= $e($name) ?>-group" tabindex="-1">
                         <?php foreach ($field['options'] ?? [] as $opt): ?>
                             <label>
-                                <input type="checkbox" name="<?= $e($name) ?>[]" value="<?= $e($opt) ?>"
+                                <input type="checkbox" name="<?= $e($name) ?>[]" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> value="<?= $e($opt) ?>"
                                     <?= in_array($opt, $selectedValues) ? 'checked' : '' ?> <?= $disabledAttr ?>>
                                 <span><?= $e($opt) ?></span>
                             </label>
@@ -297,7 +299,7 @@ engage_header([
                     <label for="<?= $e($name) ?>"><?= $label_html($label) ?><?= $star ?></label>
 
                     <?php if ($type === 'select'): ?>
-                        <select name="<?= $e($name) ?>" id="<?= $e($name) ?>" <?= $required ?> <?= $disabledAttr ?>>
+                        <select name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $e($name) ?>" <?= $required ?> <?= $disabledAttr ?>>
                             <option value="">-- Select --</option>
                             <?php foreach ($field['options'] ?? [] as $opt): ?>
                                 <option value="<?= $e($opt) ?>" <?= $value === $opt ? 'selected' : '' ?>><?= $e($opt) ?></option>
@@ -305,7 +307,7 @@ engage_header([
                         </select>
 
                     <?php elseif ($type === 'textarea'): ?>
-                        <textarea name="<?= $e($name) ?>" id="<?= $e($name) ?>" rows="4" <?= $required ?> <?= $disabledAttr ?>><?= $e($value) ?></textarea>
+                        <textarea name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $e($name) ?>" rows="4" <?= $required ?> <?= $disabledAttr ?>><?= $e($value) ?></textarea>
 
                     <?php elseif ($type === 'file'):
                         $fieldId = 'file_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $name);
@@ -317,10 +319,10 @@ engage_header([
                         <?php endif; ?>
 
                         <?php if ($isLocked): ?>
-                            <input type="file" name="<?= $e($name) ?>" disabled>
+                            <input type="file" name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> disabled>
                         <?php else: ?>
                             <div class="dropzone <?= $fieldError ? 'dropzone-has-error' : '' ?>" id="dropzone_<?= $fieldId ?>">
-                                <input type="file" name="<?= $e($name) ?>" id="<?= $fieldId ?>" class="dropzone-input"
+                                <input type="file" name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $fieldId ?>" class="dropzone-input"
                                     accept=".pdf,.jpg,.jpeg,.png,.docx,.doc" <?= ($required && empty($value)) ? 'required' : '' ?>>
 
                                 <div class="dropzone-content" id="<?= $fieldId ?>_content">
@@ -352,13 +354,13 @@ engage_header([
                         <?php endif; ?>
 
                     <?php else: ?>
-                        <input type="<?= $e($type) ?>" name="<?= $e($name) ?>" id="<?= $e($name) ?>"
+                        <input type="<?= $e($type) ?>" name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $e($name) ?>"
                             value="<?= $e($value) ?>" <?= $required ?> <?= $disabledAttr ?>>
                     <?php endif; ?>
                 <?php endif; ?>
 
-                <?php if ($fieldError && !$isLocked): ?>
-                    <span class="error-text"><?= $e($fieldError) ?></span>
+                <?php if (!$isLocked): ?>
+                    <?= engage_field_error($errors, $name, engage_field_id($field)) ?>
                 <?php endif; ?>
             </div>
             <?php endforeach; ?>
