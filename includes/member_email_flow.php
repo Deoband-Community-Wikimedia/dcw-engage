@@ -11,6 +11,7 @@
  *   em_audit_detail()                         the audit text for a sent email (names the PDF as the member got it)
  *   em_preview_payload()                      what the live preview returns, as [http status, payload]
  *   em_live_preview_gate()                    who may use the live preview: the refusal to send, or null
+ *   em_live_preview_throttle()                per-account rate limit on the live preview
  *   em_live_preview_endpoint()                POST /admin/email-member?preview=1: asks the gate, then answers
  *
  * The live preview and the Preview button use the same builder as the real send (MemberMessageMail), so what
@@ -18,12 +19,16 @@
  * EM_HOURLY_MAX (that limit is counted from the audit rows of real sends).
  */
 require_once __DIR__ . '/mail/MemberMessageMail.php';
+require_once __DIR__ . '/rate_limiter.php';
 
 const EM_SUBJECT_MAX   = 150;
 const EM_BODY_MAX      = 5000;
 const EM_FILE_MAX      = 2097152;   // 2 MB
 const EM_HOURLY_MAX    = 20;
 const EM_DOC_OTHER_MAX = 60;
+// Live preview requests per account: well above what typing with a 400 ms pause produces.
+const EM_PREVIEW_MAX    = 120;
+const EM_PREVIEW_WINDOW = 60;   // seconds
 
 /** Subject as it is sent: control characters become spaces, so it cannot carry extra headers. */
 function em_clean_subject(string $subject): string
@@ -179,6 +184,21 @@ function em_live_preview_gate(bool $signedIn, bool $roleOk, bool $csrfOk): ?arra
 }
 
 /**
+ * Counts one live preview against the account. Returns [429, payload] when the limit is reached, or null when
+ * the request may go ahead. Refused requests are not counted. Fails open, like every RateLimiter rule.
+ */
+function em_live_preview_throttle(int $adminId): ?array
+{
+    $rules = [RateLimiter::rule('acct:' . $adminId, EM_PREVIEW_MAX, EM_PREVIEW_WINDOW)];
+    $wait = RateLimiter::retryAfter('email_preview', $rules);
+    if ($wait > 0) {
+        return [429, ['ok' => false, 'error' => 'Too many previews. The preview will update again shortly.', 'retry_after' => $wait]];
+    }
+    RateLimiter::hit('email_preview', $rules);
+    return null;
+}
+
+/**
  * POST /admin/email-member?preview=1. Same people as the page (support reviewer or owner), CSRF-checked, and the
  * recipient's name is looked up here from the Member ID. Answers JSON, never a redirect, so the page's script
  * can show a message. Not logged and not audited: the text a reviewer types is not recorded anywhere.
@@ -196,6 +216,12 @@ function em_live_preview_endpoint(): void
         CSRF::validate($_POST['csrf_token'] ?? '')
     );
     if ($refusal !== null) em_json($refusal[0], $refusal[1]);
+
+    $limited = em_live_preview_throttle((int) ($_SESSION['admin_id'] ?? 0));
+    if ($limited !== null) {
+        header('Retry-After: ' . $limited[1]['retry_after']);
+        em_json($limited[0], $limited[1]);
+    }
 
     try {
         $id = strtoupper(trim((string) ($_POST['member_id'] ?? '')));

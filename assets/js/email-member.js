@@ -151,6 +151,10 @@
                     showError((r.body && r.body.error) || 'Your session expired. Reload the page.');
                 } else {
                     showError((r.body && r.body.error) || 'The preview could not be made. Use the Preview button below.');
+                    if (r.status === 429) {   // rate limited: try again once the server allows it
+                        if (timer) clearTimeout(timer);
+                        timer = setTimeout(run, (r.body.retry_after || 5) * 1000);
+                    }
                 }
             }).catch(function (err) {
                 if (err && err.name === 'AbortError') return;   // replaced by a newer request
