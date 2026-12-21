@@ -14,6 +14,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - [Local setup](#local-setup)
 - [Optional integrations](#optional-integrations)
 - [Scheduled jobs and maintenance](#scheduled-jobs-and-maintenance)
+- [Tests and CI](#tests-and-ci)
 - [Security and contributing](#security-and-contributing)
 
 ## What the portal does
@@ -33,8 +34,9 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Form kinds: program application, scholarship or fellowship, swag, and feedback. Membership forms are identified by their URL slug.
 - Per-form description, banner image, success message, deadline, notification addresses, on/off switch and "link only" (unlisted) option, with preview before publishing.
 - Guests verify their email before submitting; signed-in members skip this step.
+- Errors appear under each field, with a summary at the top of the form.
 - Drafts and emailed resume/edit links, with one application per email address per form.
-- File uploads (PDF, JPG, PNG, DOC, DOCX; up to 10 MB each), served only after an access check.
+- File uploads (PDF, JPG, PNG, DOC, DOCX; up to 10 MB each), served only after an access check. The extension must match the detected content. Files are not virus-scanned.
 - Feedback forms have no drafts or tracking IDs. Staff can read responses, reply by email and delete them.
 
 ### Application review
@@ -101,7 +103,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - **Event cards:** create events, add or import participants with roles, preview cards and download a print file.
 - **Community records:** Conversation Hour attendance and the technical contributors list.
 - **Member support:** members raise questions, suggestions and complaints; DCW Support replies, assigns and sets status.
-- **Email a member:** send a message with an optional PDF, named by document type, without revealing the member's address. A Preview button shows the exact email first.
+- **Email a member:** send a message with an optional PDF, named by document type, without revealing the member's address. Basic formatting (bold, italic, lists, links) is supported, with a live preview and a Preview button that shows the exact email.
 - **Email many members (owners only, `/admin/email-bulk`):** preview and queue one message to all active members or one chapter, optionally narrowed to chosen members (filter, select all or none), with an optional PDF named for each member. A cron job sends it slowly in the background; queued messages can be cancelled and progress is shown on the page. The PDF is kept only until the message is done or cancelled.
 - **Technical issues:** staff and members report problems; the technical team triages them and runs portal diagnostics.
 
@@ -121,6 +123,13 @@ An account can hold several roles. Owners can reach every staff area (some self-
 | `technical_manager` | Technical issues and diagnostics |
 
 Staff join by emailed invitation. Owners manage roles and chapter assignments at `/admin/team`.
+
+### Staff sign-in security
+
+- Two-factor sign-in (authenticator app plus 10 single-use recovery codes) is required for owners and finance, and optional for others at `/admin/security`.
+- Owners and finance stay signed in on a remembered device for 7 days at most. A remembered device skips the code step.
+- Payments, contest prizes, team changes, two-factor resets and bulk email ask for the password (and code) again after 15 minutes.
+- Admin sign-in, application tracking and Member ID recovery are rate-limited by account and IP.
 
 ## Technology
 
@@ -143,6 +152,7 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 ├── includes/      # Initialization, configuration, auth, database, mail and shared services
 ├── migrations/    # Upgrade scripts for existing databases
 ├── models/        # Application and domain logic
+├── tests/         # Unit, browser and end-to-end checks
 ├── uploads/       # User-uploaded files; served only through an access-checked route
 ├── views/         # Public, member, admin, finance and form pages
 ├── composer.json
@@ -173,6 +183,8 @@ cp includes/config.example.php includes/config.php
 ```
 
 Set the application URL and environment, database credentials, SMTP settings, and security secrets in `includes/config.php`. The same file holds the membership card signer, Wikimedia OAuth and WhatsApp group link settings. Use strong, unique secrets for `field_encryption_key` and `otp_secret`; configure the field-encryption key as a base64-encoded 32-byte key (`field_encryption_key` is empty in the example on purpose; generate one with `php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"`, and `/admin/tech-diagnostics` shows whether the key in use is valid). Keep `config.php` private and never commit it. The example configuration is not suitable for production unchanged.
+
+Two settings under `security` control sign-in and browser protections: `two_factor_required` (default `true`) and `csp_mode` (`report-only` by default, `enforce` or `off`). In report-only mode, violations are logged to `app_errors.log` as `CSP violation` lines. Switch to `enforce` once the log is clean.
 
 Email-dependent features—including verification, invitations, password recovery, and notifications—require working SMTP settings.
 
@@ -240,16 +252,20 @@ Run these from the CLI through the host's scheduler, after reviewing each script
 | `cron/asset_daily.php` | Daily | Closes stale borrow requests, handles usage reports, recall reminders and alerts, and deletes old recall chats |
 | `cron/fetch_wiki_activity.php` | Nightly | Refreshes activity for members with verified usernames |
 | `cron/fetch_contests.php` | Regularly while contests run | Refreshes participants' contest pages |
-| `cron/scrub_pii.php` | Daily | Scrubs aged applications, removes orphaned uploads and clears old goodies delivery details. Run `php cron/scrub_pii.php --dry-run` first: it prints what a real run would do and changes nothing |
+| `cron/scrub_pii.php` | Daily | Scrubs Accepted and Rejected applications after 6 months and Dispatched ones after 30 days (not membership, drafts or other statuses), removes orphaned uploads and clears old goodies delivery details. Run `php cron/scrub_pii.php --dry-run` first: it prints what a real run would do and changes nothing |
 | `cron/scrub_feedback.php` | Daily | Anonymises old feedback and clears its verification records |
 | `cron/send_member_bulk.php` | Every 5 minutes | Sends queued bulk member emails, 30 per run (`BULK_PER_RUN`), retrying failures up to 3 times |
 | `bin/expire_info_requests.php` | Daily | Closes unanswered sent-back reimbursements |
 | `bin/purge_receipts.php` | Hourly | Deletes receipts of paid claims after finance confirms download |
 
-Other tools: `bin/create_admin.php` (create an owner or reset a password), `bin/backfill_tracking_ids.php` and `bin/backfill_applicant_names.php` (one-off data repairs; the latter supports `--dry-run`).
+Other tools: `bin/create_admin.php` (create an owner or reset a password), `bin/reset_2fa.php` (reset a lost two-factor device), `bin/backfill_tracking_ids.php` and `bin/backfill_applicant_names.php` (one-off data repairs; the latter supports `--dry-run`).
 
-**Upgrading an existing database.** Run, once each, in this order:
+**Upgrading an existing database.** Run any of these you have not run yet, once each, in this order (apply older files in `migrations/` first if your installation predates them):
 
+- `migrations/2026-11-26_reimbursement_info_requested_status.sql` ("Info Requested" reimbursement status)
+- `migrations/2026_12_02_application_history.sql` (application decision history)
+- `migrations/2026_12_06_remember_tokens.sql` ("Keep me signed in")
+- `migrations/2026_12_18_rate_limits.sql` (database-backed rate limits)
 - `migrations/2026_12_reimbursement_payment_fix.sql` (payout correction after a failed payment)
 - `migrations/2026_12_member_bulk_email.sql` (bulk email queue), then schedule `cron/send_member_bulk.php`
 - `migrations/2026_12_20_member_bulk_attachment.sql` (PDF on bulk email; adds columns to the table above)
@@ -259,14 +275,23 @@ Do not run migration or data-maintenance scripts blindly against production.
 
 GitHub Actions workflows are in `.github/workflows/` (`verify.yml` and `deploy.yml`). Review the deployment workflow and required repository secrets before using it for a deployment.
 
+## Tests and CI
+
+`.github/workflows/verify.yml` runs on every pull request to `main`: unit tests and a PHP syntax check, PHPStan (level 0), `composer audit`, browser checks and end-to-end scripts. `deploy.yml` runs on every push to `main`.
+
+To run the main checks locally (the unit tests need `pdo_sqlite`, the browser checks need Node):
+
+```bash
+for t in tests/*_test.php; do php "$t"; done
+find . -type f -name '*.php' -not -path './vendor/*' -exec php -l {} \;
+npm install --no-save jsdom@26.1.0
+for t in tests/js/*_test.js; do node "$t"; done
+```
+
+The end-to-end scripts in `tests/e2e/` need MariaDB, Python with `requests`, and a **throwaway** database and checkout: `tests/e2e/setup.php` writes `includes/config.php` and refuses to overwrite an existing one. See the `end-to-end` job in `verify.yml` for the steps.
+
 ## Security and contributing
 
 Please read [SECURITY.md](SECURITY.md) before reporting security issues and [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. Do not commit credentials, private configuration, production data, or uploaded files. Preserve the existing authorization, CSRF, prepared-statement, upload-validation, and data-retention protections when changing the application.
-
-A PHP syntax check for the repository can be run with:
-
-```bash
-find . -type f -name '*.php' -not -path './vendor/*' -exec php -l {} \;
-```
 
 Page layout and styling conventions are in [docs/UI.md](docs/UI.md).
