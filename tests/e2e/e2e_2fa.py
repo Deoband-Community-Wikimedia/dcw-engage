@@ -1,7 +1,7 @@
 import base64, hashlib, hmac, re, struct, subprocess, sys, time, os
 import requests
 
-REPO = '/home/claude/dcw-engage-main'
+REPO = os.environ.get('REPO', os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 BASE = 'http://127.0.0.1:8000'
 CFG = REPO + '/includes/config.php'
 
@@ -52,7 +52,7 @@ def reset_state():
     for t in ['admin_recovery_codes', 'admin_2fa', 'remember_tokens', 'rate_limit_hits', 'admin_invites', 'audit_log']:
         sql('DELETE FROM ' + t)
 
-server = subprocess.Popen(['php', '-S', '127.0.0.1:8000', 'index.php'], cwd=REPO, stdout=open('/tmp/php-server.log', 'w'), stderr=subprocess.STDOUT)
+server = subprocess.Popen(['php', '-d', 'opcache.enable=0', '-S', '127.0.0.1:8000', 'index.php'], cwd=REPO, stdout=open('/tmp/php-server.log', 'w'), stderr=subprocess.STDOUT)
 time.sleep(1.5)
 try:
     reset_state()
@@ -310,7 +310,7 @@ try:
         open(CFG, 'w').write(cfg)
         time.sleep(2.5)
     k = C(); r = k.login(OWNER, OPW)
-    T('switch back on: the code step returns', '/admin/2fa' in k.loc(r))
+    T('switch back on: the code step returns', '/admin/2fa' in k.loc(r), (r.status_code, k.loc(r), re.findall(r'class="alert[^"]*"[^>]*>([^<]+)', r.text), sql('SELECT COUNT(*) FROM rate_limit_hits'), sql('SELECT * FROM rate_limit_hits LIMIT 3')))
 
     r = subprocess.run(['php', 'bin/reset_2fa.php', OWNER], cwd=REPO, capture_output=True, text=True)
     T('CLI reset works', 'Done.' in r.stdout and sql("SELECT COUNT(*) FROM admin_2fa WHERE admin_id=1") == '0', r.stdout + r.stderr)

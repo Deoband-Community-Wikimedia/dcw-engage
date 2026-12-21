@@ -1,5 +1,5 @@
 """
-Runtime check of the Content-Security-Policy against a real database and web server (not part of CI).
+Runtime check of the Content-Security-Policy against a real database and web server (runs in CI, see verify.yml).
 
 Starts `php -S`, signs in as an owner and as a member, crawls every page reachable by links (plus a few seeds), and for
 every HTML response checks it against ITS OWN header, the way a browser would:
@@ -13,15 +13,15 @@ every HTML response checks it against ITS OWN header, the way a browser would:
 Then it tests POST /csp-report (204, one clean log line, no query string or script text, 405 on GET, rate limit) and the
 three modes (report-only / enforce / off).
 
-Needs: MariaDB with the schema loaded, includes/config.php (a throwaway one), PHP 8.2+, `pip install requests`, and the
-accounts and seed rows listed under SEED below. Edit REPO if the checkout is elsewhere. Run: python3 tests/e2e/csp_crawl.py
+Needs: an empty MariaDB database `engage`, PHP 8.2+, `pip install requests`, then `php tests/e2e/setup.php` to write a
+throwaway includes/config.php and load the schema and accounts. Run: python3 tests/e2e/csp_crawl.py
 """
 import os, re, subprocess, sys, time
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urljoin
 import requests
 
-REPO = os.environ.get('REPO', '/home/claude/dcw-engage-main')
+REPO = os.environ.get('REPO', os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 BASE = 'http://127.0.0.1:8000'
 CFG = REPO + '/includes/config.php'
 LOG = REPO + '/app_errors.log'
@@ -128,10 +128,11 @@ def set_mode(mode):
     cfg = re.sub(r"'csp_mode'\s*=>\s*'[^']*'", f"'csp_mode'                => '{mode}'", cfg)
     open(CFG, 'w').write(cfg); time.sleep(4.5)   # opcache re-checks the file every 2 seconds (and skips files changed in the last 2)
 
-server = subprocess.Popen(['php', '-S', '127.0.0.1:8000', 'index.php'], cwd=REPO, stdout=open('/tmp/csp-server.log', 'w'), stderr=subprocess.STDOUT)
+server = subprocess.Popen(['php', '-d', 'opcache.enable=0', '-S', '127.0.0.1:8000', 'index.php'], cwd=REPO, stdout=open('/tmp/csp-server.log', 'w'), stderr=subprocess.STDOUT)
 time.sleep(1.5)
 orig_cfg = open(CFG).read()
 try:
+    open(CFG, 'w').write(orig_cfg.replace("'two_factor_required'     => true", "'two_factor_required'     => false"))
     set_mode('report-only')
     sql('DELETE FROM rate_limit_hits')
 

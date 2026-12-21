@@ -1,7 +1,7 @@
-import subprocess, time, re, requests, json
-REPO='/home/claude/dcw-engage-main'; B='http://127.0.0.1:8000'
+import os, subprocess, sys, time, re, requests, json
+REPO=os.environ.get('REPO', os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))); B='http://127.0.0.1:8000'
 def sql(q): return subprocess.run(['mysql','engage','-N','-B','-e',q],capture_output=True,text=True).stdout.strip()
-srv=subprocess.Popen(['php','-S','127.0.0.1:8000','index.php'],cwd=REPO,stdout=open('/tmp/sm.log','w'),stderr=subprocess.STDOUT); time.sleep(1.5)
+srv=subprocess.Popen(['php','-d','opcache.enable=0','-S','127.0.0.1:8000','index.php'],cwd=REPO,stdout=open('/tmp/sm.log','w'),stderr=subprocess.STDOUT); time.sleep(1.5)
 cfgp=REPO+'/includes/config.php'; cfg=open(cfgp).read()
 ok=bad=0
 def T(n,c,x=''):
@@ -55,3 +55,4 @@ try:
     T('cancel removes the PDF',(not os.path.isfile(REPO+'/'+row[2])) and sql(f"SELECT status FROM member_bulk_emails WHERE id={row[0]}")=='cancelled',(r.status_code,sql(f"SELECT status FROM member_bulk_emails WHERE id={row[0]}")))
 finally:
     open(cfgp,'w').write(cfg); srv.terminate(); print('SMOKE:','OK' if bad==0 else 'FAILED',f'({ok} passed, {bad} failed)')
+    if bad: sys.exit(1)
