@@ -195,7 +195,7 @@ class ApplicationModel {
     /**
      * Save or update an application
      */
-    public function saveApplication($formId, $email, $applicantName, $status, $formDataJson, $appId = null) {
+    public function saveApplication($formId, $email, $applicantName, $status, $formDataJson, $appId = null, $trackingId = null) {
         // Deadline / closed-form guard. A closed form takes no NEW applications
         // and no final submissions (a new application, or any save that is not
         // a Draft, is refused). Saving an existing draft as a draft still works.
@@ -243,7 +243,11 @@ class ApplicationModel {
             // to ever actually happen; this only guards against it.
             $maxAttempts = 5;
             for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-                $trackingId = self::generateTrackingId();
+                // The caller's reserved ID (its uploads are already named with it) is tried first;
+                // only a clash gets a fresh one. File access never depends on the ID in a file name.
+                if ($attempt > 1 || !$trackingId) {
+                    $trackingId = self::generateTrackingId();
+                }
                 try {
                     $stmt = $this->db->prepare("INSERT INTO applications (form_id, email, applicant_name, status, form_data, tracking_id) VALUES (:form_id, :email, :name, :status, :data, :tracking_id)");
                     $stmt->execute([
@@ -277,8 +281,11 @@ class ApplicationModel {
      *
      * Alphabet excludes 0/O/1/I/L, which read alike when an applicant is
      * typing the code back in by hand on the tracking lookup page.
+     *
+     * Public so a new submission can reserve its ID before saving, name its uploaded files with it,
+     * and then pass it to saveApplication(). Nothing is written to the database here.
      */
-    private static function generateTrackingId() {
+    public static function generateTrackingId() {
         $alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
         $code = '';
         for ($i = 0; $i < 8; $i++) {

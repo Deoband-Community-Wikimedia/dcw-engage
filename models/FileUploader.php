@@ -49,8 +49,8 @@ class FileUploader {
 
     /**
      * Stored file name: application_<TRACKING-ID>_<field>_<random>.<ext>. It holds no applicant name and no
-     * member ID. $reference is the tracking ID when the caller has one; for a new submission the ID does not
-     * exist until the application is saved, so the name carries "new" instead. The random part keeps names
+     * member ID. $reference is the tracking ID when the caller has one (new applications reserve theirs before
+     * uploading); without one, as for a first reimbursement claim, the name carries "new". The random part keeps names
      * unguessable and stops a second upload to the same field overwriting the first.
      */
     public static function storedName(string $reference, string $fieldName, string $ext, string $random): string

@@ -500,12 +500,15 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             require_once __DIR__ . '/../../models/FileUploader.php';
             $fileUploader = new FileUploader();
 
+            // Reserved before the row exists, so the stored file names carry the tracking ID.
+            $newTrackingId = ApplicationModel::generateTrackingId();
+
             // Uploads for questions in hidden sections are ignored, like their other answers.
             foreach (FormModel::visibleFields($schema, $_POST) as $field) {
                 $name = $field['name'];
                 if (($field['type'] ?? '') === 'file' && !empty($_FILES[$name]['name'])) {
                     try {
-                        $path = $fileUploader->handleUpload($_FILES[$name], $name);
+                        $path = $fileUploader->handleUpload($_FILES[$name], $name, $newTrackingId);
                         if ($path) {
                             $postData[$name] = $path;
                             $uploadedPaths[] = $path;
@@ -526,7 +529,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($errors)) {
             try {
                 $status = $isDraft ? 'Draft' : 'New';
-                $appId = $appModel->saveApplication($form['id'], $email, $applicantName, $status, json_encode($postData));
+                $appId = $appModel->saveApplication($form['id'], $email, $applicantName, $status, json_encode($postData), null, $newTrackingId);
                 $trackingId = $appModel->getTrackingId($appId);
 
                 require_once __DIR__ . '/../../includes/mailer.php';
