@@ -110,3 +110,52 @@ jobs:
     # an abandoned package is only reported.
     - name: Audit locked dependencies
       run: composer audit --locked --abandoned=report
+
+  end-to-end:
+    name: End-to-end Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: engage   # a throwaway database that lives only for this job
+          MARIADB_DATABASE: engage
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v7
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        extensions: gd, mbstring, pdo_mysql
+        tools: composer:v2
+
+    - name: Install dependencies
+      run: |
+        composer install --no-dev --prefer-dist --no-progress
+        python3 -m pip install requests==2.32.3
+
+    - name: Prepare the test database and config
+      env:
+        E2E_DB_USER: root
+        E2E_DB_PASSWORD: engage
+      run: |
+        # The setup script and the tests call the mysql client with no arguments.
+        printf '[client]\nprotocol=tcp\nhost=127.0.0.1\nuser=root\npassword=engage\n' > ~/.my.cnf
+        php tests/e2e/setup.php
+
+    - name: Run end-to-end scripts
+      run: |
+        status=0
+        for t in csp_crawl email_smoke e2e_2fa; do
+          echo "== $t"
+          python3 "tests/e2e/$t.py" || status=1
+        done
+        exit $status
