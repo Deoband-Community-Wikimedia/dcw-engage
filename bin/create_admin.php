@@ -46,6 +46,10 @@ if (strlen($password) < $minLength) {
     die("ERROR: Password must be at least $minLength characters.\n");
 }
 
+if (PasswordBreach::isBreached($password)) {
+    die("ERROR: " . PasswordBreach::MESSAGE . "\n");
+}
+
 if ($password !== prompt("Confirm password: ")) {
     die("ERROR: Passwords did not match.\n");
 }

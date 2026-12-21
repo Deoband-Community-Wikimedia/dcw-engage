@@ -34,6 +34,8 @@ if ($reset && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Password must be at least ' . $minLength . ' characters.';
     } elseif ($password !== $confirm) {
         $error = 'Those passwords do not match.';
+    } elseif (PasswordBreach::isBreached($password)) {
+        $error = PasswordBreach::MESSAGE;
     } else {
         $account = $resets->complete($token, $password);
 

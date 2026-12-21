@@ -92,6 +92,7 @@ if (!file_exists(__DIR__ . '/config.php')) {
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/csrf.php';
 require_once __DIR__ . '/rate_limiter.php';
+require_once __DIR__ . '/password_breach.php';
 require_once __DIR__ . '/applicant_name.php';
 require_once __DIR__ . '/next_steps.php';   // engage_next_steps(): the "What happens next" block on success screens
 
