@@ -37,6 +37,7 @@
  * as the member dashboard. Signed-in members also get the shared member menu in the top bar.
  */
 require_once __DIR__ . '/../../includes/engage_page.php';
+require_once __DIR__ . '/../../includes/field_errors.php';
 require_once __DIR__ . '/../../includes/wikitext.php';
 require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../includes/member_session.php';
@@ -482,6 +483,7 @@ engage_header([
         <form method="POST" action="<?= htmlspecialchars($fbPath) ?>">
             <?= CSRF::getInputField() ?>
             <input type="hidden" name="fb_action" value="submit">
+            <?= engage_error_summary($fbErrors, $fbSections) ?>
 
             <div class="hp-field" aria-hidden="true">
                 <label>Please leave this field blank <input type="text" name="hp_website" tabindex="-1" autocomplete="off"></label>
@@ -518,7 +520,7 @@ engage_header([
                 <div class="field">
                     <?php if ($type === 'checkbox'): ?>
                         <label for="<?= $safeName ?>" class="opt">
-                            <input type="checkbox" name="<?= $safeName ?>" id="<?= $safeName ?>" value="Yes"
+                            <input type="checkbox" name="<?= $safeName ?>" <?= engage_field_aria($fbErrors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" value="Yes"
                                 <?= !empty($_POST[$name]) ? 'checked' : '' ?> <?= $required ?>>
                             <span><?= $labelHtml ?><?= $star ?></span>
                         </label>
@@ -527,10 +529,10 @@ engage_header([
                         $picked = is_array($_POST[$name] ?? null) ? $_POST[$name] : [];
                         ?>
                         <span class="lbl" id="<?= $safeName ?>-label"><?= $labelHtml ?><?= $star ?></span>
-                        <div class="opt-group" role="group" aria-labelledby="<?= $safeName ?>-label">
+                        <div class="opt-group" role="group" aria-labelledby="<?= $safeName ?>-label" id="<?= $safeName ?>-group" tabindex="-1">
                             <?php foreach (($field['options'] ?? []) as $opt): ?>
                                 <label class="opt">
-                                    <input type="checkbox" name="<?= $safeName ?>[]" value="<?= htmlspecialchars($opt) ?>"
+                                    <input type="checkbox" name="<?= $safeName ?>[]" <?= engage_field_aria($fbErrors, $name, engage_field_id($field)) ?> value="<?= htmlspecialchars($opt) ?>"
                                         <?= in_array($opt, $picked, true) ? 'checked' : '' ?>>
                                     <span><?= htmlspecialchars($opt) ?></span>
                                 </label>
@@ -541,7 +543,7 @@ engage_header([
                         <label for="<?= $safeName ?>"><?= $labelHtml ?><?= $star ?></label>
 
                         <?php if ($type === 'select'): ?>
-                            <select name="<?= $safeName ?>" id="<?= $safeName ?>" <?= $required ?>>
+                            <select name="<?= $safeName ?>" <?= engage_field_aria($fbErrors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" <?= $required ?>>
                                 <option value="">-- Please select an option --</option>
                                 <?php foreach (($field['options'] ?? []) as $opt): ?>
                                     <option value="<?= htmlspecialchars($opt) ?>" <?= $rawValue === $opt ? 'selected' : '' ?>>
@@ -550,19 +552,17 @@ engage_header([
                             </select>
 
                         <?php elseif ($type === 'textarea'): ?>
-                            <textarea name="<?= $safeName ?>" id="<?= $safeName ?>" rows="5"
+                            <textarea name="<?= $safeName ?>" <?= engage_field_aria($fbErrors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" rows="5"
                                 maxlength="<?= FeedbackModel::MAX_LONG ?>" <?= $required ?>><?= $value ?></textarea>
 
                         <?php else: ?>
                             <input type="<?= in_array($type, $inputTypes, true) ? $type : 'text' ?>"
-                                name="<?= $safeName ?>" id="<?= $safeName ?>" value="<?= $value ?>"
+                                name="<?= $safeName ?>" <?= engage_field_aria($fbErrors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" value="<?= $value ?>"
                                 maxlength="<?= FeedbackModel::MAX_TEXT ?>" <?= $required ?>>
                         <?php endif; ?>
                     <?php endif; ?>
 
-                    <?php if ($fieldErr): ?>
-                        <span class="error-text"><?= htmlspecialchars($fieldErr) ?></span>
-                    <?php endif; ?>
+                    <?= engage_field_error($fbErrors, $name, engage_field_id($field)) ?>
                 </div>
                 <?php endforeach; ?>
             <?php endforeach; ?>

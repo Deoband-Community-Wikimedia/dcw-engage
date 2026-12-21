@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/field_errors.php';
 require_once __DIR__ . '/../../includes/wikitext.php';
 require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
@@ -808,6 +809,7 @@ engage_header([
 
             <form method="POST" enctype="multipart/form-data">
                 <?= CSRF::getInputField() ?>
+                <?= engage_error_summary($errors, $schemaSections) ?>
 
                 <div class="boxed">
                     <div class="field">
@@ -841,7 +843,7 @@ engage_header([
                     <div class="field">
                         <?php if ($type === 'checkbox'): ?>
                             <label for="<?= $safeName ?>" class="opt">
-                                <input type="checkbox" name="<?= $safeName ?>" id="<?= $safeName ?>" value="Yes"
+                                <input type="checkbox" name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" value="Yes"
                                     <?= !empty($_POST[$name]) ? 'checked' : '' ?> <?= $required ?>>
                                 <span><?= MiniWikiText::inline(htmlspecialchars($label, ENT_QUOTES, 'UTF-8')) ?><?= $star ?></span>
                             </label>
@@ -852,10 +854,10 @@ engage_header([
                                 $selectedValues = [];
                             ?>
                             <span class="lbl" id="<?= $safeName ?>-label"><?= MiniWikiText::inline(htmlspecialchars($label, ENT_QUOTES, 'UTF-8')) ?><?= $star ?></span>
-                            <div class="opt-group" role="group" aria-labelledby="<?= $safeName ?>-label">
+                            <div class="opt-group" role="group" aria-labelledby="<?= $safeName ?>-label" id="<?= $safeName ?>-group" tabindex="-1">
                                 <?php foreach ($field['options'] ?? [] as $opt): ?>
                                     <label class="opt">
-                                        <input type="checkbox" name="<?= $safeName ?>[]"
+                                        <input type="checkbox" name="<?= $safeName ?>[]" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?>
                                             value="<?= htmlspecialchars($opt) ?>" <?= in_array($opt, $selectedValues) ? 'checked' : '' ?>>
                                         <span><?= htmlspecialchars($opt) ?></span>
                                     </label>
@@ -866,7 +868,7 @@ engage_header([
                             <label for="<?= $safeName ?>"><?= MiniWikiText::inline(htmlspecialchars($label, ENT_QUOTES, 'UTF-8')) ?><?= $star ?></label>
 
                             <?php if ($type === 'select'): ?>
-                                <select name="<?= $safeName ?>" id="<?= $safeName ?>" <?= $required ?>>
+                                <select name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" <?= $required ?>>
                                     <option value="">-- Select --</option>
                                     <?php foreach ($field['options'] ?? [] as $opt): ?>
                                         <option value="<?= htmlspecialchars($opt) ?>" <?= $rawValue === $opt ? 'selected' : '' ?>>
@@ -875,13 +877,13 @@ engage_header([
                                 </select>
 
                             <?php elseif ($type === 'textarea'): ?>
-                                <textarea name="<?= $safeName ?>" id="<?= $safeName ?>" rows="4" <?= $required ?>><?= $value ?></textarea>
+                                <textarea name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" rows="4" <?= $required ?>><?= $value ?></textarea>
 
                             <?php elseif ($type === 'file'):
                                 $fieldId = 'file_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $name);
                                 ?>
                                 <div class="dropzone <?= $fieldError ? 'dropzone-has-error' : '' ?>" id="dropzone_<?= $fieldId ?>">
-                                    <input type="file" name="<?= $safeName ?>" id="<?= $fieldId ?>" class="dropzone-input"
+                                    <input type="file" name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $fieldId ?>" class="dropzone-input"
                                         accept=".pdf,.jpg,.jpeg,.png,.docx,.doc" <?= $required ?>>
 
                                     <div class="dropzone-content" id="<?= $fieldId ?>_content">
@@ -908,15 +910,13 @@ engage_header([
                                 </div>
 
                             <?php else: ?>
-                                <input type="<?= htmlspecialchars($type) ?>" name="<?= $safeName ?>" id="<?= $safeName ?>"
+                                <input type="<?= htmlspecialchars($type) ?>" name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>"
                                     value="<?= $value ?>" <?= $required ?>
                                     <?= WikiUsername::isField($field) ? 'data-wikiuser="1" autocapitalize="sentences" autocomplete="off" spellcheck="false"' : '' ?>>
                             <?php endif; ?>
                         <?php endif; ?>
 
-                        <?php if ($fieldError): ?>
-                            <span class="error-text"><?= htmlspecialchars($fieldError) ?></span>
-                        <?php endif; ?>
+                        <?= engage_field_error($errors, $name, engage_field_id($field)) ?>
                     </div>
                     <?php endforeach; ?>
                     <?php if (isset($section['show_if'])): ?></div><?php endif; ?>

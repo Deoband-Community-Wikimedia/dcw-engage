@@ -25,13 +25,13 @@
     var control = field.querySelector(CONTROL);
     if (!control) return;
     var ids = (control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
-    field.querySelectorAll('.hint, .field-error, .err').forEach(function (note) {
+    field.querySelectorAll('.hint, .field-error, .error-text, .err').forEach(function (note) {
       if (note.style.display === 'none') return;
       if (!note.id) note.id = uid('h');
       if (ids.indexOf(note.id) === -1) ids.push(note.id);
     });
     if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
-    if (field.querySelector('.field-error, .err')) control.setAttribute('aria-invalid', 'true');
+    if (field.querySelector('.field-error, .error-text, .err')) control.setAttribute('aria-invalid', 'true');
   });
 
   // 3. Messages are announced: errors at once, confirmations politely.
@@ -43,14 +43,14 @@
   });
 
   // 4. After a failed submit, keyboard and screen-reader users land on the message.
-  var first = document.querySelector('.alert.error, .alert.bad');
+  var first = document.querySelector('.alert.error, .alert.bad, .error-summary');
   if (first && first.offsetParent !== null && !document.querySelector(':focus-visible')) {
     first.setAttribute('tabindex', '-1');
     first.focus({ preventScroll: false });
   }
   // 5. Browser validation failures: one message under each bad field and a summary at the top of the form.
   // The browser's single pop-up bubble is replaced, because it names one field at a time and is not always
-  // read out. Messages are added by this script only (data-a11y), so server-side errors are never touched.
+  // read out. Messages under fields are added and removed by this script only (data-a11y), never the server's.
   function plainLabel(el) {
     var text = '';
     var id = el.id;
@@ -86,7 +86,7 @@
     control.removeAttribute('data-a11y-bad');
     // aria-invalid stays when the server printed an error for this field.
     var field = control.closest('.field');
-    if (!(field && field.querySelector('.field-error:not([data-a11y]), .err'))) control.removeAttribute('aria-invalid');
+    if (!(field && field.querySelector('.field-error:not([data-a11y]), .error-text, .err'))) control.removeAttribute('aria-invalid');
   }
 
   function showProblems(form, bad) {
@@ -94,6 +94,8 @@
     document.querySelectorAll('.error-summary[data-a11y]').forEach(function (n) {
       if (n.getAttribute('data-a11y-form') === form.getAttribute('data-a11y-id')) n.remove();
     });
+    // The browser's summary replaces the one the server printed for the last attempt.
+    form.querySelectorAll('.error-summary[data-server]').forEach(function (n) { n.remove(); });
     var items = [];
     var seenRadio = {};
     bad = bad.filter(function (c) {
