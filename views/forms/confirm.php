@@ -45,9 +45,9 @@ if (!$row || ($row['status'] ?? '') !== 'Accepted') {
         'noindex' => true,
     ]);
     ?>
-    <div class="fcard" style="max-width:520px; text-align:center;">
-        <p class="intro" style="margin:0 0 18px;">This confirmation link is not valid. Please use the link provided in your award email or write to the scholarship committee.</p>
-        <a class="back-link" href="/" style="margin:0;">&larr; Back to DCW Engage</a>
+    <div class="fcard notice-card">
+        <p class="intro notice-intro">This confirmation link is not valid. Please use the link provided in your award email or write to the scholarship committee.</p>
+        <a class="back-link notice-back-flush" href="/">&larr; Back to DCW Engage</a>
     </div>
     <?php
     engage_footer();

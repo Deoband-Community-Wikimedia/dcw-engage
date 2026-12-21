@@ -383,7 +383,7 @@ engage_header([
         <?php endif; ?>
 
         <div class="boxed">
-            <p style="margin:0 0 14px;">
+            <p class="code-lead">
                 <?php if (($fbOtp['email'] ?? '') !== ''): ?>
                     If <strong><?= htmlspecialchars((string) $fbOtp['email']) ?></strong> is correct, we have sent a verification code to it.
                 <?php else: ?>
@@ -406,7 +406,7 @@ engage_header([
             </form>
         </div>
 
-        <p style="margin:0 0 10px; font-size:14px; color:var(--muted);">Nothing arrived? Check your spam folder, or request a new code.</p>
+        <p class="code-help">Nothing arrived? Check your spam folder, or request a new code.</p>
         <div class="otp-actions">
             <form method="POST" action="<?= htmlspecialchars($fbPath) ?>">
                 <?= CSRF::getInputField() ?>

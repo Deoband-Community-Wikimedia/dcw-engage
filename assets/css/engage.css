@@ -3285,3 +3285,24 @@ body.pg-contests .fcard .qactions button[aria-pressed=true] { background: #23744
 .btn-link { background: none; border: 0; padding: 4px 6px; color: var(--primary); text-decoration: underline; cursor: pointer; font: inherit; }
 .btn-link:hover { text-decoration: none; }
 .btn-link:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+
+/* Public form views (closed, not found, confirm, resume, apply, feedback): these replace style="" attributes.
+   "body" in front keeps them above the .fcard, .intro and .back-link rules they used to override inline. */
+body .fcard.notice-card { max-width: 520px; text-align: center; }
+body .fcard.notice-roomy { padding: 40px 34px 32px; }
+body .fcard .notice-icon { width: 56px; height: 56px; margin: 0 auto 20px; display: block; color: var(--primary); }
+body .fcard .notice-code { margin: 0 0 8px; font-size: 56px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; color: var(--primary); }
+body .fcard .notice-text { margin: 0 0 8px; font-size: 16px; }
+body .fcard .notice-sub { margin: 0; color: var(--muted); font-size: 15px; }
+body .fcard .notice-ref { margin: 18px 0 0; color: var(--muted); font-size: 14px; }
+body .fcard .notice-intro { margin: 0 0 18px; }
+body .fcard .notice-back { margin: 24px 0 0; }
+body .fcard .notice-back-flush { margin: 0; }
+body .fcard .resend-form { margin: 14px 0 0; }
+body .fcard .code-title { margin: 0 0 8px; font-size: 17px; }
+body .fcard .code-text { margin: 0 0 14px; font-size: 14.5px; }
+body .fcard .code-lead { margin: 0 0 14px; }
+body .fcard .code-submit { margin-top: 14px; }
+body .fcard .code-help { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+body .fcard .current-file { margin-bottom: 10px; font-size: 14px; }
+body .fcard .resume-banner { width: 100%; height: auto; max-height: 250px; object-fit: cover; border-radius: 12px; margin-bottom: 22px; }

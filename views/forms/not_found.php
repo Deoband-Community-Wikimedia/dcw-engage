@@ -59,11 +59,11 @@ if ($nfMember) {
 
 engage_header($nfOptions);
 ?>
-<div class="fcard" style="max-width:520px; text-align:center; padding:40px 34px 32px;">
-    <p style="margin:0 0 8px; font-size:56px; font-weight:800; letter-spacing:-1px; line-height:1.1; color:var(--primary);">404</p>
-    <p style="margin:0 0 8px; font-size:16px;"><strong>We couldn't find that page.</strong></p>
-    <p style="margin:0; color:var(--muted); font-size:15px;">The link may be mistyped or out of date, or the page may have been removed. Please double-check the address you were given.</p>
-    <p style="margin:18px 0 0; color:var(--muted); font-size:14px;">Already applied? <a href="/track">Track your application</a>.</p>
-    <a class="back-link" href="/" style="margin:24px 0 0;">&larr; Back to DCW Engage</a>
+<div class="fcard notice-card notice-roomy">
+    <p class="notice-code">404</p>
+    <p class="notice-text"><strong>We couldn't find that page.</strong></p>
+    <p class="notice-sub">The link may be mistyped or out of date, or the page may have been removed. Please double-check the address you were given.</p>
+    <p class="notice-ref">Already applied? <a href="/track">Track your application</a>.</p>
+    <a class="back-link notice-back" href="/">&larr; Back to DCW Engage</a>
 </div>
 <?php engage_footer(); ?>
