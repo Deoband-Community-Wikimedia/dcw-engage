@@ -1,0 +1,12 @@
+# Static analysis, run by the "PHPStan" job in .github/workflows/verify.yml. Raise the level one step at a time.
+parameters:
+    level: 0
+    paths:
+        - bin
+        - cron
+        - includes
+        - models
+        - views
+        - index.php
+    scanDirectories:
+        - vendor

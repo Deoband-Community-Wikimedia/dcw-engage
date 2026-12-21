@@ -53,7 +53,7 @@ if ($nfMember) {
     try {
         $nfOptions['tools'] = engage_member_menu($nfMember);
     } catch (Throwable $ex) {
-        unset($nfOptions['tools']);
+        app_log_ignored('not_found.php:menu', $ex);   // no menu; the page still renders
     }
 }
 

@@ -72,6 +72,27 @@ jobs:
         fi
         exit $status
 
+  static-analysis:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v7
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        extensions: gd, mbstring
+        tools: composer:v2, phpstan:2.1.17
+
+    # PHPStan needs the libraries' classes, so they are installed from composer.lock.
+    - name: Install Composer Dependencies
+      run: composer install --no-dev --prefer-dist --no-progress
+
+    - name: Run PHPStan
+      run: phpstan analyse --no-progress --memory-limit=1G
+
   composer-audit:
     name: Composer Audit
     runs-on: ubuntu-latest
