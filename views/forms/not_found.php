@@ -25,7 +25,11 @@ if (!headers_sent()) {
 // stripped of control characters and cut short so it cannot forge log lines.
 $nfPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $nfNote = (isset($notFoundWhat) && is_string($notFoundWhat)) ? ' (' . $notFoundWhat . ')' : '';
-app_log('404 ' . substr(preg_replace('/[^\x20-\x7E]/', '?', $nfPath . $nfNote), 0, 200));
+require_once __DIR__ . '/../../includes/not_found_log.php';
+$nfLine = substr(preg_replace('/[^\x20-\x7E]/', '?', $nfPath . $nfNote), 0, 200);
+if (nf_should_log($nfLine)) {   // repeats are sampled: once an hour per address
+    app_log('404 ' . $nfLine);
+}
 
 // Signed-in members see their chapter colours and menu, like on every other member page. The member
 // session is read only if a session is already running (this file must never start one), and any failure
