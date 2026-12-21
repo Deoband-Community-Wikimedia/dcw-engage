@@ -1,7 +1,7 @@
 // Browser checks for assets/js/email-member.js, the script on /admin/email-member:
 //   - the formatting buttons
 //   - the live preview (a pause after typing, one request at a time, stale answers ignored, errors shown)
-// Not part of CI (the project has no Node tooling); run it by hand after changing that script:
+// Runs in CI (verify.yml); to run it by hand:
 //
 //     npm install --no-save jsdom && node tests/js/email_toolbar_test.js
 //
