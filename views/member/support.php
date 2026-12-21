@@ -489,12 +489,13 @@ $icons = [
     'card' => '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
 ];
 $typeStyle = [
-    'internet'      => ['tone' => '#0f766e', 'icon' => 'wifi'],
-    'reimbursement' => ['tone' => '#106b9a', 'icon' => 'card'],
+    'internet'      => ['icon' => 'wifi'],
+    'reimbursement' => ['icon' => 'card'],
 ];
 
 engage_header([
     'title'   => $pageHeading,
+    'page'    => 'member-support',
     'heading' => $pageHeading,
     'kicker'  => 'Member support',
     'lead'    => $type ? $typeMeta[$type]['blurb'] : 'Select the type of support you require.',
@@ -508,10 +509,10 @@ engage_header([
 
 <?php if (!$memberActive): ?>
     <div class="fcard">
-        <div class="alert error" style="margin:0;">
+        <div class="alert error flush">
             <?= htmlspecialchars($inactiveReason) ?>
             Support requests are exclusively for members with an active membership.
-            <a href="/membership" style="color:#991b1b;">Renew your membership</a> to proceed.
+            <a href="/membership">Renew your membership</a> to proceed.
         </div>
     </div>
 
@@ -539,8 +540,8 @@ engage_header([
 
 <?php elseif ($type === null): ?>
     <?php if ($requestedClosed): ?>
-        <div class="fcard" style="max-width:none; padding:18px 22px;">
-            <div class="alert error" style="margin:0;">
+        <div class="fcard closed-note">
+            <div class="alert error flush">
                 <?= htmlspecialchars($typeMeta[$requested]['title']) ?> requests are currently closed.
             </div>
         </div>
@@ -548,7 +549,7 @@ engage_header([
     <div class="grid">
         <?php foreach ($typeMeta as $key => $meta): $open = $typeOpen[$key]; $st = $typeStyle[$key]; ?>
             <<?= $open ? 'a href="/member/support?type=' . urlencode($key) . '"' : 'div' ?>
-                class="prog<?= $open ? '' : ' off' ?>" style="--tone: <?= $st['tone'] ?>;">
+                class="prog tone-<?= $key ?><?= $open ? '' : ' off' ?>">
                 <span class="tag"><?= $open ? 'Open' : 'Closed' ?></span>
                 <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$st['icon']] ?></svg></span>
                 <h3><?= htmlspecialchars($meta['title']) ?></h3>
@@ -557,8 +558,8 @@ engage_header([
             </<?= $open ? 'a' : 'div' ?>>
         <?php endforeach; ?>
     </div>
-    <p style="text-align:center; margin-top:22px; font-size:14px; color:var(--muted);">
-        You can monitor your requests from your <a href="/member/dashboard" style="color:var(--primary); font-weight:600;">dashboard</a>.
+    <p class="foot-note">
+        You can monitor your requests from your <a href="/member/dashboard">dashboard</a>.
     </p>
 
 <?php else: ?>
@@ -578,14 +579,14 @@ engage_header([
             </p>
 
             <?php if ($verifiedUsername === ''): ?>
-                <div class="alert error" style="margin:0;">
+                <div class="alert error flush">
                     <strong>Please verify your Wikimedia username first.</strong>
                     Reviewers cross-check your contributions against it. Add your username on your
-                    <a href="/member/profile" style="color:#991b1b;">profile page</a>; once verified by a reviewer or coordinator,
+                    <a href="/member/profile">profile page</a>; once verified by a reviewer or coordinator,
                     this form will automatically open.
                 </div>
             <?php elseif ($chError || $elig === null): ?>
-                <div class="alert error" style="margin:0;">
+                <div class="alert error flush">
                     <strong>We are unable to verify your Conversation Hour attendance at the moment.</strong>
                     Please try again shortly.
                 </div>
@@ -607,12 +608,12 @@ engage_header([
                     <?php endforeach; ?>
                         <div class="field">
                             <span class="lbl">Conversation Hours (verified by us)</span>
-                            <ul style="list-style:none; margin:6px 0 0; padding:0;">
+                            <ul class="ch-list">
                             <?php foreach ($elig['sessions'] as $s): ?>
-                                <li style="margin:4px 0;">
+                                <li>
                                     <?= $s['status'] === 'present' ? '&#10003;' : ($s['status'] === 'excused' ? '&#9675;' : '&#10007;') ?>
                                     <strong><?= htmlspecialchars($s['title']) ?></strong>
-                                    <span style="color:var(--muted);">(<?= htmlspecialchars(date('j M Y', strtotime($s['held_on']))) ?>)
+                                    <span class="muted">(<?= htmlspecialchars(date('j M Y', strtotime($s['held_on']))) ?>)
                                         <?= $s['status'] === 'present' ? '' : ($s['status'] === 'excused' ? ' Excused' : ' Not recorded') ?></span>
                                 </li>
                             <?php endforeach; ?>
@@ -625,7 +626,7 @@ engage_header([
                             <span class="lbl">Technical contributor status (verified by us)</span>
                             <span><?= $elig['tech'] ? '&#10003; You are listed as a technical contributor.' : 'You are not listed as a technical contributor.' ?></span>
                         </div>
-                    <div id="ineligible-note" class="alert error" style="display:<?= $chBlocked ? 'block' : 'none' ?>;">
+                    <div id="ineligible-note" class="alert error"<?= $chBlocked ? '' : ' hidden' ?>>
                         Based on your responses, you are not eligible for support at this time. You require 80+ manual edits
                         in the past month along with attendance at the last 3 Conversation Hours, or active contributions
                         to DCW technical projects.
@@ -685,7 +686,7 @@ engage_header([
                     <input type="date" name="pack_ends_on" id="pack-ends-on" required
                            min="<?= htmlspecialchars($packEndMin) ?>" max="<?= htmlspecialchars($packEndMax) ?>" value="<?= $old('pack_ends_on') ?>">
                     <span class="hint">We aim to complete the recharge by this date. Please submit your application at least <?= $packNoticeDays ?> days in advance.</span>
-                    <div id="short-notice-note" class="alert error" style="display:none; margin:10px 0 0;">
+                    <div id="short-notice-note" class="alert error top-gap" hidden>
                         This date is less than <?= $packNoticeDays ?> days away. You may still proceed with the submission, but please note that we typically require around
                         <?= $packNoticeDays ?> days for review and processing, so the recharge may not be completed in time.
                     </div>
@@ -724,7 +725,7 @@ engage_header([
                         var a = CH.attended ? 'yes' : 'no';
                         var t = CH.tech ? 'yes' : 'no';
                         var blocked = e && a && t && !(t === 'yes' || (e === 'yes' && a === 'yes'));
-                        note.style.display = blocked ? 'block' : 'none';
+                        note.hidden = !blocked;
                         submit.disabled = !!blocked;
                     }
                     form.addEventListener('change', update);
@@ -743,7 +744,7 @@ engage_header([
                         return Math.round((b - a) / 86400000);
                     }
                     function update() {
-                        note.style.display = (input.value && daysUntil(input.value) < PREFERRED_DAYS) ? 'block' : 'none';
+                        note.hidden = !(input.value && daysUntil(input.value) < PREFERRED_DAYS);
                     }
                     input.addEventListener('input', update);
                     input.addEventListener('change', update);
@@ -773,7 +774,7 @@ engage_header([
                         <option value="yes"<?= $postedDcw === 'yes' ? ' selected' : '' ?>>Yes</option>
                         <option value="no"<?= $postedDcw === 'no' ? ' selected' : '' ?>>No</option>
                     </select>
-                    <div id="dcw-no-notice" class="alert error" style="display:none; margin:10px 0 0;">
+                    <div id="dcw-no-notice" class="alert error top-gap" hidden>
                         Reimbursements are only applicable for DCW-aligned, DCW-organised, or DCW-associated events.
                     </div>
                 </div>
@@ -793,11 +794,11 @@ engage_header([
 
                 <h3>Expenses</h3>
                 <div id="line-items"></div>
-                <button type="button" id="add-line-item" class="btn-ghost" style="margin-bottom:16px;">+ Add expense item</button>
+                <button type="button" id="add-line-item" class="btn-ghost">+ Add expense item</button>
                 <div class="total-bar"><span>Running total</span><strong>₹<span id="running-total">0.00</span></strong></div>
 
                 <h3>Payment details</h3>
-                <p style="font-size:13.5px; color:var(--muted); margin-top:0;">
+                <p class="pay-note">
                     UPI transfers are available for claims up to ₹<?= number_format($upiMaxRupees) ?>. Higher amounts will be processed via bank transfer.
                 </p>
                 <div class="field choices stack">
@@ -805,19 +806,19 @@ engage_header([
                     <label><input type="radio" name="payment_method" value="bank" id="method-bank"<?= $postedMethod === 'bank' ? ' checked' : '' ?>> Bank transfer</label>
                 </div>
 
-                <div id="upi-fields" style="display:none;">
+                <div id="upi-fields" hidden>
                     <div class="field"><label for="support-upi-id">UPI ID</label><input id="support-upi-id" type="text" name="upi_id" placeholder="name@bank" value="<?= $old('upi_id') ?>"></div>
                 </div>
-                <div id="bank-fields" style="display:none;">
+                <div id="bank-fields" hidden>
                     <div class="field"><label for="support-bank-account-name">Account holder name</label><input id="support-bank-account-name" type="text" name="bank_account_name" value="<?= $old('bank_account_name') ?>"></div>
                     <div class="row">
                         <div class="field"><label for="support-bank-account-number">Account number</label><input id="support-bank-account-number" type="text" name="bank_account_number" autocomplete="off"></div>
                         <div class="field"><label for="support-bank-account-number-confirm">Confirm account number</label><input id="support-bank-account-number-confirm" type="text" name="bank_account_number_confirm" autocomplete="off"></div>
                     </div>
-                    <div class="field"><label for="support-bank-ifsc">IFSC code</label><input id="support-bank-ifsc" type="text" name="bank_ifsc" style="text-transform:uppercase;" value="<?= $old('bank_ifsc') ?>"></div>
+                    <div class="field"><label for="support-bank-ifsc">IFSC code</label><input id="support-bank-ifsc" type="text" name="bank_ifsc" value="<?= $old('bank_ifsc') ?>"></div>
                 </div>
 
-                <button type="submit" id="submit-btn" style="margin-top:6px;">Submit reimbursement request</button>
+                <button type="submit" id="submit-btn">Submit reimbursement request</button>
             </form>
 
             <template id="line-item-template">
@@ -841,13 +842,13 @@ engage_header([
                         <input type="text" name="line_item_description[]" class="li-description">
                     </div>
                     <div class="field">
-                        <label>Receipt <span style="font-weight:400; color:var(--muted);">(optional, but highly recommended)</span></label>
+                        <label>Receipt <span class="opt">(optional, but highly recommended)</span></label>
                         <!-- Set when a receipt from an earlier attempt is still held on the server for this row. -->
                         <input type="hidden" name="line_item_receipt_token[]" class="li-token" value="">
-                        <div class="li-kept" style="display:none; margin:0 0 8px; font-size:13.5px;">
+                        <div class="li-kept" hidden>
                             &#10003; <strong class="li-kept-name"></strong> is attached.
-                            <button type="button" class="li-kept-remove btn-danger-ghost" style="margin-left:8px;">Remove</button>
-                            <span style="display:block; color:var(--muted);">Choose a file below only if you want to replace it.</span>
+                            <button type="button" class="li-kept-remove btn-danger-ghost">Remove</button>
+                            <span class="li-kept-hint">Choose a file below only if you want to replace it.</span>
                         </div>
                         <input type="file" name="__RECEIPT_NAME__" accept=".pdf,.jpg,.jpeg,.png">
                     </div>
@@ -890,7 +891,7 @@ engage_header([
                     row.querySelector('.li-kept-remove').addEventListener('click', function () {
                         // Forget the kept receipt; the server deletes it on the next submit.
                         row.querySelector('.li-token').value = '';
-                        row.querySelector('.li-kept').style.display = 'none';
+                        row.querySelector('.li-kept').hidden = true;
                     });
 
                     if (data) {
@@ -903,7 +904,7 @@ engage_header([
                         if (data.receipt_token) {
                             row.querySelector('.li-token').value = data.receipt_token;
                             row.querySelector('.li-kept-name').textContent = data.receipt_name || 'Receipt';
-                            row.querySelector('.li-kept').style.display = 'block';
+                            row.querySelector('.li-kept').hidden = false;
                         }
                     }
 
@@ -943,13 +944,13 @@ engage_header([
 
                 function togglePaymentFields() {
                     const method = document.querySelector('input[name="payment_method"]:checked')?.value;
-                    document.getElementById('upi-fields').style.display = method === 'upi' ? 'block' : 'none';
-                    document.getElementById('bank-fields').style.display = method === 'bank' ? 'block' : 'none';
+                    document.getElementById('upi-fields').hidden = method !== 'upi';
+                    document.getElementById('bank-fields').hidden = method !== 'bank';
                 }
 
                 function toggleDcwNotice() {
                     const answer = document.getElementById('dcw-event').value;
-                    document.getElementById('dcw-no-notice').style.display = answer === 'no' ? 'block' : 'none';
+                    document.getElementById('dcw-no-notice').hidden = answer !== 'no';
                     document.getElementById('submit-btn').disabled = (answer === 'no');
                 }
 

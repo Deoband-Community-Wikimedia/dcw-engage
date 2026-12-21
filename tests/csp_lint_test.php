@@ -17,7 +17,7 @@
  * Email templates (includes/mail/) and the PDF/card templates are not browser pages, so their inline styles are not
  * counted. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
  */
-const STYLE_ATTR_MAX  = 375;   // style="..." in pages, measured 2026-12 (about 70 of them carry a PHP value)
+const STYLE_ATTR_MAX  = 349;   // style="..." in pages, measured 2026-12 (about 70 of them carry a PHP value)
 const STYLE_BLOCK_MAX = 7;     // <style> blocks in pages
 
 $root = dirname(__DIR__);

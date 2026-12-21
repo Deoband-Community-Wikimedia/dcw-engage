@@ -3306,3 +3306,24 @@ body .fcard .code-submit { margin-top: 14px; }
 body .fcard .code-help { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
 body .fcard .current-file { margin-bottom: 10px; font-size: 14px; }
 body .fcard .resume-banner { width: 100%; height: auto; max-height: 250px; object-fit: cover; border-radius: 12px; margin-bottom: 22px; }
+
+/* Member support (views/member/support.php) */
+body.pg-member-support .alert.flush { margin: 0; }
+body.pg-member-support .alert.top-gap { margin: 10px 0 0; }
+body.pg-member-support .alert a { color: #991b1b; }
+body.pg-member-support .fcard.closed-note { max-width: none; padding: 18px 22px; }
+body.pg-member-support .prog.tone-internet { --tone: #0f766e; }
+body.pg-member-support .prog.tone-reimbursement { --tone: #106b9a; }
+body.pg-member-support .foot-note { text-align: center; margin-top: 22px; font-size: 14px; color: var(--muted); }
+body.pg-member-support .foot-note a { color: var(--primary); font-weight: 600; }
+body.pg-member-support .ch-list { list-style: none; margin: 6px 0 0; padding: 0; }
+body.pg-member-support .ch-list li { margin: 4px 0; }
+body.pg-member-support .ch-list .muted { color: var(--muted); }
+body.pg-member-support #add-line-item { margin-bottom: 16px; }
+body.pg-member-support .pay-note { font-size: 13.5px; color: var(--muted); margin-top: 0; }
+body.pg-member-support #support-bank-ifsc { text-transform: uppercase; }
+body.pg-member-support #submit-btn { margin-top: 6px; }
+body.pg-member-support .field label .opt { font-weight: 400; color: var(--muted); }
+body.pg-member-support .li-kept { margin: 0 0 8px; font-size: 13.5px; }
+body.pg-member-support .li-kept-remove { margin-left: 8px; }
+body.pg-member-support .li-kept-hint { display: block; color: var(--muted); }
