@@ -72,6 +72,38 @@ jobs:
         fi
         exit $status
 
+  phpunit:
+    name: PHPUnit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: engage   # a throwaway database that lives only for this job
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v7
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        extensions: mbstring, pdo_mysql
+        tools: phpunit:9.6
+
+    # Skipped tests fail the job, so a missing database cannot pass unnoticed.
+    - name: Run PHPUnit
+      env:
+        ENGAGE_TEST_DB_NAME: engage_test
+        ENGAGE_TEST_DB_PASSWORD: engage
+      run: phpunit -c tests/phpunit/phpunit.xml --fail-on-skipped
+
   static-analysis:
     name: PHPStan
     runs-on: ubuntu-latest
