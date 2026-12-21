@@ -60,7 +60,7 @@ function points_claim_render_form(array $activities, array $old = [], array $coo
             <div class="pc-tiles" role="radiogroup" aria-label="Activity">
                 <?php foreach ($activities as $a): $id = (int) $a['id']; $h = points_cat_hue((string) $a['category']);
                     $wait = (string) ($cooldowns[$id] ?? ''); ?>
-                    <label class="pc-tile<?= $wait !== '' ? ' wait' : '' ?>" style="--h:<?= $h ?>">
+                    <label class="pc-tile<?= $wait !== '' ? ' wait' : '' ?>" data-css="--h:<?= $h ?>">
                         <input type="radio" name="activity_type_id" value="<?= $id ?>" data-evidence="<?= (int) $a['needs_evidence'] ?>" required<?= $sel === $id && $wait === '' ? ' checked' : '' ?><?= $wait !== '' ? ' disabled' : '' ?>>
                         <span class="e" aria-hidden="true"><?= points_cat_emoji((string) $a['category'], (string) $a['code']) ?></span>
                         <span class="t"><?= points_h($a['name']) ?>
@@ -122,7 +122,7 @@ function points_claim_render_list(array $claims): void
             [$label, $tone] = points_claim_status($c);
             $act = $c['status'] === 'Needs info';
         ?>
-            <div class="req<?= $act ? ' act' : '' ?>" style="--tone: <?= points_h($tone) ?>;">
+            <div class="req<?= $act ? ' act' : '' ?>" data-css="--tone: <?= points_h($tone) ?>;">
                 <span class="tick pc-emoji" aria-hidden="true"><?= points_cat_emoji((string) $c['category'], (string) $c['activity_code']) ?></span>
                 <div>
                     <h3><?= points_h($c['activity_name']) ?> <span class="pc-pts">+<?= number_format((int) $c['activity_points']) ?></span></h3>
@@ -163,7 +163,7 @@ function points_claim_render_detail(array $c, array $messages): void
     $open = in_array($c['status'], PointClaimModel::OPEN, true);
     ?>
     <section class="pc-card">
-        <h2><?= points_h($c['activity_name']) ?> <span class="pill pc-status" style="--tone:<?= points_h($tone) ?>"><?= points_h($label) ?></span></h2>
+        <h2><?= points_h($c['activity_name']) ?> <span class="pill pc-status" data-css="--tone:<?= points_h($tone) ?>"><?= points_h($label) ?></span></h2>
         <p class="sub">Claim <code><?= points_h($c['tracking_id']) ?></code></p>
 
         <?php if ($c['status'] === 'Needs info'): ?>

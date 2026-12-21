@@ -174,8 +174,8 @@ function gd_emoji(array $t): string
 function gd_group(string $title, int $hue, array $items, string $hint = ''): void
 {
     if (!$items) return;
-    echo '<div class="bk-group" style="--h:' . $hue . '"><h4>' . gd_h($title) . ' <span>' . count($items) . '</span></h4>';
-    if ($hint !== '') echo '<p class="gd-note" style="margin:0 0 8px">' . gd_h($hint) . '</p>';
+    echo '<div class="bk-group" data-css="--h:' . $hue . '"><h4>' . gd_h($title) . ' <span>' . count($items) . '</span></h4>';
+    if ($hint !== '') echo '<p class="gd-note u-margin-0-0-8px">' . gd_h($hint) . '</p>';
     echo '<ul>';
     foreach ($items as $li) echo '<li>' . $li . '</li>';
     echo '</ul></div>';
@@ -518,7 +518,7 @@ $gdTiles = function (array $list, string $prefix, int $selected = 0) use ($gdHue
     if (!$by) { echo '<div class="gd-empty">No activities are switched on yet.</div>'; return; }
     echo '<div class="tl-wrap" role="radiogroup" aria-label="Activity">';
     foreach ($order as $cat) {
-        echo '<div class="tl-cat" style="--h:' . $gdHue($cat) . '"><div class="tl-head">' . gd_h(PointsModel::CATEGORIES[$cat] ?? $cat) . '</div><div class="tl-grid">';
+        echo '<div class="tl-cat" data-css="--h:' . $gdHue($cat) . '"><div class="tl-head">' . gd_h(PointsModel::CATEGORIES[$cat] ?? $cat) . '</div><div class="tl-grid">';
         foreach ($by[$cat] as $t) {
             $id = (int) $t['id']; $pts = (int) $t['points'];
             $second = !$isOwner && $pts >= PointsModel::SECOND_APPROVAL_AT;
@@ -549,7 +549,7 @@ $gdStock = function (?array $g): void {
            . '<input type="hidden" name="stock_name[]" value="' . gd_h($v) . '">'
            . '<input type="number" name="stock_qty[]" min="0" max="1000000" value="' . (int) ($stock[$key] ?? 0) . '"></label>';
     }
-    echo '</div><p class="gd-note st-help" style="margin:6px 0 0">Members see sold-out goodies and sizes as out of stock and cannot order them. Leave this off for unlimited.</p></div>';
+    echo '</div><p class="gd-note st-help u-margin-6px-0-0">Members see sold-out goodies and sizes as out of stock and cannot order them. Leave this off for unlimited.</p></div>';
 };
 
 /**
@@ -570,7 +570,7 @@ $gdImages = function (?array $g): void {
     }
     echo '</div><input type="file" name="img_new[]" class="im-pick" accept="image/jpeg,image/png,image/webp" multiple aria-label="Add pictures">'
        . '<div class="im-new"></div>'
-       . '<p class="gd-note" style="margin:6px 0 0">JPG, PNG or WebP, up to ' . $mb . ' MB each, up to ' . GoodyImages::MAX_IMAGES
+       . '<p class="gd-note u-margin-6px-0-0">JPG, PNG or WebP, up to ' . $mb . ' MB each, up to ' . GoodyImages::MAX_IMAGES
        . ' pictures. The first is the cover members see on the card. New pictures are added at the end; use ↑ ↓ after saving to reorder. '
        . 'A short description helps screen-reader users; if left empty the goody’s name is used.</p></div>';
 };
@@ -592,12 +592,12 @@ engage_header([
 <?php endif; ?>
 
 <div class="gd-stats">
-    <div class="gd-stat" style="--h:205"><b><?= number_format($totals['outstanding']) ?></b><span>Points outstanding (≈ ₹ liability)</span></div>
-    <div class="gd-stat" style="--h:165"><b><?= number_format($totals['awarded']) ?></b><span>Points awarded, ever</span></div>
-    <div class="gd-stat" style="--h:28"><b><?= number_format($totals['spent']) ?></b><span>Points spent, net of refunds</span></div>
-    <div class="gd-stat" style="--h:340"><b><?= (int) $totals['awaiting_second'] ?></b><span>Awards awaiting a second reviewer</span></div>
-    <div class="gd-stat" style="--h:275"><b><?= (int) $totals['requested'] ?></b><span>New orders</span></div>
-    <div class="gd-stat" style="--h:48"><b><?= (int) $claimsWaiting ?></b><span>Claims waiting</span></div>
+    <div class="gd-stat u-h-205"><b><?= number_format($totals['outstanding']) ?></b><span>Points outstanding (≈ ₹ liability)</span></div>
+    <div class="gd-stat u-h-165"><b><?= number_format($totals['awarded']) ?></b><span>Points awarded, ever</span></div>
+    <div class="gd-stat u-h-28"><b><?= number_format($totals['spent']) ?></b><span>Points spent, net of refunds</span></div>
+    <div class="gd-stat u-h-340"><b><?= (int) $totals['awaiting_second'] ?></b><span>Awards awaiting a second reviewer</span></div>
+    <div class="gd-stat u-h-275"><b><?= (int) $totals['requested'] ?></b><span>New orders</span></div>
+    <div class="gd-stat u-h-48"><b><?= (int) $claimsWaiting ?></b><span>Claims waiting</span></div>
 </div>
 
 <nav class="gd-nav" aria-label="Goodies sections">
@@ -671,7 +671,7 @@ engage_header([
                 <?= CSRF::getInputField() ?>
                 <input type="hidden" name="do" value="bulk_preview">
                 <div class="wide">
-                    <label for="bk-input" class="bk-lab" style="display:block">Who <small style="display:inline;font-weight:400;color:var(--muted)">Type a name, username or Member ID, then press Enter. Each person becomes a chip.</small></label>
+                    <label for="bk-input" class="bk-lab u-display-block">Who <small class="u-display-inline-font-weight-4-6513b9">Type a name, username or Member ID, then press Enter. Each person becomes a chip.</small></label>
                     <div class="bk-chips" id="bk-chips"><input type="text" id="bk-input" list="gd-members" autocomplete="off" maxlength="190" placeholder="Add a member…"></div>
                 </div>
                 <label class="wide">Or paste a list<small>One per line: a name, username or Member ID. For a different link per person, add it after the name: <code>Asha Rao, https://en.wikipedia.org/wiki/Special:Diff/123</code></small>
@@ -689,7 +689,7 @@ engage_header([
                 <div class="bk-preview" id="bk-preview">
                     <h3>Preview: nothing is saved yet</h3>
                     <?php if (!empty($pl['error'])): ?>
-                        <div class="alert error" style="margin-top:10px"><?= gd_h($pl['error']) ?></div>
+                        <div class="alert error u-margin-top-10px"><?= gd_h($pl['error']) ?></div>
                     <?php else:
                         $readyOthers = array_values(array_filter($pl['ready'], fn($r) => empty($r['self'])));
                         $readySelf   = array_values(array_filter($pl['ready'], fn($r) => !empty($r['self'])));
@@ -700,14 +700,14 @@ engage_header([
 
                         <?php
                         gd_group('Ready to award', 150, array_map(function ($r) use ($bulk) {
-                            $li = gd_h($r['name']) . ' <small style="color:var(--muted)">' . gd_h($r['member_id']) . '</small>';
+                            $li = gd_h($r['name']) . ' <small class="u-color-var-muted">' . gd_h($r['member_id']) . '</small>';
                             if ($r['evidence'] !== '' && $r['evidence'] !== $bulk['evidence']) $li .= ' · <a href="' . gd_h($r['evidence']) . '" target="_blank" rel="noopener noreferrer">link</a>';
                             return $li;
                         }, $readyOthers));
-                        if (!$readyOthers && !$readySelf) echo '<div class="bk-group" style="--h:150"><h4>Ready to award <span>0</span></h4><p class="gd-note" style="margin:0 0 8px">Nobody can be awarded yet. Fix the groups below and preview again.</p></div>';
+                        if (!$readyOthers && !$readySelf) echo '<div class="bk-group u-h-150"><h4>Ready to award <span>0</span></h4><p class="gd-note u-margin-0-0-8px">Nobody can be awarded yet. Fix the groups below and preview again.</p></div>';
 
                         if ($isOwner) {
-                            gd_group('Your own ID', 275, array_map(fn($r) => gd_h($r['name']) . ' <small style="color:var(--muted)">' . gd_h($r['member_id']) . '</small>', $readySelf),
+                            gd_group('Your own ID', 275, array_map(fn($r) => gd_h($r['name']) . ' <small class="u-color-var-muted">' . gd_h($r['member_id']) . '</small>', $readySelf),
                                 'As an owner you can award yourself. These are awarded with everyone else and logged as goodies.award_self.');
                         } else {
                             gd_group('Your own ID (skipped)', 275, array_map('gd_h', $pl['own']),
@@ -746,9 +746,9 @@ engage_header([
         </div>
 
         <?php if ($isOwner): ?>
-            <p class="gd-note" style="margin:14px 0 0">As an owner, the points you award are approved straight away, with no second review. Awards to your own Member ID are marked <code>goodies.award_self</code> in the audit log.</p>
+            <p class="gd-note u-margin-14px-0-0">As an owner, the points you award are approved straight away, with no second review. Awards to your own Member ID are marked <code>goodies.award_self</code> in the audit log.</p>
         <?php else: ?>
-            <p class="gd-note" style="margin:14px 0 0">Awards of <?= (int) PointsModel::SECOND_APPROVAL_AT ?> points or more need approval from a different reviewer or an owner before they count.</p>
+            <p class="gd-note u-margin-14px-0-0">Awards of <?= (int) PointsModel::SECOND_APPROVAL_AT ?> points or more need approval from a different reviewer or an owner before they count.</p>
         <?php endif; ?>
     </section>
 
@@ -769,7 +769,7 @@ engage_header([
             $sessDate = date('j M Y', strtotime((string) $sess['held_on']));
         ?>
             <div class="gd-row ch-row">
-                <div class="ch-ring" style="--p:<?= $pct ?>;--h:<?= $caughtUp ? 150 : 205 ?>" role="img" aria-label="<?= $done ?> of <?= $total ?> awarded"><span><?= $total ? $done . '/' . $total . ($caughtUp ? ' ✓' : '') : '–' ?></span></div>
+                <div class="ch-ring" data-css="--p:<?= $pct ?>;--h:<?= $caughtUp ? 150 : 205 ?>" role="img" aria-label="<?= $done ?> of <?= $total ?> awarded"><span><?= $total ? $done . '/' . $total . ($caughtUp ? ' ✓' : '') : '–' ?></span></div>
                 <div class="ch-main">
                     <div class="ch-top">
                         <strong><?= htmlspecialchars($sessTitle) ?> · <?= htmlspecialchars($sessDate) ?></strong>
@@ -777,7 +777,7 @@ engage_header([
                         <?php if ($stack): ?>
                             <span class="av-stack" aria-label="<?= $todo ?> still to award">
                                 <?php foreach ($stack as $a): $nm = $directory[$a['member_id']]['name'] ?? $a['member_id']; ?>
-                                    <span class="av" style="--h:<?= abs(crc32((string) $a['member_id'])) % 360 ?>" title="<?= htmlspecialchars($nm) ?>"><?= htmlspecialchars(gd_initials($nm)) ?></span>
+                                    <span class="av" data-css="--h:<?= abs(crc32((string) $a['member_id'])) % 360 ?>" title="<?= htmlspecialchars($nm) ?>"><?= htmlspecialchars(gd_initials($nm)) ?></span>
                                 <?php endforeach; ?>
                                 <?php if ($todo > count($stack)): ?><span class="av more">+<?= $todo - count($stack) ?></span><?php endif; ?>
                             </span>
@@ -791,7 +791,7 @@ engage_header([
                     <?php if ($p['unresolved']): ?><p class="gd-warn">Not matched to a member (no Member ID or verified username): <?= htmlspecialchars(implode(', ', $p['unresolved'])) ?></p><?php endif; ?>
                     <?php if ($p['gone']): ?><p class="gd-warn">Awarded, but no longer logged present: <?= htmlspecialchars(implode(', ', $p['gone'])) ?>. If that was a mistake, take the points back below.</p><?php endif; ?>
                     <div class="gd-hosts">
-                        <span style="font-size:13px;color:var(--muted)">Hosts:</span>
+                        <span class="u-font-size-13px-color-var-muted">Hosts:</span>
                         <?php foreach ($p['hosts'] as $h): ?>
                             <form method="POST" action="/admin/goodies?tab=award" class="gd-chip"><?= CSRF::getInputField() ?>
                                 <input type="hidden" name="do" value="ch_host_remove"><input type="hidden" name="session_id" value="<?= $sid ?>"><input type="hidden" name="member_id" value="<?= htmlspecialchars($h) ?>">
@@ -807,7 +807,7 @@ engage_header([
                     <?php if ($chAttendId): ?>
                         <details class="gd-extra">
                             <summary>Add other attendees</summary>
-                            <p class="gd-note" style="margin:6px 0 0">For people who attended but were not logged. You will see a preview before anything is saved.</p>
+                            <p class="gd-note u-margin-6px-0-0">For people who attended but were not logged. You will see a preview before anything is saved.</p>
                             <form method="POST" action="/admin/goodies?tab=award"><?= CSRF::getInputField() ?>
                                 <input type="hidden" name="do" value="bulk_preview">
                                 <input type="hidden" name="activity_type_id" value="<?= $chAttendId ?>">
@@ -1042,7 +1042,7 @@ engage_header([
     <?php endif; ?>
 
     <?php foreach ($pgOrder as $cat): $rows = $pgGroups[$cat]; ?>
-        <section class="pg-group" style="--h:<?= $gdHue($cat) ?>">
+        <section class="pg-group" data-css="--h:<?= $gdHue($cat) ?>">
             <h4><?= htmlspecialchars(PointsModel::CATEGORIES[$cat] ?? $cat) ?> <span><?= count($rows) ?></span></h4>
             <div class="pg-grid">
                 <?php foreach ($rows as $t): $hasMin = $t['min_attendees'] !== null && $t['min_attendees'] !== ''; ?>
@@ -1076,7 +1076,7 @@ engage_header([
 
 <?php if ($bulkMode): ?>
 
-    <p style="margin:0 0 14px"><a class="ac-pill" href="/admin/goodies?tab=activities">← Back to activities</a></p>
+    <p class="u-margin-0-0-14px"><a class="ac-pill" href="/admin/goodies?tab=activities">← Back to activities</a></p>
 
     <?php if ($pointsPreview !== null): $pv = $pointsPreview; ?>
         <section class="pt-review" id="pt-review">
@@ -1087,14 +1087,14 @@ engage_header([
             <?php if (!$pv['rows'] && !$pv['errors']): ?>
                 <p class="gd-note">Nothing has changed.</p>
             <?php elseif ($pv['rows']): ?>
-                <div class="pt-wrap" style="margin:0 0 12px">
+                <div class="pt-wrap u-margin-0-0-12px">
                     <table class="pt">
                         <thead><tr><th>Activity</th><th>Points</th><th>Awards revised</th><th>Members</th><th>Net change</th></tr></thead>
                         <tbody>
                         <?php foreach ($pv['rows'] as $row): ?>
                             <tr>
                                 <td><strong><?= gd_h($row['name']) ?></strong>
-                                    <?php if (!empty($row['crosses'])): ?><span class="pt-sub" style="color:#92400e">Now <?= (int) PointsModel::SECOND_APPROVAL_AT ?>+ points: new awards by non-owner reviewers will need a second reviewer. Past awards are revised without one.</span><?php endif; ?></td>
+                                    <?php if (!empty($row['crosses'])): ?><span class="pt-sub u-color-92400e">Now <?= (int) PointsModel::SECOND_APPROVAL_AT ?>+ points: new awards by non-owner reviewers will need a second reviewer. Past awards are revised without one.</span><?php endif; ?></td>
                                 <td class="num"><?= (int) $row['old'] ?> → <strong><?= (int) $row['new'] ?></strong></td>
                                 <td class="num"><?= (int) $row['revised'] ?></td>
                                 <td class="num"><?= (int) $row['members'] ?></td>
@@ -1110,15 +1110,15 @@ engage_header([
                     <p class="gd-warn"><strong><?= (int) $pv['negative'] ?></strong> member(s) would end up with a balance below zero, because these cuts reach points they have already spent.</p>
                 <?php endif; ?>
                 <?php if (!$pv['errors']): ?>
-                    <form method="POST" action="/admin/goodies?tab=activities&amp;mode=bulk" data-once style="margin-top:14px">
+                    <form method="POST" action="/admin/goodies?tab=activities&amp;mode=bulk" data-once class="u-margin-top-14px">
                         <?= CSRF::getInputField() ?>
                         <input type="hidden" name="do" value="points_save">
                         <?php foreach ($pv['changes'] as $cid => $c): ?>
                             <input type="hidden" name="changes[<?= (int) $cid ?>][points]" value="<?= (int) $c['points'] ?>">
                             <?php if ($c['below'] !== null): ?><input type="hidden" name="changes[<?= (int) $cid ?>][below]" value="<?= (int) $c['below'] ?>"><?php endif; ?>
                         <?php endforeach; ?>
-                        <label class="gd-tg" style="margin:0 0 12px"><input type="checkbox" name="understood" value="1" required> I understand past awards will be revised and balances will move</label>
-                        <div><button type="submit" class="gd-btn">Save all changes</button> <span class="gd-note" style="margin-left:8px">All or nothing: if anything fails, nothing is changed.</span></div>
+                        <label class="gd-tg u-margin-0-0-12px"><input type="checkbox" name="understood" value="1" required> I understand past awards will be revised and balances will move</label>
+                        <div><button type="submit" class="gd-btn">Save all changes</button> <span class="gd-note u-margin-left-8px">All or nothing: if anything fails, nothing is changed.</span></div>
                     </form>
                 <?php endif; ?>
             <?php endif; ?>
@@ -1152,7 +1152,7 @@ engage_header([
                 <thead><tr><th>Activity</th><th>Awarded</th><th>Now</th><th>New points</th></tr></thead>
                 <tbody>
                 <?php foreach ($groupOrder as $cat): ?>
-                    <tr class="cat" style="--h:<?= $gdHue($cat) ?>"><td colspan="4"><?= gd_h(PointsModel::CATEGORIES[$cat] ?? $cat) ?></td></tr>
+                    <tr class="cat" data-css="--h:<?= $gdHue($cat) ?>"><td colspan="4"><?= gd_h(PointsModel::CATEGORIES[$cat] ?? $cat) ?></td></tr>
                     <?php foreach ($groups[$cat] as $t):
                         $id = (int) $t['id'];
                         $hasBelow = $t['below_min_points'] !== null;
@@ -1175,7 +1175,7 @@ engage_header([
                 </tbody>
             </table>
         </div>
-        <p style="margin:16px 0 0"><button type="submit" class="gd-btn" id="pt-go" disabled>Review changes</button></p>
+        <p class="u-margin-16px-0-0"><button type="submit" class="gd-btn" id="pt-go" disabled>Review changes</button></p>
     </form>
 
     <script nonce="<?= Csp::nonce() ?>">
@@ -1229,10 +1229,10 @@ engage_header([
             <?php foreach ($groupOrder as $c): ?><button type="button" class="ac-pill" data-cat="<?= htmlspecialchars($c) ?>"><?= htmlspecialchars(PointsModel::CATEGORIES[$c] ?? $c) ?></button><?php endforeach; ?>
         </div>
         <label class="ac-tick"><input type="checkbox" id="ac-hideoff"> Hide switched off</label>
-        <a class="ac-pill" href="/admin/goodies?tab=activities&amp;mode=bulk" style="margin-left:auto">Edit points in bulk</a>
+        <a class="ac-pill u-margin-left-auto" href="/admin/goodies?tab=activities&amp;mode=bulk">Edit points in bulk</a>
     </div>
 
-    <details class="gd-add" style="margin:0 0 22px">
+    <details class="gd-add u-margin-0-0-22px">
         <summary>＋ Add an activity</summary>
         <section class="gd-card">
             <form method="POST" action="/admin/goodies?tab=activities" class="gd-form">
@@ -1260,7 +1260,7 @@ engage_header([
     <p class="gd-info"><strong>Changing points revises past awards.</strong> Every award already made for that activity moves each member’s balance by the difference, and it shows in their history. Awards of <?= (int) PointsModel::SECOND_APPROVAL_AT ?> points or more made by a reviewer need a second reviewer (awards made by an owner are the exception). An activity that has been awarded can be switched off but not deleted. <strong>Members can claim it</strong> lets members ask for these points themselves; you decide each claim on the Claims tab. A <strong>cooldown</strong> makes a claim repeatable (for example every 30 days), and cannot be combined with “Only once per member”.</p>
 
     <?php foreach ($groupOrder as $cat): $rows = $groups[$cat]; ?>
-        <section class="ac-group" data-cat="<?= htmlspecialchars($cat) ?>" style="--h:<?= $gdHue($cat) ?>">
+        <section class="ac-group" data-cat="<?= htmlspecialchars($cat) ?>" data-css="--h:<?= $gdHue($cat) ?>">
             <h4><?= htmlspecialchars(PointsModel::CATEGORIES[$cat] ?? $cat) ?> <span><?= count($rows) ?></span></h4>
             <?php foreach ($rows as $t):
                 $id = (int) $t['id'];
@@ -1371,7 +1371,7 @@ engage_header([
 
 <?php elseif ($tab === 'catalogue'): ?>
 
-    <details class="gd-add" style="margin:0 0 22px">
+    <details class="gd-add u-margin-0-0-22px">
         <summary>＋ Add a goody</summary>
         <section class="gd-card">
             <form method="POST" action="/admin/goodies?tab=catalogue" class="gd-form" enctype="multipart/form-data">
@@ -1393,10 +1393,10 @@ engage_header([
     <p class="gd-info">Members only see goodies that are switched on. Changing a cost never affects orders already placed. With <strong>Track stock</strong> on, each order takes its units from stock and a cancelled order puts them back. <strong>Max per order</strong> caps the units of a goody in one order, across all its sizes. The first picture of a goody is its cover on the member page; without a picture members see a coloured initial.</p>
 
     <section>
-        <h4 style="margin:0 0 10px;font-size:15px">Catalogue <span style="color:var(--muted);font-weight:500;font-size:13px"><?= count($goodies) ?></span></h4>
+        <h4 class="u-margin-0-0-10px-font-size-15px">Catalogue <span class="u-color-var-muted-font-weight-8b8fb7"><?= count($goodies) ?></span></h4>
         <?php if (!$goodies): ?><div class="gd-empty gd-card">No goodies yet. Add the first one above.</div><?php endif; ?>
         <?php foreach ($goodies as $g): $on = (int) $g['is_active'] === 1; ?>
-            <details class="ac<?= $on ? '' : ' off' ?>" style="--h:<?= abs(crc32((string) $g['name'])) % 360 ?>">
+            <details class="ac<?= $on ? '' : ' off' ?>" data-css="--h:<?= abs(crc32((string) $g['name'])) % 360 ?>">
                 <summary>
                     <div>
                         <span class="ac-name"><?php if ($g['images']): ?><img class="ac-thumb" src="<?= htmlspecialchars(GoodyImages::url($g['images'][0]['file'])) ?>" alt=""><?php endif; ?><?= htmlspecialchars($g['name']) ?></span>

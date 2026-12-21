@@ -237,15 +237,15 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
     $tone = $failed ? 'var(--accent)' : ($waiting ? 'var(--amber, #b45309)' : 'var(--primary)');
     $pillText = $failed ? 'Payment failed' : ($waiting ? 'Waiting on applicant' : 'Awaiting review');
     ?>
-    <section class="qcard"<?= $failed ? ' style="--tone: var(--accent);"' : '' ?>>
+    <section class="qcard<?= $failed ? ' u-tone-accent' : '' ?>">
         <div class="qhead">
             <h3><?= $h($req['applicant_name']) ?></h3>
             <span class="qamount">Claimed ₹<?= number_format($claimedPaise / 100, 2) ?></span>
         </div>
         <div class="qlinks">
-            <span class="pill" style="--tone: <?= $tone ?>;"><?= $pillText ?></span>
+            <span class="pill" data-css="--tone: <?= $tone ?>;"><?= $pillText ?></span>
             <?php if (!$failed && empty($req['previously_eligible'])): ?>
-                <span class="pill" style="--tone: var(--amber, #b45309);">No prior acceptance or allowlist match</span>
+                <span class="pill u-tone-var-amber-b45309">No prior acceptance or allowlist match</span>
             <?php endif; ?>
         </div>
         <p class="qmeta">
@@ -298,7 +298,7 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
             <div class="field">
                 <span class="lbl">Conversation with the applicant (the applicant sees reviewers as "DCW reviewer")</span>
                 <?php foreach ($messages as $m): ?>
-                    <p class="note" style="margin:.25rem 0;">
+                    <p class="note u-margin-p25rem-0">
                         <strong><?= $m['sender'] === 'reviewer' ? 'Reviewer' . (!empty($m['author']) ? ' (' . $h($m['author']) . ')' : '') : 'Applicant' ?></strong>
                         &middot; <?= $h(date('j M Y, g:i a', strtotime($m['created_at']))) ?><br>
                         <?= nl2br($h($m['body'])) ?>
@@ -415,7 +415,7 @@ engage_header([
 <?php endif; ?>
 
 <?php if (!empty($paymentFailed)): ?>
-    <h2 class="sec-title" style="color: var(--accent);">Payment failed: needs attention</h2>
+    <h2 class="sec-title u-color-var-accent">Payment failed: needs attention</h2>
     <p class="note">
         Finance tried to pay these and it didn't go through. Check the note below,
         if the payout details look wrong, ask the applicant for corrected ones

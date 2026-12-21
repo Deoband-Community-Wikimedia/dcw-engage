@@ -125,7 +125,7 @@ engage_header([
             <p>No legacy entries. Run legacy_members_import.sql to add them.</p>
         <?php else: ?>
             <table class="pa-t">
-                <thead><tr><th style="width:26%;">Username</th><th>Clubs</th><th>On public page?</th><th></th></tr></thead>
+                <thead><tr><th class="u-width-26pct">Username</th><th>Clubs</th><th>On public page?</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($legacyPeople as $p): $fid = 'lg-' . $p['id']; ?>
                     <tr>
@@ -139,14 +139,14 @@ engage_header([
                             <?php endforeach; ?>
                         </td>
                         <td><?= $p['shown'] ? 'Yes' : 'No (already on Engage)' ?></td>
-                        <td style="white-space:nowrap;">
-                            <form id="<?= $fid ?>" method="POST" action="/admin/public-directory" style="display:inline;margin:0;">
+                        <td class="u-white-space-nowrap">
+                            <form id="<?= $fid ?>" method="POST" action="/admin/public-directory" class="u-display-inline-margin-0">
                                 <?= CSRF::getInputField() ?>
                                 <input type="hidden" name="action" value="update_legacy">
                                 <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
                                 <button type="submit" class="btn">Save</button>
                             </form>
-                            <form method="POST" action="/admin/public-directory" data-confirm="Remove this username from the public list?" style="display:inline;margin:0;">
+                            <form method="POST" action="/admin/public-directory" data-confirm="Remove this username from the public list?" class="u-display-inline-margin-0">
                                 <?= CSRF::getInputField() ?>
                                 <input type="hidden" name="action" value="remove_legacy">
                                 <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">

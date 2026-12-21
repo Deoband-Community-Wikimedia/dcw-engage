@@ -39,8 +39,8 @@ tech_styles();
 
         <?php if ($issue): ?>
             <section class="fcard wide">
-                <h2 class="ctitle" style="margin:0 0 6px;font-size:20px;font-weight:800;"><?= htmlspecialchars($issue['title']) ?></h2>
-                <span class="pill" style="--tone: <?= htmlspecialchars(tech_status_tone($issue['status'])) ?>;"><?= htmlspecialchars($issue['status']) ?></span>
+                <h2 class="ctitle u-margin-0-0-6px-font-size-20p-7954d2"><?= htmlspecialchars($issue['title']) ?></h2>
+                <span class="pill" data-css="--tone: <?= htmlspecialchars(tech_status_tone($issue['status'])) ?>;"><?= htmlspecialchars($issue['status']) ?></span>
                 <div class="issue-meta">
                     <div><b>Reference</b><?= htmlspecialchars($issue['tracking_id']) ?></div>
                     <div><b>About</b><?= htmlspecialchars(TechIssueModel::CATEGORIES[$issue['category']] ?? $issue['category']) ?></div>
@@ -48,12 +48,12 @@ tech_styles();
                 </div>
                 <?php tech_thread($model->messages((int) $issue['id'], false), 'reporter'); ?>
                 <?php tech_reply_form($issue['tracking_id'], false); ?>
-                <p style="margin:14px 0 0;"><a href="<?= REPORT_BASE ?>">&larr; All my reports</a></p>
+                <p class="u-margin-14px-0-0"><a href="<?= REPORT_BASE ?>">&larr; All my reports</a></p>
             </section>
         <?php else: ?>
             <?php if ($list): ?>
             <section class="fcard wide">
-                <h2 style="margin:0 0 10px;font-size:17px;font-weight:800;">My reports</h2>
+                <h2 class="u-margin-0-0-10px-font-size-17-a29299">My reports</h2>
                 <div class="tbl-wrap"><table class="tbl">
                     <thead><tr><th>Reference</th><th>Title</th><th>Status</th><th>Updated</th></tr></thead>
                     <tbody>
@@ -61,7 +61,7 @@ tech_styles();
                         <tr>
                             <td><a class="ref" href="<?= REPORT_BASE ?>?id=<?= htmlspecialchars(rawurlencode($r['tracking_id'])) ?>"><?= htmlspecialchars($r['tracking_id']) ?></a></td>
                             <td><?= htmlspecialchars($r['title']) ?><?= $r['last_sender'] === 'tech' && $r['status'] !== 'Resolved' ? ' <span class="sub warn-text">New reply</span>' : '' ?></td>
-                            <td><span class="pill" style="--tone: <?= htmlspecialchars(tech_status_tone($r['status'])) ?>;"><?= htmlspecialchars($r['status']) ?></span></td>
+                            <td><span class="pill" data-css="--tone: <?= htmlspecialchars(tech_status_tone($r['status'])) ?>;"><?= htmlspecialchars($r['status']) ?></span></td>
                             <td><?= htmlspecialchars(tech_date($r['updated_at'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
@@ -71,7 +71,7 @@ tech_styles();
             <?php endif; ?>
 
             <section class="fcard wide">
-                <h2 style="margin:0 0 10px;font-size:17px;font-weight:800;">Send a new report</h2>
+                <h2 class="u-margin-0-0-10px-font-size-17-a29299">Send a new report</h2>
                 <?php tech_report_form(); ?>
             </section>
         <?php endif; ?>

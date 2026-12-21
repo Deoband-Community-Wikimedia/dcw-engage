@@ -49,12 +49,12 @@ engage_header([
         <?php endforeach; ?>
     </nav>
 
-    <h3 style="margin:0 0 10px;font-size:15px;">Colors in use</h3>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+    <h3 class="u-margin-0-0-10px-font-size-15px">Colors in use</h3>
+    <div class="u-display-flex-flex-wrap-wrap-gap-10px">
         <?php foreach ($shown as $name => $hex): ?>
-            <div style="min-width:120px;">
-                <div style="height:38px;border-radius:10px;border:1.5px solid var(--border);background:<?= $e($hex) ?>;"></div>
-                <div style="font-size:12px;color:var(--muted);margin-top:4px;"><?= $e($name) ?><br><span style="font-family:ui-monospace,Menlo,monospace;"><?= $e($hex) ?></span></div>
+            <div class="u-min-width-120px">
+                <div data-css="height:38px;border-radius:10px;border:1.5px solid var(--border);background:<?= $e($hex) ?>;"></div>
+                <div class="u-font-size-12px-color-var-mut-d14d7b"><?= $e($name) ?><br><span class="u-font-family-ui-monospace-menlo-monospace"><?= $e($hex) ?></span></div>
             </div>
         <?php endforeach; ?>
     </div>
@@ -66,7 +66,7 @@ engage_header([
 <section class="ms-card">
     <div class="panel-head"><h2>Sample member page</h2><p>Banner, cards, buttons, form fields and messages in this theme.</p></div>
 
-    <div class="grid" style="margin-bottom:18px;">
+    <div class="grid u-margin-bottom-18px">
         <a class="prog featured" href="#" data-prevent>
             <span class="tag">Membership</span>
             <span class="tick"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></span>
@@ -105,7 +105,7 @@ engage_header([
         </a>
     </div>
 
-    <div class="fcard" style="margin-top:22px;">
+    <div class="fcard u-margin-top-22px">
         <p class="intro">A form card, as used for support and profile pages.</p>
         <div class="field">
             <label for="pv-name">Full name</label>
@@ -114,11 +114,11 @@ engage_header([
         </div>
         <div class="alert ok">Saved. This is a success message.</div>
         <div class="alert error">Something went wrong. This is an error message.</div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+        <div class="u-display-flex-flex-wrap-wrap-gap-10px">
             <button type="button" class="btn-ghost">Secondary</button>
             <button type="button" class="btn-danger-ghost">Cancel request</button>
         </div>
-        <p style="margin-top:18px;"><button type="submit" class="btn-solid" data-prevent>Primary button</button></p>
+        <p class="u-margin-top-18px"><button type="submit" class="btn-solid" data-prevent>Primary button</button></p>
     </div>
 </section>
 <?php engage_footer(); ?>

@@ -97,7 +97,7 @@ engage_header([
 ?>
 
 <div class="cc">
-    <section class="cc-box" style="--tone: <?= $h($accent) ?>;" aria-live="polite">
+    <section class="cc-box" data-css="--tone: <?= $h($accent) ?>;" aria-live="polite">
         <div class="cc-top">
             <span class="cc-ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><?= $icons[$iconKey] ?></svg>
@@ -131,7 +131,7 @@ engage_header([
             <ul class="cc-list">
                 <?php foreach ($card['memberships'] as $m):
                     $tone = $m['state'] === 'active' ? '#047857' : ($m['state'] === 'expired' ? '#b45309' : '#b91c1c'); ?>
-                    <li style="--tone: <?= $h($tone) ?>;">
+                    <li data-css="--tone: <?= $h($tone) ?>;">
                         <span class="n">
                             <?php if (!empty($m['logo'])): ?><img class="cc-lg" src="<?= $h($m['logo']) ?>" alt="" width="28" height="28"><?php endif; ?>
                             <?= $h($m['name']) ?>

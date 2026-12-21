@@ -74,12 +74,12 @@ engage_header([
         <label for="password">Password</label>
         <input type="password" name="password" id="password" required autocomplete="current-password">
 
-        <label for="remember" style="display:flex;align-items:center;gap:8px;font-weight:400;margin:14px 0 4px;">
-            <input type="checkbox" name="remember" id="remember" value="1" style="width:auto;margin:0;"
+        <label for="remember" class="u-display-flex-align-items-cen-155acf">
+            <input type="checkbox" name="remember" id="remember" value="1" class="u-width-auto-margin-0"
                    <?= !empty($_POST['remember']) ? 'checked' : '' ?>>
             Keep me signed in for 6 months
         </label>
-        <p style="margin:0 0 12px;font-size:13px;opacity:.75;">Only on your own device. Do not tick this on a shared or public computer.</p>
+        <p class="u-margin-0-0-12px-font-size-13-ecbcdc">Only on your own device. Do not tick this on a shared or public computer.</p>
 
         <button type="submit">Sign in</button>
     </form>

@@ -389,7 +389,7 @@ function syncSectionMode() {
     sectionsContainer.classList.toggle('sections-disabled', !useSections);
 
     addSectionBtn.style.display = useSections ? '' : 'none';
-    addQuestionBtn.style.display = useSections ? 'none' : '';
+    addQuestionBtn.classList.toggle('u-display-none', useSections);
 }
 
 useSectionsToggle.checked = Boolean(hasSavedSections);

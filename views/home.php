@@ -270,8 +270,8 @@ $eventCard = function (array $ev): string {
     $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     ob_start();
     ?>
-    <a class="evt" href="<?= $h($ev['url']) ?>" target="_blank" rel="noopener"
-       aria-label="<?= $h($ev['label']) ?>" style="--tone: var(--leaf-dark);">
+    <a class="evt u-tone-var-leaf-dark" href="<?= $h($ev['url']) ?>" target="_blank" rel="noopener"
+       aria-label="<?= $h($ev['label']) ?>">
         <span class="evt-date" aria-hidden="true">
             <span class="d"><?= $h($ev['day']) ?></span>
             <span class="wm"><span class="w"><?= $h($ev['wday']) ?></span><span class="m"><?= $h($ev['month']) ?></span></span>
@@ -398,7 +398,7 @@ $onBand = false; // headings no longer sit on the blue band
         <?php if (!empty($cards)): ?>
             <div class="grid">
                 <?php foreach ($cards as $c): ?>
-                    <a class="prog featured" href="<?= htmlspecialchars($c['href']) ?>" style="--tone: <?= htmlspecialchars($c['tone']) ?>;">
+                    <a class="prog featured" href="<?= htmlspecialchars($c['href']) ?>" data-css="--tone: <?= htmlspecialchars($c['tone']) ?>;">
                         <span class="tag"><?= htmlspecialchars($c['tag']) ?></span>
                         <span class="tick">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$c['icon']] ?></svg>
@@ -422,7 +422,7 @@ $onBand = false; // headings no longer sit on the blue band
                     <h2 id="programs" class="<?= $titleClass ?> beside-title">Your next opportunity<span class="st-sub">Programs open for applications right now</span></h2>
                 <?php endif; ?>
                 <?php foreach ($programs as $p): ?>
-                    <a class="prog" href="<?= htmlspecialchars($p['href']) ?>" style="--tone: <?= htmlspecialchars($p['tone']) ?>;">
+                    <a class="prog" href="<?= htmlspecialchars($p['href']) ?>" data-css="--tone: <?= htmlspecialchars($p['tone']) ?>;">
                         <span class="tick">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$p['icon']] ?></svg>
                         </span>
@@ -443,7 +443,7 @@ $onBand = false; // headings no longer sit on the blue band
             <h2 id="feedback" class="<?= $fbTitleClass ?>">Help shape DCW<span class="st-sub">Your voice guides what we do next</span></h2>
             <div class="grid<?= $fewCardsClass(count($feedbackCards)) ?>">
                 <?php foreach ($feedbackCards as $p): ?>
-                    <a class="prog" href="<?= htmlspecialchars($p['href']) ?>" style="--tone: <?= htmlspecialchars($p['tone']) ?>;">
+                    <a class="prog" href="<?= htmlspecialchars($p['href']) ?>" data-css="--tone: <?= htmlspecialchars($p['tone']) ?>;">
                         <span class="tick">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$p['icon']] ?></svg>
                         </span>
@@ -546,7 +546,7 @@ $onBand = false; // headings no longer sit on the blue band
         <?php if (!empty($gallery)): ?>
             <section class="gallery" aria-label="Our community in photos">
                 <h2>Moments from our community</h2>
-                <div class="marquee" id="galMarquee" style="--gal-dur: <?= (int) $galleryDuration ?>s;">
+                <div class="marquee" id="galMarquee" data-css="--gal-dur: <?= (int) $galleryDuration ?>s;">
                     <div class="track">
                         <?php foreach ([false, true] as $isDup): ?>
                             <?php foreach ($gallery as $img): ?>
@@ -578,7 +578,7 @@ $onBand = false; // headings no longer sit on the blue band
                 <p class="follow-lead">See Wikimedians at work, event recaps and the people behind them.</p>
                 <ul class="follow-list">
                     <?php foreach ($followLinks as $sl): ?>
-                        <li><a class="follow-btn" href="<?= $h($sl['url']) ?>" target="_blank" rel="noopener" style="--tone: <?= $h($sl['tone']) ?>;">
+                        <li><a class="follow-btn" href="<?= $h($sl['url']) ?>" target="_blank" rel="noopener" data-css="--tone: <?= $h($sl['tone']) ?>;">
                             <span class="fi" aria-hidden="true"><?= $sl['icon'] /* trusted inline SVG */ ?></span>
                             <span class="ft"><b><?= $h($sl['name']) ?></b><?php if ($sl['hook'] !== ''): ?><small><?= $h($sl['hook']) ?></small><?php endif; ?></span>
                         </a></li>

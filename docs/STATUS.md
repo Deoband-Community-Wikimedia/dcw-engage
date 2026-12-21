@@ -96,7 +96,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Upload file names | 🟡 | Receipts on a new reimbursement claim are still named `application_new_…`; older files keep their names |
 | Rate limiting on public actions | 🟡 | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes, member emails and the live preview are capped. Member sign-in uses its own per-account lock. Other public actions need a review |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
-| Inline styles | 🟡 | 375 `style=` attributes and 7 `<style>` blocks left, capped by `tests/csp_lint_test.php`. `style-src` still allows inline |
+| Inline styles | 🟡 | `style=` attributes moved to `assets/css/utilities.css`, or to `data-css` for values from PHP. 7 `<style>` blocks remain. `style-src` still allows inline (the email previews need it) |
 | PHPUnit | ⬜ | Tests are plain PHP scripts |
 | Migration runner | ⬜ | Migrations are run by hand |
 | `application_files` table | ⬜ | `/file` access and review search still use `LIKE` on JSON answers |
@@ -119,7 +119,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 1. Decide retention for drafts and unfinished applications, then extend `scrub_pii.php` with tests.
 2. Run the checks that need a person.
-3. Continue the inline style clean-up, then drop `'unsafe-inline'` from `style-src`.
+3. Give the previews their own policy, then drop `'unsafe-inline'` from `style-src`.
 4. Decide on a malware scan.
 5. Scope multi-step and nested forms.
 

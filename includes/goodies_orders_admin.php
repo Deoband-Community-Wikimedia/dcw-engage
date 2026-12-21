@@ -127,8 +127,8 @@ function goodies_order_items(array $o): void
                     <label>Reason
                         <select name="why"><option>Out of stock</option><option>Member request</option><option>Other</option></select>
                     </label>
-                    <label>Note <span style="font-weight:400;color:var(--muted)">(optional)</span><input type="text" name="note" maxlength="150"><small>The member reads the reason and note on My orders.</small></label>
-                    <label class="gd-tg"><input type="checkbox" name="restock" value="1"> Return to stock <small style="display:inline">(leave off when it is out of stock)</small></label>
+                    <label>Note <span class="u-font-weight-400-color-var-muted">(optional)</span><input type="text" name="note" maxlength="150"><small>The member reads the reason and note on My orders.</small></label>
+                    <label class="gd-tg"><input type="checkbox" name="restock" value="1"> Return to stock <small class="u-display-inline">(leave off when it is out of stock)</small></label>
                     <div><button type="submit" class="gd-btn red">Refund points</button></div>
                 </form>
             </details>
@@ -163,13 +163,13 @@ function goodies_order_actions(array $o): void
                     </div>
                     <div class="od-courier">
                         <label>Courier<input type="text" name="courier" list="od-couriers" maxlength="60" required placeholder="e.g. India Post"></label>
-                        <label style="margin-top:10px">Consignment (AWB) number<input type="text" name="awb" maxlength="80" required><small>The courier’s number, not the GD- order ID.</small></label>
-                        <label style="margin-top:10px">Tracking link <span style="font-weight:400;color:var(--muted)">(optional)</span><input type="url" name="tracking_url" maxlength="500" placeholder="https://"></label>
+                        <label class="u-margin-top-10px">Consignment (AWB) number<input type="text" name="awb" maxlength="80" required><small>The courier’s number, not the GD- order ID.</small></label>
+                        <label class="u-margin-top-10px">Tracking link <span class="u-font-weight-400-color-var-muted">(optional)</span><input type="url" name="tracking_url" maxlength="500" placeholder="https://"></label>
                     </div>
                     <div class="od-hand" hidden>
                         <label>Who is handing it over, and where or when<input type="text" name="handover_note" maxlength="255" placeholder="e.g. Given by Asha at the Mehfil, 14 Nov"><small>The member reads this in the email and on My orders.</small></label>
                     </div>
-                    <p class="gd-note" style="margin:0">Only the units still marked “to ship” are in the parcel. Refund any item you cannot send <strong>before</strong> marking shipped.</p>
+                    <p class="gd-note u-margin-0">Only the units still marked “to ship” are in the parcel. Refund any item you cannot send <strong>before</strong> marking shipped.</p>
                     <div><button type="submit" class="gd-btn">Mark shipped and email the member</button></div>
                 </form>
             </details>

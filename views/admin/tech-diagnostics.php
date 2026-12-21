@@ -32,7 +32,7 @@ engage_header([
 ]);
 ?>
 <section class="fcard wide">
-    <p class="note" style="margin:0;">
+    <p class="note u-margin-0">
         <strong><?= (int) $tally['ok'] ?></strong> passed &middot;
         <strong><?= (int) $tally['warn'] ?></strong> warnings &middot;
         <strong><?= (int) $tally['fail'] ?></strong> failed
@@ -51,7 +51,7 @@ engage_header([
             <?php foreach ($checks as $c): ?>
                 <tr>
                     <td><?= htmlspecialchars($c['label']) ?></td>
-                    <td><span class="pill" style="--tone: <?= $tone[$c['state']] ?? 'var(--muted)' ?>;"><?= htmlspecialchars($words[$c['state']] ?? $c['state']) ?></span></td>
+                    <td><span class="pill" data-css="--tone: <?= $tone[$c['state']] ?? 'var(--muted)' ?>;"><?= htmlspecialchars($words[$c['state']] ?? $c['state']) ?></span></td>
                     <td><?= htmlspecialchars($c['detail']) ?></td>
                 </tr>
             <?php endforeach; ?>

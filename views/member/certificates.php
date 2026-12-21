@@ -96,7 +96,7 @@ cert_rows_css();
                     </select>
                 <?php endif; ?>
                 <button type="submit" class="d-btn fill">Search</button>
-                <?php if ($filtering): ?><a class="c-clear" href="/member/certificates" style="align-self:center;">Clear</a><?php endif; ?>
+                <?php if ($filtering): ?><a class="c-clear u-align-self-center" href="/member/certificates">Clear</a><?php endif; ?>
             </form>
 
             <?php if ($total === 0): ?>

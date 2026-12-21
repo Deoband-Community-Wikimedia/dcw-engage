@@ -922,7 +922,7 @@ engage_header([
             <dd><?= $v === '' ? '&mdash;' : (($f['type'] ?? '') === 'file' ? 'File uploaded: ' . $h($v) : $h($v)) ?></dd>
         <?php endforeach; ?>
         </dl>
-        <p class="qmeta" style="margin-top:16px;"><a href="/admin/form_manager?id=<?= (int) $app['form_id'] ?>">Open in form manager</a>
+        <p class="qmeta u-margin-top-16px"><a href="/admin/form_manager?id=<?= (int) $app['form_id'] ?>">Open in form manager</a>
             for internal notes and CSV export.</p>
     </section>
 
@@ -931,11 +931,11 @@ engage_header([
         <form method="POST"><?= CSRF::getInputField() ?>
             <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
             <?php if ($lettersOn): ?>
-                <p class="qmeta" style="margin:0 0 14px;">Scholarship letters are on for this program. <strong>Accept</strong> emails the committee&rsquo;s award letter and <strong>Reject</strong> emails its decline letter, instead of the standard status email.</p>
+                <p class="qmeta u-margin-0-0-14px">Scholarship letters are on for this program. <strong>Accept</strong> emails the committee&rsquo;s award letter and <strong>Reject</strong> emails its decline letter, instead of the standard status email.</p>
             <?php else: ?>
             <div class="field">
                 <label for="applicat-note">Note to include in the email to the applicant (optional)</label>
-                <input id="applicat-note" type="text" name="note" style="width:100%">
+                <input id="applicat-note" type="text" name="note" class="u-width-100pct">
             </div>
             <?php endif; ?>
             <div class="actrow">
@@ -961,16 +961,16 @@ engage_header([
     </section>
     <?php elseif ($app['status'] === 'Draft'): ?>
     <section class="sect">
-        <p style="margin:0 0 12px;">Waiting for the applicant to finish or update. It returns to the queue when they submit.</p>
-        <form method="POST" class="actform" style="margin-top:0; padding-top:0; border-top:0;"><?= CSRF::getInputField() ?>
+        <p class="u-margin-0-0-12px">Waiting for the applicant to finish or update. It returns to the queue when they submit.</p>
+        <form method="POST" class="actform u-margin-top-0-padding-top-0-border-top-0"><?= CSRF::getInputField() ?>
             <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
             <?php $lastAsk = $model->lastInfoMessage((int) $app['id']); ?>
             <div class="field">
                 <label for="applicat-message-2"><?= $lastAsk !== null ? 'Add a note (optional). The original request is included automatically.' : 'Note to include in the email (optional)' ?></label>
-                <input id="applicat-message-2" type="text" name="message" style="width:100%">
+                <input id="applicat-message-2" type="text" name="message" class="u-width-100pct">
             </div>
             <?php if ($lastAsk !== null): ?>
-                <p class="qmeta" style="margin:0 0 4px;">The email will also say what was asked earlier:</p>
+                <p class="qmeta u-margin-0-0-4px">The email will also say what was asked earlier:</p>
                 <div class="hist-quote"><?= nl2br($h($lastAsk)) ?></div>
             <?php endif; ?>
             <button name="action" value="resend" class="btn-ghost"
@@ -979,7 +979,7 @@ engage_header([
     </section>
     <?php elseif ($app['status'] === 'Discarded'): ?>
     <section class="sect">
-        <p style="margin:0 0 12px;">Discarded. The applicant was not notified, and this application is hidden from the queue.</p>
+        <p class="u-margin-0-0-12px">Discarded. The applicant was not notified, and this application is hidden from the queue.</p>
         <form method="POST"><?= CSRF::getInputField() ?>
             <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
             <button name="action" value="restore" class="btn-ghost">Restore to queue</button>
@@ -1006,9 +1006,9 @@ engage_header([
                         <?php endforeach; ?>
                     </select></div>
                 <div class="field" data-courier-only><label for="dawb">Consignment (AWB) number</label>
-                    <input type="text" id="dawb" name="awb" maxlength="80" style="width:100%"></div>
+                    <input type="text" id="dawb" name="awb" maxlength="80" class="u-width-100pct"></div>
                 <div class="field" data-courier-only><label for="dtu">Tracking link (optional, must start with https://)</label>
-                    <input type="text" id="dtu" name="tracking_url" maxlength="500" placeholder="https://" style="width:100%"></div>
+                    <input type="text" id="dtu" name="tracking_url" maxlength="500" placeholder="https://" class="u-width-100pct"></div>
                 <button name="action" value="dispatch" class="btn-ok"
                         data-confirm="Mark this application as dispatched?">Mark as dispatched</button>
             </form>
@@ -1045,13 +1045,13 @@ engage_header([
                     <?php endif; ?>
                 </dl>
             <?php endif; ?>
-            <?php if (!empty($dsp['dispatched_at'])): ?><p class="qmeta" style="margin-top:12px;">Dispatched <?= $h($dsp['dispatched_at']) ?> (UTC)<?= !empty($dsp['dispatched_by']) ? ' by ' . $h($dsp['dispatched_by']) : '' ?></p><?php endif; ?>
+            <?php if (!empty($dsp['dispatched_at'])): ?><p class="qmeta u-margin-top-12px">Dispatched <?= $h($dsp['dispatched_at']) ?> (UTC)<?= !empty($dsp['dispatched_by']) ? ' by ' . $h($dsp['dispatched_by']) : '' ?></p><?php endif; ?>
         </section>
         <?php endif; ?>
         <?php endif; ?>
         <?php if ($lettersOn && !empty($app['letter_failed']) && in_array($app['status'], ['Accepted', 'Rejected'], true)): ?>
         <section class="sect">
-            <p style="margin:0 0 12px;"><strong>The <?= $app['status'] === 'Accepted' ? 'award' : 'decline' ?> letter has not been sent.</strong> The decision is saved.</p>
+            <p class="u-margin-0-0-12px"><strong>The <?= $app['status'] === 'Accepted' ? 'award' : 'decline' ?> letter has not been sent.</strong> The decision is saved.</p>
             <form method="POST"><?= CSRF::getInputField() ?>
                 <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                 <button name="action" value="resend_letter" class="btn-ghost">Send letter again</button>
@@ -1095,7 +1095,7 @@ engage_header([
                 <dl class="answers"><dt>Reason given for declining</dt><dd><?= $h($cBlob['reason']) ?></dd></dl>
             <?php endif; ?>
             <?php if ($confOn($app['form_id']) && !in_array($cState, ['confirmed', 'declined'], true)): ?>
-                <form method="POST" style="margin-top:16px;"><?= CSRF::getInputField() ?>
+                <form method="POST" class="u-margin-top-16px"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                     <button name="action" value="remind_confirm" class="btn-ghost"
                             data-confirm="Email this awardee their confirmation link?"><?= $cState === 'none' ? 'Send confirmation link' : 'Send reminder' ?></button>
@@ -1106,7 +1106,7 @@ engage_header([
                     <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                     <div class="field">
                         <label for="applicat-reason">Declined by email or phone? Record it here (reason optional, nothing is emailed)</label>
-                        <input id="applicat-reason" type="text" name="reason" style="width:100%">
+                        <input id="applicat-reason" type="text" name="reason" class="u-width-100pct">
                     </div>
                     <button name="action" value="mark_declined" class="btn-bad"
                             data-confirm="Mark this awardee as declined? Nothing is emailed and no place is released automatically. If they had confirmed, their travel and stay answers are removed.">Mark as declined</button>
@@ -1129,7 +1129,7 @@ engage_header([
         <h3>History</h3>
         <ol class="tl">
         <?php foreach ($hist as $item): ?>
-            <li style="--c: <?= $h($histTone[$item['decision']] ?? '#1F7A74') ?>">
+            <li data-css="--c: <?= $h($histTone[$item['decision']] ?? '#1F7A74') ?>">
                 <b><?= $h($histName[$item['decision']] ?? ucfirst(str_replace('_', ' ', $item['decision']))) ?></b>
                 <span class="who"><?= $h($item['decided_by']) ?> &middot; <?= $h(FormModel::formatIst((string) $item['decided_at'])) ?></span>
                 <?php if ($item['reason']): ?><div class="why"><?= nl2br($h($item['reason'])) ?></div><?php endif; ?>
@@ -1214,7 +1214,7 @@ engage_header([
                     <option value="<?= $h($s) ?>" <?= $s === $fStatus ? 'selected' : '' ?>><?= $h($label($s)) ?></option>
                 <?php endforeach; ?></select>
             <button class="btn-ghost sm">Filter</button>
-            <?php if ($filtering): ?><a href="/admin/application-review" class="btn-ghost sm" style="text-decoration:none">Clear</a><?php endif; ?>
+            <?php if ($filtering): ?><a href="/admin/application-review" class="btn-ghost sm u-text-decoration-none">Clear</a><?php endif; ?>
             <span class="toolbar-right">
                 <span class="total"><?= (int) $totalRows ?> application<?= $totalRows === 1 ? '' : 's' ?>
                     in <?= count($groups) ?> program<?= count($groups) === 1 ? '' : 's' ?><?= $totalWaiting ? ' &middot; ' . (int) $totalWaiting . ' waiting' : '' ?><?= $fStatus === '' ? ' &middot; Rejected and discarded are hidden' : '' ?></span>
@@ -1226,7 +1226,7 @@ engage_header([
         </form>
 
         <?php /* Posts back to this same URL, so the active filters are kept. Ticks from every program count together. */ ?>
-        <form method="POST" id="bulkForm" class="bulkbar" style="display:none"><?= CSRF::getInputField() ?>
+        <form method="POST" id="bulkForm" class="bulkbar u-display-none"><?= CSRF::getInputField() ?>
             <input type="hidden" name="action" value="bulk">
             <div id="bulkIdsContainer"></div>
             <span class="count" id="bulkCount"></span>
@@ -1370,7 +1370,7 @@ engage_header([
                     </form>
                     <?php endif; ?>
                 <?php elseif ($r['status'] === 'Accepted' && isset($swagForms[(int) $r['form_id']])): ?>
-                    <a class="btn-ghost sm" style="text-decoration:none" href="?id=<?= (int) $r['id'] ?>">Dispatch&hellip;</a>
+                    <a class="btn-ghost sm u-text-decoration-none" href="?id=<?= (int) $r['id'] ?>">Dispatch&hellip;</a>
                 <?php else: ?><span class="dash">&mdash;</span><?php endif; ?>
                 </td></tr>
         <?php endforeach; ?>
@@ -1382,9 +1382,9 @@ engage_header([
                 <a href="<?= $h('/admin/application-review?' . http_build_query(array_filter(['form' => $f['form_type'], 'status' => $fStatus], 'strlen'))) ?>">View all <?= $n ?> &rarr;</a></p>
         <?php elseif ($single && $pages > 1): ?>
             <nav class="rv-pager" aria-label="Pages">
-                <a class="btn-ghost sm<?= $page <= 1 ? ' off' : '' ?>" style="text-decoration:none" href="<?= $h($pageUrl($page - 1)) ?>"<?= $page <= 1 ? ' aria-disabled="true" tabindex="-1"' : '' ?>>Previous</a>
+                <a class="btn-ghost sm<?= $page <= 1 ? ' off' : '' ?> u-text-decoration-none" href="<?= $h($pageUrl($page - 1)) ?>"<?= $page <= 1 ? ' aria-disabled="true" tabindex="-1"' : '' ?>>Previous</a>
                 <span>Page <?= $page ?> of <?= $pages ?> &middot; <?= $n ?> applications</span>
-                <a class="btn-ghost sm<?= $page >= $pages ? ' off' : '' ?>" style="text-decoration:none" href="<?= $h($pageUrl($page + 1)) ?>"<?= $page >= $pages ? ' aria-disabled="true" tabindex="-1"' : '' ?>>Next</a>
+                <a class="btn-ghost sm<?= $page >= $pages ? ' off' : '' ?> u-text-decoration-none" href="<?= $h($pageUrl($page + 1)) ?>"<?= $page >= $pages ? ' aria-disabled="true" tabindex="-1"' : '' ?>>Next</a>
             </nav>
         <?php endif; ?>
 
@@ -1414,12 +1414,12 @@ engage_header([
                     Answers are stored encrypted. Declining only flags the place as free: nothing is released automatically, and you accept whoever you choose.
                     If someone declines by email or phone, use &ldquo;Mark declined&rdquo; on their row to record it.
                     <?php if (!empty($CS['saved_at'])): ?>Last saved <?= $h($CS['saved_at']) ?> by <?= $h($CS['saved_by']) ?>.<?php endif; ?></p>
-                <?php if (!$srcReady): ?><p class="hint" style="color:var(--accent);">Add <code>mail.src_reply_to</code> to config.php before turning confirmation on.</p><?php endif; ?>
+                <?php if (!$srcReady): ?><p class="hint u-color-var-accent">Add <code>mail.src_reply_to</code> to config.php before turning confirmation on.</p><?php endif; ?>
 
                 <div class="actrow">
                     <button type="submit" name="action" value="save_confirm" class="btn-solid sm">Save confirmation settings</button>
                     <button type="submit" name="action" value="preview_confirm" formtarget="_blank" class="btn-ghost sm">Preview confirmation page</button>
-                    <a class="btn-ghost sm" style="text-decoration:none" href="?export_confirm=<?= (int) $f['id'] ?>">Download responses (CSV)</a>
+                    <a class="btn-ghost sm u-text-decoration-none" href="?export_confirm=<?= (int) $f['id'] ?>">Download responses (CSV)</a>
                 </div>
             </form>
         </details>
@@ -1454,7 +1454,7 @@ engage_header([
                     Replies go to the committee address. Use <code>{event}</code> for the event name.
                     Formatting: <code>'''bold'''</code> <code>''italic''</code> <code>[https://example.org link text]</code> <code>* bullet</code> <code># numbered</code> <code>== heading ==</code>.
                     <?php if (!empty($L['saved_at'])): ?>Last saved <?= $h($L['saved_at']) ?> by <?= $h($L['saved_by']) ?> (version <?= (int) $L['version'] ?>).<?php endif; ?></p>
-                <?php if (!$srcReady): ?><p class="hint" style="color:var(--accent);">Add <code>mail.src_reply_to</code> to config.php before turning letters on.</p><?php endif; ?>
+                <?php if (!$srcReady): ?><p class="hint u-color-var-accent">Add <code>mail.src_reply_to</code> to config.php before turning letters on.</p><?php endif; ?>
 
                 <div class="actrow">
                     <button type="submit" name="action" value="save_letters" class="btn-solid sm">Save letters</button>

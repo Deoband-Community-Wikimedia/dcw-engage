@@ -72,7 +72,7 @@ engage_header([
     <div class="alert error" role="alert"><?= htmlspecialchars($error) ?></div>
 <?php endif; ?>
 <?php if (!$reset): ?>
-    <p class="alt" style="margin-top:0;"><a href="/admin/forgot-password">Request a new link</a></p>
+    <p class="alt u-margin-top-0"><a href="/admin/forgot-password">Request a new link</a></p>
 <?php else: ?>
     <form method="POST" autocomplete="off">
         <?= CSRF::getInputField() ?>

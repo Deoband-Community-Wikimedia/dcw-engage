@@ -178,7 +178,7 @@ function points_render_months(array $months, bool $showBalance = true): void
                     $total = array_sum(array_column($slot['children'], 'points'));
                     $sign = $v['points'] >= 0 ? '+' : '−';
                 ?>
-                    <li class="<?= $v['kind'] ?>" style="--h:<?= (int) $v['hue'] ?>">
+                    <li class="<?= $v['kind'] ?>" data-css="--h:<?= (int) $v['hue'] ?>">
                     <?php if ($n > 1): ?>
                         <details class="ph-group">
                             <summary>
@@ -219,7 +219,7 @@ function points_render_pending(array $pending): void
         <p>A second reviewer has to approve these before they are added to your balance.</p>
         <ul class="ph-list">
             <?php foreach ($pending as $r): $v = points_entry_view($r); ?>
-                <li class="pending" style="--h:<?= (int) $v['hue'] ?>">
+                <li class="pending" data-css="--h:<?= (int) $v['hue'] ?>">
                     <div class="ph-row">
                         <span class="ph-ic" aria-hidden="true"><?= $v['emoji'] ?></span>
                         <span class="ph-tx"><b><?= points_h($v['title']) ?></b>

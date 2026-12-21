@@ -55,8 +55,8 @@ if ($rep):
     ?>
     <section class="sect">
         <div class="head-row"><p class="meta">
-            <?php if ($rep['submitted_at'] === null): ?><span class="pill" style="--tone: <?= $overdue ? 'var(--accent)' : 'var(--amber)' ?>;"><?= $overdue ? 'Overdue' : 'Not submitted yet' ?></span>
-            <?php else: ?><span class="pill" style="--tone: var(--leaf-dark);">Submitted</span><?= $rep['flagged'] ? ' <span class="tag warn">Flagged</span>' : '' ?>
+            <?php if ($rep['submitted_at'] === null): ?><span class="pill" data-css="--tone: <?= $overdue ? 'var(--accent)' : 'var(--amber)' ?>;"><?= $overdue ? 'Overdue' : 'Not submitted yet' ?></span>
+            <?php else: ?><span class="pill u-tone-var-leaf-dark">Submitted</span><?= $rep['flagged'] ? ' <span class="tag warn">Flagged</span>' : '' ?>
                 <?= $rep['reviewed_at'] ? ' <span class="tag ok">Reviewed by ' . ms_e($rep['reviewed_by']) . '</span>' : '' ?><?php endif; ?>
             <a href="/admin/assets?id=<?= (int) $rep['asset_id'] ?>">Open the gadget</a></p></div>
         <div class="fields">

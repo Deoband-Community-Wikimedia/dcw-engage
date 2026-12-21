@@ -381,7 +381,7 @@ engage_header([
                             <?php endif; ?>
                         </td>
                         <td class="r">
-                            <form method="POST" style="margin:0;">
+                            <form method="POST" class="u-margin-0">
                                 <?= CSRF::getInputField() ?>
                                 <?= CSRF::getSubmitField() ?>
                                 <input type="hidden" name="action" value="revoke">
@@ -474,12 +474,12 @@ engage_header([
                         <?php if ($person['last_login']): ?>
                             <?= htmlspecialchars(date('j M Y', strtotime($person['last_login']))) ?>
                         <?php else: ?>
-                            <span style="color:#94a3b8;">Never</span>
+                            <span class="u-color-94a3b8">Never</span>
                         <?php endif; ?>
                     </td>
                     <td class="r">
                         <?php if ($isSelf): ?>
-                            <span style="color:#cbd5e1;">&mdash;</span>
+                            <span class="u-color-cbd5e1">&mdash;</span>
                         <?php else: ?>
                             <?php if ($tfOn): ?>
                             <form method="POST" class="tm-reset-form">
@@ -491,7 +491,7 @@ engage_header([
                                         data-confirm="Reset two-factor for this person? They are signed out everywhere and set it up again at their next sign-in.">Reset two-factor</button>
                             </form>
                             <?php endif; ?>
-                            <form method="POST" style="margin:0;">
+                            <form method="POST" class="u-margin-0">
                                 <?= CSRF::getInputField() ?>
                                 <?= CSRF::getSubmitField() ?>
                                 <input type="hidden" name="action" value="remove">

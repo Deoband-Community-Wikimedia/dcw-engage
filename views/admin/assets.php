@@ -184,7 +184,7 @@ $view  = (string) ($_GET['view'] ?? '');
 $id    = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 $tone  = fn(string $s) => ['In stock' => 'var(--leaf-dark)', 'Reserved' => 'var(--amber)', 'Issued' => 'var(--primary)',
                            'Return requested' => 'var(--amber)', 'Under repair' => 'var(--amber)', 'Retired' => 'var(--slate)', 'Lost' => 'var(--accent)'][$s] ?? 'var(--slate)';
-$pill  = fn(string $s) => '<span class="pill" style="--tone: ' . ms_e($tone($s)) . ';">' . ms_e($s) . '</span>';
+$pill  = fn(string $s) => '<span class="pill" data-css="--tone: ' . ms_e($tone($s)) . ';">' . ms_e($s) . '</span>';
 $opts  = function (array $list, string $sel) { $o = ''; foreach ($list as $v) $o .= '<option value="' . ms_e($v) . '"' . ($v === $sel ? ' selected' : '') . '>' . ms_e($v) . '</option>'; return $o; };
 $rupees = fn($p) => $p === null || $p === '' ? '' : rtrim(rtrim(number_format(((int) $p) / 100, 2, '.', ''), '0'), '.');
 $holder = function (array $r): string {
@@ -336,7 +336,7 @@ if ($asset):
                         <?php else: ?><?= $m['sender'] === 'picker' ? 'Collector' : 'Holder' ?>: <?= ms_e($m['name']) ?> (<?= ms_e($m['author']) ?>)<?php endif; ?>
                         · <?= ms_e(ms_date($m['created_at'], true)) ?><?= $m['hidden'] ? ' <span class="ms-tag mute">Hidden from members</span>' : '' ?></small><?= ms_e($m['body']) ?>
                         <?php if (!$m['hidden'] && in_array($m['sender'], ['holder', 'picker'], true)): ?>
-                            <form method="post" action="<?= ms_e($self) ?>" style="display:inline">
+                            <form method="post" action="<?= ms_e($self) ?>" class="u-display-inline">
                                 <?= ms_csrf_field() ?>
                                 <input type="hidden" name="action" value="hide_message"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="message_id" value="<?= (int) $m['id'] ?>">
                                 <button type="submit" class="btn-neutral" data-confirm="Hide this message from the members? You will still see it.">Hide</button>
@@ -361,7 +361,7 @@ if ($asset):
                 <h3>Pickup</h3>
                 <?php if ($pk): $col = $pk['status'] === 'Collected'; ?>
                     <p>Collector: <strong><?= ms_e($loan['picker_name'] !== '' ? $loan['picker_name'] : $loan['picker_member_id']) ?></strong> (<?= ms_e($loan['picker_member_id']) ?>)
-                        <span class="pill" style="--tone: <?= $col ? 'var(--leaf-dark)' : 'var(--amber)' ?>;"><?= ms_e($pk['status']) ?></span>.
+                        <span class="pill" data-css="--tone: <?= $col ? 'var(--leaf-dark)' : 'var(--amber)' ?>;"><?= ms_e($pk['status']) ?></span>.
                         <?= ms_e($loan['pickup_note']) ?>
                         <?= !empty($pk['handed_over_at']) ? '<br>The holder says they handed it over.' : '' ?></p>
                     <?php if ($col): ?>
@@ -392,7 +392,7 @@ if ($asset):
                         <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Name</th><th>Member ID</th><th></th></tr></thead><tbody>
                         <?php foreach ($presults as $pr): ?>
                             <tr><td><?= ms_e($pr['name']) ?></td><td><?= ms_e($pr['member_id']) ?></td>
-                                <td><?= $pr['struck'] ? '<span class="pill" style="--tone: var(--accent);">Struck off</span>' : '<a href="' . ms_e($self . '?id=' . $id . '&picker=' . rawurlencode($pr['member_id']) . '&pq=' . rawurlencode($pq)) . '#pickup">Use &rarr;</a>' ?></td></tr>
+                                <td><?= $pr['struck'] ? '<span class="pill u-tone-var-accent">Struck off</span>' : '<a href="' . ms_e($self . '?id=' . $id . '&picker=' . rawurlencode($pr['member_id']) . '&pq=' . rawurlencode($pq)) . '#pickup">Use &rarr;</a>' ?></td></tr>
                         <?php endforeach; ?></tbody></table></div>
                     <?php endif; ?>
                     <form method="post" action="<?= ms_e($self) ?>" class="ms-form" autocomplete="off">
@@ -492,7 +492,7 @@ if ($asset):
             <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Name</th><th>Member ID</th><th>Membership</th><th></th></tr></thead><tbody>
             <?php foreach ($results as $p): ?>
                 <tr><td><?= ms_e($p['name']) ?></td><td><?= ms_e($p['member_id']) ?></td>
-                    <td><?= $p['struck'] ? '<span class="pill" style="--tone: var(--accent);">Struck off</span>' : ($p['active'] ? 'Active' : 'Expired') ?></td>
+                    <td><?= $p['struck'] ? '<span class="pill u-tone-var-accent">Struck off</span>' : ($p['active'] ? 'Active' : 'Expired') ?></td>
                     <td><?= $p['struck'] ? '' : '<a href="' . ms_e($self . '?id=' . $id . '&member=' . rawurlencode($p['member_id']) . '&q=' . rawurlencode($q)) . '">Use &rarr;</a>' ?></td></tr>
             <?php endforeach; ?></tbody></table></div>
         <?php elseif ($q !== '' && mb_strlen($q) >= 2): ?><div class="empty-note">No member matches &ldquo;<?= ms_e($q) ?>&rdquo;.</div><?php endif; ?>
@@ -687,7 +687,7 @@ if ($view === 'loans'):
 
         <?php if ($canRemind): ?>
         <?php /* One bar for the whole list. The ticked rows belong to it through their form="bulkRemind" attribute. */ ?>
-        <form method="post" action="<?= ms_e($self) ?>" id="bulkRemind" class="ms-form ms-filters" style="display:none">
+        <form method="post" action="<?= ms_e($self) ?>" id="bulkRemind" class="ms-form ms-filters u-display-none">
             <?= ms_csrf_field() ?>
             <input type="hidden" name="action" value="bulk_remind">
             <?php if ($all): ?><input type="hidden" name="all" value="1"><?php endif; ?>

@@ -213,14 +213,14 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
             Tracking ID: <code><?= $e($application['tracking_id']) ?></code><br>
             Status: <strong><?= $e($statusLabel) ?></strong><br>
             Submitted: <?= $e(date('F j, Y', strtotime($application['created_at']))) ?>
-            <p style="margin:12px 0 0;"><?= $e($statusNote) ?></p>
+            <p class="u-margin-12px-0-0"><?= $e($statusNote) ?></p>
             <?php if ($dispatch): ?>
-                <p style="margin:12px 0 0;"><strong>Courier:</strong> <?= $e($dispatch['courier']) ?><br>
+                <p class="u-margin-12px-0-0"><strong>Courier:</strong> <?= $e($dispatch['courier']) ?><br>
                 <strong>Consignment (AWB) number:</strong> <code><?= $e($dispatch['awb']) ?></code>
                 <?php if (!empty($dispatch['tracking_url'])): ?><br><a href="<?= $e($dispatch['tracking_url']) ?>" target="_blank" rel="noopener noreferrer">Track your parcel</a><?php endif; ?></p>
             <?php endif; ?>
             <?php if ($award): ?>
-                <p style="margin:12px 0 0;"><strong>Scholarship confirmation:</strong>
+                <p class="u-margin-12px-0-0"><strong>Scholarship confirmation:</strong>
                 <?php if ($award['state'] === 'confirmed'): ?>
                     You have confirmed your place. Thank you.
                 <?php elseif ($award['state'] === 'declined'): ?>
@@ -248,7 +248,7 @@ $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
             <input type="email" id="email" name="email" value="<?= $e($email) ?>" autocomplete="email" inputmode="email">
         </div>
         <button type="submit">Check status</button>
-        <p style="font-size:13px; color:var(--muted); margin-top:14px;">
+        <p class="u-font-size-13px-color-var-mut-284f57">
             Looking for an internet support or reimbursement request? <a href="/member/dashboard">Sign in to your dashboard</a>.
         </p>
     </form>

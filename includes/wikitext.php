@@ -65,8 +65,8 @@ class MiniWikiText {
                 }
                 if ($openListType === null) {
                     $htmlLines[] = $listType === 'ul'
-                        ? '<ul style="margin:6px 0; padding-left:24px;">'
-                        : '<ol style="margin:6px 0; padding-left:24px;">';
+                        ? '<ul class="u-margin-6px-0-padding-left-24px">'
+                        : '<ol class="u-margin-6px-0-padding-left-24px">';
                     $openListType = $listType;
                 }
                 $htmlLines[] = '<li>' . self::inline($m[2]) . '</li>';
@@ -79,19 +79,19 @@ class MiniWikiText {
             }
 
             if (preg_match('/^===\s+(.*?)\s+===$/', $escaped, $m)) {
-                $htmlLines[] = '<div style="font-size:1.15em; font-weight:700; margin:10px 0 4px;">' . self::inline($m[1]) . '</div>';
+                $htmlLines[] = '<div class="u-font-size-1p15em-font-weight-344d2a">' . self::inline($m[1]) . '</div>';
                 $prevWasBlock = true;
                 continue;
             }
             if (preg_match('/^==\s+(.*?)\s+==$/', $escaped, $m)) {
-                $htmlLines[] = '<div style="font-size:1.35em; font-weight:700; margin:12px 0 6px;">' . self::inline($m[1]) . '</div>';
+                $htmlLines[] = '<div class="u-font-size-1p35em-font-weight-9ab17f">' . self::inline($m[1]) . '</div>';
                 $prevWasBlock = true;
                 continue;
             }
             if (preg_match('/^(:+)\s*(.*)$/', $escaped, $m)) {
                 $level = min(strlen($m[1]), self::MAX_INDENT_LEVEL);
                 $px = $level * self::INDENT_STEP_PX;
-                $htmlLines[] = '<div style="margin-left:' . $px . 'px;">' . self::inline($m[2]) . '</div>';
+                $htmlLines[] = '<div data-css="margin-left:' . $px . 'px;">' . self::inline($m[2]) . '</div>';
                 $prevWasBlock = true;
                 continue;
             }

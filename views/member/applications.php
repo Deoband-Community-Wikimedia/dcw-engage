@@ -115,7 +115,7 @@ cert_rows_css();
                     </select>
                 <?php endif; ?>
                 <button type="submit" class="d-btn fill">Search</button>
-                <?php if ($filtering): ?><a class="c-clear" href="/member/applications" style="align-self:center;">Clear</a><?php endif; ?>
+                <?php if ($filtering): ?><a class="c-clear u-align-self-center" href="/member/applications">Clear</a><?php endif; ?>
             </form>
 
             <?php if ($total === 0): ?>
@@ -138,7 +138,7 @@ cert_rows_css();
                         if ($title === '') $title = ucwords(str_replace(['-', '_'], ' ', (string) $a['form_type']));
                         $tracking = (string) $a['tracking_id'];
                     ?>
-                        <div class="req<?= $act ? ' act' : '' ?>" style="--tone: <?= htmlspecialchars($tone) ?>;">
+                        <div class="req<?= $act ? ' act' : '' ?>" data-css="--tone: <?= htmlspecialchars($tone) ?>;">
                             <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
                             <div>
                                 <h3><?= htmlspecialchars($title) ?></h3>

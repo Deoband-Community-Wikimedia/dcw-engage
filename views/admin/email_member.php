@@ -166,9 +166,9 @@ echo ms_flash_html();
                             <td><?= ms_e($chapterLabel($p['chapters'])) ?></td>
                             <td>
                                 <?php if ($p['struck']): ?>
-                                    <span class="pill" style="--tone: var(--accent, #b91c1c);">Struck off</span>
+                                    <span class="pill u-tone-var-accent-b91c1c">Struck off</span>
                                 <?php else: ?>
-                                    <span class="pill" style="--tone: <?= $p['active'] ? 'var(--leaf-dark, #15803d)' : 'var(--slate, #6b7280)' ?>;"><?= $p['active'] ? 'Active' : 'Expired' ?></span>
+                                    <span class="pill" data-css="--tone: <?= $p['active'] ? 'var(--leaf-dark, #15803d)' : 'var(--slate, #6b7280)' ?>;"><?= $p['active'] ? 'Active' : 'Expired' ?></span>
                                 <?php endif; ?>
                             </td>
                             <td>

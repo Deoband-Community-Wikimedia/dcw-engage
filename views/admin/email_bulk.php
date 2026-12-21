@@ -248,7 +248,7 @@ echo ms_flash_html();
                         </td>
                         <td>
 <?php if ($b['status'] === 'queued'): ?>
-                            <form method="post" action="<?= ms_e($self) ?>" style="display:inline">
+                            <form method="post" action="<?= ms_e($self) ?>" class="u-display-inline">
                                 <?= ms_csrf_field() ?>
                                 <input type="hidden" name="act" value="cancel">
                                 <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">

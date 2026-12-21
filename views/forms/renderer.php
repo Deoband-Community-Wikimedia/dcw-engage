@@ -895,7 +895,7 @@ engage_header([
                                         <p class="dropzone-hint">PDF, JPG, PNG, DOC, DOCX — up to 10MB</p>
                                     </div>
 
-                                    <div class="dropzone-preview" id="<?= $fieldId ?>_preview" style="display:none;">
+                                    <div class="dropzone-preview u-display-none" id="<?= $fieldId ?>_preview">
                                         <svg class="dropzone-file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                                             <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" stroke-linejoin="round" />
                                             <path d="M14 2v6h6" stroke-linejoin="round" />

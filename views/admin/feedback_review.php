@@ -266,7 +266,7 @@ $svgStar = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.
             <tr>
                 <td><a class="dl" href="/admin/feedback-review?form=<?= (int) $f['id'] ?>"><?= $h($f['title'] ?: $f['form_type']) ?></a>
                     <span class="slug">/<?= $h($f['form_type']) ?></span></td>
-                <td><span class="pill" style="--tone: <?= $open ? 'var(--leaf-dark)' : '#64748b' ?>;"><?= $open ? 'Open' : ($byDl ? 'Closed (deadline)' : 'Closed') ?></span></td>
+                <td><span class="pill" data-css="--tone: <?= $open ? 'var(--leaf-dark)' : '#64748b' ?>;"><?= $open ? 'Open' : ($byDl ? 'Closed (deadline)' : 'Closed') ?></span></td>
                 <td><strong><?= $n ?></strong></td>
                 <td><?= !empty($f['deadline_at']) ? $h(FormModel::formatIst($f['deadline_at'])) : '<span class="muted">No deadline</span>' ?></td>
                 <td class="act"><a class="btn-ghost" href="/admin/feedback-review?form=<?= (int) $f['id'] ?>"><?= $n ? 'Read' : 'Open' ?> &rarr;</a></td>
@@ -284,11 +284,11 @@ $svgStar = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.
 
     <section class="sect">
         <div class="fb-bar">
-            <span class="pill" style="--tone: <?= $isOpenNow ? 'var(--leaf-dark)' : '#64748b' ?>;"><?= $isOpenNow ? 'Open' : ($byDeadline ? 'Closed (deadline)' : 'Closed') ?></span>
+            <span class="pill" data-css="--tone: <?= $isOpenNow ? 'var(--leaf-dark)' : '#64748b' ?>;"><?= $isOpenNow ? 'Open' : ($byDeadline ? 'Closed (deadline)' : 'Closed') ?></span>
             <strong><?= $h(MiniWikiText::stripToPlainText($formTitle)) ?></strong>
             <span class="grow"><?= count($all) ?> response<?= count($all) === 1 ? '' : 's' ?></span>
         </div>
-        <div class="fb-bar" style="margin-top:12px;">
+        <div class="fb-bar u-margin-top-12px">
             <a class="btn-ghost sm" href="/<?= $h(rawurlencode($form['form_type'])) ?>" target="_blank" rel="noopener">View public form</a>
             <?php if (FormModel::userCanEdit($form)): ?>
                 <a class="btn-ghost sm" href="/admin/builder?edit=<?= (int) $formId ?>">Edit form<?= $byDeadline ? ' / extend deadline' : '' ?></a>
@@ -398,7 +398,7 @@ $svgStar = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.
         <section class="sect">
             <h3>Respondent</h3>
             <?php if ($scrubbed): ?>
-                <p class="who-sub" style="margin:0;">Name and email were removed after <?= (int) FeedbackModel::retentionMonths() ?> months. The answers are kept.</p>
+                <p class="who-sub u-margin-0">Name and email were removed after <?= (int) FeedbackModel::retentionMonths() ?> months. The answers are kept.</p>
             <?php else: ?>
                 <p class="who-name"><?= $h($resp['name']) ?></p>
                 <p class="who-sub"><?= $h($resp['email']) ?></p>
@@ -423,7 +423,7 @@ $svgStar = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.
                         <span class="hint">Sent by DCW Engage, not from your mail app. The email greets them by name.
                             <?= $myEmail !== '' ? 'Replies go to ' . $h($myEmail) . '.' : '' ?></span>
                     </div>
-                    <button type="submit" class="btn-ok" style="padding:8px 18px;font-size:13.5px;">Send email</button>
+                    <button type="submit" class="btn-ok u-padding-8px-18px-font-size-13p5px">Send email</button>
                 </form>
             </details>
             <?php endif; ?>
@@ -433,7 +433,7 @@ $svgStar = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="form_id" value="<?= (int) $formId ?>">
                     <input type="hidden" name="response_id" value="<?= (int) $resp['id'] ?>">
-                    <button type="submit" class="btn-bad" style="padding:8px 18px;font-size:13.5px;">Delete</button>
+                    <button type="submit" class="btn-bad u-padding-8px-18px-font-size-13p5px">Delete</button>
                 </form>
             </div>
         </section>

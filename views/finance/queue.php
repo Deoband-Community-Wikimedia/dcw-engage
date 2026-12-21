@@ -379,10 +379,10 @@ engage_header([
         <div class="alert ok">
             <?= $e($message) ?>
             <?php if ($justPaidRequestId): ?>
-                <br><a href="/finance/reimbursements/receipt/<?= (int) $justPaidRequestId ?>" target="_blank" style="font-weight:700;">⬇ Download payment confirmation (PDF)</a>
+                <br><a href="/finance/reimbursements/receipt/<?= (int) $justPaidRequestId ?>" target="_blank" class="u-font-weight-700">⬇ Download payment confirmation (PDF)</a>
             <?php endif; ?>
             <?php if ($justClosedId): ?>
-                <br><a href="/finance/internet-support/receipt/<?= (int) $justClosedId ?>" target="_blank" style="font-weight:700;">⬇ Download receipt (PDF)</a>
+                <br><a href="/finance/internet-support/receipt/<?= (int) $justClosedId ?>" target="_blank" class="u-font-weight-700">⬇ Download receipt (PDF)</a>
             <?php endif; ?>
         </div>
     <?php endif; ?>
@@ -503,9 +503,9 @@ engage_header([
                     <div>
                         <span>Current pack ends</span>
                         <?php if (empty($req['current_pack_ends_on'])): ?>
-                            <strong style="color:var(--muted);">Not given</strong>
+                            <strong class="u-color-var-muted">Not given</strong>
                         <?php else: ?>
-                            <strong<?= $req['current_pack_ends_on'] <= $todayIst ? ' style="color:var(--accent);"' : '' ?>>
+                            <strong<?= $req['current_pack_ends_on'] <= $todayIst ? ' class="u-text-accent"' : '' ?>>
                                 <?= $e(date('j M Y', strtotime((string) $req['current_pack_ends_on']))) ?>
                                 <?= $req['current_pack_ends_on'] < $todayIst ? ' (already ended)' : ($req['current_pack_ends_on'] === $todayIst ? ' (ends today)' : '') ?>
                             </strong>
@@ -551,7 +551,7 @@ engage_header([
         </div>
     <?php endforeach; ?>
 
-    <h2 class="sec-title" id="receipts">Receipts to check <span class="pill" style="--tone:#c2410c;"><?= count($receiptQueue) ?></span></h2>
+    <h2 class="sec-title" id="receipts">Receipts to check <span class="pill u-tone-c2410c"><?= count($receiptQueue) ?></span></h2>
     <?php if (empty($receiptQueue)): ?><div class="empty-note">No receipts waiting.</div><?php endif; ?>
 
     <?php foreach ($receiptQueue as $req): ?>
@@ -575,9 +575,9 @@ engage_header([
                 <?php if ($req['receipt_path'] !== ''): ?>
                     <a href="<?= $e(engage_upload_url($req['receipt_path'])) ?>" target="_blank" download>⬇ Download receipt</a>
                 <?php else: ?>
-                    <span style="color:var(--muted);">Receipt file is missing.</span>
+                    <span class="u-color-var-muted">Receipt file is missing.</span>
                 <?php endif; ?>
-                <span style="color:var(--muted);">Uploaded <?= $e((string) $req['receipt_submitted_at']) ?> UTC</span>
+                <span class="u-color-var-muted">Uploaded <?= $e((string) $req['receipt_submitted_at']) ?> UTC</span>
             </div>
 
             <?php internal_notes_block('internet', (int) $req['id'], $noteModel->forRequest('internet', (int) $req['id']), 'result', 'internet'); ?>
@@ -603,7 +603,7 @@ engage_header([
 
     <h2 class="sec-title" id="awaiting">Awaiting receipt
         <span class="pill"><?= count($awaitingReceipt) ?></span>
-        <?php if ($overdueReceipts > 0): ?><span class="pill" style="--tone:#c2410c;"><?= (int) $overdueReceipts ?> overdue</span><?php endif; ?>
+        <?php if ($overdueReceipts > 0): ?><span class="pill u-tone-c2410c"><?= (int) $overdueReceipts ?> overdue</span><?php endif; ?>
     </h2>
     <p class="note">
         Recharged, and the applicant has not uploaded a receipt yet. Requests waiting <?= (int) InternetSupportModel::RECEIPT_OVERDUE_DAYS ?> days or more are marked overdue.
@@ -625,7 +625,7 @@ engage_header([
             <div class="kv">
                 <div><span>Operator / pack</span><strong><?= $e($req['operator']) ?> — <?= $e($req['package_name']) ?></strong></div>
                 <div><span>Recharge reference</span><strong><?= $e((string) $req['recharge_reference']) ?></strong></div>
-                <div><span>Waiting</span><strong<?= $overdue ? ' style="color:#c2410c;"' : '' ?>><?= $waited === null ? 'Unknown' : (int) $waited . ($waited === 1 ? ' day' : ' days') ?><?= $overdue ? ' (overdue)' : '' ?></strong></div>
+                <div><span>Waiting</span><strong<?= $overdue ? ' class="u-text-overdue"' : '' ?>><?= $waited === null ? 'Unknown' : (int) $waited . ($waited === 1 ? ' day' : ' days') ?><?= $overdue ? ' (overdue)' : '' ?></strong></div>
                 <?php if (!empty($req['finance_notes'])): ?>
                     <div><span>Last receipt was sent back</span><strong><?= $e($req['finance_notes']) ?></strong></div>
                 <?php endif; ?>
