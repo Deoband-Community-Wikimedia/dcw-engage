@@ -335,7 +335,7 @@ cert_rows_css();   // .d-btn buttons and icons
 
 </div>
 
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Live character count for the bio.
     (function () {
         var bio = document.getElementById('bio'), out = document.getElementById('bio-count');

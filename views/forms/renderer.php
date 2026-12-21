@@ -750,7 +750,7 @@ engage_header([
                     <button type="submit" formnovalidate class="btn-outline">Use a different email address</button>
                 </form>
             </div>
-            <script>
+            <script nonce="<?= Csp::nonce() ?>">
                 // Convenience only: the server enforces the resend cooldown and the hourly limit.
                 (function () {
                     var btn = document.getElementById('resend-btn');
@@ -931,7 +931,7 @@ engage_header([
 </div>
 
 <script src="/assets/js/conditional-sections.js?v=<?= filemtime(__DIR__ . '/../../assets/js/conditional-sections.js') ?>"></script>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     document.querySelectorAll('.dropzone-input').forEach(input => {
         const fieldId = input.id;
         const dropzone = document.getElementById('dropzone_' + fieldId);

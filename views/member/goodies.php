@@ -625,7 +625,7 @@ points_claim_css();
 
 </div>
 
-<script>
+<script nonce="<?= Csp::nonce() ?>">
 (function () {
     var dataEl = document.getElementById('mg-data');
     if (!dataEl) return;

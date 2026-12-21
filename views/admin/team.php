@@ -482,7 +482,7 @@ engage_header([
                             <span style="color:#cbd5e1;">&mdash;</span>
                         <?php else: ?>
                             <?php if ($tfOn): ?>
-                            <form method="POST" style="margin:0 0 6px;">
+                            <form method="POST" class="tm-reset-form">
                                 <?= CSRF::getInputField() ?>
                                 <?= CSRF::getSubmitField() ?>
                                 <input type="hidden" name="action" value="reset_2fa">
@@ -508,7 +508,7 @@ engage_header([
     </div>
 </section>
 
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Show the chapter picker only while "Membership coordinator" is ticked
     // in that form. With scripting off the picker just stays visible, and
     // the server ignores chapters unless the role is ticked.

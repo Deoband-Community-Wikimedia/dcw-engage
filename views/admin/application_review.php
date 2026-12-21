@@ -416,7 +416,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
         <button type="button" disabled>Save my response</button>
     </form>
 </div>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     (function () {
         var form = document.getElementById('previewForm');
         var yes = document.getElementById('whenConfirming');
@@ -1012,7 +1012,7 @@ engage_header([
                 <button name="action" value="dispatch" class="btn-ok"
                         data-confirm="Mark this application as dispatched?">Mark as dispatched</button>
             </form>
-            <script>
+            <script nonce="<?= Csp::nonce() ?>">
             (function () {
                 var m = document.getElementById('dm');
                 var awb = document.getElementById('dawb');
@@ -1467,7 +1467,7 @@ engage_header([
     </details>
     <?php endforeach; ?>
 
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     (function () {
         var bulkForm = document.getElementById('bulkForm');
         var rows = Array.prototype.slice.call(document.querySelectorAll('.pick-row:not(:disabled)'));

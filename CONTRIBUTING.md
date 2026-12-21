@@ -81,3 +81,11 @@ Every pull request is expected to follow these fundamental security requirements
 1. **Branch Naming:** Name your branch clearly (e.g. `feature/checkbox-field`, `fix/form-title-slug`, `issue-28-notifications`).
 2. **PR Description:** Link the issue it closes using `Closes #XX`.
 3. **Testing & Visual Proof:** Test locally before submitting. Include screenshots or screen recordings in your PR description for any UI or layout changes.
+
+## Scripts and styles (Content-Security-Policy)
+
+The site sends a Content-Security-Policy (`includes/csp.php`). To keep pages working when it is enforced:
+
+- An inline `<script>` needs the nonce: `<script nonce="<?= Csp::nonce() ?>">`. A script built inside a PHP string uses `'<script nonce="' . Csp::nonce() . '">'`.
+- No inline event handlers (`onclick="..."`), no `javascript:` links, no `eval()`. Use a `data-*` attribute and add the behaviour in `assets/js/`.
+- Do not add `style="..."` attributes or `<style>` blocks: use a class in `assets/css/`. `tests/csp_lint_test.php` fails if their number goes up.

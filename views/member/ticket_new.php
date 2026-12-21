@@ -91,7 +91,7 @@ ms_head('Talk to DCW', 'Talk to ' . MemberTicketModel::SUPPORT_LABEL,
             </form>
         </section>
 
-        <script>
+        <script nonce="<?= Csp::nonce() ?>">
             (function () {
                 var radios = document.querySelectorAll('input[name=type]');
                 function sync() {

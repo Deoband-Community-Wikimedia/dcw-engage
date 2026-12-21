@@ -777,7 +777,7 @@ engage_header([
         <?php endif; ?>
         <button type="button" class="btn-bad" id="mbarReject">Reject</button>
     </div>
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     (function () {
         document.body.classList.add('has-mbar');
         var b = document.getElementById('mbarReject'), f = document.getElementById('rejectFold');
@@ -1033,7 +1033,7 @@ engage_header([
     </div><!-- /.adm-shell -->
 
     <?php if ($tab === 'apps'): ?>
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     (function () {
         var bulkForm = document.getElementById('bulkForm');
         var all = document.getElementById('pickAll') || { addEventListener: function () {}, style: {} };

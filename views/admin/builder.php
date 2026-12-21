@@ -361,7 +361,7 @@ engage_header([
             of a feedback form. The email is used only to send a receipt, and organizers can write back from the
             Feedback page if they need to. Feedback forms cannot have file uploads.
         </div>
-        <script>
+        <script nonce="<?= Csp::nonce() ?>">
             (function () {
                 var sel = document.getElementById('form_kind');
                 function sync() {
@@ -415,12 +415,12 @@ engage_header([
     </form>
 </div>
 
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Load existing schema if editing
     const existingSchema = <?= isset($existingSchema) && $existingSchema ? json_encode($existingSchema) : 'null' ?>;
     const existingFormType = <?= isset($existingFormType) ? json_encode($existingFormType) : 'null' ?>;
 </script>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Preview: builder.js builds the schema, but "kind" and "unlisted" are written by the SERVER on
     // save, so the preview payload would not carry them and a feedback form would preview with the
     // application layout. Add them from the form-type select and the "Link only" checkbox just

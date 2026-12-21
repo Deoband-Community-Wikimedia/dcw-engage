@@ -545,3 +545,4 @@ body.admin .adm-main .lrows { grid-template-columns: repeat(auto-fit, minmax(400
     body.admin .adm-main .lrows { grid-template-columns: 1fr; }
     body.admin .adm-main .tile p { white-space: normal; }
 }
+.tm-reset-form { margin: 0 0 6px; }

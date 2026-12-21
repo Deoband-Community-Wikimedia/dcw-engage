@@ -627,7 +627,7 @@ engage_header([
 </div>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Use the schema from PHP to properly map keys to labels if possible
     const formSchema = <?= json_encode(FormModel::schemaFields($form['schema']), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 

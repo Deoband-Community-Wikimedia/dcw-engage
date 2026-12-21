@@ -211,7 +211,7 @@ engage_header([
     </p>
 </div>
 
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // When to ask for a Member ID (never when signed in: the session already knows it):
     //  - Renewal: the ID is needed, and with it the chapter dropdown is hidden (the form asks inside).
     //  - New applicant, any membership: optional, for someone who already holds a membership in another chapter.

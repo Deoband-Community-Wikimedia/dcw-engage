@@ -153,7 +153,7 @@ function goodies_claims_render(PointClaimModel $claims, string $status, array $o
             </article>
         <?php endforeach; ?>
 
-        <script>
+        <script nonce="<?= Csp::nonce() ?>">
         (function () {
             var all = document.getElementById('claim-all');
             if (all) all.addEventListener('change', function () {

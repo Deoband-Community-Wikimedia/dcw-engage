@@ -695,7 +695,7 @@ engage_header([
                 <button type="submit"<?= $chBlocked ? ' disabled' : '' ?>>Submit request</button>
             </form>
 
-            <script>
+            <script nonce="<?= Csp::nonce() ?>">
                 // Convenience only: the server (InternetSupportModel::createRequest) is the real gate.
                 (function () {
                     var first = document.querySelector('input[name="edits_80"]');
@@ -841,7 +841,7 @@ engage_header([
                 </div>
             </template>
 
-            <script>
+            <script nonce="<?= Csp::nonce() ?>">
                 const UPI_MAX_RUPEES = <?= json_encode($upiMaxRupees) ?>;
                 // Rows to restore after a validation error (empty on a fresh page). Receipt files themselves
                 // cannot be refilled by a browser, so a kept receipt is represented by a server-side token.

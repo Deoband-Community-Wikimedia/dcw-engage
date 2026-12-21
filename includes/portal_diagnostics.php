@@ -9,6 +9,7 @@
  */
 require_once __DIR__ . '/app_log.php';
 require_once __DIR__ . '/crypto.php';
+require_once __DIR__ . '/csp.php';
 require_once __DIR__ . '/../models/TwoFactorModel.php';
 class PortalDiagnostics {
     /** Tables the portal needs. Add any others your install relies on. */
@@ -56,6 +57,7 @@ class PortalDiagnostics {
         $r[] = self::c('Memory limit', 'ok', (string) ini_get('memory_limit'));
         $r[] = self::c('Upload limits', 'ok', 'Files up to ' . ini_get('upload_max_filesize') . ', requests up to ' . ini_get('post_max_size'));
         $r[] = self::c('PHP time zone', 'ok', date_default_timezone_get());
+
         return $r;
     }
 
@@ -150,6 +152,12 @@ class PortalDiagnostics {
                 app_log_ignored('portal_diagnostics:2fa', $e);
             }
         }
+        // Content-Security-Policy: enforcing is the goal; report-only only logs what it would block.
+        $mode = Csp::mode();
+        $r[] = self::c('Content-Security-Policy', $mode === 'enforce' ? 'ok' : 'warn',
+            $mode === 'enforce' ? 'Enforcing: injected scripts are blocked.'
+            : ($mode === 'off' ? 'Off: no policy is sent. Set security.csp_mode to report-only or enforce.'
+               : 'Report-only: nothing is blocked yet. Check app_errors.log for "CSP violation" lines, then set security.csp_mode to enforce.'));
         return $r;
     }
 

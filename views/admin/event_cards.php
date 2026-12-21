@@ -418,7 +418,7 @@ engage_header([
         <iframe class="card" id="ec-pv-frame" title="Card preview"></iframe>
     </dialog>
 
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     // Role chips and search narrow the people list in the browser; nothing is sent to the server.
     (function () {
         var q = document.getElementById('ec-q'), roles = document.getElementById('ec-roles'), role = '';

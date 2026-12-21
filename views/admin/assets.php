@@ -720,7 +720,7 @@ if ($view === 'loans'):
     </section>
 
     <?php if ($canRemind): ?>
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     (function () {
         var bar = document.getElementById('bulkRemind');
         var all = document.getElementById('pickAll');

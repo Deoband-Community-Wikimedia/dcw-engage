@@ -46,6 +46,11 @@ return [
         // it turns the code step and the set-up requirement off for everyone until you set it back to true.
         // Individual lost phones are fixed from the Team page ("Reset two-factor") or  php bin/reset_2fa.php.
         'two_factor_required'     => true,
+        // Content-Security-Policy (includes/csp.php). 'report-only' blocks nothing: browsers send what WOULD be blocked
+        // to /csp-report, which writes "CSP violation: ..." lines to app_errors.log. Read those for a while (a week of
+        // normal use, every role), fix what shows up, then set 'enforce'. 'off' sends no header at all (an emergency
+        // way out if enforcing ever breaks a page).
+        'csp_mode'                => 'report-only',
         'otp_secret'              => 'replace-with-a-long-random-string',
         // Rate limits (admin login, /track, Member ID recovery) are counted per IP address. Leave this unset
         // unless the host puts every visitor behind a proxy or CDN, so REMOTE_ADDR is the proxy's address.

@@ -518,7 +518,7 @@ $onBand = false; // headings no longer sit on the blue band
                 <span aria-hidden="true">·</span>
                 <strong data-count="<?= (int) $stats['memberships'] ?>"><?= number_format($stats['memberships']) ?></strong> memberships across DCW and our clubs
             </p>
-            <script>
+            <script nonce="<?= Csp::nonce() ?>">
                 // Gentle count-up when the numbers scroll into view (skipped for reduced motion).
                 (function () {
                     var els = document.querySelectorAll('.stats-line strong[data-count]');
@@ -593,7 +593,7 @@ $onBand = false; // headings no longer sit on the blue band
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
         <?php /* Card styles live in assets/css/engage.css (section: Selected reflections). */ ?>
-        <script>
+        <script nonce="<?= Csp::nonce() ?>">
             // One reflection at a time: the old one fades out, then the next fades in. Pauses while the
             // visitor hovers or focuses the card, and never auto-advances for visitors who prefer reduced motion.
             (function () {

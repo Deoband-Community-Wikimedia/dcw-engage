@@ -71,7 +71,7 @@ function cert_rows_css(): void
 function cert_rows_js(): void
 {
     ?>
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
         document.querySelectorAll('[data-copy]').forEach(function (b) {
             b.addEventListener('click', function () {
                 if (!navigator.clipboard) return;

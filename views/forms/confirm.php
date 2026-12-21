@@ -296,7 +296,7 @@ engage_header([
 </div>
 
 <?php if (!$locked): ?>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     (function () {
         var form = document.getElementById('confirmForm');
         var yes = document.getElementById('whenConfirming');
