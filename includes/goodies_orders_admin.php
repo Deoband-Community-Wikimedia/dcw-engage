@@ -68,7 +68,7 @@ function goodies_orders_assets(): void
     static $done = false;
     if ($done) return;
     $done = true; ?>
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     document.addEventListener('change', function (e) {
         var f = e.target.form;
         if (e.target.name === 'method' && f) {

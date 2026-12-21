@@ -85,7 +85,7 @@ function points_claim_render_form(array $activities, array $old = [], array $coo
 
             <button type="submit" class="go">Send claim</button>
         </form>
-        <script>
+        <script nonce="<?= Csp::nonce() ?>">
         (function () {
             var f = document.getElementById('pc-form'); if (!f) return;
             var ev = document.getElementById('pc-ev'), star = document.getElementById('pc-ev-star');

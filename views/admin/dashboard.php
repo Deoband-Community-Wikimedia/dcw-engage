@@ -766,7 +766,7 @@ engage_header([
         </div>
         <?php endif; ?>
 
-<script>
+<script nonce="<?= Csp::nonce() ?>">
 // Vertical tabs: show one section at a time. The section is remembered in the address (#forms) so a
 // refresh or a shared link opens the same tab. Arrow keys move between tabs.
 (function () {

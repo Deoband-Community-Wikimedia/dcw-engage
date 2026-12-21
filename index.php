@@ -24,6 +24,8 @@ if ($route === '/' || $route === '/index.php') {
     require __DIR__ . '/views/home.php';
 } elseif ($route === '/admin/login') {
     require __DIR__ . '/views/admin/login.php';
+} elseif ($route === '/csp-report') {
+    require __DIR__ . '/views/csp_report.php';
 } elseif ($route === '/admin/2fa') {
     require __DIR__ . '/views/admin/two_factor.php';
 } elseif ($route === '/admin/security') {

@@ -14,6 +14,8 @@ date_default_timezone_set('UTC');
 // the same reference is in app_errors.log. Uncaught exceptions and fatal errors both end up here.
 require_once __DIR__ . '/app_log.php';   // app_log() / app_log_exception(), available on every page
 require_once __DIR__ . '/dates.php';     // ist_format() and friends: stored UTC shown in India time
+require_once __DIR__ . '/csp.php';       // Content-Security-Policy with a per-response nonce for inline scripts
+Csp::send();                              // report-only or enforcing, per security.csp_mode; nothing for the command line
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 ini_set('zend.exception_ignore_args', '1');   // stack traces never carry argument values (passwords, tokens)

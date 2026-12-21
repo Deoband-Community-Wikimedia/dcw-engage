@@ -142,7 +142,7 @@ engage_header([
         Want to join? See <a href="/membership">Membership</a>.
     </p>
 
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     (function () {
         var q = document.getElementById('pd-q');
         var tabs = document.querySelectorAll('.pm-tools .tab');

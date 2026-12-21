@@ -378,7 +378,7 @@ engage_header([
 
 <?php if (!$isLocked): ?>
 <script src="/assets/js/conditional-sections.js?v=<?= filemtime(__DIR__ . '/../../assets/js/conditional-sections.js') ?>"></script>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Drag-and-drop wiring for every file field on the page.
     document.querySelectorAll('.dropzone-input').forEach(function (input) {
         var fieldId = input.id;

@@ -481,7 +481,7 @@ engage_header([
                     </div>
                     <button type="submit">Send corrected details</button>
                 </form>
-                <script>
+                <script nonce="<?= Csp::nonce() ?>">
                     (function () {
                         const sel = document.getElementById('pay_method');
                         function sync() {
@@ -571,7 +571,7 @@ engage_header([
                     </div>
                 </template>
 
-                <script>
+                <script nonce="<?= Csp::nonce() ?>">
                     (function () {
                         var CATEGORIES = <?= json_encode(array_values($reimbCategories), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
                         var INITIAL = <?= json_encode($reimbRows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;

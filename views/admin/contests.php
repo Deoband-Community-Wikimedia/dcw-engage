@@ -131,7 +131,7 @@ function contest_form(array $v, ?array $c, string $action): void
     <?php if ($lock): ?><p class="hint">Changing the scoring while the contest is open applies to every entry, including ones already reviewed.</p><?php endif; ?>
     <button type="submit"><?= $c ? 'Save changes' : 'Save as draft' ?></button>
 </form>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
 (function () {
     var f = document.getElementById('cform'); if (!f) return;
     var n = f.querySelector('[name=name]'), s = f.querySelector('[name=slug]');

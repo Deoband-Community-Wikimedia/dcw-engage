@@ -276,7 +276,7 @@ function engage_footer() {
     </div>
 </footer>
 <?php endif; ?>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Top-bar menus (the site menu and the member menu): close on a click outside, on Esc, or after
     // choosing a link; opening one closes the other.
     (function () {

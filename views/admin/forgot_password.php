@@ -92,7 +92,7 @@ engage_header([
     <p class="alt"><a href="/admin/login">Back to sign in</a></p>
 <?php endif; ?>
 </div>
-<script>
+<script nonce="<?= Csp::nonce() ?>">
     // Stops the obvious double click. The single-use submit token on the
     // server is what actually guarantees one email.
     document.querySelectorAll('form').forEach(function (form) {

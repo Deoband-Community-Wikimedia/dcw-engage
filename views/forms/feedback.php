@@ -419,7 +419,7 @@ engage_header([
                 <button type="submit" class="btn-ghost">Use a different email</button>
             </form>
         </div>
-        <script>
+        <script nonce="<?= Csp::nonce() ?>">
             // Convenience only: the server (EmailVerificationModel::request) enforces the cooldown.
             (function () {
                 var btn = document.getElementById('resend-btn');

@@ -894,7 +894,7 @@ engage_header([
         </form>
     </section>
 
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     (function () {
         var DIR = <?= json_encode(array_map(fn($m) => $m['name'], $directory), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_FORCE_OBJECT) ?>;
         var MAX = <?= (int) PointsModel::BULK_MAX ?>;
@@ -1178,7 +1178,7 @@ engage_header([
         <p style="margin:16px 0 0"><button type="submit" class="gd-btn" id="pt-go" disabled>Review changes</button></p>
     </form>
 
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     (function () {
         var f = document.getElementById('pt-form');
         var rows = [].slice.call(f.querySelectorAll('tr[data-id]'));
@@ -1330,7 +1330,7 @@ engage_header([
     <?php endforeach; ?>
     <div class="gd-empty gd-card" id="ac-none" hidden>No activity matches. Clear the search or pick another category.</div>
 
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     // Changing the points of an activity that has been awarded revises those awards: say so before saving.
     document.querySelectorAll('form.gd-activity').forEach(function (f) {
         f.addEventListener('submit', function (ev) {
@@ -1436,7 +1436,7 @@ engage_header([
         <?php endforeach; ?>
     </section>
 
-    <script>
+    <script nonce="<?= Csp::nonce() ?>">
     // Stock rows follow the "Sizes or options" field: one number per size, or one number when there are no sizes.
     document.querySelectorAll('.gd-stock').forEach(function (box) {
         var form = box.closest('form'), vin = form.querySelector('input[name=variants]');

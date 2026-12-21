@@ -204,7 +204,7 @@ function event_card_preview_html(array $event, array $p, string $side): string
          . 'box-shadow:0 1px 3px rgba(15,23,42,.25),0 10px 28px rgba(15,23,42,.18)}'
          . '#c table{border-collapse:separate;border-spacing:0}#c td{padding:0}'
          . '</style></head><body><div id="st"><div id="c">' . $card . '</div></div>'
-         . '<script>(function(){var c=document.getElementById("c"),s=document.getElementById("st");'
+         . '<script nonce="' . Csp::nonce() . '">(function(){var c=document.getElementById("c"),s=document.getElementById("st");'
          . 'function fit(){var w=c.offsetWidth,h=c.offsetHeight,k=Math.min((innerWidth-16)/w,(innerHeight-16)/h);'
          . 'c.style.transform="scale("+k+")";s.style.width=w*k+"px";s.style.height=h*k+"px"}'
          . 'fit();addEventListener("resize",fit)})();</script></body></html>';
