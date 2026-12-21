@@ -65,7 +65,7 @@ if ($results): ?>
     $live = $c['status'] === 'open' && time() >= strtotime($c['starts_at'] . ' UTC') && time() <= strtotime($c['ends_at'] . ' UTC'); ?>
 <section class="chero">
     <span class="st <?= $live ? 'open' : '' ?>"><?= $live ? 'Open for uploads' : (time() < strtotime($c['starts_at'] . ' UTC') ? 'Starting soon' : 'Uploads closed') ?></span>
-    <p><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</p>
+    <p><?= ist_datetime($c['starts_at']) ?> to <?= ist_datetime($c['ends_at']) ?> IST</p>
     <?php if ($total): ?><p class="big"><b><?= $total ?></b> images received</p><?php endif; ?>
     <div><a class="go" href="https://commons.wikimedia.org/wiki/Category:<?= $h(rawurlencode(str_replace(' ', '_', $cat))) ?>" target="_blank" rel="noopener">See the entries on Commons</a>
     <?php if (!$u): ?><a href="/contests/login?next=<?= $h(rawurlencode($self)) ?>">Jury sign in</a><?php endif; ?></div>

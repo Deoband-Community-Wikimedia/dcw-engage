@@ -253,11 +253,11 @@ if ($asset):
         <div class="fields">
             <div><span class="lab">Holder</span><?= $holder($loan) ?><?= !empty($loan['exempt']) ? ' <span class="tag ok">Owner: exempt from reports</span>' : '' ?></div>
             <div><span class="lab">Status</span><?= ms_e($loan['status']) ?></div>
-            <div><span class="lab">Handed over</span><?= ms_e(ms_date($loan['issued_on'])) ?> by <?= ms_e($loan['handover_by']) ?></div>
-            <div><span class="lab">Due back</span><?= ms_e($loan['due_back_on'] ? ms_date($loan['due_back_on']) : '—') ?></div>
+            <div><span class="lab">Handed over</span><?= ms_e(ist_format($loan['issued_on'])) ?> by <?= ms_e($loan['handover_by']) ?></div>
+            <div><span class="lab">Due back</span><?= ms_e($loan['due_back_on'] ? ist_format($loan['due_back_on']) : '—') ?></div>
             <div><span class="lab">Condition at handover</span><?= ms_e($loan['condition_at_issue']) ?></div>
             <div><span class="lab">Accessories</span><?= ms_e($loan['accessories'] ?: '—') ?></div>
-            <div><span class="lab">Agreement</span><?= $loan['agreement_ack_at'] ? 'Accepted ' . ms_e(ms_date($loan['agreement_ack_at'], true)) . ' (v' . (int) $loan['agreement_version'] . ')' : ($loan['holder_type'] === 'team' ? 'Not needed (team account)' : 'Waiting for the member') ?></div>
+            <div><span class="lab">Agreement</span><?= $loan['agreement_ack_at'] ? 'Accepted ' . ms_e(ist_datetime($loan['agreement_ack_at'])) . ' (v' . (int) $loan['agreement_version'] . ')' : ($loan['holder_type'] === 'team' ? 'Not needed (team account)' : 'Waiting for the member') ?></div>
             <div><span class="lab">Purpose</span><?= ms_e($loan['purpose'] ?: '—') ?></div>
         </div>
         <?php if ($loan['status'] === 'Awaiting acknowledgement' && $loan['holder_type'] === 'member'):
@@ -266,7 +266,7 @@ if ($asset):
                 <?= ms_csrf_field() ?>
                 <input type="hidden" name="action" value="remind_ack"><input type="hidden" name="id" value="<?= (int) $id ?>"><input type="hidden" name="loan_id" value="<?= (int) $loan['id'] ?>">
                 <p class="ms-meta">The member has not accepted the loan agreement yet, so the loan has not started.
-                    <?= $lastRem ? 'Last reminded ' . ms_e(ms_date($lastRem, true)) . '.' : 'No reminder sent yet.' ?></p>
+                    <?= $lastRem ? 'Last reminded ' . ms_e(ist_datetime($lastRem)) . '.' : 'No reminder sent yet.' ?></p>
                 <div class="ms-actions"><button type="submit" class="btn-neutral" data-confirm="Email the member a reminder to accept the agreement?">Send a reminder</button></div>
             </form>
         <?php endif; ?>
@@ -286,7 +286,7 @@ if ($asset):
                     </div>
                 </form>
             <?php elseif ($df['status'] === 'Defaulted'): ?>
-                <div class="pc-banner bad"><strong>In default</strong> since <?= ms_e(ms_date($df['decided_at'], true)) ?>, confirmed by <?= ms_e($df['decided_by']) ?>. Reason: <?= ms_e($df['reason']) ?>.
+                <div class="pc-banner bad"><strong>In default</strong> since <?= ms_e(ist_datetime($df['decided_at'])) ?>, confirmed by <?= ms_e($df['decided_by']) ?>. Reason: <?= ms_e($df['reason']) ?>.
                     The member cannot request, be issued or collect a gadget. Returning the gadget does not lift it<?= $loan['status'] === 'Returned' ? ' (it has been returned)' : ' (it is still out)' ?>.</div>
                 <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                     <?= ms_csrf_field() ?>
@@ -297,15 +297,15 @@ if ($asset):
                 </form>
             <?php else: ?>
                 <p class="ms-meta"><?= $df['status'] === 'Cleared'
-                    ? 'A default was recorded and lifted ' . ms_e(ms_date($df['cleared_at'], true)) . ' by ' . ms_e($df['cleared_by']) . '. ' . ms_e($df['clear_note'])
-                    : 'A flag was dismissed ' . ms_e(ms_date($df['decided_at'], true)) . ' by ' . ms_e($df['decided_by']) . '. ' . ms_e($df['reason']) ?></p>
+                    ? 'A default was recorded and lifted ' . ms_e(ist_datetime($df['cleared_at'])) . ' by ' . ms_e($df['cleared_by']) . '. ' . ms_e($df['clear_note'])
+                    : 'A flag was dismissed ' . ms_e(ist_datetime($df['decided_at'])) . ' by ' . ms_e($df['decided_by']) . '. ' . ms_e($df['reason']) ?></p>
             <?php endif; ?>
         <?php endif; ?>
         <?php if ($loan['recall_requested_at']): $rlate = $loan['recall_due_on'] && $loan['recall_due_on'] < $todayIst; ?>
             <div class="pc-banner <?= $rlate ? 'bad' : 'wait' ?>">
-                <strong>Recall requested</strong> on <?= ms_e(ms_date($loan['recall_requested_at'])) ?> by <?= ms_e($loan['recall_requested_by']) ?>.
+                <strong>Recall requested</strong> on <?= ms_e(ist_format($loan['recall_requested_at'])) ?> by <?= ms_e($loan['recall_requested_by']) ?>.
                 Reason: <?= ms_e(AssetModel::RECALL_REASONS[$loan['recall_reason']] ?? $loan['recall_reason']) ?>.
-                Due back <?= ms_e(ms_date($loan['recall_due_on'])) ?><?= $rlate ? ' (overdue)' : '' ?>.
+                Due back <?= ms_e(ist_format($loan['recall_due_on'])) ?><?= $rlate ? ' (overdue)' : '' ?>.
 
             </div>
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
@@ -334,7 +334,7 @@ if ($asset):
                         <?php if ($m['sender'] === 'staff'): ?>DCW team · <?= ms_e($m['author']) ?> <?= $m['internal'] ? '<span class="ms-tag note">Internal note</span>' : '(you and colleagues only)' ?>
                         <?php elseif ($m['sender'] === 'system'): ?>System
                         <?php else: ?><?= $m['sender'] === 'picker' ? 'Collector' : 'Holder' ?>: <?= ms_e($m['name']) ?> (<?= ms_e($m['author']) ?>)<?php endif; ?>
-                        · <?= ms_e(ms_date($m['created_at'], true)) ?><?= $m['hidden'] ? ' <span class="ms-tag mute">Hidden from members</span>' : '' ?></small><?= ms_e($m['body']) ?>
+                        · <?= ms_e(ist_datetime($m['created_at'])) ?><?= $m['hidden'] ? ' <span class="ms-tag mute">Hidden from members</span>' : '' ?></small><?= ms_e($m['body']) ?>
                         <?php if (!$m['hidden'] && in_array($m['sender'], ['holder', 'picker'], true)): ?>
                             <form method="post" action="<?= ms_e($self) ?>" class="u-display-inline">
                                 <?= ms_csrf_field() ?>
@@ -591,7 +591,7 @@ if ($asset):
         <?php if (!$history): ?><div class="empty-note">Nothing yet.</div><?php else: ?>
         <div class="ms-scroll"><table class="ms-table"><thead><tr><th>When</th><th>What</th><th>Detail</th><th>By</th></tr></thead><tbody>
         <?php foreach ($history as $h): ?>
-            <tr><td><?= ms_e(ms_date($h['created_at'], true)) ?></td><td><?= ms_e($h['event']) ?></td><td><?= ms_e($h['detail']) ?></td><td><?= ms_e($h['actor']) ?></td></tr>
+            <tr><td><?= ms_e(ist_datetime($h['created_at'])) ?></td><td><?= ms_e($h['event']) ?></td><td><?= ms_e($h['detail']) ?></td><td><?= ms_e($h['actor']) ?></td></tr>
         <?php endforeach; ?></tbody></table></div>
         <?php endif; ?>
     </section>
@@ -658,7 +658,7 @@ if ($view === 'loans'):
                 <strong><?= $flag ? 'Decide' : 'In default' ?>:</strong> <?= ms_e($d['member_name'] !== '' ? $d['member_name'] . ' (' . $d['member_id'] . ')' : $d['member_id']) ?>,
                 <a href="<?= ms_e($self . '?id=' . (int) $d['asset_id']) ?>"><?= ms_e($d['tag']) ?></a> <?= ms_e($d['make_model']) ?>.
                 Loan <?= ms_e(strtolower($d['loan_status'])) ?>.
-                <?= $flag ? 'Flagged ' . ms_e(ms_date($d['flagged_at'], true)) . '.' : 'Confirmed ' . ms_e(ms_date($d['decided_at'], true)) . ' by ' . ms_e($d['decided_by']) . '. Reason: ' . ms_e($d['reason']) . '.' ?>
+                <?= $flag ? 'Flagged ' . ms_e(ist_datetime($d['flagged_at'])) . '.' : 'Confirmed ' . ms_e(ist_datetime($d['decided_at'])) . ' by ' . ms_e($d['decided_by']) . '. Reason: ' . ms_e($d['reason']) . '.' ?>
             </div>
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
                 <?= ms_csrf_field() ?>
@@ -708,12 +708,12 @@ if ($view === 'loans'):
                 <?php endif; ?>
                 <td><a href="<?= ms_e($self . '?id=' . (int) $l['asset_id']) ?>"><?= ms_e($l['tag']) ?></a><small class="ms-waiting"><?= ms_e($l['make_model']) ?></small></td>
                 <td><?= $holder($l) ?></td>
-                <td><?= ms_e($l['status']) ?><?php if ($l['status'] === 'Awaiting acknowledgement'): ?><small class="ms-waiting">Waiting for the member<?= isset($lastRem[(int) $l['id']]) ? '. Reminded ' . ms_e(ms_date($lastRem[(int) $l['id']])) : '' ?></small><?php endif; ?></td>
-                <td><?= ms_e(ms_date($l['issued_on'])) ?></td>
-                <td><?= ms_e($l['due_back_on'] ? ms_date($l['due_back_on']) : '—') ?></td>
+                <td><?= ms_e($l['status']) ?><?php if ($l['status'] === 'Awaiting acknowledgement'): ?><small class="ms-waiting">Waiting for the member<?= isset($lastRem[(int) $l['id']]) ? '. Reminded ' . ms_e(ist_format($lastRem[(int) $l['id']])) : '' ?></small><?php endif; ?></td>
+                <td><?= ms_e(ist_format($l['issued_on'])) ?></td>
+                <td><?= ms_e($l['due_back_on'] ? ist_format($l['due_back_on']) : '—') ?></td>
                 <td><?= $l['status'] === 'Returned' ? '—' : (!empty($l['exempt']) ? 'Exempt (owner)' : (!empty($l['recall_requested_at']) ? 'Stopped (recalled)' : 'Required')) ?></td>
                 <td><?php if ($l['status'] !== 'Returned' && $l['recall_requested_at']): $late = $l['recall_due_on'] && $l['recall_due_on'] < $todayIst; ?>
-                    <?= $late ? '<span class="tag bad">Overdue</span> ' : '' ?>due <?= ms_e(ms_date($l['recall_due_on'])) ?><?php else: ?>—<?php endif; ?></td>
+                    <?= $late ? '<span class="tag bad">Overdue</span> ' : '' ?>due <?= ms_e(ist_format($l['recall_due_on'])) ?><?php else: ?>—<?php endif; ?></td>
             </tr>
         <?php endforeach; ?></tbody></table></div>
         <?php endif; ?>

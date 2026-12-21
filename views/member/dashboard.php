@@ -231,7 +231,7 @@ try {
 
 // ---- The member's own requests -----------------------------------------------------------------
 // Needs InternetSupportModel::listForMember() and ReimbursementModel::listForMember().
-// dash_status() / dash_date() / dash_money() live in includes/member_requests.php (shared with /member/request).
+// dash_status() / dash_money() live in includes/member_requests.php (shared with /member/request).
 // Applicants never see internal states: "Recharge Failed" and "Payment Failed" show as "In review".
 //
 // Each row carries these figures:
@@ -352,7 +352,7 @@ foreach (($gd['claims'] ?? []) as $gc) {
     }
 }
 // Gadgets: a handover to confirm, a question on a request, an approved request, a report to write, recall messages and pickups.
-// The due date is formatted with dash_date() (already loaded from includes/member_requests.php), so this page
+// The due date is formatted with ist_format(), so this page
 // does not need includes/member_support_helpers.php.
 try {
     $am = new AssetModel();
@@ -360,7 +360,7 @@ try {
         if ($gl['status'] === 'Awaiting acknowledgement') {
             $alerts[] = ['who' => 'Gadgets', 'text' => 'Please confirm ' . $gl['make_model'] . ' and accept the loan agreement', 'href' => '/member/gadgets', 'cta' => 'Open'];
         } elseif ($gl['status'] === 'Active' && ($rep = $am->openReportForLoan((int) $gl['id']))) {
-            $alerts[] = ['who' => 'Gadgets', 'text' => 'Your ' . $rep['period'] . ' report on ' . $gl['make_model'] . ' is due ' . dash_date($rep['due_on']), 'href' => '/member/gadgets#report', 'cta' => 'Write report'];
+            $alerts[] = ['who' => 'Gadgets', 'text' => 'Your ' . $rep['period'] . ' report on ' . $gl['make_model'] . ' is due ' . ist_format($rep['due_on']), 'href' => '/member/gadgets#report', 'cta' => 'Write report'];
         }
     }
     // An older loan agreement the member has not accepted the update to yet.
@@ -458,7 +458,7 @@ function dash_request_row(array $r, array $icons): void
                 <?php if ($r['paid'] !== null): ?>
                     &middot; <strong><?= htmlspecialchars($r['paid_label']) ?> &#8377;<?= dash_money($r['paid']) ?></strong>
                 <?php endif; ?>
-                &middot; <?= htmlspecialchars(dash_date($r['created'])) ?>
+                &middot; <?= htmlspecialchars(ist_format($r['created'])) ?>
                 &middot; <code><?= htmlspecialchars($r['tracking']) ?></code><button type="button" class="copy" data-copy="<?= htmlspecialchars($r['tracking']) ?>">Copy</button>
             </p>
         </div>
@@ -592,7 +592,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
                         <div>
                             <h3><?= htmlspecialchars($a['title']) ?></h3>
                             <p class="meta">
-                                Application &middot; <?= htmlspecialchars(dash_date($a['created'])) ?>
+                                Application &middot; <?= htmlspecialchars(ist_format($a['created'])) ?>
                                 &middot; <code><?= htmlspecialchars($a['tracking']) ?></code><button type="button" class="copy" data-copy="<?= htmlspecialchars($a['tracking']) ?>">Copy</button>
                             </p>
                         </div>
@@ -679,7 +679,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
                             <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['chat'] ?></svg></span>
                             <div>
                                 <h3><?= htmlspecialchars($t['subject']) ?></h3>
-                                <p class="meta"><?= htmlspecialchars(MemberTicketModel::LABELS[$t['type']] ?? '') ?> &middot; <?= htmlspecialchars(dash_date($t['updated_at'])) ?> &middot; <code><?= htmlspecialchars($t['tracking_id']) ?></code></p>
+                                <p class="meta"><?= htmlspecialchars(MemberTicketModel::LABELS[$t['type']] ?? '') ?> &middot; <?= htmlspecialchars(ist_format($t['updated_at'])) ?> &middot; <code><?= htmlspecialchars($t['tracking_id']) ?></code></p>
                             </div>
                             <div class="side">
                                 <span class="pill"><?= htmlspecialchars($t['status']) ?></span>
@@ -749,7 +749,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
                     <?php foreach ($gd['recent'] as $gr): $gv = points_entry_view($gr); ?>
                         <li class="<?= $gv['kind'] ?>">
                             <span><?= points_h($gv['title']) ?></span>
-                            <small><?= points_h($gv['sub'] !== '' ? $gv['sub'] . ' · ' : '') ?><?= points_h(points_date((string) $gr['created_at'], 'j M')) ?></small>
+                            <small><?= points_h($gv['sub'] !== '' ? $gv['sub'] . ' · ' : '') ?><?= points_h(ist_format((string) $gr['created_at'], 'j M')) ?></small>
                             <strong><?= $gv['points'] >= 0 ? '+' : '−' ?><?= number_format(abs($gv['points'])) ?></strong>
                         </li>
                     <?php endforeach; ?>

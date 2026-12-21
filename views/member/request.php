@@ -365,7 +365,7 @@ $renderThread = function (array $thread) use ($e) {
         echo '<div class="u-margin-bottom-10px-padding-1-2e3861">'
            . '<div class="u-font-size-12px-color-var-muted">'
            . ($m['sender'] === 'reviewer' ? 'DCW reviewer' : 'You')
-           . ' · ' . $e(dash_datetime($m['created_at'])) . '</div>'
+           . ' · ' . $e(ist_label($m['created_at'])) . '</div>'
            . nl2br($e($m['body']))
            . '</div>';
     }
@@ -434,12 +434,12 @@ engage_header([
             Status: <strong><?= $e($statusLabel) ?></strong><br>
             <?php if ($reimbursement['status'] === 'Paid'): ?>
                 <?php if (!empty($reimbursement['payment_reference'])): ?>Transaction reference: <strong><?= $e($reimbursement['payment_reference']) ?></strong><br><?php endif; ?>
-                <?php if (!empty($reimbursement['paid_at'])): ?>Paid on: <?= $e(dash_date($reimbursement['paid_at'])) ?><br><?php endif; ?>
+                <?php if (!empty($reimbursement['paid_at'])): ?>Paid on: <?= $e(ist_format($reimbursement['paid_at'])) ?><br><?php endif; ?>
             <?php endif; ?>
             <?php if ($reimbursement['status'] === 'Rejected' && !empty($reimbursement['admin_notes'])): ?>
                 Reviewer notes: <?= nl2br($e($reimbursement['admin_notes'])) ?><br>
             <?php endif; ?>
-            Submitted: <?= $e(dash_date($reimbursement['created_at'])) ?>
+            Submitted: <?= $e(ist_format($reimbursement['created_at'])) ?>
         </div>
 
         <?php if ($reimbursement['status'] === 'Info Requested' && !empty($reimbursement['payment_fix'])): ?>
@@ -706,7 +706,7 @@ engage_header([
             <?php if (!empty($internet['recharge_reference']) && in_array($internet['status'], InternetSupportModel::MONEY_MOVED_STATUSES, true)): ?>
                 Recharge reference: <strong><?= $e($internet['recharge_reference']) ?></strong><br>
             <?php endif; ?>
-            Submitted: <?= $e(dash_date($internet['created_at'])) ?>
+            Submitted: <?= $e(ist_format($internet['created_at'])) ?>
         </div>
 
         <?php if ($internet['status'] === 'Awaiting Receipt'): ?>

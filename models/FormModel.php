@@ -155,11 +155,6 @@ class FormModel {
         return null;
     }
 
-    /** Stored UTC deadline -> text in IST, e.g. "9 Oct 2026, 5:30 PM IST" ('' when none). */
-    public static function formatIst($utc): string {
-        return ist_label($utc);
-    }
-
     /**
      * Is this form accepting submissions right now?
      * Open = active AND (no deadline OR deadline still in the future).

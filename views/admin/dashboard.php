@@ -446,9 +446,9 @@ function form_tile(array $icons, array $form, array $feedbackCounts = []): void
 
     $sub = '/' . $form['form_type'] . ' · ' . $count . ' response' . ($count !== 1 ? 's' : '');
     if ($open && $hasDeadline) {
-        $sub .= ' · closes ' . FormModel::formatIst($form['deadline_at']);
+        $sub .= ' · closes ' . ist_label($form['deadline_at']);
     } elseif ($byDeadline) {
-        $sub .= ' · closed ' . FormModel::formatIst($form['deadline_at']);
+        $sub .= ' · closed ' . ist_label($form['deadline_at']);
     }
 
     $href = $isFeedback

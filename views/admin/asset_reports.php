@@ -61,8 +61,8 @@ if ($rep):
             <a href="/admin/assets?id=<?= (int) $rep['asset_id'] ?>">Open the gadget</a></p></div>
         <div class="fields">
             <div><span class="lab">Member</span><?= $who($rep) ?></div>
-            <div><span class="lab">Due</span><?= ms_e(ms_date($rep['due_on'])) ?></div>
-            <div><span class="lab">Submitted</span><?= $rep['submitted_at'] ? ms_e(ms_date($rep['submitted_at'], true)) : '—' ?></div>
+            <div><span class="lab">Due</span><?= ms_e(ist_format($rep['due_on'])) ?></div>
+            <div><span class="lab">Submitted</span><?= $rep['submitted_at'] ? ms_e(ist_datetime($rep['submitted_at'])) : '—' ?></div>
             <div><span class="lab">Condition at handover</span><?= ms_e($rep['condition_at_issue']) ?></div>
         </div>
         <?php if ($rep['submitted_at'] !== null): ?>
@@ -105,7 +105,7 @@ $rows = $model->reportsList($tab);
                 <td><a href="<?= ms_e($self . '?id=' . (int) $r['id']) ?>"><?= ms_e($r['tag']) ?></a><small class="ms-waiting"><?= ms_e($r['make_model']) ?></small></td>
                 <td><?= $who($r) ?></td>
                 <td><?= ms_e($r['period']) ?></td>
-                <td><?= ms_e(ms_date($r['due_on'])) ?></td>
+                <td><?= ms_e(ist_format($r['due_on'])) ?></td>
                 <td><?php if ($r['submitted_at'] === null): ?><?= $r['overdue'] ? '<span class="tag bad">Overdue</span>' : 'Not yet' ?>
                     <?php else: ?>Submitted<?= $r['flagged'] ? ' <span class="tag warn">Flagged</span>' : '' ?><?= $r['reviewed_at'] ? ' <span class="tag ok">Reviewed</span>' : '' ?><?php endif; ?></td>
                 <td><?= ms_e($r['condition_now'] ?: '—') ?></td>

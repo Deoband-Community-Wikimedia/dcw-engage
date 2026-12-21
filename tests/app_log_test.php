@@ -30,6 +30,15 @@ $dir = sys_get_temp_dir() . '/dcw_log_test_' . bin2hex(random_bytes(4));
 mkdir($dir, 0777, true);
 $log = $dir . '/app_errors.log';
 
+// --- a missing table is reported once an hour, not on every page view ----------------------------------------
+$key = 'no such table ' . bin2hex(random_bytes(4));
+check('first time is logged', app_log_once_per_hour($key, $dir));
+check('repeat within the hour is not', !app_log_once_per_hour($key, $dir));
+check('another table is logged', app_log_once_per_hour($key . '2', $dir));
+foreach ((array) glob($dir . '/engage_log_*') as $marker) touch($marker, time() - 3601);
+check('logged again after an hour', app_log_once_per_hour($key, $dir));
+foreach ((array) glob($dir . '/engage_log_*') as $marker) unlink($marker);
+
 // --- one entry stays on one line, whatever kind of line break it holds -------------------------------------
 check('LF becomes " | "', app_log_single_line("a\nb") === 'a | b');
 check('CRLF becomes one " | "', app_log_single_line("a\r\nb") === 'a | b');

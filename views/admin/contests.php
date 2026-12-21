@@ -82,8 +82,8 @@ function contest_form_values(?array $c, string $error): array
         : ($c['wikis'] ?? 'ur.wikipedia.org');
     return [
         'name' => $p('name', $c['name'] ?? ''), 'slug' => $p('slug', $c['slug'] ?? ''), 'wiki' => $wiki,
-        'starts_at' => $p('starts_at', $c ? ContestModel::ist($c['starts_at'], 'Y-m-d\TH:i') : ''),
-        'ends_at' => $p('ends_at', $c ? ContestModel::ist($c['ends_at'], 'Y-m-d\TH:i') : ''),
+        'starts_at' => $p('starts_at', $c ? ist_format($c['starts_at'], 'Y-m-d\TH:i') : ''),
+        'ends_at' => $p('ends_at', $c ? ist_format($c['ends_at'], 'Y-m-d\TH:i') : ''),
         'jurors' => $p('jurors', $c['jurors'] ?? ''), 'rules' => $p('rules', $c['rules'] ?? ''),
         'min_new_words' => $p('min_new_words', $c['min_new_words'] ?? 300), 'points_new' => $p('points_new', $c['points_new'] ?? 3),
         'min_expand_words' => $p('min_expand_words', $c['min_expand_words'] ?? 150), 'points_expand' => $p('points_expand', $c['points_expand'] ?? 1),
@@ -187,7 +187,7 @@ if (!$c):
 <div class="tbl-wrap"><table class="tbl"><tr><th>Contest</th><th>Type</th><th>Status</th><th>Dates (IST)</th><th class="num">Entries</th></tr>
 <?php foreach ($list as $x): ?><tr><td><a href="<?= $h($x['href']) ?>"><strong><?= $h($x['name']) ?></strong></a></td><td><span class="tag"><?= $x['kind'] ?></span></td>
     <td><span class="tag st-<?= $h($x['status']) ?>"><?= $h(ucfirst($x['status'])) ?></span></td>
-    <td><?= ContestModel::ist($x['starts_at']) ?> to <?= ContestModel::ist($x['ends_at']) ?></td><td class="num"><?= (int) $x['n'] ?></td></tr><?php endforeach; ?></table></div>
+    <td><?= ist_datetime($x['starts_at']) ?> to <?= ist_datetime($x['ends_at']) ?></td><td class="num"><?= (int) $x['n'] ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; endif; ?>
 <?php else:
     $id = (int) $c['id']; $slug = $c['slug']; $counts = $m->counts($id); $rewards = $rm->rewards($id); $winners = $rm->winners($id);
@@ -199,7 +199,7 @@ if (!$c):
     if ($c['status'] === 'closed' && $winners) $moves = [];
     ?>
 <form method="POST" class="mstrip is-<?= $h($c['status']) ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="status"><span class="pill"><?= $h(ucfirst($c['status'])) ?></span>
-    <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
+    <span><?= ist_datetime($c['starts_at']) ?> to <?= ist_datetime($c['ends_at']) ?> IST</span>
     <div><?php foreach ($moves as $k => $l): ?><button class="<?= $k === 'closed' ? 'btn-danger-ghost caution' : 'btn-ghost' ?>" name="status" value="<?= $k ?>"<?= $k === 'closed' ? ' data-confirm="Close this contest? Nobody can add entries after this."' : '' ?>><?= $h($l) ?></button> <?php endforeach; ?></div></form>
 <nav class="tabs"><?php foreach (['overview' => 'Overview', 'entries' => 'Entries', 'rewards' => 'Rewards', 'results' => 'Results'] as $k => $l): ?>
     <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="<?= $h($url($slug, $k)) ?>"><?= $l ?><?php if ($k === 'entries' && $counts['pending']): ?> <span class="count"><?= $counts['pending'] ?></span><?php endif; ?></a><?php endforeach; ?></nav>
@@ -238,8 +238,8 @@ if (!$c):
         <h3>Details</h3>
         <div class="kv">
             <div><span>Wiki</span><strong><?= $h($c['wikis']) ?></strong></div>
-            <div><span>Starts</span><strong><?= ContestModel::ist($c['starts_at']) ?> IST</strong></div>
-            <div><span>Ends</span><strong><?= ContestModel::ist($c['ends_at']) ?> IST</strong></div>
+            <div><span>Starts</span><strong><?= ist_datetime($c['starts_at']) ?> IST</strong></div>
+            <div><span>Ends</span><strong><?= ist_datetime($c['ends_at']) ?> IST</strong></div>
             <div><span>Jury</span><strong><?= $jur ? $h(implode(', ', $jur)) : 'None yet' ?></strong></div>
             <div><span>New page</span><strong><?= (int) $c['min_new_words'] ?> words &middot; score <?= (int) $c['points_new'] ?></strong></div>
             <div><span>Expanded page</span><strong><?= (int) $c['min_expand_words'] ?> words &middot; score <?= (int) $c['points_expand'] ?></strong></div>

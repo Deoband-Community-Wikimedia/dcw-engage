@@ -9,9 +9,6 @@
  */
 date_default_timezone_set('UTC');   // what includes/init.php sets; the helper must not depend on it
 require __DIR__ . '/../includes/dates.php';
-require __DIR__ . '/../models/MemberAuthModel.php';
-require __DIR__ . '/../models/FormModel.php';
-require __DIR__ . '/../models/ContestModel.php';
 require __DIR__ . '/../includes/mail/CoreMail.php';
 
 $failures = 0;
@@ -57,15 +54,7 @@ same('datetime custom empty', ist_datetime('', 'n/a'), 'n/a');
 same('offset is kept',  ist_format('2026-12-18T10:15:00+05:30', 'j M Y, g:i a'), '18 Dec 2026, 10:15 am');
 same('other offset',    ist_format('2026-12-18T10:15:00+00:00', 'j M Y, g:i a'), '18 Dec 2026, 3:45 pm');
 
-// The older formatters now use the helper and keep their layouts
-same('MemberAuthModel::formatIst',      MemberAuthModel::formatIst('2026-10-04 10:15:00'), '4 Oct 2026, 3:45 PM IST');
-same('MemberAuthModel::formatIst empty', MemberAuthModel::formatIst(null), '');
-same('MemberAuthModel::formatIst layout', MemberAuthModel::formatIst('2026-10-04 10:15:00', 'j M Y'), '4 Oct 2026 IST');
-same('FormModel::formatIst',            FormModel::formatIst('2026-10-09 12:00:00'), '9 Oct 2026, 5:30 PM IST');
-same('FormModel::formatIst empty',      FormModel::formatIst(''), '');
-same('FormModel::formatIst unreadable', FormModel::formatIst('junk'), '');
-same('ContestModel::ist',               ContestModel::ist('2026-10-04 10:15:00'), '4 Oct 2026, 3:45 pm');
-same('ContestModel::ist layout',        ContestModel::ist('2026-10-04 10:15:00', 'j M Y'), '4 Oct 2026');
+// The one formatter that does more than convert: it never shows a blank expiry time
 same('CoreMail::formatExpiryIST',       CoreMail::formatExpiryIST('2026-09-28 13:25:00'), '28 Sep 2026, 6:55 PM IST');
 same('CoreMail::formatExpiryIST unreadable shows it as stored', CoreMail::formatExpiryIST('junk'), 'junk UTC');
 

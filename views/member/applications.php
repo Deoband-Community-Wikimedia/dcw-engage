@@ -143,7 +143,7 @@ cert_rows_css();
                             <div>
                                 <h3><?= htmlspecialchars($title) ?></h3>
                                 <p class="meta">
-                                    Application &middot; <?= htmlspecialchars(dash_date($a['created_at'])) ?>
+                                    Application &middot; <?= htmlspecialchars(ist_format($a['created_at'])) ?>
                                     &middot; <code><?= htmlspecialchars($tracking) ?></code><button type="button" class="copy" data-copy="<?= htmlspecialchars($tracking) ?>">Copy</button>
                                 </p>
                             </div>

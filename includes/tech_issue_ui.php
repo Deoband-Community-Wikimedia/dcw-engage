@@ -19,11 +19,6 @@ function tech_flash_html(): void {
     echo '<div class="alert ' . ($f['type'] === 'success' ? 'ok' : 'error') . '"><span>' . htmlspecialchars($f['message']) . '</span></div>';
 }
 
-/** Stored UTC, shown in IST, like the rest of Engage. */
-function tech_date(?string $utc): string {
-    return ist_datetime($utc);
-}
-
 function tech_status_tone(string $status): string {
     return ['Open' => '#106b9a', 'Investigating' => '#b45309', 'Waiting on reporter' => '#6d28d9', 'Resolved' => '#15803d'][$status] ?? '#475569';
 }
@@ -95,7 +90,7 @@ function tech_thread(array $messages, string $viewer): void { ?>
         }
         $internal = !empty($m['is_internal']); ?>
         <div class="msg <?= $internal ? 'internal' : ($fromReporter ? '' : 'theirs') ?>">
-            <div class="who"><?= htmlspecialchars($who) ?><?= $internal ? ' (internal note, the reporter cannot see this)' : '' ?> &middot; <?= htmlspecialchars(tech_date($m['created_at'])) ?></div>
+            <div class="who"><?= htmlspecialchars($who) ?><?= $internal ? ' (internal note, the reporter cannot see this)' : '' ?> &middot; <?= htmlspecialchars(ist_datetime($m['created_at'])) ?></div>
             <div class="txt"><?= htmlspecialchars($m['body']) ?></div>
         </div>
     <?php endforeach; ?>

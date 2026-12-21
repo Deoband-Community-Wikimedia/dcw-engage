@@ -106,7 +106,7 @@ if ($id > 0) {
         'page'    => 'admin-member-support',
         'title'   => $ticket['tracking_id'],
         'heading' => (string) $ticket['subject'],
-        'lead'    => $ticket['tracking_id'] . ' · ' . $label . ' · started ' . ms_date($ticket['created_at']),
+        'lead'    => $ticket['tracking_id'] . ' · ' . $label . ' · started ' . ist_format($ticket['created_at']),
         'slim'    => true,
         'wide'    => true,
         'crumbs'  => [['Workspace', '/admin/dashboard'], [MemberTicketModel::SUPPORT_LABEL, $self], [$ticket['tracking_id']]],
@@ -117,7 +117,7 @@ if ($id > 0) {
             <div class="panel-head">
                 <span class="pill" data-css="--tone: <?= ms_e(ms_tone((string) $ticket['status'])) ?>;"><?= ms_e($ticket['status']) ?></span>
                 <?php if (!empty($ticket['about_staff'])): ?><span class="ms-tag">About the team · owners only</span><?php endif; ?>
-                <p class="ms-meta">From: <?= ms_e($from) ?> · Assigned to: <?= ms_e($ticket['assigned_to'] ?: 'nobody') ?> · Last updated <?= ms_e(ms_date($ticket['updated_at'], true)) ?></p>
+                <p class="ms-meta">From: <?= ms_e($from) ?> · Assigned to: <?= ms_e($ticket['assigned_to'] ?: 'nobody') ?> · Last updated <?= ms_e(ist_datetime($ticket['updated_at'])) ?></p>
             </div>
 
             <div class="ms-thread">
@@ -127,7 +127,7 @@ if ($id > 0) {
                          : ($m['sender'] === 'note' ? 'Internal note · ' . $m['author'] : MemberTicketModel::SUPPORT_LABEL . ' · ' . $m['author']);
                 ?>
                     <div class="ms-msg<?= $cls ?>">
-                        <small><?= ms_e($who) ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small>
+                        <small><?= ms_e($who) ?> · <?= ms_e(ist_datetime($m['created_at'])) ?></small>
                         <?= ms_e($m['body']) ?>
                     </div>
                 <?php endforeach; ?>
@@ -252,7 +252,7 @@ echo ms_flash_html();
                             <td><?= !empty($t['hide_name']) ? '<em>Hidden</em>' : ms_e($t['member_name'] !== '' ? $t['member_name'] : $t['member_id']) ?></td>
                             <td><span class="pill" data-css="--tone: <?= ms_e(ms_tone((string) $t['status'])) ?>;"><?= ms_e($t['status']) ?></span></td>
                             <td><?= ms_e($t['assigned_to'] ?: '—') ?></td>
-                            <td><?= ms_e(ms_date($t['updated_at'], true)) ?></td>
+                            <td><?= ms_e(ist_datetime($t['updated_at'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

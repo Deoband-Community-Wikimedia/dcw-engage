@@ -32,7 +32,7 @@ class MemberAuthModel {
      * Time zones. Every date and time stored in the database is UTC (the server runs on UTC, and these
      * helpers use UTC explicitly, so the code does not depend on PHP's default time zone).
      * Anything shown to a person is converted to Indian Standard Time (UTC+5:30, no daylight saving)
-     * with formatIst().
+     * with ist_label().
      */
     const DISPLAY_TZ = 'Asia/Kolkata';
 
@@ -55,14 +55,6 @@ class MemberAuthModel {
     /** Unix timestamp for a UTC datetime string from the database. */
     private static function utcTs(string $utc): int {
         return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->getTimestamp();
-    }
-
-    /**
-     * A stored UTC datetime shown in Indian Standard Time, e.g. formatIst('2026-10-04 10:15:00')
-     * gives '4 Oct 2026, 3:45 PM IST'. Pass another PHP date format to change the layout.
-     */
-    public static function formatIst(?string $utc, string $format = 'j M Y, g:i A'): string {
-        return ist_label($utc, $format);
     }
 
     /** Member IDs are typed by hand: ignore case and stray spaces. */
@@ -135,7 +127,7 @@ class MemberAuthModel {
             // Same amount of work as a wrong password below, so the answer time does not show that the ID exists.
             password_hash($password, PASSWORD_DEFAULT);
             // 'until' is the time the lock ends, in IST. The login page does not show it: see views/member/login.php.
-            return ['status' => 'locked', 'member' => null, 'until' => self::formatIst($m['locked_until'], 'g:i A')];
+            return ['status' => 'locked', 'member' => null, 'until' => ist_label($m['locked_until'], 'g:i A')];
         }
 
         if ($m && self::hasPassword($m)) {

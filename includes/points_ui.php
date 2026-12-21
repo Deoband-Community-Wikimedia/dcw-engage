@@ -27,12 +27,6 @@ function points_cat_emoji(string $cat, string $code = ''): string
     return $byCode[$code] ?? $byCat[$cat] ?? '⭐';
 }
 
-/** "j M Y" in India time for a UTC timestamp. */
-function points_date(?string $utc, string $fmt = 'j M Y'): string
-{
-    return ist_format($utc, $fmt);
-}
-
 /** The Conversation Hour session an award came from ("Title · 30 Oct 2026"), or ''. */
 function points_event_detail(array $r): string
 {
@@ -223,7 +217,7 @@ function points_render_pending(array $pending): void
                     <div class="ph-row">
                         <span class="ph-ic" aria-hidden="true"><?= $v['emoji'] ?></span>
                         <span class="ph-tx"><b><?= points_h($v['title']) ?></b>
-                            <small><?= points_h($v['sub'] !== '' ? $v['sub'] . ' · ' : '') ?>Saved <?= points_h(points_date((string) $r['created_at'], 'j M')) ?></small></span>
+                            <small><?= points_h($v['sub'] !== '' ? $v['sub'] . ' · ' : '') ?>Saved <?= points_h(ist_format((string) $r['created_at'], 'j M')) ?></small></span>
                         <span class="ph-pt"><strong>+<?= number_format($v['points']) ?></strong><small>Pending</small></span>
                     </div>
                 </li>

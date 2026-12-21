@@ -39,14 +39,6 @@ function internet_receipt_logo_data_uri(): ?string {
     return 'data:image/png;base64,' . base64_encode($bytes);
 }
 
-/**
- * Formats a database timestamp (stored in UTC) for display in India time.
- * Returns an em dash for empty input so callers need no empty-check.
- */
-function internet_receipt_format_ist(?string $utcDatetime, string $format): string {
-    return ist_format($utcDatetime, $format, '—');
-}
-
 /** Requested / approved / recharged, falling back so older rows print unchanged. */
 function internet_receipt_amounts(array $data): array {
     $requested = (int) $data['package_price_paise'];
@@ -100,10 +92,10 @@ function internet_receipt_html(array $data): string {
         $amountRowsHtml = "<tr><td class='label'>Amount Recharged</td><td>" . $rupees($amt['paid']) . "</td></tr>";
     }
 
-    $requestedAt = internet_receipt_format_ist($data['created_at'] ?? null, 'j F Y, H:i') . ' IST';
-    $approvedAt  = internet_receipt_format_ist($data['decided_at'] ?? null, 'j F Y, H:i') . ' IST';
-    $rechargedAt = internet_receipt_format_ist($data['recharged_at'] ?? null, 'j F Y, H:i') . ' IST';
-    $closedAt    = internet_receipt_format_ist($data['closed_at'] ?? null, 'j F Y, H:i') . ' IST';
+    $requestedAt = ist_format($data['created_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
+    $approvedAt  = ist_format($data['decided_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
+    $rechargedAt = ist_format($data['recharged_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
+    $closedAt    = ist_format($data['closed_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
     // "Generated" is the current moment, built directly in IST.
     $generatedAt = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('j F Y, H:i') . ' IST';
 

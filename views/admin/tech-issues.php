@@ -87,7 +87,7 @@ tech_flash_html();
             <div><b>Reported by</b><?= htmlspecialchars($issue['reporter_label']) ?><?= $issue['reporter_type'] === 'team' ? ' (team)' : '' ?></div>
             <div><b>About</b><?= htmlspecialchars(TechIssueModel::CATEGORIES[$issue['category']] ?? $issue['category']) ?></div>
             <div><b>Impact</b><?= htmlspecialchars(TechIssueModel::SEVERITIES[$issue['severity']] ?? $issue['severity']) ?></div>
-            <div><b>Sent</b><?= htmlspecialchars(tech_date($issue['created_at'])) ?></div>
+            <div><b>Sent</b><?= htmlspecialchars(ist_datetime($issue['created_at'])) ?></div>
             <div><b>Page they named</b><?= $issue['page_url'] ? htmlspecialchars($issue['page_url']) : 'None' ?></div>
             <div><b>Browser</b><?= $issue['user_agent'] ? htmlspecialchars($issue['user_agent']) : 'Unknown' ?></div>
         </div>
@@ -117,7 +117,7 @@ tech_flash_html();
                             <td><?= htmlspecialchars(TechIssueModel::CATEGORIES[$r['category']] ?? $r['category']) ?></td>
                             <td><?= htmlspecialchars(TechIssueModel::SEVERITIES[$r['severity']] ?? $r['severity']) ?></td>
                             <td><span class="pill" data-css="--tone: <?= htmlspecialchars(tech_status_tone($r['status'])) ?>;"><?= htmlspecialchars($r['status']) ?></span></td>
-                            <td><?= htmlspecialchars(tech_date($r['updated_at'])) ?></td>
+                            <td><?= htmlspecialchars(ist_datetime($r['updated_at'])) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

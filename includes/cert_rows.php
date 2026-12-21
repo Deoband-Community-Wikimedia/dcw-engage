@@ -3,7 +3,7 @@
  * DCW Engage - shared certificate row, used by /member/dashboard and /member/certificates
  * so both pages look and behave the same.
  *
- * Needs dash_date() from includes/member_requests.php (already loaded by both pages).
+ * Needs ist_format() from includes/dates.php (loaded by includes/init.php).
  * Call cert_rows_css() once inside the page, cert_row() per certificate, cert_rows_js() before </body>.
  */
 
@@ -39,7 +39,7 @@ function cert_row(array $c, string $defaultBase): void
     $parts = [];
     if (!empty($c['org_name'])) $parts[] = $h($c['org_name']);
     $parts[] = $h($c['role_name'] ?: 'Participant');
-    $parts[] = $h(dash_date($c['issued_at']));
+    $parts[] = $h(ist_format($c['issued_at']));
     ?>
     <article class="c-row">
         <span class="c-seal"><?= cert_icon('award') ?></span>

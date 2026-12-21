@@ -174,7 +174,7 @@ if ($application && ($application['status'] ?? '') === 'Accepted' && !empty($app
         $conf = $cm->allByApplication()[(int) $application['id']] ?? null;
         $state = AwardConfirmationModel::stateOf($conf, $settings, 'Accepted');
         if ($state !== 'none') {
-            $deadline = FormModel::formatIst($settings['deadline_at'] ?? null);
+            $deadline = ist_label($settings['deadline_at'] ?? null);
             $award = ['state' => $state, 'deadline' => $deadline];
         }
     } catch (Throwable $ex) {

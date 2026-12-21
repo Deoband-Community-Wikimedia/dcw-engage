@@ -85,7 +85,7 @@ if ($office !== null) {
     $subline  = $office['detail'];
 }
 
-$checkedAt = MemberAuthModel::formatIst(gmdate('Y-m-d H:i:s'), 'j M Y, g:i A');
+$checkedAt = ist_label(gmdate('Y-m-d H:i:s'), 'j M Y, g:i A');
 
 engage_header([
     'page'    => 'card-check',

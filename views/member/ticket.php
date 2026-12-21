@@ -40,7 +40,7 @@ $isSuggest = $ticket['type'] === 'suggestion';
 $label     = MemberTicketModel::LABELS[$ticket['type']] ?? 'Conversation';
 
 ms_head($label . ' ' . $tid, (string) $ticket['subject'],
-    $label . ' · ' . $tid . ' · started ' . ms_date($ticket['created_at']),
+    $label . ' · ' . $tid . ' · started ' . ist_format($ticket['created_at']),
     [['/member/talk', 'New conversation'], ['/member/dashboard', 'My dashboard'], ['/member/logout', 'Sign out']],
     'Member ID ' . $memberId);
 ?>
@@ -57,7 +57,7 @@ ms_head($label . ' ' . $tid, (string) $ticket['subject'],
             <div class="ms-thread">
                 <?php foreach ($messages as $m): $mine = $m['sender'] === 'member'; ?>
                     <div class="ms-msg<?= $mine ? ' mine' : '' ?>">
-                        <small><?= $mine ? 'You' : ms_e(MemberTicketModel::SUPPORT_LABEL) ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small>
+                        <small><?= $mine ? 'You' : ms_e(MemberTicketModel::SUPPORT_LABEL) ?> · <?= ms_e(ist_datetime($m['created_at'])) ?></small>
                         <?= ms_e($m['body']) ?>
                     </div>
                 <?php endforeach; ?>

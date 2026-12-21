@@ -86,7 +86,7 @@ if (!$c): ?>
 ?>
 <form method="POST" action="<?= $h($base . $f) ?>" class="mstrip"><?= $csrf ?><input type="hidden" name="action" value="status">
     <span class="tag st-<?= $h($c['status']) ?>"><?= $h(ucfirst($c['status'])) ?></span>
-    <span><?= ContestModel::ist($c['starts_at']) ?> to <?= ContestModel::ist($c['ends_at']) ?> IST</span>
+    <span><?= ist_datetime($c['starts_at']) ?> to <?= ist_datetime($c['ends_at']) ?> IST</span>
     <?php if ($c['status'] !== 'open' && !$results): ?><button class="<?= $c['status'] === 'closed' ? 'btn-ghost' : 'btn-solid sm' ?>" name="status" value="open"><?= $c['status'] === 'closed' ? 'Reopen' : 'Open contest' ?></button><?php endif; ?>
     <?php if ($c['status'] === 'open'): ?><button class="btn-danger-ghost caution" name="status" value="closed" data-confirm="Close this contest? Nobody can add entries after this.">Close</button><?php endif; ?>
 </form>

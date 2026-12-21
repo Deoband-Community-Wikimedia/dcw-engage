@@ -21,12 +21,6 @@ class ContestModel
 
     private PDO $db;
 
-    /** The database holds UTC; people type and read IST. */
-    public static function ist(string $utc, string $format = 'j M Y, g:i a'): string
-    {
-        return ist_format($utc, $format);
-    }
-
     /** A datetime-local value typed in IST, or null if it is not one. */
     private static function fromIst(string $typed): ?DateTimeImmutable
     {
@@ -179,7 +173,7 @@ class ContestModel
              $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $c['id']]);
         $detail = implode(', ', $changed);
         foreach (['starts_at', 'ends_at'] as $k) {
-            if (in_array($k, $changed, true)) $detail .= ' (' . $k . ' ' . self::ist($c[$k]) . ' -> ' . self::ist($v[$k]) . ')';
+            if (in_array($k, $changed, true)) $detail .= ' (' . $k . ' ' . ist_datetime($c[$k]) . ' -> ' . ist_datetime($v[$k]) . ')';
         }
         AuditLog::activity('contest.updated', $v['slug'], mb_substr($detail, 0, 480), $by);
     }
