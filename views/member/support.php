@@ -275,6 +275,16 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
         $lineItems  = [];
         $rowError   = null;
 
+        // One ID per claim, used in its receipt file names. Receipts kept from a failed attempt remember it,
+        // so a retry uses the same one. It comes from the session only, never from the form.
+        $claimId = '';
+        foreach ($pending as $entry) {
+            if (($entry['member_id'] ?? '') === $memberId && !empty($entry['ref'])) {
+                $claimId = (string) $entry['ref'];
+                break;
+            }
+        }
+
         try {
             $fileUploader = new FileUploader();
             $rowCount = count($categories);
@@ -301,10 +311,13 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
                 }
 
                 // Receipts are optional. A new file replaces the one kept from before.
-                // The Member ID goes in the filename, not the email: no personal data in the URL.
+                // The file name carries the claim's tracking ID, never a name, email or Member ID.
                 if ($hasNewFile) {
                     try {
-                        $path = $fileUploader->handleUpload($_FILES[$fileKey], $fileKey) ?: '';
+                        if ($claimId === '') {
+                            $claimId = $reimbursementModel->reserveTrackingId();
+                        }
+                        $path = $fileUploader->handleUpload($_FILES[$fileKey], $fileKey, $claimId) ?: '';
                         if ($path !== '') {
                             if ($token !== '') {
                                 reimbursementDeleteUpload($pending[$token]['path']);
@@ -316,6 +329,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
                                 'path'      => $path,
                                 'name'      => mb_substr(basename((string) $_FILES[$fileKey]['name']), 0, 120),
                                 'at'        => time(),
+                                'ref'       => $claimId,
                             ];
                         }
                     } catch (Exception $e) {
@@ -388,7 +402,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
             $applicantName = trim($_POST['applicant_name'] ?? '');
 
             $result = $reimbursementModel->createRequest(
-                $reimbursementSettings, $verifiedEmail, $applicantName, $eventName, $eventDate, $payment, $lineItems
+                $reimbursementSettings, $verifiedEmail, $applicantName, $eventName, $eventDate, $payment, $lineItems, $claimId
             );
 
             // Saved. The files now belong to the request, so they leave the pending list WITHOUT being deleted.
