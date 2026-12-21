@@ -68,6 +68,23 @@ check('gate: bad CSRF token is 403', em_live_preview_gate(true, true, false)[0] 
 check('gate: allowed', em_live_preview_gate(true, true, true) === null);
 check('gate: refusals are JSON-shaped', em_live_preview_gate(false, false, false)[1]['ok'] === false);
 
+// The live preview's rate limit, on an in-memory database.
+$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec('CREATE TABLE rate_limit_hits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, bucket TEXT NOT NULL, key_hash TEXT NOT NULL, hit_at TEXT NOT NULL)');
+RateLimiter::useConnection($pdo);
+$allowed = 0;
+for ($i = 0; $i < EM_PREVIEW_MAX; $i++) {
+    if (em_live_preview_throttle(1) === null) $allowed++;
+}
+check('throttle: allows up to the limit', $allowed === EM_PREVIEW_MAX);
+$limited = em_live_preview_throttle(1);
+check('throttle: then 429', $limited !== null && $limited[0] === 429 && $limited[1]['ok'] === false);
+check('throttle: says how long to wait', $limited !== null && $limited[1]['retry_after'] > 0 && $limited[1]['retry_after'] <= EM_PREVIEW_WINDOW);
+check('throttle: refused requests are not counted', (int) $pdo->query('SELECT COUNT(*) FROM rate_limit_hits')->fetchColumn() === EM_PREVIEW_MAX);
+check('throttle: another account is unaffected', em_live_preview_throttle(2) === null);
+RateLimiter::useConnection(null);
+
 // --- live preview: the answer ---------------------------------------------------------------------------------
 [$st, $p] = em_preview_payload($asha, 'Hello', 'Dear friend, **bold** text', '', '', false);
 check('preview ok: 200', $st === 200 && $p['ok'] === true);
