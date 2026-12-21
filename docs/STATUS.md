@@ -2,7 +2,7 @@
 
 Living document: what is built, what is in progress and what is left. See [README.md](../README.md) for feature detail and setup.
 
-Last updated: 2026-12-19
+Last updated: 2026-12-22
 
 Legend: ✅ built · 🟡 partial or waiting · ⬜ not started
 
@@ -10,14 +10,14 @@ Legend: ✅ built · 🟡 partial or waiting · ⬜ not started
 
 ## Where we are
 
-Engage has grown from a form builder into DCW's operations portal, covering public pages, applications, membership, a member portal, support and finance queues, gadgets, goodies, contests and events. The current focus is making it consistent and easy to use.
+Engage has grown from a form builder into DCW's operations portal, covering public pages, applications, membership, a member portal, support and finance queues, gadgets, goodies, contests and events. The current focus is closing the December 2026 audit: privacy retention, style clean-up, tests and the checks that need a person.
 
 ## What is built
 
 | Area | State | Includes |
 |---|---|---|
 | Public site | ✅ | Home, application tracking, member directory and activity, gadget register, membership and event card checks |
-| Forms | ✅ | Builder with sections and conditional sections, file upload with drag and drop, email verification, drafts and resume links, deadlines, link-only forms, notification addresses, preview |
+| Forms | ✅ | Builder with sections and conditional sections, file upload with drag and drop, email verification, per-field error messages, drafts and resume links, deadlines, link-only forms, notification addresses, preview |
 | Form kinds | ✅ | Program applications, scholarships and fellowships, swag, feedback, membership |
 | Application review | ✅ | Single and bulk status changes, send back, notes, history, status emails, CSV export |
 | Scholarships | ✅ | Award and decline letters, awardee confirmation, reminders |
@@ -32,9 +32,21 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Events and records | ✅ | Event cards, Conversation Hour attendance, technical contributors |
 | Support | ✅ | Member conversations, email a member with formatting (bold, italic, lists, links) and a live preview, bulk email queue with PDF and chosen recipients (owners), problem reports, diagnostics |
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
+| Staff sign-in security | ✅ | Two-factor (required for owners and finance), recovery codes, password confirmation before sensitive actions, database-backed rate limits |
+| Automated checks | ✅ | On pull requests: PHP lint and tests, PHPStan (level 0), composer audit, browser checks, end-to-end scripts |
 | Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
 ## Recent changes
+
+Pull requests #347 to #357:
+
+- ✅ Live preview for email a member, PDF and chosen recipients for bulk email, and two-factor sign-in for staff (#347).
+- ✅ Content-Security-Policy with a script nonce, a report endpoint and a markup lint (#348).
+- ✅ Live preview is rate-limited (#349); repeated 404 log lines are sampled (#350).
+- ✅ CI runs the browser checks (#351), composer audit (#352), PHPStan (#355) and the end-to-end scripts (#357).
+- ✅ New application uploads carry the tracking ID (#353).
+- ✅ Public forms show server-side errors under each field, with a summary (#354).
+- ✅ Inline styles on the public form pages moved into `engage.css` (#356).
 
 Audit follow-up (#314) and one shared layout (#255):
 
@@ -63,6 +75,12 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ Email a member: `**bold**`, `*italic*`, bullet and numbered lines and `[text](https://…)` links, escaped before any mark is turned into HTML. The text part and the inbox preview line carry no marks. Toolbar buttons type the marks into the box and stay hidden without JavaScript (`tests/member_message_format_test.php`; hand-run `tests/js/email_toolbar_test.js`).
 - ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.
 
+## Known gaps
+
+| Item | State | Notes |
+|---|---|---|
+| Scrubbing drafts and unfinished applications | ⬜ | `cron/scrub_pii.php` covers Accepted and Rejected (6 months) and Dispatched (30 days) only. Draft, New, Under Review and Discarded applications keep their data and files. No minimal archive record is defined |
+
 ## Not built yet
 
 | Item | State | Notes |
@@ -70,22 +88,39 @@ Audit follow-up (#314) and one shared layout (#255):
 | Multi-step forms with progress | ⬜ | Sections show on one page |
 | Rating scale and radio fields | ⬜ | Dropdown and checkboxes are available |
 | Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
-| Custom inline validation on forms | 🟡 | Browser checks (required, pattern) now show field messages and a summary. Still open: rules beyond what the browser checks, and server-side errors, which are still one banner at the top rather than a message per field. Not yet tried with real screen readers |
-| Malware scan on uploads | ⬜ | Uploads are checked by content type (and the extension has to match), but not virus-scanned |
-| Upload file names | 🟡 | Names carry the tracking ID where it exists. A new application has none until it is saved, so its files are named `application_new_…`; existing files keep their old names |
-| Rate limiting on public actions | 🟡 | Admin sign-in, application tracking and Member ID recovery are limited in the database by account and by IP, so clearing cookies no longer resets them (`includes/rate_limiter.php`). Email codes are limited, member emails are capped per person per hour, bulk email is throttled. Member sign-in still uses its own per-account lock; other public actions need an audit |
+| Alert emails by answer | ⬜ | Alert addresses are set per form |
+| Review queue filters by answer, saved filters | ⬜ | |
+| "File or link" either/or required rule | ⬜ | |
+| Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
+| Malware scan on uploads | ⬜ | Content type and extension are checked; files are not virus-scanned |
+| Upload file names | 🟡 | Receipts on a new reimbursement claim are still named `application_new_…`; older files keep their names |
+| Rate limiting on public actions | 🟡 | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes, member emails and the live preview are capped. Member sign-in uses its own per-account lock. Other public actions need a review |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
-| Accessibility: markup in individual views | 🟡 | Labels in the page markup are now linked to their fields (`for` and `id`), and captions for groups use `span.lbl` with `aria-labelledby`; `tests/label_lint_test.php` keeps it that way. Browser validation problems now get `aria-invalid` and a summary. Still open: tying server-side errors to individual fields |
-| Enforcing Content-Security-Policy | 🟡 | Sent from PHP with a per-response nonce (`includes/csp.php`): scripts need the nonce, there are no inline handlers, and every inline `<script>` carries it (`tests/csp_lint_test.php`). It runs in **report-only** mode: violations go to `/csp-report` and appear as `CSP violation` lines in `app_errors.log`. Next step: read the log for a week, then set `security.csp_mode` to `enforce`. Styles are still allowed inline (about 400 `style=` attributes and 7 `<style>` blocks, capped by the lint so they can only go down). |
-| Email a member: live preview | ⬜ | Formatting is built and the Preview button shows exactly what is sent. Not built: a live preview that updates as you type (`POST /admin/email-member?preview=1`). Still to do by a person: check the email in Gmail, Outlook and Apple Mail, including dark mode |
-| Date formatting callers | 🟡 | The 13 older formatters now delegate to `includes/dates.php`; switching their callers to `ist_format()` directly and removing them is optional clean-up |
-| Inline styles in individual views | 🟡 | Shared look is in place; some views still carry their own inline styles (goodies, membership review, member support) |
+| Inline styles | 🟡 | 375 `style=` attributes and 7 `<style>` blocks left, capped by `tests/csp_lint_test.php`. `style-src` still allows inline |
+| PHPUnit | ⬜ | Tests are plain PHP scripts |
+| Migration runner | ⬜ | Migrations are run by hand |
+| `application_files` table | ⬜ | `/file` access and review search still use `LIKE` on JSON answers |
+| Breached-password check, encryption key rotation | ⬜ | Rotation must also cover two-factor secrets and recovery codes |
+| `public/` web root | ⬜ | Internal folders are blocked by `.htaccess` |
+
+## Needs a person
+
+- Email formatting in Gmail, Outlook and Apple Mail, including dark mode, and a bulk PDF through the real SMTP server.
+- Success screens, validation summary and two-factor pages on real devices and with a screen reader.
+- Mobile upload and form flows.
+- GitHub branch protection: make "PHP Syntax Check" a required check.
+
+## Open decisions
+
+- Should a remembered device skip the two-factor code? It does now.
+- Is "dedicated database per form" closed as designed (`forms.schema_json` and JSON answers)?
 
 ## Suggested next steps
-1. Clean up inline styles view by view, starting with member support.
-2. Check the new success screens, validation summary and email formatting on staging, in real browsers and mail clients.
-3. Scope multi-step and nested forms.
-4. Audit upload safety (malware scan) and rate limiting.
-5. Build the live preview for email a member.
 
-**Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. Still open: enforce the CSP (inline handlers and styles), breached-password check, key rotation.
+1. Decide retention for drafts and unfinished applications, then extend `scrub_pii.php` with tests.
+2. Run the checks that need a person.
+3. Continue the inline style clean-up, then drop `'unsafe-inline'` from `style-src`.
+4. Decide on a malware scan.
+5. Scope multi-step and nested forms.
+
+**Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
