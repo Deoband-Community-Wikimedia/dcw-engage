@@ -74,7 +74,7 @@ if ($result !== null) {
 // The role color comes from the model; only a plain hex color is ever printed into the style attribute.
 $roleColor = ($result !== null && preg_match('/^#[0-9a-fA-F]{3,8}\z/', (string) $result['color'])) ? (string) $result['color'] : $accent;
 
-$checkedAt = MemberAuthModel::formatIst(gmdate('Y-m-d H:i:s'), 'j M Y, g:i A');
+$checkedAt = ist_label(gmdate('Y-m-d H:i:s'), 'j M Y, g:i A');
 
 engage_header([
     'page'    => 'event-card-check',

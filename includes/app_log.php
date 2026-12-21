@@ -154,14 +154,26 @@ class UserFacingException extends Exception {}
 
 /**
  * For errors that are caught and deliberately ignored (the page carries on without that piece).
- * They are still logged, so a real failure doesn't vanish, except "table doesn't exist" (SQLSTATE 42S02,
- * MySQL 1146), which is expected on an install where a migration hasn't been run yet.
+ * They are logged, so a real failure doesn't vanish. A missing table or column usually means a migration
+ * has not been run, so it is marked MIGRATION and written at most once an hour for each.
  */
 function app_log_ignored(string $context, Throwable $e): void {
-    if ($e instanceof PDOException
-        && ((string) $e->getCode() === '42S02' || strpos($e->getMessage(), '1146') !== false)) {
-        return;
-    }
-    app_log("$context (ignored): " . get_class($e) . ': ' . $e->getMessage()
+    $caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0] ?? [];
+    $at = basename((string) ($caller['file'] ?? '?')) . ':' . (int) ($caller['line'] ?? 0);
+    $missing = $e instanceof PDOException && in_array((string) $e->getCode(), ['42S02', '42S22'], true);
+    if ($missing && !app_log_once_per_hour($e->getMessage())) return;
+
+    $level = $missing ? 'MIGRATION? missing table or column' : 'ERROR (ignored)';
+    app_log("$level: $context at $at: " . get_class($e) . ': ' . $e->getMessage()
         . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+}
+
+/** True the first time a key is seen in an hour. A marker file in the temp folder remembers it. */
+function app_log_once_per_hour(string $key, ?string $dir = null): bool {
+    $marker = ($dir ?? sys_get_temp_dir()) . '/engage_log_' . md5(__DIR__ . $key);
+    clearstatcache(true, $marker);
+    $seen = @filemtime($marker);
+    if ($seen !== false && time() - $seen < 3600) return false;
+    @touch($marker);   // if this fails the line is simply logged again next time
+    return true;
 }

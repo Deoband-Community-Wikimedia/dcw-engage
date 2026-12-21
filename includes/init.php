@@ -7,7 +7,7 @@
 
 // 0. One timezone for the whole app. Deadlines (and everything else PHP writes
 // or compares) are stored in UTC; they are converted to IST only for display
-// and input, via FormModel::formatIst() / utcToIstInput() / istInputToTs().
+// and input, via ist_label() / utcToIstInput() / istInputToTs().
 date_default_timezone_set('UTC');
 
 // 0b. Errors are logged, never shown (#183). Visitors see a short reference instead of file paths or SQL;

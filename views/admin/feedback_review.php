@@ -268,7 +268,7 @@ $svgStar = '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.
                     <span class="slug">/<?= $h($f['form_type']) ?></span></td>
                 <td><span class="pill" data-css="--tone: <?= $open ? 'var(--leaf-dark)' : '#64748b' ?>;"><?= $open ? 'Open' : ($byDl ? 'Closed (deadline)' : 'Closed') ?></span></td>
                 <td><strong><?= $n ?></strong></td>
-                <td><?= !empty($f['deadline_at']) ? $h(FormModel::formatIst($f['deadline_at'])) : '<span class="muted">No deadline</span>' ?></td>
+                <td><?= !empty($f['deadline_at']) ? $h(ist_label($f['deadline_at'])) : '<span class="muted">No deadline</span>' ?></td>
                 <td class="act"><a class="btn-ghost" href="/admin/feedback-review?form=<?= (int) $f['id'] ?>"><?= $n ? 'Read' : 'Open' ?> &rarr;</a></td>
             </tr>
         <?php endforeach; ?>

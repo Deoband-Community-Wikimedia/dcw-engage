@@ -14,12 +14,6 @@ require_once __DIR__ . '/dates.php';
 
 function ms_e($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
 
-/** UTC from the database, shown in IST. */
-function ms_date(?string $utc, bool $withTime = false): string
-{
-    return ist_format($utc, $withTime ? IST_DATETIME_FORMAT : IST_DATE_FORMAT);
-}
-
 /**
  * Colour for a status pill, as a CSS value for the --tone variable. Uses the page's own tokens, with the old
  * colour as the fallback for tokens a page does not define (the staff scheme defines --amber, --violet, --slate).

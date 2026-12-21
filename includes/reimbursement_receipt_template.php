@@ -49,17 +49,6 @@ function reimbursement_receipt_logo_data_uri(): ?string {
 }
 
 /**
- * Formats a datetime for display in India time, regardless of what
- * timezone it was stored/retrieved in on the server side. $utcDatetime is
- * treated as UTC — adjust the source timezone here if your DB connection
- * is not itself storing timestamps in UTC. Returns '—' for empty input, so
- * callers don't need their own empty-check before calling this.
- */
-function reimbursement_receipt_format_ist(?string $utcDatetime, string $format): string {
-    return ist_format($utcDatetime, $format, '—');
-}
-
-/**
  * Claimed / approved / paid, falling back so rows paid before approved and
  * paid amounts existed print exactly as they used to.
  */
@@ -130,9 +119,9 @@ function reimbursement_receipt_html(array $data): string {
             . ($amt['paid'] !== $amt['approved'] ? $why($data['paid_amount_note'] ?? '') : '') . "</td></tr>";
     }
 
-    $eventDate = reimbursement_receipt_format_ist($data['event_date'] ?? null, 'j F Y');
-    $decidedAt = reimbursement_receipt_format_ist($data['decided_at'] ?? null, 'j F Y, H:i') . ' IST';
-    $paidAt = reimbursement_receipt_format_ist($data['paid_at'] ?? null, 'j F Y, H:i') . ' IST';
+    $eventDate = ist_format($data['event_date'] ?? null, 'j F Y', '—');
+    $decidedAt = ist_format($data['decided_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
+    $paidAt = ist_format($data['paid_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
     // "Generated" is the current moment, not a stored value — built directly
     // in IST rather than converted from UTC, so there's no ambiguity about
     // which timezone "now" started in.

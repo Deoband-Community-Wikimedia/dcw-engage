@@ -57,7 +57,7 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
     catch (Throwable $e) { app_log('Contest: ' . $e->getMessage()); $error = 'Could not reach Wikimedia. Please try again.'; }
 }
 $h = fn($v) => htmlspecialchars((string) $v);
-$date = fn($v) => ContestModel::ist($v);
+$date = fn($v) => ist_datetime($v);
 $prize = fn($r) => implode(' + ', array_filter([$r['amount_paise'] ? rupees_label((int) $r['amount_paise']) . ' ' . $r['prize_type'] : '', ($r['points'] && strncmp($r['member_id'] ?? 'x', 'wm-', 3) !== 0) ? $r['points'] . ' points' : '']));
 $login = '/contests/login?next=' . rawurlencode($self);
 $memberLogin = '/member/login?next=' . rawurlencode($self);

@@ -49,16 +49,6 @@ function dash_app_status(string $status, bool $canResume): array
     }
 }
 
-function dash_date(?string $utc): string
-{
-    return ist_format($utc);
-}
-
-function dash_datetime(?string $utc): string
-{
-    return ist_label($utc);
-}
-
 /** Path to one request's page on the member side. */
 function member_request_url(string $trackingId): string
 {

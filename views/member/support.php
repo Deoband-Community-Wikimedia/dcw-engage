@@ -453,7 +453,7 @@ if (!in_array($postedMethod, ['upi', 'bank'], true)) $postedMethod = 'upi';
 $inactiveReason = '';
 if (!$memberActive) {
     $inactiveReason = (($member['status'] ?? '') === 'active')
-        ? 'Your membership expired on ' . MemberAuthModel::formatIst((string) $member['expires_at'], 'j M Y') . '.'
+        ? 'Your membership expired on ' . ist_label((string) $member['expires_at'], 'j M Y') . '.'
         : 'Your membership is currently not active.';
 }
 

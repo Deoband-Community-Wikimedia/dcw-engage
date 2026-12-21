@@ -71,7 +71,7 @@ try {
 }
 
 $deadlineTs = FormModel::utcToTs($row['deadline_at'] ?? null);
-$deadlineLabel = FormModel::formatIst($row['deadline_at'] ?? null);
+$deadlineLabel = ist_label($row['deadline_at'] ?? null);
 $switchedOn = !empty($row['enabled']);
 $pastDeadline = $deadlineTs !== null && $deadlineTs <= time();
 $closed = !$switchedOn || $pastDeadline;
@@ -178,7 +178,7 @@ if ($currentResponse === 'pending') $currentResponse = '';
 $value = function (array $f) use ($posted, $errors, $savedByLabel, $postStr): string {
     return $posted && $errors ? $postStr($f['name']) : ($savedByLabel[$f['label']] ?? '');
 };
-$respondedAt = FormModel::formatIst($row['responded_at'] ?? null);
+$respondedAt = ist_label($row['responded_at'] ?? null);
 $shownNow = AwardConfirmationModel::visibleMap($fields, array_combine(array_column($fields, 'name'), array_map($value, $fields)) ?: []);
 
 engage_header([

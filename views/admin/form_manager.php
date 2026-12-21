@@ -343,7 +343,7 @@ $deadlineAt = $form['deadline_at'] ?? null;
 $hasDeadline = !empty($deadlineAt);
 $deadlinePassed = FormModel::closedByDeadline($form);                 // switched on, but past its deadline
 $switchedOff = !(int) $form['is_active'];                              // closed by hand
-$deadlineLabel = $hasDeadline ? FormModel::formatIst($deadlineAt) : '';
+$deadlineLabel = $hasDeadline ? ist_label($deadlineAt) : '';
 // Pre-fill the extend box with the current deadline (or nothing) in datetime-local format, in IST.
 $deadlineInputValue = ($hasDeadline && !$deadlinePassed) ? FormModel::utcToIstInput($deadlineAt) : '';
 // Earliest time the picker allows: now, in IST.

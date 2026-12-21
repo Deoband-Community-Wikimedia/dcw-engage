@@ -32,7 +32,7 @@ engage_header([
     </svg>
     <?php if (!empty($closedDeadline)): ?>
         <p class="notice-text"><strong><?= htmlspecialchars($closedTitle) ?></strong> stopped accepting applications on
-            <strong><?= htmlspecialchars(FormModel::formatIst($closedDeadline)) ?></strong>.</p>
+            <strong><?= htmlspecialchars(ist_label($closedDeadline)) ?></strong>.</p>
     <?php else: ?>
         <p class="notice-text"><strong><?= htmlspecialchars($closedTitle) ?></strong> is no longer accepting submissions.</p>
     <?php endif; ?>

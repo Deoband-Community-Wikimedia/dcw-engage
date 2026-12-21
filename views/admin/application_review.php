@@ -226,7 +226,7 @@ $sendConfirmLink = function (array $row) use ($confModel, $confSettings, $srcRep
         $s = $confSettings[(int) $row['form_id']] ?? [];
         $url = $confModel->urlFor((int) $row['id'], (string) $config['app']['url']);
         $ok = (bool) Mailer::sendConfirmReminder($row['email'], $row['applicant_name'], $row['form_title'] ?: $row['form_type'],
-                                                 FormModel::formatIst($s['deadline_at'] ?? null), $url, $srcReplyTo, $srcName);
+                                                 ist_label($s['deadline_at'] ?? null), $url, $srcReplyTo, $srcName);
         if ($ok) $confModel->markReminded((int) $row['id']);
         return $ok;
     } catch (Throwable $e) {
@@ -325,10 +325,10 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
         $ptitle = CoreMail::eventTitle((string) (($pform['schema']['title'] ?? '') ?: ($pform['form_type'] ?? '')));
         $pintro = trim(str_replace(["\r\n", "\r"], "\n", (string) ($_POST['confirm_intro'] ?? '')));
 
-        // The deadline is typed in IST; show it the way the live page does (formatIst expects a stored UTC value).
+        // The deadline is typed in IST; show it the way the live page does (ist_label() expects a stored UTC value).
         $pdl = trim((string) ($_POST['confirm_deadline'] ?? ''));
         $pts = $pdl !== '' ? FormModel::istInputToTs($pdl) : null;
-        $pdlLabel = $pts !== null ? FormModel::formatIst(gmdate('Y-m-d H:i:s', $pts)) : '';
+        $pdlLabel = $pts !== null ? ist_label(gmdate('Y-m-d H:i:s', $pts)) : '';
 
         try {
             $pfields = AwardConfirmationModel::parseFields((string) ($_POST['confirm_fields'] ?? ''));
@@ -797,7 +797,7 @@ if (!$id && isset($_GET['export_confirm'])) {
         $state = $confState($r);
         $row = [$safe($r['applicant_name']), $safe($r['email']), $safe($r['tracking_id']),
                 ['confirmed' => 'Confirmed', 'declined' => 'Declined', 'awaiting' => 'Awaiting', 'overdue' => 'Overdue', 'none' => 'Not asked yet'][$state],
-                $c && !empty($c['responded_at']) ? FormModel::formatIst($c['responded_at']) : '',
+                $c && !empty($c['responded_at']) ? ist_label($c['responded_at']) : '',
                 (int) ($c['reminder_count'] ?? 0), $safe($perApp[(int) $r['id']]['reason'])];
         foreach ($labels as $label) $row[] = $safe($perApp[(int) $r['id']]['map'][$label] ?? '');
         fputcsv($out, $row);
@@ -1073,11 +1073,11 @@ engage_header([
             </div>
             <p class="qmeta">
                 <?php if ($cState === 'confirmed' || $cState === 'declined'): ?>
-                    <?= $cState === 'confirmed' ? 'Confirmed' : 'Declined' ?> on <?= $h(FormModel::formatIst($cRow['responded_at'] ?? null)) ?>
+                    <?= $cState === 'confirmed' ? 'Confirmed' : 'Declined' ?> on <?= $h(ist_label($cRow['responded_at'] ?? null)) ?>
                 <?php elseif ($cState === 'overdue'): ?>
-                    No answer, and the deadline (<?= $h(FormModel::formatIst($confSettings[(int) $app['form_id']]['deadline_at'] ?? null)) ?>) has passed. Nothing has been changed: the place is yours to keep or offer to someone else.
+                    No answer, and the deadline (<?= $h(ist_label($confSettings[(int) $app['form_id']]['deadline_at'] ?? null)) ?>) has passed. Nothing has been changed: the place is yours to keep or offer to someone else.
                 <?php elseif ($cState === 'awaiting'): ?>
-                    Waiting for an answer. Deadline <?= $h(FormModel::formatIst($confSettings[(int) $app['form_id']]['deadline_at'] ?? null)) ?>.
+                    Waiting for an answer. Deadline <?= $h(ist_label($confSettings[(int) $app['form_id']]['deadline_at'] ?? null)) ?>.
                 <?php else: ?>
                     This awardee has not been sent a confirmation link yet.
                 <?php endif; ?>
@@ -1131,7 +1131,7 @@ engage_header([
         <?php foreach ($hist as $item): ?>
             <li data-css="--c: <?= $h($histTone[$item['decision']] ?? '#1F7A74') ?>">
                 <b><?= $h($histName[$item['decision']] ?? ucfirst(str_replace('_', ' ', $item['decision']))) ?></b>
-                <span class="who"><?= $h($item['decided_by']) ?> &middot; <?= $h(FormModel::formatIst((string) $item['decided_at'])) ?></span>
+                <span class="who"><?= $h($item['decided_by']) ?> &middot; <?= $h(ist_label((string) $item['decided_at'])) ?></span>
                 <?php if ($item['reason']): ?><div class="why"><?= nl2br($h($item['reason'])) ?></div><?php endif; ?>
             </li>
         <?php endforeach; ?>

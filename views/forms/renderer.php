@@ -656,8 +656,8 @@ engage_header([
         <?php endif; ?>
 
         <?php if (!empty($form['deadline_at'])): ?>
-            <?php /* deadline_at is stored in UTC; formatIst() converts to IST and appends " IST", matching the builder and closed.php. */ ?>
-            <p class="verified-line">Applications close on <strong><?= htmlspecialchars(FormModel::formatIst($form['deadline_at'])) ?></strong>.</p>
+            <?php /* deadline_at is stored in UTC; ist_label() converts to IST and appends " IST", matching the builder and closed.php. */ ?>
+            <p class="verified-line">Applications close on <strong><?= htmlspecialchars(ist_label($form['deadline_at'])) ?></strong>.</p>
         <?php endif; ?>
 
         <?php if (!empty($schema['description'])): ?>
@@ -683,7 +683,7 @@ engage_header([
                     'Your application is not submitted yet, and nobody reviews it until you submit it.',
                 ];
                 if (!empty($form['deadline_at'])) {
-                    $nsSteps[] = 'Submit it before applications close on ' . FormModel::formatIst($form['deadline_at']) . '.';
+                    $nsSteps[] = 'Submit it before applications close on ' . ist_label($form['deadline_at']) . '.';
                 }
             } else {
                 $nsSteps = [

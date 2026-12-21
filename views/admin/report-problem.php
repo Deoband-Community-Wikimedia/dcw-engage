@@ -40,7 +40,7 @@ tech_flash_html();
         <div class="issue-meta">
             <div><b>Reference</b><?= htmlspecialchars($issue['tracking_id']) ?></div>
             <div><b>About</b><?= htmlspecialchars(TechIssueModel::CATEGORIES[$issue['category']] ?? $issue['category']) ?></div>
-            <div><b>Sent</b><?= htmlspecialchars(tech_date($issue['created_at'])) ?></div>
+            <div><b>Sent</b><?= htmlspecialchars(ist_datetime($issue['created_at'])) ?></div>
         </div>
         <?php tech_thread($model->messages((int) $issue['id'], false), 'reporter'); ?>
         <?php tech_reply_form($issue['tracking_id'], false); ?>
@@ -57,7 +57,7 @@ tech_flash_html();
                     <td><a class="dl" href="<?= REPORT_BASE ?>?id=<?= htmlspecialchars(rawurlencode($r['tracking_id'])) ?>"><?= htmlspecialchars($r['tracking_id']) ?></a></td>
                     <td><?= htmlspecialchars($r['title']) ?><?= $r['last_sender'] === 'tech' && $r['status'] !== 'Resolved' ? ' <span class="sub warn-text">New reply</span>' : '' ?></td>
                     <td><span class="pill" data-css="--tone: <?= htmlspecialchars(tech_status_tone($r['status'])) ?>;"><?= htmlspecialchars($r['status']) ?></span></td>
-                    <td><?= htmlspecialchars(tech_date($r['updated_at'])) ?></td>
+                    <td><?= htmlspecialchars(ist_datetime($r['updated_at'])) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

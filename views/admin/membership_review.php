@@ -495,7 +495,7 @@ engage_header([
     </p>
     <?php if ($struck): ?>
         <div class="idbad"><strong>Struck off</strong> by <?= $h($struck['struck_by']) ?> on
-            <?= $h(MemberAuthModel::formatIst((string) $struck['struck_at'], 'j M Y')) ?>. This applies to every chapter they hold.
+            <?= $h(ist_label((string) $struck['struck_at'], 'j M Y')) ?>. This applies to every chapter they hold.
             <br><em><?= nl2br($h($struck['reason'])) ?></em></div>
     <?php endif; ?>
 
@@ -593,7 +593,7 @@ engage_header([
                             <?php if ($profVerified): ?><span class="pill u-tone-357a4c">Verified</span>
                             <?php else: ?><span class="pill u-tone-b45309">Not verified</span><?php endif; ?></p>
                         <?php if ($profVerified): ?>
-                            <p class="wm-sub">By <?= $h($prof['username_verified_by']) ?> on <?= $h(MemberAuthModel::formatIst((string) $prof['username_verified_at'], 'j M Y')) ?></p>
+                            <p class="wm-sub">By <?= $h($prof['username_verified_by']) ?> on <?= $h(ist_label((string) $prof['username_verified_at'], 'j M Y')) ?></p>
                         <?php endif; ?>
                         <p class="wm-links"><?= $wmLinks($profName) ?></p>
                     <?php else: ?>
@@ -627,7 +627,7 @@ engage_header([
                     <ul class="idlist">
                     <?php foreach ($mine as $m): ?>
                         <li><code><?= $h($m['member_id']) ?></code> &middot; <?= $chapChip($m['chapter'], MemberModel::CHAPTER_NAMES[$m['chapter']] ?? $m['chapter']) ?>
-                            <?= $h($m['status']) ?>, valid until <?= $h(MemberAuthModel::formatIst($m['expires_at'], 'j M Y')) ?></li>
+                            <?= $h($m['status']) ?>, valid until <?= $h(ist_label($m['expires_at'], 'j M Y')) ?></li>
                     <?php endforeach; ?>
                     </ul>
                 <?php else: ?>
@@ -756,7 +756,7 @@ engage_header([
             <?php foreach ($hist as $e): ?>
                 <li data-css="--c: <?= $h($histTone[$e['decision']] ?? '#1F7A74') ?>">
                     <b><?= $h($histName[$e['decision']] ?? ucfirst(str_replace('_', ' ', $e['decision']))) ?></b>
-                    <span class="who"><?= $h($e['decided_by']) ?> &middot; <?= $h(MemberAuthModel::formatIst((string) $e['decided_at'], 'j M Y, g:i a')) ?></span>
+                    <span class="who"><?= $h($e['decided_by']) ?> &middot; <?= $h(ist_label((string) $e['decided_at'], 'j M Y, g:i a')) ?></span>
                     <?php if ($e['reason']): ?><div class="why"><?= nl2br($h($e['reason'])) ?></div><?php endif; ?>
                 </li>
             <?php endforeach; ?>
@@ -956,7 +956,7 @@ engage_header([
             $isStruck = $g['mid'] !== '' && isset($strikeMap[strtoupper(trim($g['mid']))]);
             $expTitle = [];
             foreach ($mships as $m) {
-                $expTitle[] = $m['label'] . ': ' . ($m['expires'] ? MemberAuthModel::formatIst($m['expires'], 'j M Y') : 'no date'); }
+                $expTitle[] = $m['label'] . ': ' . ($m['expires'] ? ist_label($m['expires'], 'j M Y') : 'no date'); }
             $left = $g['expires'] ? (int) floor(((int) strtotime($g['expires']) - time()) / 86400) : null;
             $vuCls = $left === null ? '' : ($left < 0 ? ' gone' : ($left <= 30 ? ' soon' : '')); ?>
             <tr>
@@ -971,7 +971,7 @@ engage_header([
                     <?php if ($isStruck): ?><span class="pill st-bad">Struck off</span><?php endif; ?></td>
                 <td title="<?= $h(implode('; ', $expTitle)) ?>">
                     <?php if ($g['expires']): ?>
-                        <span class="vu<?= $vuCls ?>"><?= $h(MemberAuthModel::formatIst($g['expires'], 'j M Y')) ?></span>
+                        <span class="vu<?= $vuCls ?>"><?= $h(ist_label($g['expires'], 'j M Y')) ?></span>
                         <span class="age<?= $vuCls !== '' ? ' late' : '' ?><?= $vuCls === ' gone' ? ' u-text-expired' : '' ?>"><?=
                             $left < 0 ? 'Expired' : ($left <= 30 ? 'Expires in ' . $left . ' day' . ($left === 1 ? '' : 's') : '') ?></span>
                         <?php if (count($mships) > 1): ?><span class="sub">latest of <?= count($mships) ?></span><?php endif; ?>
@@ -1012,7 +1012,7 @@ engage_header([
                 <td><code><?= $h($s['member_id']) ?></code></td>
                 <td class="u-white-space-pre-wrap"><?= $h($s['reason']) ?></td>
                 <td><?= $h($s['struck_by']) ?></td>
-                <td><?= $h(MemberAuthModel::formatIst((string) $s['struck_at'], 'j M Y')) ?></td>
+                <td><?= $h(ist_label((string) $s['struck_at'], 'j M Y')) ?></td>
                 <td>
                     <form method="POST" class="idform u-margin-0"><?= CSRF::getInputField() ?>
                         <input type="hidden" name="member_id" value="<?= $h($s['member_id']) ?>">

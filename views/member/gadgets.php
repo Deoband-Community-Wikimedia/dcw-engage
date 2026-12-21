@@ -129,7 +129,7 @@ $renderThread = function (array $thread, string $empty) {
     echo '<div class="ga-thread" role="log" aria-label="Messages">';
     foreach ($thread as $m) {
         $cls = $m['sender'] === 'system' ? ' sys' : ($m['mine'] ? ' mine' : ($m['sender'] === 'staff' ? ' staff' : ''));
-        echo '<div class="pc-msg' . $cls . '"><small>' . ms_e($m['mine'] ? 'You' : $m['name']) . ' · ' . ms_e(ms_date($m['created_at'], true)) . '</small>' . ms_e($m['body']) . '</div>';
+        echo '<div class="pc-msg' . $cls . '"><small>' . ms_e($m['mine'] ? 'You' : $m['name']) . ' · ' . ms_e(ist_datetime($m['created_at'])) . '</small>' . ms_e($m['body']) . '</div>';
     }
     echo '</div>';
 };
@@ -164,8 +164,8 @@ echo ms_flash_html();
             <span class="pill" data-css="--tone: <?= $waiting ? 'var(--amber)' : 'var(--leaf-dark)' ?>;"><?= $waiting ? 'Waiting for your confirmation' : 'Active' ?></span>
         </div>
         <div class="pc-facts">
-            <div><span>Handed over</span><?= ms_e(ms_date($l['issued_on'])) ?></div>
-            <div><span>Due back</span><?= ms_e($l['due_back_on'] ? ms_date($l['due_back_on']) : '—') ?></div>
+            <div><span>Handed over</span><?= ms_e(ist_format($l['issued_on'])) ?></div>
+            <div><span>Due back</span><?= ms_e($l['due_back_on'] ? ist_format($l['due_back_on']) : '—') ?></div>
             <div><span>Condition at handover</span><?= ms_e($l['condition_at_issue']) ?></div>
             <div><span>Accessories</span><?= ms_e($l['accessories'] ?: '—') ?></div>
             <div class="pc-wide"><span>Purpose</span><?= ms_e($l['purpose'] ?: '—') ?></div>
@@ -174,11 +174,11 @@ echo ms_flash_html();
         <?php if (!$waiting && !empty($l['recall_requested_at'])): $rl = $l['recall_due_on'] && $l['recall_due_on'] < $today;
             $thread = $model->thread((int) $l['id'], 'holder', $mid); $model->markRead((int) $l['id'], 'holder', $mid); $pk = $l['pickup']; ?>
             <div class="pc-banner <?= $rl && !$l['with_picker'] ? 'bad' : 'wait' ?>" id="recall">
-                <strong>DCW has asked for this gadget back.</strong> Please hand it over, with all accessories, by <?= ms_e(ms_date($l['recall_due_on'])) ?><?= $rl && !$l['with_picker'] ? ' (overdue)' : '' ?>.
+                <strong>DCW has asked for this gadget back.</strong> Please hand it over, with all accessories, by <?= ms_e(ist_format($l['recall_due_on'])) ?><?= $rl && !$l['with_picker'] ? ' (overdue)' : '' ?>.
                 Reason: <?= ms_e(AssetModel::RECALL_REASONS[$l['recall_reason']] ?? '') ?>.
             </div>
             <?php if ($l['with_picker']): ?>
-                <div class="pc-banner ok"><strong>Collected.</strong> <?= ms_e($pk ? $pk['picker_name'] : 'A DCW member') ?> confirmed they collected it<?= !empty($l['custody_since']) ? ' on ' . ms_e(ms_date($l['custody_since'])) : '' ?>.
+                <div class="pc-banner ok"><strong>Collected.</strong> <?= ms_e($pk ? $pk['picker_name'] : 'A DCW member') ?> confirmed they collected it<?= !empty($l['custody_since']) ? ' on ' . ms_e(ist_format($l['custody_since'])) : '' ?>.
                     They will hand it to DCW, and you do not need to do anything else. Quarterly reports have stopped for this gadget.</div>
             <?php elseif ($pk && in_array($pk['status'], ['Assigned', 'Accepted'], true)): ?>
                 <div class="pc-banner ok"><strong>Collection arranged.</strong> <?= ms_e($pk['picker_name']) ?> has been asked to collect it on behalf of DCW<?= $pk['status'] === 'Assigned' ? ' and has not replied yet' : '' ?>. <?= ms_e($pk['note']) ?>
@@ -230,10 +230,10 @@ echo ms_flash_html();
             </form>
         <?php else:
             $rep = $model->openReportForLoan((int) $l['id']); ?>
-            <p class="ms-meta">You accepted the agreement on <?= ms_e(ms_date($l['agreement_ack_at'], true)) ?>. DCW asks for a short usage report each quarter, and may ask you to hand the gadget back in person.</p>
+            <p class="ms-meta">You accepted the agreement on <?= ms_e(ist_datetime($l['agreement_ack_at'])) ?>. DCW asks for a short usage report each quarter, and may ask you to hand the gadget back in person.</p>
             <?php if ($rep): $late = (string) $rep['due_on'] < $today; ?>
                 <div id="report" class="pc-banner <?= $late ? 'bad' : 'wait' ?>">
-                    <strong>Your <?= ms_e($rep['period']) ?> report is <?= $late ? 'overdue' : 'open' ?>.</strong> It was due on <?= ms_e(ms_date($rep['due_on'])) ?>.
+                    <strong>Your <?= ms_e($rep['period']) ?> report is <?= $late ? 'overdue' : 'open' ?>.</strong> It was due on <?= ms_e(ist_format($rep['due_on'])) ?>.
                 </div>
                 <form method="post" action="<?= ms_e($self) ?>" class="ms-form" autocomplete="off">
                     <?= ms_csrf_field() ?>
@@ -266,7 +266,7 @@ echo ms_flash_html();
             <div class="pc-facts">
                 <div><span>Gadget</span><?= ms_e($p['make_model']) ?> · <?= ms_e($p['tag']) ?></div>
                 <div><span>Collect from</span><?= ms_e($p['holder_name']) ?></div>
-                <div><span>Hand to DCW by</span><?= ms_e($p['due_on'] ? ms_date($p['due_on']) : '—') ?></div>
+                <div><span>Hand to DCW by</span><?= ms_e($p['due_on'] ? ist_format($p['due_on']) : '—') ?></div>
                 <div><span>Accessories</span><?= ms_e($p['accessories'] ?: '—') ?></div>
                 <div><span>Condition at handover</span><?= ms_e($p['condition_at_issue']) ?></div>
                 <?php if ($p['pickup_note'] !== ''): ?><div class="pc-wide"><span>Note from DCW</span><?= ms_e($p['pickup_note']) ?></div><?php endif; ?>
@@ -306,7 +306,7 @@ echo ms_flash_html();
                         <div class="ms-actions"><button type="submit" class="btn-ok">I have collected it</button></div>
                     </form>
                 <?php else: ?>
-                    <div class="pc-banner ok"><strong>You have it.</strong> Please hand it to the DCW team by <?= ms_e($p['due_on'] ? ms_date($p['due_on']) : 'the date DCW gives you') ?>. DCW will record it as received.</div>
+                    <div class="pc-banner ok"><strong>You have it.</strong> Please hand it to the DCW team by <?= ms_e($p['due_on'] ? ist_format($p['due_on']) : 'the date DCW gives you') ?>. DCW will record it as received.</div>
                 <?php endif; ?>
             <?php endif; ?>
             </div>
@@ -322,8 +322,8 @@ echo ms_flash_html();
             <span class="pill" data-css="--tone: <?= ms_e($tone($openReq['status'])) ?>;"><?= ms_e($openReq['status']) ?></span>
         </div>
         <div class="pc-facts">
-            <div><span>Needed from</span><?= ms_e(ms_date($openReq['needed_from'])) ?></div>
-            <div><span>Return by</span><?= ms_e(ms_date($openReq['expected_return'])) ?></div>
+            <div><span>Needed from</span><?= ms_e(ist_format($openReq['needed_from'])) ?></div>
+            <div><span>Return by</span><?= ms_e(ist_format($openReq['expected_return'])) ?></div>
             <div class="pc-wide"><span>What it is for</span><?= ms_e($openReq['purpose']) ?></div>
         </div>
         <?php if ($openReq['status'] === 'Approved'): ?>
@@ -332,7 +332,7 @@ echo ms_flash_html();
             <p class="ms-meta">Waiting for the DCW team to review it. The gadget is held for you meanwhile.</p>
         <?php endif; ?>
         <?php foreach ($msgs as $m): ?>
-            <div class="pc-msg<?= $m['sender'] === 'member' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'member' ? 'You' : 'DCW team' ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small><?= ms_e($m['body']) ?></div>
+            <div class="pc-msg<?= $m['sender'] === 'member' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'member' ? 'You' : 'DCW team' ?> · <?= ms_e(ist_datetime($m['created_at'])) ?></small><?= ms_e($m['body']) ?></div>
         <?php endforeach; ?>
         <?php if ($openReq['status'] === 'Needs info'): ?>
             <form method="post" action="<?= ms_e($self) ?>" class="ms-form">
@@ -395,7 +395,7 @@ echo ms_flash_html();
         <div class="panel-head"><h2>Earlier requests</h2></div>
         <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Request</th><th>Gadget</th><th>Outcome</th></tr></thead><tbody>
         <?php foreach ($pastReqs as $r): ?>
-            <tr><td><?= ms_e($r['tracking_id']) ?><small class="ms-waiting"><?= ms_e(ms_date($r['created_at'])) ?></small></td>
+            <tr><td><?= ms_e($r['tracking_id']) ?><small class="ms-waiting"><?= ms_e(ist_format($r['created_at'])) ?></small></td>
                 <td><?= ms_e($r['make_model']) ?></td>
                 <td><span class="pill" data-css="--tone: <?= ms_e($tone($r['status'])) ?>;"><?= ms_e($r['status']) ?></span><?= !empty($r['decision_note']) ? '<small class="ms-waiting">' . ms_e($r['decision_note']) . '</small>' : '' ?></td></tr>
         <?php endforeach; ?></tbody></table></div>
@@ -407,7 +407,7 @@ echo ms_flash_html();
         <div class="panel-head"><h2>My reports</h2></div>
         <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Quarter</th><th>Gadget</th><th>Sent</th></tr></thead><tbody>
         <?php foreach ($doneReports as $r): ?>
-            <tr><td><?= ms_e($r['period']) ?></td><td><?= ms_e($r['make_model']) ?></td><td><?= ms_e(ms_date($r['submitted_at'])) ?></td></tr>
+            <tr><td><?= ms_e($r['period']) ?></td><td><?= ms_e($r['make_model']) ?></td><td><?= ms_e(ist_format($r['submitted_at'])) ?></td></tr>
         <?php endforeach; ?></tbody></table></div>
     </section>
 <?php endif; ?>
@@ -418,7 +418,7 @@ echo ms_flash_html();
         <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Gadget</th><th>Handed over</th><th>Returned</th></tr></thead><tbody>
         <?php foreach ($pastLoans as $l): ?>
             <tr><td><?= ms_e($l['make_model']) ?><small class="ms-waiting"><?= ms_e($l['tag']) ?></small></td>
-                <td><?= ms_e(ms_date($l['issued_on'])) ?></td><td><?= ms_e(ms_date($l['returned_at'])) ?></td></tr>
+                <td><?= ms_e(ist_format($l['issued_on'])) ?></td><td><?= ms_e(ist_format($l['returned_at'])) ?></td></tr>
         <?php endforeach; ?></tbody></table></div>
     </section>
 <?php endif; ?>

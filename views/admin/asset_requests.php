@@ -66,9 +66,9 @@ if ($req):
         <div class="fields">
             <div><span class="lab">Member</span><?= $who($req) ?></div>
             <div><span class="lab">Qualified as</span><?= ms_e($req['eligibility_basis']) ?></div>
-            <div><span class="lab">Needed from</span><?= ms_e(ms_date($req['needed_from'])) ?></div>
-            <div><span class="lab">Return by</span><?= ms_e(ms_date($req['expected_return'])) ?></div>
-            <div><span class="lab">Asked on</span><?= ms_e(ms_date($req['created_at'], true)) ?></div>
+            <div><span class="lab">Needed from</span><?= ms_e(ist_format($req['needed_from'])) ?></div>
+            <div><span class="lab">Return by</span><?= ms_e(ist_format($req['expected_return'])) ?></div>
+            <div><span class="lab">Asked on</span><?= ms_e(ist_datetime($req['created_at'])) ?></div>
             <div><span class="lab">Rules right now</span>
                 <?php if ($el['basis']): ?><span class="tag ok">Meets: <?= ms_e($el['basis']) ?></span>
                 <?php else: ?><span class="tag warn">Meets no borrowing rule</span><?php endif; ?>
@@ -81,7 +81,7 @@ if ($req):
             <h3>Conversation</h3>
             <div class="ms-thread">
             <?php foreach ($msgs as $m): ?>
-                <div class="ms-msg<?= $m['sender'] === 'reviewer' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'reviewer' ? 'Reviewer · ' . ms_e($m['author']) : 'Member' ?> · <?= ms_e(ms_date($m['created_at'], true)) ?></small><?= ms_e($m['body']) ?></div>
+                <div class="ms-msg<?= $m['sender'] === 'reviewer' ? ' mine' : '' ?>"><small><?= $m['sender'] === 'reviewer' ? 'Reviewer · ' . ms_e($m['author']) : 'Member' ?> · <?= ms_e(ist_datetime($m['created_at'])) ?></small><?= ms_e($m['body']) ?></div>
             <?php endforeach; ?>
             </div>
         <?php endif; ?>
@@ -128,10 +128,10 @@ $rows = $model->requestsList($all ? 'all' : 'open');
         <div class="ms-scroll"><table class="ms-table"><thead><tr><th>Request</th><th>Gadget</th><th>Member</th><th>Needed from</th><th>Qualified as</th><th>Status</th></tr></thead><tbody>
         <?php foreach ($rows as $r): ?>
             <tr class="<?= $r['status'] === 'Pending' ? 'wait' : '' ?>">
-                <td><a href="<?= ms_e($self . '?id=' . (int) $r['id']) ?>"><?= ms_e($r['tracking_id']) ?></a><small class="ms-waiting"><?= ms_e(ms_date($r['created_at'])) ?></small></td>
+                <td><a href="<?= ms_e($self . '?id=' . (int) $r['id']) ?>"><?= ms_e($r['tracking_id']) ?></a><small class="ms-waiting"><?= ms_e(ist_format($r['created_at'])) ?></small></td>
                 <td><?= ms_e($r['make_model']) ?><small class="ms-waiting"><?= ms_e($r['tag']) ?></small></td>
                 <td><?= $who($r) ?></td>
-                <td><?= ms_e(ms_date($r['needed_from'])) ?></td>
+                <td><?= ms_e(ist_format($r['needed_from'])) ?></td>
                 <td><?= ms_e($r['eligibility_basis']) ?></td>
                 <td><?= $pill($r['status']) ?></td>
             </tr>

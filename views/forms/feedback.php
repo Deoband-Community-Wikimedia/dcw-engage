@@ -160,7 +160,7 @@ if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         $fbName,
                         $fbTitle,
                         $issued['code'],
-                        FormModel::formatIst($issued['expires_at'])
+                        ist_label($issued['expires_at'])
                     );
                 }
 
@@ -224,7 +224,7 @@ if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
                             (string) $fbOtp['name'],
                             $fbTitle,
                             $issued['code'],
-                            FormModel::formatIst($issued['expires_at'])
+                            ist_label($issued['expires_at'])
                         );
                     }
                     // Same message whether or not the hourly cap let a new one through.
@@ -356,7 +356,7 @@ engage_header([
 
     <?php if (in_array($fbScreen, ['gate', 'form'], true)): ?>
         <?php if (!empty($form['deadline_at'])): ?>
-            <p class="verified-line">Feedback will remain open until <strong><?= htmlspecialchars(FormModel::formatIst($form['deadline_at'])) ?></strong>.</p>
+            <p class="verified-line">Feedback will remain open until <strong><?= htmlspecialchars(ist_label($form['deadline_at'])) ?></strong>.</p>
         <?php endif; ?>
 
         <?php if (!empty($schema['description'])): ?>
