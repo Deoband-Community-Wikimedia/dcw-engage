@@ -71,3 +71,21 @@ jobs:
           echo "Syntax errors found! Please fix them before merging."
         fi
         exit $status
+
+  composer-audit:
+    name: Composer Audit
+    runs-on: ubuntu-latest
+    steps:
+    - name: Get latest code
+      uses: actions/checkout@v7
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.2'
+        tools: composer:v2
+
+    # Reads composer.lock, so nothing needs installing. A known advisory fails the job;
+    # an abandoned package is only reported.
+    - name: Audit locked dependencies
+      run: composer audit --locked --abandoned=report
