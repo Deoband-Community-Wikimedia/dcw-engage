@@ -21,9 +21,9 @@ if (!$application) {
         'crumbs'  => [['Home', '/'], ['Link expired']],
     ]);
     ?>
-    <div class="fcard" style="max-width:520px; text-align:center;">
-        <p class="intro" style="margin:0 0 18px;">This magic link is no longer valid. Please request a new one.</p>
-        <a class="back-link" href="/" style="margin:0;">&larr; Back to DCW Engage</a>
+    <div class="fcard notice-card">
+        <p class="intro notice-intro">This magic link is no longer valid. Please request a new one.</p>
+        <a class="back-link notice-back-flush" href="/">&larr; Back to DCW Engage</a>
     </div>
     <?php
     engage_footer();
@@ -186,8 +186,8 @@ engage_header([
 
 <div class="fcard">
     <?php if (!empty($schema['banner_image'])): ?>
-        <img src="<?= $e($schema['banner_image']) ?>" alt="Banner"
-            style="width:100%; height:auto; max-height:250px; object-fit:cover; border-radius:12px; margin-bottom:22px;">
+        <img class="resume-banner" src="<?= $e($schema['banner_image']) ?>" alt="Banner"
+           >
     <?php endif; ?>
 
     <?php if ($isLocked): ?>
@@ -313,7 +313,7 @@ engage_header([
                         $fieldId = 'file_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $name);
                         ?>
                         <?php if (!empty($value)): ?>
-                            <div style="margin-bottom:10px; font-size:14px;">
+                            <div class="current-file">
                                 Currently uploaded: <a href="<?= $e(engage_upload_url((string) $value, (string) $resumeToken)) ?>" target="_blank" rel="noopener">View file</a>
                             </div>
                         <?php endif; ?>

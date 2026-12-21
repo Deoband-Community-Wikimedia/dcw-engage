@@ -706,7 +706,7 @@ engage_header([
                     <div><?= htmlspecialchars($hiddenMsg) ?></div>
                 <?php endforeach; ?>
                 <?php if (!empty($errors['show_resend'])): ?>
-                    <form method="POST" style="margin:14px 0 0;">
+                    <form class="resend-form" method="POST">
                         <?= CSRF::getInputField() ?>
                         <input type="hidden" name="action" value="resend_magic_link">
                         <input type="hidden" name="email" value="<?= htmlspecialchars($verifiedEmail) ?>">
@@ -722,8 +722,8 @@ engage_header([
             <?php endif; ?>
 
             <div class="boxed">
-                <h3 style="margin:0 0 8px; font-size:17px;">Enter your verification code</h3>
-                <p style="margin:0 0 14px; font-size:14.5px;">
+                <h3 class="code-title">Enter your verification code</h3>
+                <p class="code-text">
                     If <strong><?= htmlspecialchars((string) $otpPending['email']) ?></strong> can receive incoming mail, we have emailed it.
                     The message contains either a verification code to enter below, or instructions to sign in if the address belongs to a member.
                     A code is single-use and expires shortly.
@@ -736,11 +736,11 @@ engage_header([
                         <input type="text" class="otp-input" name="otp_code" id="otp_code" maxlength="12" required autofocus
                             autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH">
                     </div>
-                    <button type="submit" style="margin-top:14px;">Verify and continue</button>
+                    <button class="code-submit" type="submit">Verify and continue</button>
                 </form>
             </div>
 
-            <p style="margin:0 0 10px; font-size:14px; color:var(--muted);">Not received yet? Check your spam folder, or request a new code.</p>
+            <p class="code-help">Not received yet? Check your spam folder, or request a new code.</p>
             <div class="otp-actions">
                 <form method="POST">
                     <?= CSRF::getInputField() ?>
