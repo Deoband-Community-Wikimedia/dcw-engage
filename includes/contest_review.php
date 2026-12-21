@@ -9,7 +9,7 @@ function contest_review_nav(string $base, string $f, array $count, array $extra 
     $all = $a + $r + $p;
     if ($all) {
         echo '<div class="jprog"><strong>' . ($a + $r) . ' of ' . $all . ' reviewed</strong><span>' . $p . ' waiting' . (!empty($count['own']) ? ', ' . (int) $count['own'] . ' of them yours' : '') . '</span>'
-           . '<div class="jbar" aria-hidden="true"><i class="ok" style="flex:' . $a . '"></i><i class="no" style="flex:' . $r . '"></i><i style="flex:' . $p . '"></i></div></div>';
+           . '<div class="jbar" aria-hidden="true"><i class="ok" data-css="flex:' . $a . '"></i><i class="no" data-css="flex:' . $r . '"></i><i data-css="flex:' . $p . '"></i></div></div>';
     }
     echo '<nav class="jfilter">';
     foreach (['pending' => 'Pending', 'accepted' => 'Accepted', 'rejected' => 'Rejected'] + $extra as $k => $label) {

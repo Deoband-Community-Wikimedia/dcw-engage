@@ -362,8 +362,8 @@ if ($found) {
 $e = fn($s) => htmlspecialchars((string) $s);
 $renderThread = function (array $thread) use ($e) {
     foreach ($thread as $m) {
-        echo '<div style="margin-bottom:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:14px;">'
-           . '<div style="font-size:12px; color:var(--muted);">'
+        echo '<div class="u-margin-bottom-10px-padding-1-2e3861">'
+           . '<div class="u-font-size-12px-color-var-muted">'
            . ($m['sender'] === 'reviewer' ? 'DCW reviewer' : 'You')
            . ' · ' . $e(dash_datetime($m['created_at'])) . '</div>'
            . nl2br($e($m['body']))
@@ -428,7 +428,7 @@ engage_header([
             ) as [$amtLabel, $amtValue, $amtWhy]): ?>
                 <?= $e($amtLabel) ?>: <strong><?= $e($amtValue) ?></strong><br>
                 <?php if ($amtWhy !== ''): ?>
-                    <span style="font-size:14px; color:var(--muted);">Reason for the difference: <?= nl2br($e($amtWhy)) ?></span><br>
+                    <span class="u-font-size-14px-color-var-muted">Reason for the difference: <?= nl2br($e($amtWhy)) ?></span><br>
                 <?php endif; ?>
             <?php endforeach; ?>
             Status: <strong><?= $e($statusLabel) ?></strong><br>
@@ -443,9 +443,9 @@ engage_header([
         </div>
 
         <?php if ($reimbursement['status'] === 'Info Requested' && !empty($reimbursement['payment_fix'])): ?>
-            <fieldset class="group" style="padding-bottom:18px;">
+            <fieldset class="group u-padding-bottom-18px">
                 <legend>Your payment did not go through</legend>
-                <p style="font-size:14px; color:var(--muted); margin-top:0;">
+                <p class="u-font-size-14px-color-var-mut-22e2d4">
                     Read the reviewer's message, then enter your payout details again. Nothing else on the claim changes.
                 </p>
                 <?php $renderThread($reimbursementThread); ?>
@@ -492,9 +492,9 @@ engage_header([
                 </script>
             </fieldset>
         <?php elseif ($reimbursement['status'] === 'Info Requested' && $reimbDraft): ?>
-            <fieldset class="group" style="padding-bottom:18px;">
+            <fieldset class="group u-padding-bottom-18px">
                 <legend>Your request was sent back to you</legend>
-                <p style="font-size:14px; color:var(--muted); margin-top:0;">
+                <p class="u-font-size-14px-color-var-mut-22e2d4">
                     The reviewer needs more information. Read their message, then correct anything that is wrong below:
                     change an expense, attach or replace a receipt, or add or remove an expense. Add a short note and resubmit.
                     Your payment details are not shown here and stay exactly as you submitted them.
@@ -529,7 +529,7 @@ engage_header([
 
                     <h3>Expenses</h3>
                     <div id="rb-items"></div>
-                    <button type="button" id="rb-add" class="btn-ghost" style="margin-bottom:16px;"
+                    <button type="button" id="rb-add" class="btn-ghost u-margin-bottom-16px"
                             data-max="<?= (int) ReimbursementModel::MAX_ITEMS ?>">+ Add expense item</button>
                     <div class="total-bar"><span>Running total</span><strong>₹<span id="rb-total">0.00</span></strong></div>
 
@@ -558,11 +558,11 @@ engage_header([
                             <input type="text" class="rb-description" maxlength="<?= (int) ReimbursementModel::MAX_ITEM_DESCRIPTION_LENGTH ?>" placeholder="What was this for?" required>
                         </div>
                         <div class="field">
-                            <label>Receipt <span style="font-weight:400; color:var(--muted);">(optional, but highly recommended)</span></label>
-                            <div class="rb-has" style="display:none; margin:0 0 8px; font-size:13.5px;">
+                            <label>Receipt <span class="u-font-weight-400-color-var-muted">(optional, but highly recommended)</span></label>
+                            <div class="rb-has u-display-none-margin-0-0-8px-57d49a">
                                 &#10003; A receipt is on file for this expense.
-                                <label style="display:block; font-weight:400;"><input type="checkbox" class="rb-remove" value="1"> Remove this receipt</label>
-                                <span style="display:block; color:var(--muted);">Choose a file below only if you want to replace it.</span>
+                                <label class="u-display-block-font-weight-400"><input type="checkbox" class="rb-remove" value="1"> Remove this receipt</label>
+                                <span class="u-display-block-color-var-muted">Choose a file below only if you want to replace it.</span>
                             </div>
                             <input type="file" class="rb-file" accept=".pdf,.jpg,.jpeg,.png">
                             <span class="hint">PDF, JPG or PNG.</span>
@@ -696,7 +696,7 @@ engage_header([
             ) as [$amtLabel, $amtValue, $amtWhy]): ?>
                 <?= $e($amtLabel) ?>: <strong><?= $e($amtValue) ?></strong><br>
                 <?php if ($amtWhy !== ''): ?>
-                    <span style="font-size:14px; color:var(--muted);">Reason for the difference: <?= nl2br($e($amtWhy)) ?></span><br>
+                    <span class="u-font-size-14px-color-var-muted">Reason for the difference: <?= nl2br($e($amtWhy)) ?></span><br>
                 <?php endif; ?>
             <?php endforeach; ?>
             Status: <strong><?= $e($statusLabel) ?></strong><br>
@@ -710,14 +710,14 @@ engage_header([
         </div>
 
         <?php if ($internet['status'] === 'Awaiting Receipt'): ?>
-            <fieldset class="group" style="padding-bottom:18px;">
+            <fieldset class="group u-padding-bottom-18px">
                 <legend>Upload your recharge receipt</legend>
                 <?php if (!empty($internet['finance_notes'])): ?>
                     <div class="alert error">
                         <strong>Your last receipt wasn't accepted:</strong><br><?= nl2br($e($internet['finance_notes'])) ?>
                     </div>
                 <?php endif; ?>
-                <p style="font-size:14px; color:var(--muted); margin-top:0;">
+                <p class="u-font-size-14px-color-var-mut-22e2d4">
                     Your number has been recharged with ₹<?= $e(number_format(((int) $internet['paid_paise']) / 100, 2)) ?>.
                     Please upload the operator's receipt or confirmation
                     (PDF, JPG or PNG, up to 10 MB) so we can close the request.
@@ -731,14 +731,14 @@ engage_header([
                 </form>
             </fieldset>
         <?php elseif ($internet['status'] === 'Receipt Submitted'): ?>
-            <p style="font-size:14px; color:var(--muted);">Your receipt is with our finance team. Nothing more is needed from you.</p>
+            <p class="u-font-size-14px-color-var-muted">Your receipt is with our finance team. Nothing more is needed from you.</p>
         <?php elseif ($internet['status'] === InternetSupportModel::CLOSED_WITHOUT_RECEIPT): ?>
-            <p style="font-size:14px; color:var(--muted);">This request was closed because we did not receive the recharge receipt. Nothing more is needed from you. If you think this is a mistake, write to us through Support.</p>
+            <p class="u-font-size-14px-color-var-muted">This request was closed because we did not receive the recharge receipt. Nothing more is needed from you. If you think this is a mistake, write to us through Support.</p>
         <?php elseif ($internet['status'] === 'Info Requested' && $internetDraft): ?>
             <?php $d = $internetDraft; ?>
-            <fieldset class="group" style="padding-bottom:18px;">
+            <fieldset class="group u-padding-bottom-18px">
                 <legend>Your request was sent back to you</legend>
-                <p style="font-size:14px; color:var(--muted); margin-top:0;">
+                <p class="u-font-size-14px-color-var-mut-22e2d4">
                     The reviewer needs more information. Read their message, correct anything that is wrong below,
                     add a short note, and resubmit. Only your Wikimedia username and the attendance / technical
                     status checked by our staff cannot be changed.
@@ -832,7 +832,7 @@ engage_header([
     <?php endif; ?>
 
     <?php if ($found): ?>
-        <p style="margin-top:18px;"><a href="/member/dashboard">&larr; Back to my dashboard</a></p>
+        <p class="u-margin-top-18px"><a href="/member/dashboard">&larr; Back to my dashboard</a></p>
     <?php endif; ?>
 </div>
 <?php engage_footer(); ?>

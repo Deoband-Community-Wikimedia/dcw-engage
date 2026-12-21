@@ -161,7 +161,7 @@ echo ms_flash_html();
         <div class="panel-head">
             <h2><?= ms_e($l['make_model']) ?></h2>
             <p><?= ms_e($l['tag']) ?> · <?= ms_e(AssetModel::typeLabel($l['type'])) ?></p>
-            <span class="pill" style="--tone: <?= $waiting ? 'var(--amber)' : 'var(--leaf-dark)' ?>;"><?= $waiting ? 'Waiting for your confirmation' : 'Active' ?></span>
+            <span class="pill" data-css="--tone: <?= $waiting ? 'var(--amber)' : 'var(--leaf-dark)' ?>;"><?= $waiting ? 'Waiting for your confirmation' : 'Active' ?></span>
         </div>
         <div class="pc-facts">
             <div><span>Handed over</span><?= ms_e(ms_date($l['issued_on'])) ?></div>
@@ -246,7 +246,7 @@ echo ms_flash_html();
                     </div>
                     <label for="ev">A link that shows it (optional)</label>
                     <input type="text" id="ev" name="evidence_url" maxlength="500" placeholder="https://commons.wikimedia.org/… or an event page">
-                    <p class="ms-meta" style="margin-bottom:0">Do you still need it?</p>
+                    <p class="ms-meta u-margin-bottom-0">Do you still need it?</p>
                     <label class="ms-check"><input type="radio" name="still_needed" value="yes" required><span>Yes, I still need it</span></label>
                     <label class="ms-check"><input type="radio" name="still_needed" value="no"><span>No, DCW can give it to someone else</span></label>
                     <label for="no">Anything else? (optional)</label>
@@ -319,7 +319,7 @@ echo ms_flash_html();
         <div class="panel-head">
             <h2>Your request: <?= ms_e($openReq['make_model']) ?></h2>
             <p><?= ms_e($openReq['tracking_id']) ?> · <?= ms_e($openReq['tag']) ?></p>
-            <span class="pill" style="--tone: <?= ms_e($tone($openReq['status'])) ?>;"><?= ms_e($openReq['status']) ?></span>
+            <span class="pill" data-css="--tone: <?= ms_e($tone($openReq['status'])) ?>;"><?= ms_e($openReq['status']) ?></span>
         </div>
         <div class="pc-facts">
             <div><span>Needed from</span><?= ms_e(ms_date($openReq['needed_from'])) ?></div>
@@ -382,7 +382,7 @@ echo ms_flash_html();
             <?php foreach ($borrowable as $g): ?>
                 <li><a class="ga-card" href="<?= ms_e($self . '?borrow=' . rawurlencode($g['tag'])) ?>#borrow">
                     <span class="ga-ph"><?php if ($g['cover'] !== ''): ?><img src="<?= ms_e(AssetImages::url($g['cover'])) ?>" alt="" loading="lazy"><?php else: ?><i aria-hidden="true"><?= ms_e(mb_substr($g['type_label'], 0, 1)) ?></i><?php endif; ?></span>
-                    <span class="ga-body"><b><?= ms_e($g['name']) ?></b><small><?= ms_e($g['type_label']) ?> · <?= ms_e($g['tag']) ?></small><span class="pill" style="--tone: var(--leaf-dark);">Request this</span></span>
+                    <span class="ga-body"><b><?= ms_e($g['name']) ?></b><small><?= ms_e($g['type_label']) ?> · <?= ms_e($g['tag']) ?></small><span class="pill u-tone-var-leaf-dark">Request this</span></span>
                 </a></li>
             <?php endforeach; ?>
             </ul>
@@ -397,7 +397,7 @@ echo ms_flash_html();
         <?php foreach ($pastReqs as $r): ?>
             <tr><td><?= ms_e($r['tracking_id']) ?><small class="ms-waiting"><?= ms_e(ms_date($r['created_at'])) ?></small></td>
                 <td><?= ms_e($r['make_model']) ?></td>
-                <td><span class="pill" style="--tone: <?= ms_e($tone($r['status'])) ?>;"><?= ms_e($r['status']) ?></span><?= !empty($r['decision_note']) ? '<small class="ms-waiting">' . ms_e($r['decision_note']) . '</small>' : '' ?></td></tr>
+                <td><span class="pill" data-css="--tone: <?= ms_e($tone($r['status'])) ?>;"><?= ms_e($r['status']) ?></span><?= !empty($r['decision_note']) ? '<small class="ms-waiting">' . ms_e($r['decision_note']) . '</small>' : '' ?></td></tr>
         <?php endforeach; ?></tbody></table></div>
     </section>
 <?php endif; ?>

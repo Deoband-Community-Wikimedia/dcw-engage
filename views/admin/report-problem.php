@@ -35,7 +35,7 @@ tech_flash_html();
     <section class="fcard wide">
         <div class="qhead">
             <h3><?= htmlspecialchars($issue['title']) ?></h3>
-            <span class="pill" style="--tone: <?= htmlspecialchars(tech_status_tone($issue['status'])) ?>;"><?= htmlspecialchars($issue['status']) ?></span>
+            <span class="pill" data-css="--tone: <?= htmlspecialchars(tech_status_tone($issue['status'])) ?>;"><?= htmlspecialchars($issue['status']) ?></span>
         </div>
         <div class="issue-meta">
             <div><b>Reference</b><?= htmlspecialchars($issue['tracking_id']) ?></div>
@@ -56,7 +56,7 @@ tech_flash_html();
                 <tr>
                     <td><a class="dl" href="<?= REPORT_BASE ?>?id=<?= htmlspecialchars(rawurlencode($r['tracking_id'])) ?>"><?= htmlspecialchars($r['tracking_id']) ?></a></td>
                     <td><?= htmlspecialchars($r['title']) ?><?= $r['last_sender'] === 'tech' && $r['status'] !== 'Resolved' ? ' <span class="sub warn-text">New reply</span>' : '' ?></td>
-                    <td><span class="pill" style="--tone: <?= htmlspecialchars(tech_status_tone($r['status'])) ?>;"><?= htmlspecialchars($r['status']) ?></span></td>
+                    <td><span class="pill" data-css="--tone: <?= htmlspecialchars(tech_status_tone($r['status'])) ?>;"><?= htmlspecialchars($r['status']) ?></span></td>
                     <td><?= htmlspecialchars(tech_date($r['updated_at'])) ?></td>
                 </tr>
             <?php endforeach; ?>

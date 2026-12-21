@@ -46,7 +46,7 @@ ms_head($label . ' ' . $tid, (string) $ticket['subject'],
 ?>
         <section class="panel">
             <div class="panel-head">
-                <span class="pill" style="--tone: <?= ms_e(ms_tone((string) $ticket['status'])) ?>;"><?= ms_e($ticket['status']) ?></span>
+                <span class="pill" data-css="--tone: <?= ms_e(ms_tone((string) $ticket['status'])) ?>;"><?= ms_e($ticket['status']) ?></span>
                 <?php if (!empty($ticket['about_staff'])): ?>
                     <p class="ms-meta">This complaint is about someone on the DCW team, so only the owners of the portal can read it.</p>
                 <?php elseif (!empty($ticket['hide_name'])): ?>
@@ -75,7 +75,7 @@ ms_head($label . ' ' . $tid, (string) $ticket['subject'],
             </div>
             <form method="post" action="/member/talk/ticket?id=<?= ms_e(rawurlencode($tid)) ?>" class="ms-form" autocomplete="off">
                 <?= ms_csrf_field() ?>
-                <label for="body" class="sr-only" style="position:absolute;left:-9999px;">Your message</label>
+                <label for="body" class="sr-only u-position-absolute-left-9999px-neg">Your message</label>
                 <textarea id="body" name="body" maxlength="<?= MemberTicketModel::MAX_BODY ?>" required></textarea>
                 <div class="ms-actions">
                     <button type="submit" class="btn-pill">Send message</button>

@@ -402,7 +402,7 @@ foreach ($groups as $name => $ids) {
 function lrow(array $icons, string $tone, string $icon, string $title, string $desc, string $href, ?int $count = null, string $badge = ''): void
 {
     ?>
-    <a class="lrow" href="<?= htmlspecialchars($href) ?>" style="--tone: <?= htmlspecialchars($tone) ?>;">
+    <a class="lrow" href="<?= htmlspecialchars($href) ?>" data-css="--tone: <?= htmlspecialchars($tone) ?>;">
         <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg></span>
         <span>
             <h3><?= htmlspecialchars($title) ?></h3>
@@ -455,7 +455,7 @@ function form_tile(array $icons, array $form, array $feedbackCounts = []): void
         ? '/admin/feedback-review?form=' . (int) $form['id']
         : '/admin/form_manager?id=' . (int) $form['id'];
     ?>
-    <a class="tile" href="<?= htmlspecialchars($href) ?>" style="--tone: <?= $tone ?>;">
+    <a class="tile" href="<?= htmlspecialchars($href) ?>" data-css="--tone: <?= $tone ?>;">
         <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg></span>
         <span>
             <h3><?= htmlspecialchars($form['title']) ?></h3>
@@ -644,8 +644,8 @@ engage_header([
                         <h2>Volunteer support</h2>
                         <p>Reimbursements and internet support, from review to payment.</p>
                         <div class="legend">
-                            <?php if ($canReviewAny): ?><span style="--tone:var(--leaf-dark)"><i></i>Review</span><?php endif; ?>
-                            <?php if ($canProcessFinance): ?><span style="--tone:var(--amber)"><i></i>Finance</span><?php endif; ?>
+                            <?php if ($canReviewAny): ?><span class="u-tone-var-leaf-dark"><i></i>Review</span><?php endif; ?>
+                            <?php if ($canProcessFinance): ?><span class="u-tone-var-amber"><i></i>Finance</span><?php endif; ?>
                         </div>
                     </div>
                     <div class="lrows">

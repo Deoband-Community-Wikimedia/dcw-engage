@@ -87,7 +87,7 @@ engage_header([
 ?>
 
 <div class="cc">
-    <section class="cc-box" style="--tone: <?= $h($accent) ?>;" aria-live="polite">
+    <section class="cc-box" data-css="--tone: <?= $h($accent) ?>;" aria-live="polite">
         <div class="cc-top">
             <span class="cc-ico" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><?= $icons[$iconKey] ?></svg>
@@ -97,7 +97,7 @@ engage_header([
                 <h2 class="cc-head"><?= $h($headline) ?></h2>
                 <?php if ($subline !== ''): ?><p class="cc-sub"><?= $h($subline) ?></p><?php endif; ?>
                 <?php if ($result !== null): ?>
-                    <span class="cc-role" style="background: <?= $h($roleColor) ?>;"><?= $h($result['role']) ?></span>
+                    <span class="cc-role" data-css="background: <?= $h($roleColor) ?>;"><?= $h($result['role']) ?></span>
                 <?php endif; ?>
             </div>
         </div>

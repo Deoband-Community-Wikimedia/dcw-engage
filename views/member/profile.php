@@ -201,9 +201,9 @@ cert_rows_css();   // .d-btn buttons and icons
         <section class="pf-card" id="wikimedia" aria-label="Wikimedia identity">
             <div class="pf-head">
                 <h2>Wikimedia identity</h2>
-                <?php if (!$hasName): ?><span class="pill" style="--tone:#64748b;">Not added</span>
-                <?php elseif ($verified): ?><span class="pill" style="--tone:#047857;">Verified</span>
-                <?php else: ?><span class="pill" style="--tone:#b45309;">Awaiting verification</span><?php endif; ?>
+                <?php if (!$hasName): ?><span class="pill u-tone-64748b">Not added</span>
+                <?php elseif ($verified): ?><span class="pill u-tone-047857">Verified</span>
+                <?php else: ?><span class="pill u-tone-b45309">Awaiting verification</span><?php endif; ?>
             </div>
 
             <?php if (!$hasName): ?>
@@ -247,8 +247,8 @@ cert_rows_css();   // .d-btn buttons and icons
         <section class="pf-card" id="listing" aria-label="Public members list">
             <div class="pf-head">
                 <h2>Public members list</h2>
-                <?php if ($listing): ?><span class="pill" style="--tone:#047857;">Listed</span>
-                <?php else: ?><span class="pill" style="--tone:#64748b;">Not listed</span><?php endif; ?>
+                <?php if ($listing): ?><span class="pill u-tone-047857">Listed</span>
+                <?php else: ?><span class="pill u-tone-64748b">Not listed</span><?php endif; ?>
             </div>
             <p class="pf-lead">DCW keeps a public list of members' Wikimedia usernames and clubs at <a href="/members">/members</a>. Only your username and clubs are shown, never your name, email or Member ID.</p>
             <form method="POST" action="/member/profile">

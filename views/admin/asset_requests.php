@@ -42,7 +42,7 @@ if ($id > 0 && !$req) { ms_flash('error', 'Request not found.'); header('Locatio
 
 $tone = fn(string $s) => ['Pending' => 'var(--primary)', 'Needs info' => 'var(--amber)', 'Approved' => 'var(--leaf-dark)', 'Issued' => 'var(--leaf-dark)',
                           'Rejected' => 'var(--accent)', 'Cancelled' => 'var(--slate)', 'Expired' => 'var(--slate)'][$s] ?? 'var(--slate)';
-$pill = fn(string $s) => '<span class="pill" style="--tone: ' . ms_e($tone($s)) . ';">' . ms_e($s) . '</span>';
+$pill = fn(string $s) => '<span class="pill" data-css="--tone: ' . ms_e($tone($s)) . ';">' . ms_e($s) . '</span>';
 $who  = fn(array $r) => ms_e(($r['member_name'] ?? '') !== '' ? $r['member_name'] . ' (' . $r['member_id'] . ')' : $r['member_id']);
 
 engage_header([

@@ -237,7 +237,7 @@ engage_header([
 <?php if ($event === null): ?>
 
     <div class="top">
-        <h2 style="margin:0 0 14px">Events <small><?= count($events) ?></small></h2>
+        <h2 class="u-margin-0-0-14px">Events <small><?= count($events) ?></small></h2>
     </div>
 
     <?php if (!$events): ?>
@@ -245,7 +245,7 @@ engage_header([
     <?php else: ?>
         <div class="evs">
             <?php foreach ($events as $e): $n = (int) $e['people']; ?>
-                <a class="ev" href="/admin/event-cards?event=<?= (int) $e['id'] ?>" style="--h:<?= abs(crc32((string) $e['name'])) % 360 ?>">
+                <a class="ev" href="/admin/event-cards?event=<?= (int) $e['id'] ?>" data-css="--h:<?= abs(crc32((string) $e['name'])) % 360 ?>">
                     <div><span class="nm"><?= $h($e['name']) ?></span><span class="ed"><?= $h($e['edition']) ?></span></div>
                     <div class="ft">
                         <div class="ct"><?= $n ?><small><?= $n === 1 ? 'person' : 'people' ?></small></div>
@@ -266,13 +266,13 @@ engage_header([
             <div class="rc" id="ec-roles" role="group" aria-label="Filter by role">
                 <button type="button" class="rchip on" data-role="">All <b><?= count($people) ?></b></button>
                 <?php foreach ($roleCounts as $role => $c): ?>
-                    <button type="button" class="rchip" data-role="<?= $h($role) ?>"><i style="background:<?= $h(EventCardModel::ROLES[$role] ?? '#1b3f66') ?>"></i><?= $h($role) ?> <b><?= $c ?></b></button>
+                    <button type="button" class="rchip" data-role="<?= $h($role) ?>"><i data-css="background:<?= $h(EventCardModel::ROLES[$role] ?? '#1b3f66') ?>"></i><?= $h($role) ?> <b><?= $c ?></b></button>
                 <?php endforeach; ?>
             </div>
             <a class="b" href="/admin/event-cards?event=<?= $eventId ?>&amp;pdf=all">Download print file</a>
         <?php endif; ?>
     </div>
-    <?php if ($people): ?><p style="margin:6px 4px 0;color:var(--muted,#64748b);font-size:13px"><?= count($people) ?> cards, front and back, in one PDF.</p><?php endif; ?>
+    <?php if ($people): ?><p class="u-margin-6px-4px-0-color-var-m-41fcb0"><?= count($people) ?> cards, front and back, in one PDF.</p><?php endif; ?>
 
     <h2>People</h2>
     <?php if ($people): ?>
@@ -282,7 +282,7 @@ engage_header([
             $col     = EventCardModel::ROLES[$p['role']] ?? '#1b3f66';
             $affShow = event_card_affiliation((string) $p['role'], (string) $p['affiliation']);
         ?>
-            <details class="pp" style="--rc:<?= $h($col) ?>" data-role="<?= $h($p['role']) ?>" data-find="<?= $h(mb_strtolower($p['name'] . ' ' . $affShow)) ?>">
+            <details class="pp" data-css="--rc:<?= $h($col) ?>" data-role="<?= $h($p['role']) ?>" data-find="<?= $h(mb_strtolower($p['name'] . ' ' . $affShow)) ?>">
                 <summary>
                     <span class="av" aria-hidden="true"><?= $h($initial((string) $p['name'])) ?></span>
                     <span class="who"><b><?= $h($p['name']) ?></b><span><?= $h($affShow !== '' ? $affShow : 'No affiliation') ?></span></span>
@@ -340,9 +340,9 @@ engage_header([
         <div class="panel">
             <h3>Import mentees</h3>
             <p>Confirmed scholarship awardees from one of your program forms. Add their affiliation afterwards if the card should show one.</p>
-            <form method="get" class="form-grid" style="grid-template-columns:1fr auto">
+            <form method="get" class="form-grid u-grid-template-columns-1fr-auto">
                 <input type="hidden" name="event" value="<?= $eventId ?>">
-                <select name="form" aria-label="Form" style="margin:0">
+                <select name="form" aria-label="Form" class="u-margin-0">
                     <option value="">Choose a form</option>
                     <?php foreach ($importForms as $f): ?>
                         <option value="<?= (int) $f['id'] ?>" <?= (int) $f['id'] === $formId ? 'selected' : '' ?>><?= $h($f['title']) ?> (/<?= $h($f['form_type']) ?>)</option>
@@ -352,7 +352,7 @@ engage_header([
             </form>
             <?php if ($formId > 0): ?>
                 <?php if (!$candidates): ?>
-                    <p style="margin-top:12px">No confirmed awardees left to import from this form.</p>
+                    <p class="u-margin-top-12px">No confirmed awardees left to import from this form.</p>
                 <?php else: ?>
                     <form method="post">
                         <?= ec_csrf_field() ?>
@@ -389,7 +389,7 @@ engage_header([
             <h3>Add one person</h3>
             <p>For organisers, volunteers, facilitators and guests. The card on the right updates as you type.</p>
             <div class="live-wrap">
-                <form method="post" class="form-grid" style="grid-template-columns:1fr" id="ec-add">
+                <form method="post" class="form-grid u-grid-template-columns-1fr" id="ec-add">
                     <?= ec_csrf_field() ?>
                     <input type="hidden" name="action" value="add_person">
                     <?= CSRF::getSubmitField() ?>

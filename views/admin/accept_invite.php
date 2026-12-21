@@ -91,7 +91,7 @@ engage_header([
     <div class="alert error" role="alert"><?= htmlspecialchars($error) ?></div>
 <?php endif; ?>
 <?php if (!$invite): ?>
-    <p class="alt" style="margin-top:0;"><a href="/admin/login">Go to sign in</a></p>
+    <p class="alt u-margin-top-0"><a href="/admin/login">Go to sign in</a></p>
 <?php else: ?>
     <form method="POST" autocomplete="off">
         <?= CSRF::getInputField() ?>

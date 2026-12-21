@@ -255,14 +255,14 @@ engage_header([
 
         <!-- Global Form Settings -->
         <div class="header-card">
-            <input type="text" class="field-title-input" id="form_title" placeholder="Form Title (e.g. Untitled Form)"
-                required style="font-size: 28px !important; width: 100%;">
+            <input type="text" class="field-title-input u-font-size-28px-i-width-100pct" id="form_title" placeholder="Form Title (e.g. Untitled Form)"
+                required>
 
-            <div id="description_toolbar" style="display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
-                <button type="button" class="btn-outline btn-sm" title="Bold" data-wiki-wrap="'''"
-                    style="font-weight:700;">B</button>
-                <button type="button" class="btn-outline btn-sm" title="Italic" data-wiki-wrap="''"
-                    style="font-style:italic;">I</button>
+            <div id="description_toolbar" class="u-display-flex-gap-6px-margin-31ce42">
+                <button type="button" class="btn-outline btn-sm u-font-weight-700" title="Bold" data-wiki-wrap="'''"
+>B</button>
+                <button type="button" class="btn-outline btn-sm u-font-style-italic" title="Italic" data-wiki-wrap="''"
+>I</button>
                 <button type="button" class="btn-outline btn-sm" title="Link" data-wiki-link="1">Link</button>
                 <button type="button" class="btn-outline btn-sm" title="Large heading"
                     data-wiki-heading="==">H1</button>
@@ -276,8 +276,8 @@ engage_header([
                     List</button>
             </div>
             <textarea id="form_description" placeholder="Form Description (Optional)"
-                style="width: 100%; padding: 12px; margin-bottom: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'Inter', sans-serif; font-size: 14px; min-height: 140px; overflow-y: hidden; resize: vertical;"></textarea>
-            <span class="hint" style="margin-bottom: 20px;">Formatting supported: '''bold''', ''italic'',
+                class="u-width-100pct-padding-12px-ma-a974e5"></textarea>
+            <span class="hint u-margin-bottom-20px">Formatting supported: '''bold''', ''italic'',
                 [https://example.com link text], == Large heading ==, === Medium heading === (each heading must start
                 and end its own line), :/::/::: for indenting up to 3 levels, and */# for bullet/numbered lists
                 (consecutive lines of the same marker group into one list) — use the buttons above or type wikitext
@@ -285,12 +285,12 @@ engage_header([
 
             <input type="url" id="banner_image"
                 placeholder="Banner Image URL (Optional, e.g. https://example.com/banner.jpg)"
-                style="width: 100%; padding: 12px; margin-bottom: 20px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'Inter', sans-serif; font-size: 14px;">
+                class="u-width-100pct-padding-12px-ma-eb8ba0">
 
             <label for="form_kind">Form type</label>
             <?php /* Disabled when editing: a disabled select is not posted, and the server keeps the saved type anyway. */ ?>
             <select name="form_kind" id="form_kind" <?= isset($_GET['edit']) ? 'disabled' : '' ?>
-                style="margin-bottom: 0;">
+                class="u-margin-bottom-0">
                 <option value="application" <?= $kindValue === 'application' ? 'selected' : '' ?>>Application (tracked,
                     drafts, review queue)</option>
                 <option value="scholarship" <?= $kindValue === 'scholarship' ? 'selected' : '' ?>>Scholarship / fellowship
@@ -303,45 +303,45 @@ engage_header([
             <span class="hint">
                 <?= isset($_GET['edit']) ? 'The type cannot be changed after a form is created.' : 'Choose carefully: the type cannot be changed after the form is saved.' ?>
             </span>
-            <div style="height: 20px;"></div>
+            <div class="u-height-20px"></div>
 
             <label for="form_type">URL Slug (Identifier)</label>
             <input type="text" name="form_type" id="form_type" required placeholder="e.g. fellowship-2026"
-                style="margin-bottom: 0;">
+                class="u-margin-bottom-0">
             <span class="hint">Users will access this form at: /&lt;slug&gt;</span>
             <?php if ($slugHint): ?>
                 <span class="hint b-slug-hint"><?= htmlspecialchars($slugHint) ?></span>
             <?php endif; ?>
 
-            <label for="notify_emails" style="margin-top: 20px;">Alert Emails (Optional)</label>
+            <label for="notify_emails" class="u-margin-top-20px">Alert Emails (Optional)</label>
             <input type="text" name="notify_emails" id="notify_emails"
                 placeholder="e.g. clublead@dcwwiki.org, coordinator@dcwwiki.org"
-                value="<?= htmlspecialchars($existingNotifyEmails, ENT_QUOTES) ?>" style="margin-bottom: 0;">
+                value="<?= htmlspecialchars($existingNotifyEmails, ENT_QUOTES) ?>" class="u-margin-bottom-0">
             <span class="hint">Organizers notified when someone submits this form. Comma-separate multiple addresses.
                 Leave blank for none.</span>
 
-            <label for="deadline_at" style="margin-top: 20px;">Deadline (Optional)</label>
+            <label for="deadline_at" class="u-margin-top-20px">Deadline (Optional)</label>
             <?php /* No min when the saved deadline has already passed: the browser would refuse to save any other edit to a closed form. The server checks a CHANGED deadline is in the future. */ ?>
             <input type="datetime-local" name="deadline_at" id="deadline_at"
                 value="<?= htmlspecialchars($deadlineValue, ENT_QUOTES) ?>" <?= ($deadlineValue === '' || $deadlineValue >= $deadlineMin) ? ' min="' . htmlspecialchars($deadlineMin, ENT_QUOTES) . '"' : '' ?>
-                style="margin-bottom: 0;">
+                class="u-margin-bottom-0">
             <span class="hint">The form closes automatically at this time (IST, India Standard Time). Leave blank for no
                 deadline. You can extend it later from the form's manager page.</span>
 
-            <div id="success_message_wrap" style="margin-top: 20px;">
+            <div id="success_message_wrap" class="u-margin-top-20px">
                 <label for="success_message">Message after submitting (Optional)</label>
-                <div id="success_message_toolbar" style="display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap;"></div>
+                <div id="success_message_toolbar" class="u-display-flex-gap-6px-margin-31ce42"></div>
                 <textarea name="success_message" id="success_message" maxlength="5000"
                     placeholder="e.g. Thank you for applying! Your next step is to join the orientation call on..."
-                    style="width: 100%; padding: 12px; margin-bottom: 5px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'Inter', sans-serif; font-size: 14px; min-height: 90px; resize: vertical;"><?= htmlspecialchars($successMessageValue) ?></textarea>
+                    class="u-width-100pct-padding-12px-ma-d6a405"><?= htmlspecialchars($successMessageValue) ?></textarea>
                 <span class="hint">Shown to applicants after they submit, in place of &ldquo;No further action is required
                     at this time&rdquo;. Same formatting as the description. Leave blank to keep the default. The
                     confirmation email is not changed, and saving a draft keeps its own message.</span>
             </div>
 
-            <label style="margin-top: 20px; display:flex; align-items:center; gap:8px; cursor:pointer;">
+            <label class="u-margin-top-20px-display-flex-1cd14a">
                 <input type="checkbox" name="unlisted" id="unlisted" value="1" <?= $unlistedValue ? 'checked' : '' ?>
-                    style="margin:0;">
+                    class="u-margin-0">
                 <span>Link only (do not list on the home page)</span>
             </label>
             <span class="hint">The form stays live and anyone with its link can open it, but it is left out of the
@@ -356,7 +356,7 @@ engage_header([
             the applicant's name is hidden from applicants and filled in from that verified name. A combined "Name and
             age" question is kept, since it also collects the age.
         </div>
-        <div class="b-notice" id="notice_feedback" style="display:none;">
+        <div class="b-notice u-display-none" id="notice_feedback">
             <em>Name</em> and <em>Email Address</em> fields are added automatically to the top
             of a feedback form. The email is used only to send a receipt, and organizers can write back from the
             Feedback page if they need to. Feedback forms cannot have file uploads.
@@ -367,7 +367,7 @@ engage_header([
                 function sync() {
                     var fb = sel.value === 'feedback';
                     document.getElementById('notice_application').style.display = fb ? 'none' : '';
-                    document.getElementById('notice_feedback').style.display = fb ? '' : 'none';
+                    document.getElementById('notice_feedback').classList.toggle('u-display-none', !fb);
                 }
                 sel.addEventListener('change', sync);
                 sync();
@@ -387,14 +387,14 @@ engage_header([
 
         <div id="sections_container"></div>
 
-        <div class="builder-section-actions" style="text-align: center; margin-top: 24px;">
-            <button type="button" class="btn-outline" id="add_question_btn"
-                style="display: none; border-radius: 50px; padding: 12px 30px;">
+        <div class="builder-section-actions u-text-align-center-margin-top-24px">
+            <button type="button" class="btn-outline u-display-none u-pill-button" id="add_question_btn"
+>
                 + Add question
             </button>
 
-            <button type="button" class="btn-outline" id="add_section_btn"
-                style="border-radius: 50px; padding: 12px 30px;">
+            <button type="button" class="btn-outline u-border-radius-50px-padding-12px-30px" id="add_section_btn"
+>
                 + Add section
             </button>
         </div>
@@ -409,7 +409,7 @@ engage_header([
     <!-- Opens the live public-form template in a new tab against the
              builder's current (unsaved) schema — see #47. Submitted via JS
              once the schema is built, same as the main form. -->
-    <form id="previewForm" method="POST" action="/admin/preview_form" target="_blank" style="display:none;">
+    <form id="previewForm" method="POST" action="/admin/preview_form" target="_blank" class="u-display-none">
         <?= CSRF::getInputField() ?>
         <input type="hidden" name="schema_json" id="preview_schema_json_input">
     </form>

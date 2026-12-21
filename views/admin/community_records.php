@@ -166,7 +166,7 @@ engage_header([
                 <input type="hidden" name="session_id" value="<?= (int) $session['id'] ?>">
                 <input type="hidden" name="list" value="<?= $h($previewText) ?>">
                 <?php if ($cMember + $cUser > 0): ?><button name="action" value="attendance_commit" class="btn-ok">Save <?= $cMember + $cUser ?> to this session</button><?php endif; ?>
-                <a class="btn-ghost" style="display:inline-block;text-decoration:none;" href="/admin/community-records?session=<?= (int) $session['id'] ?>">Cancel</a>
+                <a class="btn-ghost u-display-inline-block-text-de-71f934" href="/admin/community-records?session=<?= (int) $session['id'] ?>">Cancel</a>
             </form>
             <p class="hint">&ldquo;Username only&rdquo; people are saved too. They start counting once a member with that verified username exists.</p>
         <?php endif; ?>
@@ -206,7 +206,7 @@ engage_header([
             <div class="alert error"><strong>Only <?= count($sessions) ?> of <?= CommunityRecordsModel::WINDOW ?> sessions logged.</strong>
                 Attendance is always checked. Until <?= CommunityRecordsModel::WINDOW ?> sessions are in, no member qualifies through Conversation Hour attendance (technical contributors still qualify).</div>
         <?php else: ?>
-            <p class="hint" style="margin:0 0 14px;">Internet support checks the <strong><?= CommunityRecordsModel::WINDOW ?> most recent</strong> sessions below (by date held).</p>
+            <p class="hint u-margin-0-0-14px">Internet support checks the <strong><?= CommunityRecordsModel::WINDOW ?> most recent</strong> sessions below (by date held).</p>
         <?php endif; ?>
 
         <section class="sect">
@@ -260,7 +260,7 @@ engage_header([
                 $lapsed = $t['confirmed_until'] && $t['confirmed_until'] < $today; ?>
                 <tr>
                     <td><code><?= $h($t['member_id']) ?></code><span class="sub"><?= $h($t['username']) ?></span></td>
-                    <td style="white-space:pre-wrap"><?= $h($t['reason']) ?></td>
+                    <td class="u-white-space-pre-wrap"><?= $h($t['reason']) ?></td>
                     <td><?= $h($t['added_by']) ?><span class="sub"><?= $h($fmtAt($t['added_at'])) ?></span></td>
                     <td><?php if ($lapsed): ?><span class="tag bad">Lapsed <?= $h($fmt($t['confirmed_until'])) ?></span>
                         <?php elseif ($t['confirmed_until']): ?><span class="tag ok">Until <?= $h($fmt($t['confirmed_until'])) ?></span>
@@ -273,7 +273,7 @@ engage_header([
                         </form>
                         <form method="POST" class="inline"><?= CSRF::getInputField() ?>
                             <input type="hidden" name="row_id" value="<?= (int) $t['id'] ?>">
-                            <input type="text" name="reason" required maxlength="500" placeholder="Reason to remove" aria-label="Reason to remove" style="width:150px">
+                            <input type="text" name="reason" required maxlength="500" placeholder="Reason to remove" aria-label="Reason to remove" class="u-width-150px">
                             <button name="action" value="tech_remove" class="btn-bad" data-confirm="Remove from the technical list?">Remove</button>
                         </form>
                     </td>
@@ -290,7 +290,7 @@ engage_header([
                 <tr><td><code><?= $h($t['member_id']) ?></code><span class="sub"><?= $h($t['username']) ?></span></td>
                     <td><?= $h($t['added_by']) ?><span class="sub"><?= $h($fmtAt($t['added_at'])) ?></span></td>
                     <td><?= $h($t['removed_by']) ?><span class="sub"><?= $h($fmtAt($t['removed_at'])) ?></span></td>
-                    <td style="white-space:pre-wrap"><?= $h($t['removed_reason']) ?></td></tr>
+                    <td class="u-white-space-pre-wrap"><?= $h($t['removed_reason']) ?></td></tr>
             <?php endforeach; ?>
             </tbody></table></div>
         </details>

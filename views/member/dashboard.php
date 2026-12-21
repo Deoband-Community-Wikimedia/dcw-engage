@@ -433,7 +433,7 @@ function dash_tile(array $icons, string $tone, string $icon, string $title, stri
 {
     $tag = $href === null ? 'div' : 'a';
     ?>
-    <<?= $tag ?> class="tile<?= $href === null ? ' off' : '' ?>"<?= $href !== null ? ' href="' . htmlspecialchars($href) . '"' : '' ?> style="--tone: <?= htmlspecialchars($tone) ?>;">
+    <<?= $tag ?> class="tile<?= $href === null ? ' off' : '' ?>"<?= $href !== null ? ' href="' . htmlspecialchars($href) . '"' : '' ?> data-css="--tone: <?= htmlspecialchars($tone) ?>;">
         <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg></span>
         <span><h3><?= htmlspecialchars($title) ?></h3><p><?= htmlspecialchars($desc) ?></p></span>
         <?php if ($pill !== ''): ?><span class="pill"><?= htmlspecialchars($pill) ?></span>
@@ -446,7 +446,7 @@ function dash_tile(array $icons, string $tone, string $icon, string $title, stri
 function dash_request_row(array $r, array $icons): void
 {
     ?>
-    <div class="req<?= $r['act'] ? ' act' : '' ?>" style="--tone: <?= htmlspecialchars($r['tone']) ?>;">
+    <div class="req<?= $r['act'] ? ' act' : '' ?>" data-css="--tone: <?= htmlspecialchars($r['tone']) ?>;">
         <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$r['icon']] ?></svg></span>
         <div>
             <h3><?= htmlspecialchars($r['title']) ?></h3>
@@ -503,7 +503,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
 
         <ul class="d-ms">
             <?php foreach ($strips as $s): ?>
-                <li style="--tone: <?= htmlspecialchars($s['tone']) ?>;">
+                <li data-css="--tone: <?= htmlspecialchars($s['tone']) ?>;">
                     <span class="dot" aria-hidden="true"></span>
                     <span class="n"><?= htmlspecialchars($s['name'] !== '' ? $s['name'] : 'DCW membership') ?></span>
                     <span class="st"><?= htmlspecialchars($s['label']) ?></span>
@@ -516,20 +516,20 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
 
         <nav class="d-glance" aria-label="Jump to a section">
             <?php if ($certCount): ?>
-            <a class="d-chip" style="--tone: var(--leaf-dark);" href="#certificates"><?= cert_icon('award') ?><b><?= (int) $certCount ?></b> certificate<?= $certCount === 1 ? '' : 's' ?></a>
+            <a class="d-chip u-tone-var-leaf-dark" href="#certificates"><?= cert_icon('award') ?><b><?= (int) $certCount ?></b> certificate<?= $certCount === 1 ? '' : 's' ?></a>
             <?php endif; ?>
             <?php if ($totalApplications): ?>
-            <a class="d-chip" style="--tone: var(--primary);" href="/member/applications"><?= dash_svg($icons, 'doc') ?><b><?= (int) $totalApplications ?></b> application<?= $totalApplications === 1 ? '' : 's' ?></a>
+            <a class="d-chip u-tone-var-primary" href="/member/applications"><?= dash_svg($icons, 'doc') ?><b><?= (int) $totalApplications ?></b> application<?= $totalApplications === 1 ? '' : 's' ?></a>
             <?php endif; ?>
             <?php if ($totalRequests): ?>
-            <a class="d-chip" style="--tone: var(--primary);" href="#requests"><?= dash_svg($icons, 'card') ?><b><?= (int) $totalRequests ?></b> request<?= $totalRequests === 1 ? '' : 's' ?></a>
+            <a class="d-chip u-tone-var-primary" href="#requests"><?= dash_svg($icons, 'card') ?><b><?= (int) $totalRequests ?></b> request<?= $totalRequests === 1 ? '' : 's' ?></a>
             <?php endif; ?>
             <?php if ($pointsBalance !== null): ?>
-                <a class="d-chip" style="--tone: var(--accent);" href="<?= $gd !== null ? '#goodies' : '/member/goodies' ?>"><?= dash_svg($icons, 'gift') ?><b><?= number_format($pointsBalance) ?></b> point<?= $pointsBalance === 1 ? '' : 's' ?></a>
+                <a class="d-chip u-tone-var-accent" href="<?= $gd !== null ? '#goodies' : '/member/goodies' ?>"><?= dash_svg($icons, 'gift') ?><b><?= number_format($pointsBalance) ?></b> point<?= $pointsBalance === 1 ? '' : 's' ?></a>
             <?php endif; ?>
-            <a class="d-chip" style="--tone: <?= $wmName === '' ? 'var(--muted)' : ($wmOk ? 'var(--leaf-dark)' : '#b45309') ?>;" href="/member/profile#wikimedia"><?= dash_svg($icons, 'user') ?><?php if ($wmName === ''): ?>Add Wikimedia username<?php else: ?><b><?= htmlspecialchars($wmName) ?></b> <?= $wmOk ? 'Verified' : 'Not verified' ?><?php endif; ?></a>
+            <a class="d-chip" data-css="--tone: <?= $wmName === '' ? 'var(--muted)' : ($wmOk ? 'var(--leaf-dark)' : '#b45309') ?>;" href="/member/profile#wikimedia"><?= dash_svg($icons, 'user') ?><?php if ($wmName === ''): ?>Add Wikimedia username<?php else: ?><b><?= htmlspecialchars($wmName) ?></b> <?= $wmOk ? 'Verified' : 'Not verified' ?><?php endif; ?></a>
             <?php if (count($tickets)): ?>
-            <a class="d-chip" style="--tone: var(--accent);" href="#conversations"><?= dash_svg($icons, 'chat') ?><b><?= count($tickets) ?></b> conversation<?= count($tickets) === 1 ? '' : 's' ?></a>
+            <a class="d-chip u-tone-var-accent" href="#conversations"><?= dash_svg($icons, 'chat') ?><b><?= count($tickets) ?></b> conversation<?= count($tickets) === 1 ? '' : 's' ?></a>
             <?php endif; ?>
         </nav>
     </section>
@@ -587,7 +587,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
         <?php else: ?>
             <div class="reqs">
                 <?php foreach ($applications as $a): ?>
-                    <div class="req<?= $a['act'] ? ' act' : '' ?>" style="--tone: <?= htmlspecialchars($a['tone']) ?>;">
+                    <div class="req<?= $a['act'] ? ' act' : '' ?>" data-css="--tone: <?= htmlspecialchars($a['tone']) ?>;">
                         <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['doc'] ?></svg></span>
                         <div>
                             <h3><?= htmlspecialchars($a['title']) ?></h3>
@@ -675,7 +675,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             <?php else: ?>
                 <div class="reqs">
                     <?php foreach (array_slice($tickets, 0, 8) as $t): ?>
-                        <div class="req<?= ($t['last_sender'] === 'staff' && !MemberTicketModel::isClosed((string) $t['status'])) ? ' act' : '' ?>" style="--tone: #106b9a;">
+                        <div class="req<?= ($t['last_sender'] === 'staff' && !MemberTicketModel::isClosed((string) $t['status'])) ? ' act' : '' ?> u-tone-106b9a">
                             <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['chat'] ?></svg></span>
                             <div>
                                 <h3><?= htmlspecialchars($t['subject']) ?></h3>
@@ -728,7 +728,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
                 <?php if ($gd['pendingSum'] > 0): ?><em>+<?= number_format($gd['pendingSum']) ?> waiting for approval</em><?php endif; ?></div>
             <?php if ($gdNext): $gdCost = (int) $gdNext['points_cost']; $gdPct = max(3, min(100, (int) floor($pointsBalance / $gdCost * 100))); ?>
                 <p class="d-gd-goal"><strong><?= number_format($gdCost - $pointsBalance) ?> more points</strong> to get <?= htmlspecialchars((string) $gdNext['name']) ?></p>
-                <div class="d-gd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $gdCost ?>" aria-valuenow="<?= max(0, $pointsBalance) ?>"><i style="width:<?= $gdPct ?>%"></i></div>
+                <div class="d-gd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $gdCost ?>" aria-valuenow="<?= max(0, $pointsBalance) ?>"><i data-css="width:<?= $gdPct ?>%"></i></div>
             <?php elseif ($gdAff > 0): ?>
                 <p class="d-gd-goal">You have enough points for every goody on offer.</p>
             <?php endif; ?>
@@ -743,7 +743,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
         <div class="d-gd-side">
             <h3>Recent activity</h3>
             <?php if (empty($gd['recent'])): ?>
-                <p class="d-more" style="text-align:left;margin:0">No points yet. They are awarded for attending sessions, mentoring and contributing.</p>
+                <p class="d-more u-text-align-left-margin-0">No points yet. They are awarded for attending sessions, mentoring and contributing.</p>
             <?php else: ?>
                 <ul>
                     <?php foreach ($gd['recent'] as $gr): $gv = points_entry_view($gr); ?>

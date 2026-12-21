@@ -26,7 +26,7 @@ if ($wa && $wa['username'] !== $wmName) $wa = null;   // username changed since 
                 <?php endforeach; ?>
             </ul>
         <?php endif; ?>
-        <p class="d-more" style="text-align:left">
+        <p class="d-more u-text-align-left">
             Updated <?= htmlspecialchars(ist_format($wa['fetched_at'], 'j M Y, H:i')) ?> IST.
             Days are counted in UTC.<?= $wa['complete'] ? '' : ' Some wikis could not be read, so the 30-day figure may be low.' ?>
         </p>

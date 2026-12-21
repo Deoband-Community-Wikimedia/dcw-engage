@@ -406,7 +406,7 @@ engage_header([
 
         <?php if ($deadlinePassed): ?>
             <?php /* Switched on but past its deadline: re-opening is done by extending the deadline below. */ ?>
-            <span class="draft-note" style="margin:0;">Closed by deadline. Extend it below to re-open.</span>
+            <span class="draft-note u-margin-0">Closed by deadline. Extend it below to re-open.</span>
         <?php else: ?>
             <form method="POST">
                 <?= CSRF::getInputField() ?>
@@ -462,7 +462,7 @@ engage_header([
 
 <?php if ($isMembershipForm): ?>
 <section class="sect">
-    <p style="margin:0; color: var(--muted); font-size: 14px;">
+    <p class="u-margin-0-color-var-muted-font-size-14px">
         Responses to membership forms are handled in
         <a href="/admin/membership-review">Membership review</a>, not here.
     </p>
@@ -531,7 +531,7 @@ engage_header([
             <tbody>
                 <?php if (empty($applications)): ?>
                     <tr>
-                        <td colspan="6" style="text-align:center; padding: 30px; color: var(--muted);">No responses match the
+                        <td colspan="6" class="u-text-align-center-padding-30-d8cce8">No responses match the
                             current filters.</td>
                     </tr>
                 <?php endif; ?>
@@ -554,7 +554,7 @@ engage_header([
                                 data-change="updateBulkBar" aria-label="Select this application"
                                 <?= $isDraft ? 'disabled title="The applicant is still working on this"' : '' ?>></td>
                         <td class="id"><?= htmlspecialchars($app['tracking_id'] ?? 'N/A') ?></td>
-                        <td style="font-weight: 600;"><?= htmlspecialchars($app['applicant_name']) ?></td>
+                        <td class="u-font-weight-600"><?= htmlspecialchars($app['applicant_name']) ?></td>
                         <td><span class="pill status-badge <?= $statusClass ?>"><?= htmlspecialchars($isDraft ? 'Awaiting applicant' : $app['status']) ?></span></td>
                         <td class="when"><?= date('M j, Y H:i', strtotime($app['created_at'])) ?></td>
                         <td class="act">
@@ -613,7 +613,7 @@ engage_header([
 
         <h3>Internal notes</h3>
 
-        <div id="notesContainer" style="max-height: 200px; overflow-y: auto; margin-bottom: 15px;"></div>
+        <div id="notesContainer" class="u-max-height-200px-overflow-y-d2baf7"></div>
 
         <form method="POST" id="noteForm">
             <?= CSRF::getInputField() ?>
@@ -621,7 +621,7 @@ engage_header([
             <input type="hidden" name="application_id" id="noteAppId" value="">
             <textarea name="note_text" rows="3" placeholder="Add an internal note (only visible to organizers)..."
                 required></textarea>
-            <button type="submit" class="btn-solid sm" style="margin-top: 10px;">Add note</button>
+            <button type="submit" class="btn-solid sm u-margin-top-10px">Add note</button>
         </form>
     </div>
 </div>
@@ -681,7 +681,7 @@ engage_header([
             notesContainer.innerHTML = '';
             if (!notes || notes.length === 0) {
                 notesContainer.innerHTML =
-                    '<p style="color:#94a3b8; font-size:14px;">No notes yet.</p>';
+                    '<p class="u-color-94a3b8-font-size-14px">No notes yet.</p>';
             } else {
                 notes.forEach(note => {
                     const noteEl = document.createElement('div');

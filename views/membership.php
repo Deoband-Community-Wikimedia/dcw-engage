@@ -199,14 +199,14 @@ engage_header([
                         <?= htmlspecialchars($label) ?><?= $isHeld ? ' (you hold this)' : '' ?></option>
                 <?php endforeach; ?>
             </select>
-            <span class="hint" id="hint-chapter" style="display:none">Renewing more than one membership? Renew each one separately.
+            <span class="hint u-display-none" id="hint-chapter">Renewing more than one membership? Renew each one separately.
                 Leave this empty if you only hold one.</span>
         </div>
 
         <button type="submit" name="go" value="1">Continue</button>
     </form>
 
-    <p style="margin:24px 0 0; font-size:14px; color:var(--muted);">
+    <p class="u-margin-24px-0-0-font-size-14-1f8f9a">
         Already applied? <a href="/track">Check your application status</a>.
     </p>
 </div>
@@ -236,7 +236,7 @@ engage_header([
         idInput.setAttribute('aria-describedby', renewal ? 'hint-renewal' : 'hint-club');
         // Renewing with an ID: the chapter is optional (it picks that chapter's own renewal form).
         // Otherwise it is required: it is the membership being applied for.
-        document.getElementById('hint-chapter').style.display = hasId ? '' : 'none';
+        document.getElementById('hint-chapter').classList.toggle('u-display-none', !hasId);
         document.getElementById('chapter-label').firstChild.textContent = hasId ? 'Membership to renew ' : 'Membership ';
         chapter.required = !hasId;
         for (const o of chapter.options) { if (o.dataset.held === '1') o.disabled = !hasId; }

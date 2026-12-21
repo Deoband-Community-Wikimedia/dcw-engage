@@ -163,7 +163,7 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
     $tone = $req['status'] === 'Recharge Failed' ? 'var(--accent)'
         : ($req['status'] === 'Info Requested' ? 'var(--violet)' : 'var(--primary)');
     ?>
-    <article class="qcard" style="--tone:<?= $tone ?>;">
+    <article class="qcard" data-css="--tone:<?= $tone ?>;">
         <div class="qhead">
             <h3><?= htmlspecialchars($req['applicant_name']) ?> <code>#<?= htmlspecialchars($req['tracking_id']) ?></code></h3>
             <span class="qamount" title="Amount requested">₹<?= number_format($requestedPaise / 100, 2) ?></span>
@@ -177,7 +177,7 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
                 <span>Wikimedia username</span>
                 <strong>
                     <?php if ($wikiUser !== ''): ?>
-                        <a href="https://meta.wikimedia.org/wiki/Special:CentralAuth/<?= rawurlencode($wikiUser) ?>" target="_blank" rel="noopener" style="color:var(--primary);"><?= htmlspecialchars($wikiUser) ?></a> &middot; <a href="<?= htmlspecialchars(MemberProfileModel::contribsUrl($wikiUser)) ?>" target="_blank" rel="noopener" style="color:var(--primary);">Contributions</a>
+                        <a href="https://meta.wikimedia.org/wiki/Special:CentralAuth/<?= rawurlencode($wikiUser) ?>" target="_blank" rel="noopener" class="u-color-var-primary"><?= htmlspecialchars($wikiUser) ?></a> &middot; <a href="<?= htmlspecialchars(MemberProfileModel::contribsUrl($wikiUser)) ?>" target="_blank" rel="noopener" class="u-color-var-primary">Contributions</a>
                     <?php else: ?>
                         —
                     <?php endif; ?>
@@ -193,7 +193,7 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
             ?>
             <div>
                 <span>Current pack ends</span>
-                <strong<?= $shortNotice ? ' style="color:var(--gold-dark);"' : '' ?>>
+                <strong<?= $shortNotice ? ' class="u-text-gold"' : '' ?>>
                     <?php if ($noticeDays === null): ?>
                         —
                     <?php else: ?>
@@ -224,13 +224,13 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
             </div>
             <div>
                 <span>Earlier requests recharged</span>
-                <strong<?= $req['prior_recharges'] > 0 ? ' style="color:var(--gold-dark);"' : '' ?>><?= (int) $req['prior_recharges'] ?></strong>
+                <strong<?= $req['prior_recharges'] > 0 ? ' class="u-text-gold"' : '' ?>><?= (int) $req['prior_recharges'] ?></strong>
             </div>
         </div>
         <?php if ($snap): ?>
-            <div class="qtext" style="margin-top:12px;">
+            <div class="qtext u-margin-top-12px">
                 <strong>Checked by the system when this was submitted</strong>
-                <span style="color:var(--muted);">(<?= htmlspecialchars(ist_datetime($snap['checked_at'])) ?> IST)</span><br>
+                <span class="u-color-var-muted">(<?= htmlspecialchars(ist_datetime($snap['checked_at'])) ?> IST)</span><br>
                 <?php if (($snap['route'] ?? '') === 'technical' && !empty($snap['tech'])): ?>
                     On the technical contributors list. Added by <?= htmlspecialchars((string) $snap['tech']['added_by']) ?>
                     on <?= htmlspecialchars(date('j M Y', strtotime((string) $snap['tech']['added_at']))) ?>:
@@ -240,12 +240,12 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
                     Qualified by attendance, plus the applicant's own answer on 80+ edits.
                 <?php endif; ?>
                 <?php if (!empty($snap['sessions'])): ?>
-                    <ul style="list-style:none; margin:6px 0 0; padding:0;">
+                    <ul class="u-list-style-none-margin-6px-0-0-padding-0">
                     <?php foreach ($snap['sessions'] as $s): ?>
                         <li>
                             <?= $s['status'] === 'present' ? '&#10003;' : ($s['status'] === 'excused' ? '&#9675; Excused' : '&#10007; Not recorded') ?>
                             <?= htmlspecialchars($s['title']) ?>
-                            <span style="color:var(--muted);">(<?= htmlspecialchars(date('j M Y', strtotime((string) $s['held_on']))) ?>)</span>
+                            <span class="u-color-var-muted">(<?= htmlspecialchars(date('j M Y', strtotime((string) $s['held_on']))) ?>)</span>
                         </li>
                     <?php endforeach; ?>
                     </ul>
@@ -366,7 +366,7 @@ engage_header([
 
 <?php if (!empty($failed)): ?>
     <section class="sect">
-        <h2 class="sec-title" style="color:var(--accent-dark);">Recharge failed — needs attention</h2>
+        <h2 class="sec-title u-color-var-accent-dark">Recharge failed — needs attention</h2>
         <?php foreach ($failed as $req) { internet_review_card($req, $model, $noteModel); } ?>
     </section>
 <?php endif; ?>
@@ -374,14 +374,14 @@ engage_header([
 <section class="sect">
     <h2 class="sec-title">New requests <span class="pill"><?= count($fresh) ?></span></h2>
     <?php if (empty($fresh)): ?>
-        <div class="empty-note" style="margin-bottom:16px;">Nothing waiting for review.</div>
+        <div class="empty-note u-margin-bottom-16px">Nothing waiting for review.</div>
     <?php endif; ?>
     <?php foreach ($fresh as $req) { internet_review_card($req, $model, $noteModel); } ?>
 </section>
 
 <?php if (!empty($waiting)): ?>
     <section class="sect">
-        <h2 class="sec-title" style="color:var(--violet);">Waiting for applicant's reply</h2>
+        <h2 class="sec-title u-color-var-violet">Waiting for applicant's reply</h2>
         <?php foreach ($waiting as $req) { internet_review_card($req, $model, $noteModel); } ?>
     </section>
 <?php endif; ?>

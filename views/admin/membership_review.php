@@ -345,7 +345,7 @@ $tone = fn($s) => ['New' => 'st-new', 'Submitted' => 'st-new', 'Under Review' =>
 // Chapter colours: the main colour of each chapter's membership card (includes/member_card.php).
 $chapColor = ['generic' => '#2d6499', 'amu' => '#2c3e7e', 'jamia' => '#1f7a5a', 'photographers' => '#b45309'];
 $chapChip = function (?string $key, string $text) use ($h, $chapColor): string {
-    return '<span class="chap" style="--c:' . $h($chapColor[$key ?? ''] ?? '#5B6B7C') . '">' . $h($text) . '</span>';
+    return '<span class="chap" data-css="--c:' . $h($chapColor[$key ?? ''] ?? '#5B6B7C') . '">' . $h($text) . '</span>';
 };
 
 // Whole days since a timestamp.
@@ -363,9 +363,9 @@ $qUrl = function (array $over) use ($fSlug, $fStatus, $tab, $search): string {
 $pager = function (array $res) use ($qUrl, $h): string {
     if ($res['pages'] <= 1) return '';
     $p = $res['page'];
-    $prev = $p > 1 ? '<a class="btn-ghost sm" style="text-decoration:none" href="' . $h($qUrl(['page' => $p - 1 > 1 ? (string) ($p - 1) : ''])) . '">Previous</a>'
+    $prev = $p > 1 ? '<a class="btn-ghost sm u-text-decoration-none" href="' . $h($qUrl(['page' => $p - 1 > 1 ? (string) ($p - 1) : ''])) . '">Previous</a>'
                    : '<a class="btn-ghost sm off" aria-disabled="true" tabindex="-1">Previous</a>';
-    $next = $p < $res['pages'] ? '<a class="btn-ghost sm" style="text-decoration:none" href="' . $h($qUrl(['page' => (string) ($p + 1)])) . '">Next</a>'
+    $next = $p < $res['pages'] ? '<a class="btn-ghost sm u-text-decoration-none" href="' . $h($qUrl(['page' => (string) ($p + 1)])) . '">Next</a>'
                                : '<a class="btn-ghost sm off" aria-disabled="true" tabindex="-1">Next</a>';
     return '<nav class="rv-pager" aria-label="Pages">' . $prev . '<span>Page ' . (int) $p . ' of ' . (int) $res['pages'] . ' &middot; ' . (int) $res['total'] . ' in total</span>' . $next . '</nav>';
 };
@@ -537,7 +537,7 @@ engage_header([
                 <button name="action" value="review" class="btn-ghost">Mark under review</button>
             </form>
             <?php if ($struck): ?>
-                <p class="wm-sub" style="margin-top:10px;">Approval is blocked while this person is struck off. Reinstate them first.</p>
+                <p class="wm-sub u-margin-top-10px">Approval is blocked while this person is struck off. Reinstate them first.</p>
             <?php endif; ?>
             <details class="rv-fold">
                 <summary>Ask for more information</summary>
@@ -565,14 +565,14 @@ engage_header([
         <?php elseif ($model->awaitingApplicant($app)): ?>
         <section class="sect rv-decision">
             <h3>Waiting for the applicant</h3>
-            <p style="margin:0 0 12px;">They need to update and resubmit. It returns to the queue when they do.</p>
+            <p class="u-margin-0-0-12px">They need to update and resubmit. It returns to the queue when they do.</p>
             <form method="POST"><?= CSRF::getInputField() ?>
                 <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                 <button name="action" value="resend" class="btn-ghost">Send the link again</button>
             </form>
         </section>
         <?php else: ?>
-            <div class="empty-note" style="margin-bottom:18px;">This application has been decided and is locked.</div>
+            <div class="empty-note u-margin-bottom-18px">This application has been decided and is locked.</div>
         <?php endif; ?>
 
         <?php /* ---- 2. Member: username, Member ID, card title, card download ---- */ ?>
@@ -582,7 +582,7 @@ engage_header([
             <div class="mem-sec">
                 <h4>Wikimedia username</h4>
                 <?php if ($pMid === ''): ?>
-                    <p class="idline" style="margin-top:0;">No Member ID yet. Once approved, this person gets a profile and the username can be verified here.</p>
+                    <p class="idline u-margin-top-0">No Member ID yet. Once approved, this person gets a profile and the username can be verified here.</p>
                     <?php if ($appUser !== ''): ?>
                         <p class="idline">Given on the application: <strong><?= $h($appUser) ?></strong></p>
                         <p class="wm-links"><?= $wmLinks($appUser) ?></p>
@@ -590,14 +590,14 @@ engage_header([
                 <?php else: ?>
                     <?php if ($profName !== ''): ?>
                         <p class="wm-name"><?= $h($profName) ?>
-                            <?php if ($profVerified): ?><span class="pill" style="--tone:#357A4C;">Verified</span>
-                            <?php else: ?><span class="pill" style="--tone:#b45309;">Not verified</span><?php endif; ?></p>
+                            <?php if ($profVerified): ?><span class="pill u-tone-357a4c">Verified</span>
+                            <?php else: ?><span class="pill u-tone-b45309">Not verified</span><?php endif; ?></p>
                         <?php if ($profVerified): ?>
                             <p class="wm-sub">By <?= $h($prof['username_verified_by']) ?> on <?= $h(MemberAuthModel::formatIst((string) $prof['username_verified_at'], 'j M Y')) ?></p>
                         <?php endif; ?>
                         <p class="wm-links"><?= $wmLinks($profName) ?></p>
                     <?php else: ?>
-                        <p class="idline" style="margin-top:0;">No username on the profile yet.<?= $appUser !== '' ? ' The one from the application is filled in below.' : '' ?></p>
+                        <p class="idline u-margin-top-0">No username on the profile yet.<?= $appUser !== '' ? ' The one from the application is filled in below.' : '' ?></p>
                         <?php if ($appUser !== ''): ?><p class="wm-links"><?= $wmLinks($appUser) ?></p><?php endif; ?>
                     <?php endif; ?>
 
@@ -612,10 +612,10 @@ engage_header([
                             <button name="action" value="profile_unverify" class="btn-ghost" formnovalidate>Remove verification</button>
                         <?php endif; ?>
                     </form>
-                    <p class="wm-sub" style="margin-top:10px;">Check the account on the links above before verifying. Changing to a different account clears verification.
+                    <p class="wm-sub u-margin-top-10px">Check the account on the links above before verifying. Changing to a different account clears verification.
                         This profile is shared across all of this person's memberships.</p>
                     <?php else: ?>
-                        <p class="wm-sub" style="margin-top:10px;">You can view this profile, but only a reviewer or a coordinator of one of this person's chapters can change it.</p>
+                        <p class="wm-sub u-margin-top-10px">You can view this profile, but only a reviewer or a coordinator of one of this person's chapters can change it.</p>
                     <?php endif; ?>
                 <?php endif; ?>
             </div>
@@ -623,7 +623,7 @@ engage_header([
             <div class="mem-sec">
                 <h4>Member ID</h4>
                 <?php if ($mineIds): ?>
-                    <p class="idline" style="margin-top:0;">Already holds, under <?= $h($app['email']) ?>:</p>
+                    <p class="idline u-margin-top-0">Already holds, under <?= $h($app['email']) ?>:</p>
                     <ul class="idlist">
                     <?php foreach ($mine as $m): ?>
                         <li><code><?= $h($m['member_id']) ?></code> &middot; <?= $chapChip($m['chapter'], MemberModel::CHAPTER_NAMES[$m['chapter']] ?? $m['chapter']) ?>
@@ -631,7 +631,7 @@ engage_header([
                     <?php endforeach; ?>
                     </ul>
                 <?php else: ?>
-                    <p class="idline" style="margin-top:0;">No membership is held under this email yet.</p>
+                    <p class="idline u-margin-top-0">No membership is held under this email yet.</p>
                 <?php endif; ?>
 
                 <?php if ($statedId !== null): ?>
@@ -666,7 +666,7 @@ engage_header([
             <?php if ($canLinkIds && $pMid !== ''): ?>
             <div class="mem-sec">
                 <h4>Card</h4>
-                <form method="POST" class="idform" style="margin-top:0;"><?= CSRF::getInputField() ?>
+                <form method="POST" class="idform u-margin-top-0"><?= CSRF::getInputField() ?>
                     <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
                     <input type="text" name="card_title" maxlength="120" autocomplete="off"
                            value="<?= $h($prof['card_title'] ?? '') ?>"
@@ -675,7 +675,7 @@ engage_header([
                 </form>
                 <p class="wm-sub">When set, the card shows this instead of the Member ID. Leave it empty to show the ID.</p>
                 <?php if (!$struck): ?>
-                    <p class="idline"><a class="btn-ok" style="padding:8px 18px;font-size:13.5px;" href="/admin/membership-card?id=<?= (int) $app['id'] ?>">Download card (PDF)</a></p>
+                    <p class="idline"><a class="btn-ok u-padding-8px-18px-font-size-13p5px" href="/admin/membership-card?id=<?= (int) $app['id'] ?>">Download card (PDF)</a></p>
                 <?php endif; ?>
             </div>
             <?php endif; ?>
@@ -690,13 +690,13 @@ engage_header([
             <div class="adv-block">
                 <h4>Change Member ID</h4>
                 <?php if ($memberRow): ?>
-                    <p class="idline" style="margin-top:0;">Current Member ID for this club: <code><?= $h($memberRow['member_id']) ?></code>.
+                    <p class="idline u-margin-top-0">Current Member ID for this club: <code><?= $h($memberRow['member_id']) ?></code>.
                         To put this member on their DCW Generic Community ID instead, enter it below.</p>
                 <?php elseif ($linkRow): ?>
-                    <p class="idline" style="margin-top:0;">Linked to <code><?= $h($linkRow['member_id']) ?></code> by <?= $h($linkRow['linked_by']) ?>.
+                    <p class="idline u-margin-top-0">Linked to <code><?= $h($linkRow['member_id']) ?></code> by <?= $h($linkRow['linked_by']) ?>.
                         On approval this member keeps that ID and no new one is made.</p>
                 <?php else: ?>
-                    <p class="idline" style="margin-top:0;">If this person already holds a membership under this email, that ID is reused automatically.
+                    <p class="idline u-margin-top-0">If this person already holds a membership under this email, that ID is reused automatically.
                         If they used a different email, enter their DCW Generic Community Member ID here.</p>
                 <?php endif; ?>
 
@@ -720,10 +720,10 @@ engage_header([
             <div class="adv-block" id="strike">
                 <h4 class="danger">Strike off</h4>
                 <?php if ($struck): ?>
-                    <p class="idline" style="margin-top:0;">Currently struck off. Reinstating lifts it for all chapters; the old card stays dead.</p>
+                    <p class="idline u-margin-top-0">Currently struck off. Reinstating lifts it for all chapters; the old card stays dead.</p>
                     <form method="POST"><?= CSRF::getInputField() ?>
                         <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
-                        <div class="field" style="margin-top:12px;">
+                        <div class="field u-margin-top-12px">
                             <label for="membersh-reason-2">Reason for reinstating (kept in the record)</label>
                             <textarea id="membersh-reason-2" name="reason" rows="3" required maxlength="2000"></textarea>
                         </div>
@@ -731,11 +731,11 @@ engage_header([
                                 data-confirm="Reinstate this member?">Reinstate</button>
                     </form>
                 <?php else: ?>
-                    <p class="idline" style="margin-top:0;">Covers every chapter under <code><?= $h($pMid) ?></code>. Ends their session,
+                    <p class="idline u-margin-top-0">Covers every chapter under <code><?= $h($pMid) ?></code>. Ends their session,
                         retires their card, cancels reset links and blocks new approvals.</p>
                     <form method="POST"><?= CSRF::getInputField() ?>
                         <input type="hidden" name="id" value="<?= (int) $app['id'] ?>">
-                        <div class="field" style="margin-top:12px;">
+                        <div class="field u-margin-top-12px">
                             <label for="membersh-reason-3">Reason (kept in the record, not emailed)</label>
                             <textarea id="membersh-reason-3" name="reason" rows="3" required maxlength="2000"></textarea>
                         </div>
@@ -754,7 +754,7 @@ engage_header([
             <h3>History</h3>
             <ol class="tl">
             <?php foreach ($hist as $e): ?>
-                <li style="--c: <?= $h($histTone[$e['decision']] ?? '#1F7A74') ?>">
+                <li data-css="--c: <?= $h($histTone[$e['decision']] ?? '#1F7A74') ?>">
                     <b><?= $h($histName[$e['decision']] ?? ucfirst(str_replace('_', ' ', $e['decision']))) ?></b>
                     <span class="who"><?= $h($e['decided_by']) ?> &middot; <?= $h(MemberAuthModel::formatIst((string) $e['decided_at'], 'j M Y, g:i a')) ?></span>
                     <?php if ($e['reason']): ?><div class="why"><?= nl2br($h($e['reason'])) ?></div><?php endif; ?>
@@ -872,7 +872,7 @@ engage_header([
 
     <section class="sect">
         <?php /* Posts back to this same URL, so the active filters and the page are kept. */ ?>
-        <form method="POST" id="bulkForm" class="bulkbar" style="display:none"><?= CSRF::getInputField() ?>
+        <form method="POST" id="bulkForm" class="bulkbar u-display-none"><?= CSRF::getInputField() ?>
             <input type="hidden" name="action" value="bulk">
             <div id="bulkIdsContainer"></div>
             <span class="count" id="bulkCount"></span>
@@ -966,13 +966,13 @@ engage_header([
                     <?php if ($prName !== ''): ?>
                         <span class="vbadge<?= $prOk ? '' : ' no' ?>" title="<?= $prOk ? 'Verified' : 'Not verified' ?>"><?= $prOk ? '&#10003;' : '&#9888;' ?> <?= $h($prName) ?></span>
                     <?php endif; ?></td>
-                <td><?php foreach ($mships as $m): ?><?php if ($m['id']): ?><a href="?id=<?= (int) $m['id'] ?>" style="text-decoration:none"><?= $chapChip($m['key'], $m['label']) ?></a><?php else: ?><?= $chapChip($m['key'], $m['label']) ?><?php endif; ?><?php endforeach; ?></td>
+                <td><?php foreach ($mships as $m): ?><?php if ($m['id']): ?><a href="?id=<?= (int) $m['id'] ?>" class="u-text-decoration-none"><?= $chapChip($m['key'], $m['label']) ?></a><?php else: ?><?= $chapChip($m['key'], $m['label']) ?><?php endif; ?><?php endforeach; ?></td>
                 <td><?= $g['mid'] !== '' ? '<code>' . $h($g['mid']) . '</code>' : '<span class="muted">&mdash;</span>' ?>
                     <?php if ($isStruck): ?><span class="pill st-bad">Struck off</span><?php endif; ?></td>
                 <td title="<?= $h(implode('; ', $expTitle)) ?>">
                     <?php if ($g['expires']): ?>
                         <span class="vu<?= $vuCls ?>"><?= $h(MemberAuthModel::formatIst($g['expires'], 'j M Y')) ?></span>
-                        <span class="age<?= $vuCls !== '' ? ' late' : '' ?>"<?= $vuCls === ' gone' ? ' style="color:#A82F18"' : '' ?>><?=
+                        <span class="age<?= $vuCls !== '' ? ' late' : '' ?><?= $vuCls === ' gone' ? ' u-text-expired' : '' ?>"><?=
                             $left < 0 ? 'Expired' : ($left <= 30 ? 'Expires in ' . $left . ' day' . ($left === 1 ? '' : 's') : '') ?></span>
                         <?php if (count($mships) > 1): ?><span class="sub">latest of <?= count($mships) ?></span><?php endif; ?>
                     <?php else: ?><span class="muted">&mdash;</span><?php endif; ?></td>
@@ -1010,11 +1010,11 @@ engage_header([
             <tr>
                 <td><?= $h($s['full_name'] ?: ($s['email'] ?: '—')) ?><span class="sub"><?= $h($s['email']) ?></span></td>
                 <td><code><?= $h($s['member_id']) ?></code></td>
-                <td style="white-space:pre-wrap"><?= $h($s['reason']) ?></td>
+                <td class="u-white-space-pre-wrap"><?= $h($s['reason']) ?></td>
                 <td><?= $h($s['struck_by']) ?></td>
                 <td><?= $h(MemberAuthModel::formatIst((string) $s['struck_at'], 'j M Y')) ?></td>
                 <td>
-                    <form method="POST" class="idform" style="margin:0"><?= CSRF::getInputField() ?>
+                    <form method="POST" class="idform u-margin-0"><?= CSRF::getInputField() ?>
                         <input type="hidden" name="member_id" value="<?= $h($s['member_id']) ?>">
                         <input type="text" name="reason" placeholder="Reason" required maxlength="2000" aria-label="Reason for reinstating">
                         <button name="action" value="strike_lift" class="btn-ghost"

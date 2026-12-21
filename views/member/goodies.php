@@ -252,7 +252,7 @@ $renderOrders = function (array $list) use ($steps, $when): void { ?>
                     </ul>
                 <?php endif; ?>
                 <?php if (!empty($o['delivery_method']) && !$cx): ?>
-                    <p class="meta" style="margin:8px 0 0">
+                    <p class="meta u-margin-8px-0-0">
                         <?php if ($o['delivery_method'] === 'hand'): ?>
                             🤝 <strong>Handed over by hand</strong>: <?= htmlspecialchars((string) $o['handover_note']) ?>
                         <?php else: ?>
@@ -264,7 +264,7 @@ $renderOrders = function (array $list) use ($steps, $when): void { ?>
                 <?php if ($cx): ?>
                     <p class="note">This order was cancelled and the points were refunded.</p>
                 <?php else: ?>
-                    <?php if ((int) $o['refunded_points'] > 0): ?><p class="meta" style="margin:8px 0 0">Refunded items are not part of the parcel.</p><?php endif; ?>
+                    <?php if ((int) $o['refunded_points'] > 0): ?><p class="meta u-margin-8px-0-0">Refunded items are not part of the parcel.</p><?php endif; ?>
                     <ol class="mg-track" aria-label="Order progress">
                         <?php foreach ($steps as $i => $s): ?><li<?= $at !== false && $i <= $at ? ' class="on"' : '' ?>><?= $s ?></li><?php endforeach; ?>
                     </ol>
@@ -389,7 +389,7 @@ points_claim_css();
             <div class="ph-sum" aria-label="Summary for <?= (int) $summary['year'] ?>">
                 <span><b><?= (int) $summary['year'] ?></b> · <?= number_format($summary['earned']) ?> earned · <?= number_format($summary['spent']) ?> spent</span>
                 <?php foreach ($summary['cats'] as $cat => $pts): ?>
-                    <span class="c" style="--h:<?= points_cat_hue($cat) ?>"><?= points_cat_emoji($cat) ?> <?= points_h(PointsModel::CATEGORIES[$cat] ?? $cat) ?> <b><?= number_format($pts) ?></b></span>
+                    <span class="c" data-css="--h:<?= points_cat_hue($cat) ?>"><?= points_cat_emoji($cat) ?> <?= points_h(PointsModel::CATEGORIES[$cat] ?? $cat) ?> <b><?= number_format($pts) ?></b></span>
                 <?php endforeach; ?>
             </div>
 
@@ -441,7 +441,7 @@ points_claim_css();
         <?php if ($next): $cost = (int) $next['points_cost']; $pct = max(3, min(100, (int) floor($balance / $cost * 100))); ?>
             <div class="mg-goal">
                 <p><strong><?= number_format($cost - $balance) ?> more points</strong> to get <?= htmlspecialchars($next['name']) ?></p>
-                <div class="mg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $cost ?>" aria-valuenow="<?= max(0, $balance) ?>"><i style="width:<?= $pct ?>%"></i></div>
+                <div class="mg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $cost ?>" aria-valuenow="<?= max(0, $balance) ?>"><i data-css="width:<?= $pct ?>%"></i></div>
             </div>
         <?php elseif ($goodies && $affordable): ?>
             <div class="mg-goal"><p>You have enough for every goody below.</p></div>
@@ -449,11 +449,11 @@ points_claim_css();
             <div class="mg-goal"><p>Your points are safe while the catalogue is empty.</p></div>
         <?php endif; ?>
         <?php if ($affordable): ?><a class="go" href="#catalogue">You can redeem <?= $affordable ?> <?= $affordable === 1 ? 'goody' : 'goodies' ?> now</a><?php endif; ?>
-        <?php if ($claims !== null): ?><a class="go" style="margin-left:8px" href="/member/goodies?view=claim">Claim points<?= $openClaims ? ' (' . $openClaims . ' open)' : '' ?></a><?php endif; ?>
+        <?php if ($claims !== null): ?><a class="go u-margin-left-8px" href="/member/goodies?view=claim">Claim points<?= $openClaims ? ' (' . $openClaims . ' open)' : '' ?></a><?php endif; ?>
     </section>
 
     <?php if ($claimsReply > 0): ?>
-        <div class="alert error" style="background:#fffbeb;border-color:#fcd34d;color:#78350f"><strong>A reviewer replied on <?= $claimsReply === 1 ? 'a claim' : $claimsReply . ' claims' ?>.</strong> <a href="/member/goodies?view=claim">Open your claims</a> to answer.</div>
+        <div class="alert error u-background-fffbeb-border-col-e75cad"><strong>A reviewer replied on <?= $claimsReply === 1 ? 'a claim' : $claimsReply . ' claims' ?>.</strong> <a href="/member/goodies?view=claim">Open your claims</a> to answer.</div>
     <?php endif; ?>
 
     <nav class="mg-nav" aria-label="On this page">
@@ -464,7 +464,7 @@ points_claim_css();
     </nav>
 
     <?php if ($activeOrders): ?>
-        <section id="orders" aria-labelledby="mg-act-h" style="margin:0 0 34px">
+        <section id="orders" aria-labelledby="mg-act-h" class="u-margin-0-0-34px">
             <div class="mg-title"><h2 id="mg-act-h">On its way</h2><p>Orders you have placed that have not been delivered yet.</p></div>
             <?php $renderOrders($activeOrders); ?>
         </section>
@@ -476,7 +476,7 @@ points_claim_css();
             <p>Add what you like to your cart and order it all at once. Points have no cash value and cannot be transferred. The catalogue and point costs may change; points you have earned do not expire.</p>
         </div>
         <?php if (!$goodies): ?>
-            <div class="mg-empty" style="margin-bottom:34px">No goodies are available right now. Your points are safe; check back soon.</div>
+            <div class="mg-empty u-margin-bottom-34px">No goodies are available right now. Your points are safe; check back soon.</div>
         <?php else: ?>
             <div class="mg-grid">
                 <?php foreach ($sorted as $g):
@@ -489,7 +489,7 @@ points_claim_css();
                     $cover = $imgs[0] ?? null;
                     $cap = $g['max_per_order'] ?? null;
                 ?>
-                    <article class="mg-card<?= $can ? '' : ' locked' ?><?= $soldOut ? ' soldout' : '' ?>" style="--h:<?= $h ?>">
+                    <article class="mg-card<?= $can ? '' : ' locked' ?><?= $soldOut ? ' soldout' : '' ?>" data-css="--h:<?= $h ?>">
                         <?php if ($cover): ?>
                             <button type="button" class="mg-art has-img" data-zoom="<?= (int) $g['id'] ?>" aria-label="View pictures of <?= htmlspecialchars((string) $g['name']) ?>">
                                 <img src="<?= htmlspecialchars(GoodyImages::url($cover['file'])) ?>" alt="<?= htmlspecialchars(GoodyImages::alt((string) $g['name'], $cover)) ?>" loading="lazy">
@@ -514,11 +514,11 @@ points_claim_css();
                             <div class="mg-foot">
                                 <div class="mg-cost"><b><?= number_format($cost) ?></b><span>points</span></div>
                                 <?php if (!$canRedeem): ?>
-                                    <p class="mg-need" style="margin-top:8px !important">Redeeming is not available on your account. Please contact DCW Support.</p>
+                                    <p class="mg-need u-margin-top-8px-i">Redeeming is not available on your account. Please contact DCW Support.</p>
                                 <?php elseif ($soldOut): ?>
-                                    <p class="mg-need" style="margin-top:8px !important">Currently out of stock. Check back soon; your points are safe.</p>
+                                    <p class="mg-need u-margin-top-8px-i">Currently out of stock. Check back soon; your points are safe.</p>
                                 <?php elseif (!$can): $pct = max(0, min(100, (int) floor($balance / $cost * 100))); ?>
-                                    <div class="mg-mini" aria-hidden="true"><i style="width:<?= $pct ?>%"></i></div>
+                                    <div class="mg-mini" aria-hidden="true"><i data-css="width:<?= $pct ?>%"></i></div>
                                     <p class="mg-need">You need <?= number_format(max(0, $cost - $balance)) ?> more points.</p>
                                 <?php endif; ?>
                                 <button type="button" class="mg-btn<?= $can ? '' : ' ghost' ?>" data-detail="<?= (int) $g['id'] ?>"><?= $can ? 'Add to cart' : 'View details' ?></button>
@@ -542,7 +542,7 @@ points_claim_css();
                 <?php points_render_pending($pending); ?>
                 <?php points_render_months(points_months(array_slice($ledger, 0, MG_HIST_PREVIEW))); ?>
                 <?php if (count($ledger) > MG_HIST_PREVIEW): ?>
-                    <p style="margin:0"><a class="d-btn line" href="/member/goodies?view=history">See the full history</a></p>
+                    <p class="u-margin-0"><a class="d-btn line" href="/member/goodies?view=history">See the full history</a></p>
                 <?php endif; ?>
             <?php endif; ?>
         </section>

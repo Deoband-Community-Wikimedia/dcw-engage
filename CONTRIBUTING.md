@@ -88,4 +88,4 @@ The site sends a Content-Security-Policy (`includes/csp.php`). To keep pages wor
 
 - An inline `<script>` needs the nonce: `<script nonce="<?= Csp::nonce() ?>">`. A script built inside a PHP string uses `'<script nonce="' . Csp::nonce() . '">'`.
 - No inline event handlers (`onclick="..."`), no `javascript:` links, no `eval()`. Use a `data-*` attribute and add the behaviour in `assets/js/`.
-- Do not add `style="..."` attributes or `<style>` blocks: use a class in `assets/css/`. `tests/csp_lint_test.php` fails if their number goes up.
+- Do not add `style="..."` attributes or `<style>` blocks: use a class in `assets/css/`, or `data-css="--tone: ..."` for a value from PHP. `tests/csp_lint_test.php` fails if their number goes up.

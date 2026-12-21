@@ -107,6 +107,7 @@ function engage_header(array $o) {
     <?php if ($themeCss !== ''): ?><style><?= $themeCss ?></style><?php endif; ?>
     <?php if ($isStaff): ?><link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/staff.css')) ?>"><?php endif; ?>
     <link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/shell.css')) ?>">
+    <link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/utilities.css')) ?>">
 </head>
 <body class="<?= $e($bodyClass) ?>">
 <header class="site-bar">

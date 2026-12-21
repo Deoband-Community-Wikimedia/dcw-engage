@@ -44,7 +44,7 @@ if ($tag !== '') {
             <?php endforeach; ?>
             </div>
         <?php endif; ?>
-        <p><span class="pill" style="--tone: <?= $g['available'] ? 'var(--leaf-dark)' : 'var(--slate)' ?>;"><?= $g['available'] ? 'Available' : 'Unavailable' ?></span></p>
+        <p><span class="pill" data-css="--tone: <?= $g['available'] ? 'var(--leaf-dark)' : 'var(--slate)' ?>;"><?= $g['available'] ? 'Available' : 'Unavailable' ?></span></p>
         <?php if ($g['custodian'] !== ''): ?><p><?= htmlspecialchars($g['custodian']) ?></p><?php endif; ?>
         <?php if ($g['available']):
             $go = '/member/gadgets?borrow=' . rawurlencode($g['tag']) . '#borrow';
@@ -97,7 +97,7 @@ engage_header([
                     <b><?= htmlspecialchars($g['name']) ?></b>
                     <small><?= htmlspecialchars($g['type_label']) ?> · <?= htmlspecialchars($g['tag']) ?><?= $g['year'] !== '' ? ' · ' . htmlspecialchars($g['year']) : '' ?></small>
                     <?php if ($g['custodian'] !== ''): ?><small><?= htmlspecialchars($g['custodian']) ?></small><?php endif; ?>
-                    <span class="pill" style="--tone: <?= $g['available'] ? 'var(--leaf-dark)' : 'var(--slate)' ?>;"><?= $g['available'] ? 'Available' : 'Unavailable' ?></span>
+                    <span class="pill" data-css="--tone: <?= $g['available'] ? 'var(--leaf-dark)' : 'var(--slate)' ?>;"><?= $g['available'] ? 'Available' : 'Unavailable' ?></span>
                 </span>
             </a>
         </li>

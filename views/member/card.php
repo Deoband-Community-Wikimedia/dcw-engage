@@ -140,7 +140,7 @@ cert_rows_css();
 
 <?php if ($data !== null): ?>
     <section class="mc-card" aria-label="Membership card"
-             style="--accent: <?= $h($theme['accent']) ?>; --ink: <?= $h($theme['ink']) ?>; --tint: <?= $h($theme['tint']) ?>; --accent2: <?= $h($theme['stripe'][1] ?? $theme['accent']) ?>;">
+             data-css="--accent: <?= $h($theme['accent']) ?>; --ink: <?= $h($theme['ink']) ?>; --tint: <?= $h($theme['tint']) ?>; --accent2: <?= $h($theme['stripe'][1] ?? $theme['accent']) ?>;">
         <div class="mc-head <?= $dcwLogo !== '' ? 'club' : 'solo' ?>">
             <?php if (!empty($data['primary']['logo'])): ?>
                 <img class="mc-logo" src="<?= $h($data['primary']['logo']) ?>" alt="">
@@ -156,7 +156,7 @@ cert_rows_css();
             <?php endif; ?>
         </div>
         <div class="mc-rule" aria-hidden="true">
-            <?php foreach ($theme['stripe'] as $col): ?><span style="background: <?= $h($col) ?>;"></span><?php endforeach; ?>
+            <?php foreach ($theme['stripe'] as $col): ?><span data-css="background: <?= $h($col) ?>;"></span><?php endforeach; ?>
         </div>
         <div class="mc-main">
             <div>
@@ -181,7 +181,7 @@ cert_rows_css();
                         <ul class="mc-also">
                             <?php foreach ($others as $n):
                                 $dot = member_card_theme(member_card_key_for_name((string) $n))['accent']; ?>
-                                <li><span class="dot" style="color: <?= $h($dot) ?>;">&#9679;</span><?= $h(member_card_display_name((string) $n)) ?></li>
+                                <li><span class="dot" data-css="color: <?= $h($dot) ?>;">&#9679;</span><?= $h(member_card_display_name((string) $n)) ?></li>
                             <?php endforeach; ?>
                         </ul>
                     </div>
@@ -212,7 +212,7 @@ cert_rows_css();
         <p class="mc-foot">Identify<i>&#9670;</i>Learn<i>&#9670;</i>Think<i>&#9670;</i>Mentor</p>
     </section>
 
-    <section class="mc-box" aria-label="Membership status" style="--tone: <?= $h($tone) ?>;">
+    <section class="mc-box" aria-label="Membership status" data-css="--tone: <?= $h($tone) ?>;">
         <p class="mc-state"><?= $h($headline) ?></p>
         <p class="mc-hint">Anyone can scan the code to check your membership. It confirms membership only, not identity.</p>
         <?php if ($data['username'] === ''): ?>
@@ -222,7 +222,7 @@ cert_rows_css();
         <ul class="mc-ms">
             <?php foreach ($data['memberships'] as $m):
                 $mtone = $m['state'] === 'active' ? '#047857' : ($m['state'] === 'expired' ? '#b45309' : '#b91c1c'); ?>
-                <li style="--tone: <?= $h($mtone) ?>;">
+                <li data-css="--tone: <?= $h($mtone) ?>;">
                     <span class="n">
                         <?php if (!empty($m['logo'])): ?><img src="<?= $h($m['logo']) ?>" alt="" width="26" height="26"><?php endif; ?>
                         <?= $h($m['name']) ?>

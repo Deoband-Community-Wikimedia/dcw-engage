@@ -259,7 +259,7 @@ function engage_footer() {
                     <?php endif; ?>
                 </ul>
                 <?php if ($subscribe): ?>
-                    <p style="margin:14px 0 0;"><a class="sf-cta" href="<?= $e($subscribe) ?>" rel="noopener">Join our mailing list</a></p>
+                    <p class="u-margin-14px-0-0"><a class="sf-cta" href="<?= $e($subscribe) ?>" rel="noopener">Join our mailing list</a></p>
                 <?php endif; ?>
             </div>
         </div>
@@ -297,6 +297,7 @@ function engage_footer() {
         });
     })();
 </script>
+<script src="<?= htmlspecialchars(engage_asset('/assets/js/css-vars.js'), ENT_QUOTES) ?>" defer></script>
 <script src="<?= htmlspecialchars(engage_asset('/assets/js/ui.js'), ENT_QUOTES) ?>" defer></script>
 <script src="<?= htmlspecialchars(engage_asset('/assets/js/a11y.js'), ENT_QUOTES) ?>" defer></script>
 </body>

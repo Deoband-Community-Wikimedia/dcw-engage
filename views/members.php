@@ -36,11 +36,11 @@ if (!isset(MemberModel::CHAPTER_NAMES[$club])) $club = '';
 $tones   = ['var(--primary)', 'var(--leaf-dark)', 'var(--accent)', '#7A5AA6', '#B7791F'];
 $clubIdx = array_flip(array_keys(MemberModel::CHAPTER_NAMES));
 $pills = function (array $keys) use ($h, $tones, $clubIdx): string {
-    if (!$keys) return '<span class="pm-pill" style="--tone:var(--muted)">DCW community</span>';
+    if (!$keys) return '<span class="pm-pill u-tone-var-muted">DCW community</span>';
     $out = '';
     foreach ($keys as $k) {
         $tone = $tones[($clubIdx[$k] ?? 0) % count($tones)];
-        $out .= '<span class="pm-pill" style="--tone:' . $tone . '">' . $h(MemberModel::CHAPTER_NAMES[$k] ?? $k) . '</span>';
+        $out .= '<span class="pm-pill" data-css="--tone:' . $tone . '">' . $h(MemberModel::CHAPTER_NAMES[$k] ?? $k) . '</span>';
     }
     return $out;
 };
@@ -72,7 +72,7 @@ engage_header([
 ]);
 ?>
 <?php if ($dir === null): ?>
-    <div class="pm-card"><div class="alert error" style="margin:0">The members list is unavailable right now. Please try again in a few minutes.</div></div>
+    <div class="pm-card"><div class="alert error u-margin-0">The members list is unavailable right now. Please try again in a few minutes.</div></div>
 <?php else: ?>
 
     <?php /* First card on the overlap: search, club tabs and totals. Nothing sits bare on the blue band. */ ?>
@@ -128,7 +128,7 @@ engage_header([
             <span class="pm-sum-h">Listed before Engage (<span class="pm-n"><?= count($legacy) ?></span>)</span>
             <span class="pm-sum-p">From DCW's earlier member list on Meta-Wiki.</span>
         </summary>
-        <p class="pm-note" style="margin-top:12px">These people have not yet linked a verified username on Engage. They move up to Current members or Alumni automatically once they do. To be removed, contact the DCW organisers.</p>
+        <p class="pm-note u-margin-top-12px">These people have not yet linked a verified username on Engage. They move up to Current members or Alumni automatically once they do. To be removed, contact the DCW organisers.</p>
         <ul class="pm-grid alumni">
             <?php foreach ($legacy as $p) echo $chip($p, $p['clubs']); ?>
         </ul>

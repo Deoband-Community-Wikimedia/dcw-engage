@@ -115,7 +115,7 @@ if ($id > 0) {
     ?>
         <section class="ms-card">
             <div class="panel-head">
-                <span class="pill" style="--tone: <?= ms_e(ms_tone((string) $ticket['status'])) ?>;"><?= ms_e($ticket['status']) ?></span>
+                <span class="pill" data-css="--tone: <?= ms_e(ms_tone((string) $ticket['status'])) ?>;"><?= ms_e($ticket['status']) ?></span>
                 <?php if (!empty($ticket['about_staff'])): ?><span class="ms-tag">About the team · owners only</span><?php endif; ?>
                 <p class="ms-meta">From: <?= ms_e($from) ?> · Assigned to: <?= ms_e($ticket['assigned_to'] ?: 'nobody') ?> · Last updated <?= ms_e(ms_date($ticket['updated_at'], true)) ?></p>
             </div>
@@ -250,7 +250,7 @@ echo ms_flash_html();
                             <td><?= ms_e(MemberTicketModel::LABELS[$t['type']] ?? $t['type']) ?><?= !empty($t['about_staff']) ? '<span class="ms-tag">Team</span>' : '' ?></td>
                             <td><?= ms_e($t['subject']) ?><?= $waiting ? '<small class="ms-waiting">Waiting for a reply</small>' : '' ?></td>
                             <td><?= !empty($t['hide_name']) ? '<em>Hidden</em>' : ms_e($t['member_name'] !== '' ? $t['member_name'] : $t['member_id']) ?></td>
-                            <td><span class="pill" style="--tone: <?= ms_e(ms_tone((string) $t['status'])) ?>;"><?= ms_e($t['status']) ?></span></td>
+                            <td><span class="pill" data-css="--tone: <?= ms_e(ms_tone((string) $t['status'])) ?>;"><?= ms_e($t['status']) ?></span></td>
                             <td><?= ms_e($t['assigned_to'] ?: '—') ?></td>
                             <td><?= ms_e(ms_date($t['updated_at'], true)) ?></td>
                         </tr>
