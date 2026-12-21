@@ -89,6 +89,7 @@ jobs:
           database.sql
           composer.json
           composer.lock
+          phpstan.neon
           !vendor/**/composer.json
           !vendor/**/composer.lock
           !vendor/**/database.sql
