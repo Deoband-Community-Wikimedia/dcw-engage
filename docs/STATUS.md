@@ -38,6 +38,10 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+Since #357:
+
+- ✅ Receipts on new reimbursement claims carry the tracking ID; PHPUnit tests; new passwords are checked against known breaches.
+
 Pull requests #347 to #357:
 
 - ✅ Live preview for email a member, PDF and chosen recipients for bulk email, and two-factor sign-in for staff (#347).
@@ -79,7 +83,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 | Item | State | Notes |
 |---|---|---|
-| Scrubbing drafts and unfinished applications | ⬜ | `cron/scrub_pii.php` covers Accepted and Rejected (6 months) and Dispatched (30 days) only. Draft, New, Under Review and Discarded applications keep their data and files. No minimal archive record is defined |
+| Retention for drafts and unfinished applications | 🟡 | Built in `includes/retention.php`, off until `privacy.retention_rules` is set after a dry run. Membership applications are never scrubbed. No minimal archive record is defined |
 
 ## Not built yet
 
@@ -93,11 +97,11 @@ Audit follow-up (#314) and one shared layout (#255):
 | "File or link" either/or required rule | ⬜ | |
 | Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
 | Malware scan on uploads | ⬜ | Content type and extension are checked; files are not virus-scanned |
-| Upload file names | 🟡 | Receipts on a new reimbursement claim are still named `application_new_…`; older files keep their names |
+| Upload file names | ✅ | Older files keep their names |
 | Rate limiting on public actions | 🟡 | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes, member emails and the live preview are capped. Member sign-in uses its own per-account lock. Other public actions need a review |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
 | Inline styles | 🟡 | `style=` attributes moved to `assets/css/utilities.css`, or to `data-css` for values from PHP. 7 `<style>` blocks remain. `style-src` still allows inline (the email previews need it) |
-| PHPUnit | ⬜ | Tests are plain PHP scripts |
+| PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
 | Migration runner | ⬜ | Migrations are run by hand |
 | `application_files` table | ⬜ | `/file` access and review search still use `LIKE` on JSON answers |
 | Encryption key rotation | ⬜ | Rotation must also cover two-factor secrets and recovery codes |
@@ -108,7 +112,6 @@ Audit follow-up (#314) and one shared layout (#255):
 - Email formatting in Gmail, Outlook and Apple Mail, including dark mode, and a bulk PDF through the real SMTP server.
 - Success screens, validation summary and two-factor pages on real devices and with a screen reader.
 - Mobile upload and form flows.
-- GitHub branch protection: make "PHP Syntax Check" a required check.
 
 ## Open decisions
 
@@ -117,7 +120,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 ## Suggested next steps
 
-1. Decide retention for drafts and unfinished applications, then extend `scrub_pii.php` with tests.
+1. Read a `scrub_pii.php --dry-run` on the live server, then switch on `privacy.retention_rules`.
 2. Run the checks that need a person.
 3. Give the previews their own policy, then drop `'unsafe-inline'` from `style-src`.
 4. Decide on a malware scan.

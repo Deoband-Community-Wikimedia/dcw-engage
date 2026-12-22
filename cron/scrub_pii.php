@@ -2,10 +2,15 @@
 /**
  * PII Scrubbing Cron Job
  *
- * Three jobs, run in order:
+ * Jobs, run in order (the first, and the new retention rules, only act when
+ * config privacy.retention_rules is true; see includes/retention.php):
+ *   0. Reject applications that have awaited the applicant for over 30 days,
+ *      and email them.
  *   1. Scrub personal data from applications that have aged out of the
  *      retention window:
  *        - Rejected or Accepted, older than 6 months;
+ *        - with the new rules: Discarded (6 months), automatically rejected
+ *          (90 days), and never-submitted drafts on closed forms (90 days);
  *        - Dispatched (swag), older than 30 days: the delivery address is the most sensitive thing
  *          a swag form collects and is no longer needed once the parcel is on its way.
  *      Membership applications are skipped: staff look members up through
@@ -43,6 +48,9 @@ $dryRun = in_array('--dry-run', $args, true);
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/pii_scrub.php';
 require_once __DIR__ . '/../models/FormModel.php';
+require_once __DIR__ . '/../includes/retention.php';
+require_once __DIR__ . '/../includes/audit.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 $db = DB::getInstance()->getConnection();
 $uploadDir = realpath(__DIR__ . '/../uploads');
@@ -63,22 +71,55 @@ echo $dryRun
 // In a dry run every "removed"/"scrubbed" message says what WOULD happen.
 $would = $dryRun ? 'Would scrub' : 'Scrubbed';
 
+// The new rules delete data for good, so they act only once switched on. A dry run always previews them.
+$config    = require __DIR__ . '/../includes/config.php';
+$enabled   = ($config['privacy']['retention_rules'] ?? false) === true;
+$retention = new Retention($db);
+$newRules  = ($enabled || $dryRun) && $retention->ready();
+if (!$enabled) {
+    echo "[*] New retention rules are OFF (privacy.retention_rules)" . ($dryRun ? ": previewed below only.\n" : ".\n");
+} elseif (!$newRules) {
+    echo "[-] New retention rules skipped: run migrations/2026_12_02_application_history.sql first.\n";
+}
+
+// ---------------------------------------------------------------------------
+// 0. Reject applications that have awaited the applicant too long
+// ---------------------------------------------------------------------------
+if ($newRules) {
+    try {
+        $rejected = 0;
+        foreach ($retention->overdueAwaiting() as $app) {
+            if ($dryRun) {
+                echo "    - application {$app['id']}: would reject (awaiting applicant too long) and email them\n";
+                $rejected++;
+                continue;
+            }
+            if (!$retention->autoReject((int) $app['id'], FormModel::isMembershipType($app['form_type']))) {
+                continue;
+            }
+            $rejected++;
+            AuditLog::record('application.auto_rejected', null, Retention::SYSTEM, 'Application #' . $app['id'],
+                'No reply within ' . Retention::AWAITING_DAYS . ' days');
+            try {
+                $title = json_decode((string) $app['schema_json'], true)['title'] ?? $app['form_type'];
+                Mailer::sendStatusUpdate($app['email'], $app['applicant_name'], 'Rejected', $app['tracking_id'],
+                    $title, Retention::AUTO_REJECT_NOTE);
+            } catch (Throwable $e) {
+                app_log("Auto-rejection email failed for application #{$app['id']}: " . $e->getMessage());
+            }
+        }
+        echo '[+] ' . ($dryRun ? 'Would reject' : 'Rejected') . " $rejected application(s) awaiting the applicant.\n";
+    } catch (Throwable $e) {
+        echo "[-] Automatic rejection failed: " . $e->getMessage() . "\n";
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 1. Scrub aged-out applications
 // ---------------------------------------------------------------------------
 try {
-    // The cut-off is computed by the database, so it uses the same clock as
-    // updated_at. Rows that were already scrubbed are skipped: scrubbing
-    // touches updated_at, so they would otherwise come back every 6 months.
-    $stmt = $db->query(
-        "SELECT a.id, a.status, a.form_data, f.form_type
-           FROM applications a
-           JOIN forms f ON f.id = a.form_id
-          WHERE ((a.status IN ('Rejected', 'Accepted') AND a.updated_at < NOW() - INTERVAL 6 MONTH)
-              OR (a.status = 'Dispatched' AND a.updated_at < NOW() - INTERVAL 30 DAY))
-            AND a.email NOT LIKE '[REDACTED]%'"
-    );
-    $applications = $stmt->fetchAll();
+    // Which rows are due, and why, is in includes/retention.php.
+    $applications = $retention->dueForScrub($newRules);
 
     $updateStmt = $db->prepare(
         "UPDATE applications SET email = :email, applicant_name = '[REDACTED]', form_data = :data WHERE id = :id"
@@ -117,6 +158,12 @@ try {
                 'id'    => $app['id'],
             ]);
 
+            // A scrubbed draft must not stay editable or listed as waiting.
+            if ($app['status'] === 'Draft') {
+                $db->prepare("UPDATE applications SET status = 'Discarded' WHERE id = ?")->execute([$app['id']]);
+            }
+            $db->prepare('DELETE FROM magic_links WHERE application_id = ?')->execute([$app['id']]);
+
             // Courier details of a dispatched swag application go with it. Kept in their own try so a
             // missing table (migration not run yet) never counts as a failed scrub.
             try {
@@ -141,6 +188,18 @@ try {
 
 } catch (Exception $e) {
     echo "[-] FATAL ERROR during scrub: " . $e->getMessage() . "\n";
+}
+
+// Waiting on a reviewer, not the applicant: listed for a person, never changed.
+if ($newRules) {
+    try {
+        foreach ($retention->staleOpen() as $app) {
+            echo "    - application {$app['id']} ({$app['status']}): untouched for over "
+                . Retention::STALE_OPEN_DAYS . " days, please review\n";
+        }
+    } catch (Throwable $e) {
+        echo "[-] Could not list old open applications: " . $e->getMessage() . "\n";
+    }
 }
 
 // ---------------------------------------------------------------------------

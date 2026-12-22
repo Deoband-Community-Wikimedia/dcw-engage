@@ -252,7 +252,7 @@ Run these from the CLI through the host's scheduler, after reviewing each script
 | `cron/asset_daily.php` | Daily | Closes stale borrow requests, handles usage reports, recall reminders and alerts, and deletes old recall chats |
 | `cron/fetch_wiki_activity.php` | Nightly | Refreshes activity for members with verified usernames |
 | `cron/fetch_contests.php` | Regularly while contests run | Refreshes participants' contest pages |
-| `cron/scrub_pii.php` | Daily | Scrubs Accepted and Rejected applications after 6 months and Dispatched ones after 30 days (not membership, drafts or other statuses), removes orphaned uploads and clears old goodies delivery details. Run `php cron/scrub_pii.php --dry-run` first: it prints what a real run would do and changes nothing |
+| `cron/scrub_pii.php` | Daily | Scrubs Accepted and Rejected applications after 6 months and Dispatched ones after 30 days (never membership), removes orphaned uploads and clears old goodies delivery details. Run `php cron/scrub_pii.php --dry-run` first: it prints what a real run would do and changes nothing. With `privacy.retention_rules` on, it also rejects applications awaiting the applicant for over 30 days and scrubs them 90 days later, scrubs never-submitted drafts on closed forms after 90 days and discarded applications after 6 months, and lists old New and Under Review ones |
 | `cron/scrub_feedback.php` | Daily | Anonymises old feedback and clears its verification records |
 | `cron/send_member_bulk.php` | Every 5 minutes | Sends queued bulk member emails, 30 per run (`BULK_PER_RUN`), retrying failures up to 3 times |
 | `bin/expire_info_requests.php` | Daily | Closes unanswered sent-back reimbursements |
