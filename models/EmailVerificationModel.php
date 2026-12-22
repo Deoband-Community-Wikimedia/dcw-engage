@@ -33,6 +33,10 @@ class EmailVerificationModel {
     /** Minimum gap between two codes for the same address and form. */
     public const RESEND_COOLDOWN_SECONDS = 120;
 
+    /** Code and sign-in emails one IP may trigger per window. Generous: a whole event can share one Wi-Fi. */
+    public const MAX_SENDS_PER_IP = 60;
+    public const IP_WINDOW_SECONDS = 3600;
+
     /** Wrong guesses allowed per code before it is invalidated. */
     private const MAX_ATTEMPTS = 5;
 
@@ -107,6 +111,20 @@ class EmailVerificationModel {
     /** For emails/UI: "ABCD-EFGH". */
     public static function formatCode(string $code): string {
         return substr($code, 0, 4) . '-' . substr($code, 4);
+    }
+
+    /**
+     * The per-address limits below do not stop one client from using a new address every time, so sends are
+     * also capped per IP. Call once before each email; true means go ahead, and the attempt is counted.
+     * On false the caller must show the same screen as usual. Fails open, like RateLimiter itself.
+     */
+    public static function allowSendFromIp(): bool {
+        $rules = [RateLimiter::rule('ip:' . RateLimiter::ip(), self::MAX_SENDS_PER_IP, self::IP_WINDOW_SECONDS)];
+        if (RateLimiter::retryAfter('email_send', $rules) > 0) {
+            return false;
+        }
+        RateLimiter::hit('email_send', $rules);
+        return true;
     }
 
     /**

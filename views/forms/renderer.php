@@ -201,9 +201,12 @@ if ($carriedName !== '' || !empty($previewSchema)) {
  *  - Membership JOIN form and the address holds ANOTHER chapter: a code is issued as usual, and the email
  *    also explains their existing Member ID will be kept.
  *  - Everything else: the normal verification-code email.
- * A rate-limited address (cooldown / hourly cap) simply gets no new code or nudge; the caller shows the same screen.
+ * A rate-limited address (cooldown / hourly cap) or IP simply gets no email; the caller shows the same screen.
  */
 $sendVerification = function (string $email, string $name) use ($form, $formType, $schema, $isMembershipForm, $isRenewalForm) {
+    if (!EmailVerificationModel::allowSendFromIp()) {
+        return;
+    }
     require_once __DIR__ . '/../../includes/mailer.php';
     $formTitle = $schema['title'] ?? $formType;
 
@@ -243,7 +246,9 @@ $sendVerification = function (string $email, string $name) use ($form, $formType
         && in_array($joinChapter, array_column($held, 'chapter'), true);
 
     if ($holdsThis) {
-        MembershipMailer::sendExistingAccount($email, $held, $joinChapter, $formTitle, null, null, $name);
+        if ((new EmailVerificationModel())->requestNudge($form['id'], $email)) {
+            MembershipMailer::sendExistingAccount($email, $held, $joinChapter, $formTitle, null, null, $name);
+        }
         return;
     }
 

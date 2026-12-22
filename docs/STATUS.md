@@ -100,7 +100,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
 | Malware scan on uploads | ⬜ | Content type and extension are checked; files are not virus-scanned |
 | Upload file names | ✅ | Older files keep their names |
-| Rate limiting on public actions | 🟡 | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes, member emails and the live preview are capped. Member sign-in uses its own per-account lock. Other public actions need a review |
+| Rate limiting on public actions | 🟡 | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes (per address and IP), member emails and the live preview are capped. Member sign-in uses its own per-account lock. Other public actions need a review |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
 | Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
 | PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
