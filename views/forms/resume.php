@@ -266,6 +266,9 @@ engage_header([
             $label = $field['label'] ?? $name;
             $type = $field['type'] ?? 'text';
             $required = !empty($field['required']) ? 'required' : '';
+            $pairs = FormModel::eitherPairs($schema);
+            $eitherHint = isset($pairs[$name]) ? 'Upload a file, or give a link in the next question. One is enough.' : '';
+            if (isset($pairs[$name]) || in_array($name, $pairs, true)) $required = '';
             $star = ($required && !$isLocked) ? ' <span class="req-star">*</span>' : '';
 
             // Prioritize POST data if there's an error, otherwise load from database
@@ -371,6 +374,7 @@ engage_header([
                 <?php endif; ?>
 
                 <?php if (!$isLocked): ?>
+                    <?php if ($eitherHint !== ''): ?><span class="hint"><?= $eitherHint ?></span><?php endif; ?>
                     <?= engage_field_error($errors, $name, engage_field_id($field)) ?>
                 <?php endif; ?>
             </div>
