@@ -49,6 +49,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
                     <option value="checkbox" ${type === 'checkbox' ? 'selected' : ''}>Checkbox</option>
                     <option value="checkbox_group" ${type === 'checkbox_group' ? 'selected' : ''}>Multiple Choice (Checkboxes)</option>
                     <option value="file" ${type === 'file' ? 'selected' : ''}>File Upload</option>
+                    <option value="url" ${type === 'url' ? 'selected' : ''}>Link (web address)</option>
                 </select>
             </div>
         </div>
@@ -56,6 +57,11 @@ function createFieldCard(fieldData = null, targetContainer = null) {
         <div class="options-wrapper" id="options_wrapper_${fieldCounter}">
             <label>Options (comma separated)</label>
             <input type="text" class="field-options" placeholder="Option 1, Option 2, Option 3" value="${optionsStr.replace(/"/g, '&quot;')}">
+        </div>
+
+        <div class="toggle-wrapper either-wrapper" id="either_wrapper_${fieldCounter}">
+            <input type="checkbox" class="field-or-next" id="either_${fieldCounter}" ${fieldData && fieldData.or_next ? 'checked' : ''}>
+            <label for="either_${fieldCounter}">Accept a link instead (add a Link question right below; one of the two is required)</label>
         </div>
 
         <div class="row field-foot">
@@ -72,6 +78,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
     `;
     // Set from script: the policy allows that, unlike a style attribute in the markup above.
     card.querySelector('.options-wrapper').style.display = OPTION_TYPES.includes(type) ? 'block' : 'none';
+    card.querySelector('.either-wrapper').style.display = type === 'file' ? '' : 'none';
 
     (targetContainer || document.querySelector('.section-fields')).appendChild(card);
 }
@@ -80,6 +87,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
 window.toggleOptions = function (selectElement, id) {
     const wrapper = document.getElementById(`options_wrapper_${id}`);
     wrapper.style.display = OPTION_TYPES.includes(selectElement.value) ? 'block' : 'none';
+    document.getElementById(`either_wrapper_${id}`).style.display = selectElement.value === 'file' ? '' : 'none';
 };
 
 // Remove a field block
@@ -632,6 +640,7 @@ function buildSchemaFromForm() {
         }
 
         const fieldData = {name, label, type, required: isRequired};
+        if (type === 'file' && card.querySelector('.field-or-next').checked) fieldData.or_next = true;
 
         if (OPTION_TYPES.includes(type)) {
             fieldData.options = card.querySelector('.field-options').value

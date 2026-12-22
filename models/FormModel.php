@@ -476,15 +476,38 @@ class FormModel {
         return array_map('strval', array_values((array) ($field['options'] ?? [])));
     }
 
+    /**
+     * "Upload or link" pairs, [file field => link field]: a file question marked or_next, followed in the
+     * same section by a link (url) question. Either answer is enough, and one of the two is required.
+     */
+    public static function eitherPairs(array $schema): array {
+        $pairs = [];
+        foreach (self::schemaSections($schema) as $section) {
+            $fields = array_values(array_filter($section['fields'], 'is_array'));
+            foreach ($fields as $i => $field) {
+                $next = $fields[$i + 1] ?? [];
+                if (!empty($field['or_next']) && ($field['type'] ?? '') === 'file' && ($next['type'] ?? '') === 'url') {
+                    $pairs[$field['name']] = $next['name'];
+                }
+            }
+        }
+        return $pairs;
+    }
+
     public function validateSubmission($schema, $postData, $skipRequired = false) {
         $errors = [];
+        $pairs = self::eitherPairs(is_array($schema) ? $schema : []);
+        $paired = array_merge(array_keys($pairs), array_values($pairs));
+        $labels = [];
 
         // Only questions in sections the applicant can see are checked; a hidden section's
         // required questions never block a submission.
         foreach (self::visibleFields(is_array($schema) ? $schema : [], is_array($postData) ? $postData : []) as $field) {
             $name = $field['name'];
-            $isRequired = $field['required'] ?? false;
             $type = $field['type'] ?? 'text';
+            // A paired question is not required by itself; the pair is checked after the loop.
+            $isRequired = ($field['required'] ?? false) && !in_array($name, $paired, true);
+            $labels[$name] = $field['label'] ?? $name;
 
             // One button of a set. The value is checked even for a draft: it can only be wrong
             // if the request was edited or the options changed. ("0" is a valid option.)
@@ -511,6 +534,18 @@ class FormModel {
                         $errors[$name] = ($field['label'] ?? $name) . " is required.";
                     }
                 }
+            }
+
+            $link = $type === 'url' ? trim((string) ($postData[$name] ?? '')) : '';
+            if ($link !== '' && !$skipRequired && !preg_match('~^https?://[^\s/]+\.[^\s]+$~iu', $link)) {
+                $errors[$name] = ($field['label'] ?? $name) . " must be a full web address starting with http:// or https://.";
+            }
+        }
+
+        foreach ($skipRequired ? [] : $pairs as $file => $url) {
+            if (isset($labels[$file]) && empty($_FILES[$file]['name']) && empty($postData[$file])
+                    && trim((string) ($postData[$url] ?? '')) === '') {
+                $errors[$file] = "Upload a file for " . $labels[$file] . ", or fill in " . $labels[$url] . ".";
             }
         }
         

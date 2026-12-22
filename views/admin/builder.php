@@ -159,6 +159,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($kind === 'feedback' && in_array('file', array_column(FormModel::schemaFields($decodedSchema), 'type'), true)) {
             // Feedback responses are stored without any upload handling, so a file question could never work.
             $error = "Feedback forms cannot include file upload questions.";
+        } elseif (count(array_filter(FormModel::schemaFields($decodedSchema), fn($f) => !empty($f['or_next']) && ($f['type'] ?? '') === 'file'))
+                !== count(FormModel::eitherPairs($decodedSchema))) {
+            $error = "An upload that accepts a link instead must have a Link question right below it, in the same section.";
         } elseif (($showIfError = FormModel::applyShowIfRules($decodedSchema, $kind)) !== null) {
             // Sections that only show for certain answers: checked and tidied here, not trusted from builder.js.
             $error = htmlspecialchars($showIfError);
