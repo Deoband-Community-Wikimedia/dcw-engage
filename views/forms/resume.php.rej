@@ -1,19 +1,21 @@
 diff a/views/forms/resume.php b/views/forms/resume.php	(rejected hunks)
-@@ -266,6 +266,9 @@
-             $label = $field['label'] ?? $name;
-             $type = $field['type'] ?? 'text';
-             $required = !empty($field['required']) ? 'required' : '';
-+            $pairs = FormModel::eitherPairs($schema);
-+            $eitherHint = isset($pairs[$name]) ? 'Upload a file, or give a link in the next question. One is enough.' : '';
-+            if (isset($pairs[$name]) || in_array($name, $pairs, true)) $required = '';
-             $star = ($required && !$isLocked) ? ' <span class="req-star">*</span>' : '';
+@@ -31,6 +31,10 @@
+     die();
+ }
  
-             // Prioritize POST data if there's an error, otherwise load from database
-@@ -371,6 +374,7 @@
-                 <?php endif; ?>
++// Lets /file serve this application's uploads without the token in its address. The last 10 are kept.
++$_SESSION['resume_files'] = array_slice(
++    [(int) $application['id'] => (string) $resumeToken] + (array) ($_SESSION['resume_files'] ?? []), 0, 10, true);
++
+ $schema = json_decode($application['schema_json'], true);
+ $schemaSections = FormModel::schemaSections(is_array($schema) ? $schema : []);
+ $schema['fields'] = FormModel::schemaFields(is_array($schema) ? $schema : []);
+@@ -328,7 +332,7 @@
+                         ?>
+                         <?php if (!empty($value)): ?>
+                             <div class="current-file">
+-                                Currently uploaded: <a href="<?= $e(engage_upload_url((string) $value, (string) $resumeToken)) ?>" target="_blank" rel="noopener">View file</a>
++                                Currently uploaded: <a href="<?= $e(engage_upload_url((string) $value)) ?>" target="_blank" rel="noopener">View file</a>
+                             </div>
+                         <?php endif; ?>
  
-                 <?php if (!$isLocked): ?>
-+                    <?php if ($eitherHint !== ''): ?><span class="hint"><?= $eitherHint ?></span><?php endif; ?>
-                     <?= engage_field_error($errors, $name, engage_field_id($field)) ?>
-                 <?php endif; ?>
-             </div>
