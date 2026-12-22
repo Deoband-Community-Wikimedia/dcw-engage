@@ -1,0 +1,17 @@
+diff a/views/forms/resume.php b/views/forms/resume.php	(rejected hunks)
+@@ -107,7 +107,14 @@
+         // NOTE: loop variable is deliberately $fieldName, not $name. Reusing
+         // $name here used to overwrite the applicant's name with the last
+         // field's internal name on every edit made through the resume portal.
+-        foreach (FormModel::visibleFields($schema, $_POST) as $field) {
++        // Anyone holding the link can upload again and again, so saves that carry files are capped.
++        $uploadBlocked = array_filter(array_column($_FILES, 'name'))
++            && !RateLimiter::allow('resume_upload', 'app:' . (int) $application['id'], 20, 3600);
++        if ($uploadBlocked) {
++            $errors['system'] = 'Too many uploads for this application. Please try again in an hour.';
++        }
++
++        foreach ($uploadBlocked ? [] : FormModel::visibleFields($schema, $_POST) as $field) {
+             $fieldName = $field['name'];
+             if (($field['type'] ?? '') === 'file') {
+                 if (!empty($_FILES[$fieldName]['name'])) {
