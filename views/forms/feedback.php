@@ -151,9 +151,11 @@ if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$fbErrors) {
             try {
-                $issued = (new EmailVerificationModel())->request($formIdInt, $fbEmail, $fbName);
+                $issued = EmailVerificationModel::allowSendFromIp()
+                    ? (new EmailVerificationModel())->request($formIdInt, $fbEmail, $fbName)
+                    : null;
 
-                // $issued is null when this address asked too often (cooldown or hourly cap).
+                // $issued is null when this address or IP asked too often.
                 // Respond exactly the same either way.
                 if ($issued) {
                     FeedbackMailer::sendVerification(
@@ -218,7 +220,9 @@ if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($wait > 0) {
                     $fbErrors['system'] = 'Please wait a moment before requesting another code.';
                 } else {
-                    $issued = $evModel->request($formIdInt, (string) $fbOtp['email'], (string) $fbOtp['name']);
+                    $issued = EmailVerificationModel::allowSendFromIp()
+                        ? $evModel->request($formIdInt, (string) $fbOtp['email'], (string) $fbOtp['name'])
+                        : null;
                     if ($issued) {
                         FeedbackMailer::sendVerification(
                             (string) $fbOtp['email'],
@@ -228,7 +232,7 @@ if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
                             ist_label($issued['expires_at'])
                         );
                     }
-                    // Same message whether or not the hourly cap let a new one through.
+                    // Same message whether or not a limit let a new one through.
                     $_SESSION['fb_otp'][$fbFormId]['msg'] = 'If the address is correct, a new code is on its way.';
                     $_SESSION['fb_otp'][$fbFormId]['at']  = time();
                     header('Location: ' . $fbPath);
