@@ -1,0 +1,16 @@
+diff a/includes/rate_limiter.php b/includes/rate_limiter.php	(rejected hunks)
+@@ -134,6 +134,14 @@
+         }
+     }
+ 
++    /** Check one limit and count the attempt. False when it is full. Fails open. */
++    public static function allow(string $bucket, string $key, int $max, int $window): bool {
++        $rules = [self::rule($key, $max, $window)];
++        if (self::retryAfter($bucket, $rules) > 0) return false;
++        self::hit($bucket, $rules);
++        return true;
++    }
++
+     /** Forget one key's hits (after a success, for the ACCOUNT key only: see the note at the top). */
+     public static function clear(string $bucket, string $key): void {
+         try {
