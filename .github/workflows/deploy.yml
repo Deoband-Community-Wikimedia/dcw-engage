@@ -71,7 +71,7 @@ jobs:
         
         # Protect production files from being overwritten or deleted!
         #
-        # docs/, migrations/, database.sql, composer.json and composer.lock are not needed to run the site, so
+        # docs/, database.sql, composer.json and composer.lock are not needed to run the site, so
         # they are not uploaded (vendor/ is built above and uploaded as it is). The action matches file names
         # anywhere in the tree, so the "!" lines keep every package's own composer.json / database.sql under
         # vendor/ in the upload. Do not put comments or blank lines inside the block below: each line is a pattern.
@@ -85,7 +85,6 @@ jobs:
           cache/**
           tests/**
           docs/**
-          migrations/**
           database.sql
           composer.json
           composer.lock

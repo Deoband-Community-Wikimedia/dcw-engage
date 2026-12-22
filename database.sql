@@ -1800,3 +1800,10 @@ CREATE TABLE IF NOT EXISTS `member_bulk_recipients` (
   KEY `idx_bulk_status` (`bulk_id`,`status`),
   CONSTRAINT `member_bulk_recipients_ibfk_1` FOREIGN KEY (`bulk_id`) REFERENCES `member_bulk_emails` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Which files in migrations/ have been applied (bin/migrate.php).
+CREATE TABLE IF NOT EXISTS `schema_migrations` (
+  `filename` varchar(190) NOT NULL,
+  `applied_at` datetime NOT NULL,
+  PRIMARY KEY (`filename`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
