@@ -33,6 +33,8 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (in_array($a, ['add', 'recheck'], true)) {
             if (time() - (int) ($_SESSION['cs_last'] ?? 0) < 3) throw new InvalidArgumentException('Please wait a few seconds between requests.');
             $_SESSION['cs_last'] = time();
+            // The pause above is per session; this cap follows the account.
+            if (!RateLimiter::allow('contest_check', 'acct:' . $u['key'], 200, 3600)) throw new InvalidArgumentException('You have checked many entries in the last hour. Please try again later.');
         }
         $say = function (array $r) {
             return $r['eligible'] ? $r['title'] . ': ' . $r['words'] . ' words (' . ($r['new'] ? 'new page' : 'expanded') . '). The jury will review it.'
