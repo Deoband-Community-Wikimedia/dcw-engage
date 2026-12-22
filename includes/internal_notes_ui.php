@@ -11,7 +11,7 @@
 // 'result' on the finance page, 'decision' on the two review pages. The value is always 'internal_note'.
 // $tab is only used by the finance page, so the page stays on the same tab afterwards.
 //
-// Styles: the .inotes rules live in assets/css/engage.css (section "Internal notes"). This file prints no <style>.
+// Styles: the .inotes rules live in assets/css/engage.css (section "Internal notes"). This file prints no style block.
 
 function internal_notes_block(string $queue, int $id, array $notes, string $buttonName = 'result', string $tab = ''): void
 {

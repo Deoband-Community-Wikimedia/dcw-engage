@@ -27,15 +27,15 @@ function createFieldCard(fieldData = null, targetContainer = null) {
 
     card.innerHTML = `
         <div class="row">
-            <div style="flex: 3;">
-                <div class="label-toolbar" style="display:flex; gap:4px; margin-bottom:4px;">
-                    <button type="button" class="btn-outline btn-sm label-fmt-btn" data-wrap="'''" title="Bold" style="font-weight:700; padding:2px 8px;">B</button>
-                    <button type="button" class="btn-outline btn-sm label-fmt-btn" data-wrap="''" title="Italic" style="font-style:italic; padding:2px 8px;">I</button>
-                    <button type="button" class="btn-outline btn-sm label-fmt-link" title="Link" style="padding:2px 8px;">Link</button>
+            <div class="field-main">
+                <div class="label-toolbar">
+                    <button type="button" class="btn-outline btn-sm label-fmt-btn fmt-bold" data-wrap="'''" title="Bold">B</button>
+                    <button type="button" class="btn-outline btn-sm label-fmt-btn fmt-italic" data-wrap="''" title="Italic">I</button>
+                    <button type="button" class="btn-outline btn-sm label-fmt-link" title="Link">Link</button>
                 </div>
                 <input type="text" class="field-title-input field-label" placeholder="Question title (e.g. Full name)" value="${label.replace(/"/g, '&quot;')}" required>
             </div>
-            <div style="flex: 1;">
+            <div class="field-side">
                 <select class="field-type" data-field-id="${fieldCounter}">
                     <option value="text" ${type === 'text' ? 'selected' : ''}>Short Answer</option>
                     <option value="textarea" ${type === 'textarea' ? 'selected' : ''}>Paragraph</option>
@@ -48,23 +48,25 @@ function createFieldCard(fieldData = null, targetContainer = null) {
             </div>
         </div>
 
-        <div class="options-wrapper" id="options_wrapper_${fieldCounter}" style="display: ${(type === 'select' || type === 'checkbox_group') ? 'block' : 'none'};">
+        <div class="options-wrapper" id="options_wrapper_${fieldCounter}">
             <label>Dropdown Options (comma separated)</label>
             <input type="text" class="field-options" placeholder="Option 1, Option 2, Option 3" value="${optionsStr.replace(/"/g, '&quot;')}">
         </div>
 
-        <div class="row" style="margin-bottom:0; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 15px; margin-top: 15px;">
+        <div class="row field-foot">
             <div class="toggle-wrapper">
                 <input type="checkbox" class="field-required" id="req_${fieldCounter}" ${requiredStr}>
-                <label for="req_${fieldCounter}" style="margin:0; cursor:pointer;">Required Question</label>
+                <label for="req_${fieldCounter}">Required Question</label>
             </div>
-            <div style="display:flex; gap:8px;">
+            <div class="field-actions">
                 <button type="button" class="btn-outline btn-sm" title="Move up" data-field-action="up" data-field-id="${fieldCounter}">&uarr;</button>
                 <button type="button" class="btn-outline btn-sm" title="Move down" data-field-action="down" data-field-id="${fieldCounter}">&darr;</button>
                 <button type="button" class="btn-danger" data-field-action="remove" data-field-id="${fieldCounter}">Trash</button>
             </div>
         </div>
     `;
+    // Set from script: the policy allows that, unlike a style attribute in the markup above.
+    card.querySelector('.options-wrapper').style.display = (type === 'select' || type === 'checkbox_group') ? 'block' : 'none';
 
     (targetContainer || document.querySelector('.section-fields')).appendChild(card);
 }
@@ -282,10 +284,10 @@ function createSection(sectionData = {}) {
             </div>
 
             <label for="section_title_${sectionCounter}">Section title</label>
-            <div class="label-toolbar" style="display:flex; gap:4px; margin-bottom:4px;">
-                <button type="button" class="btn-outline btn-sm label-fmt-btn" data-wrap="'''" title="Bold" style="font-weight:700; padding:2px 8px;">B</button>
-                <button type="button" class="btn-outline btn-sm label-fmt-btn" data-wrap="''" title="Italic" style="font-style:italic; padding:2px 8px;">I</button>
-                <button type="button" class="btn-outline btn-sm label-fmt-link" title="Link" style="padding:2px 8px;">Link</button>
+            <div class="label-toolbar">
+                <button type="button" class="btn-outline btn-sm label-fmt-btn fmt-bold" data-wrap="'''" title="Bold">B</button>
+                <button type="button" class="btn-outline btn-sm label-fmt-btn fmt-italic" data-wrap="''" title="Italic">I</button>
+                <button type="button" class="btn-outline btn-sm label-fmt-link" title="Link">Link</button>
             </div>
 
             <input type="text" id="section_title_${sectionCounter}" class="section-title" placeholder="e.g. Personal details" value="${String(sectionData.title || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">

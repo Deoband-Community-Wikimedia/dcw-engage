@@ -546,3 +546,14 @@ body.admin .adm-main .lrows { grid-template-columns: repeat(auto-fit, minmax(400
     body.admin .adm-main .tile p { white-space: normal; }
 }
 .tm-reset-form { margin: 0 0 6px; }
+
+/* Question cards built by assets/js/builder.js */
+.builder .field-card .field-main { flex: 3; }
+.builder .field-card .field-side { flex: 1; }
+.builder .label-toolbar { display: flex; gap: 4px; margin-bottom: 4px; }
+.builder .label-toolbar .btn-sm { padding: 2px 8px; }
+.builder .label-toolbar .fmt-bold { font-weight: 700; }
+.builder .label-toolbar .fmt-italic { font-style: italic; }
+.builder .field-card .row.field-foot { margin: 15px 0 0; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 15px; }
+.builder .field-card .toggle-wrapper label { margin: 0; cursor: pointer; }
+.builder .field-card .field-actions { display: flex; gap: 8px; }

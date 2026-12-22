@@ -17,8 +17,8 @@
  * Email templates (includes/mail/) and the PDF/card templates are not browser pages, so their inline styles are not
  * counted. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
  */
-const STYLE_ATTR_MAX  = 9;     // left: the stand-alone fatal-error page (2) and the two receipt PDF templates (7)
-const STYLE_BLOCK_MAX = 7;     // <style> blocks in pages
+const STYLE_ATTR_MAX  = 2;     // left: the stand-alone fatal-error page
+const STYLE_BLOCK_MAX = 1;     // left: the chapter theme block in engage_frame.php
 
 $root = dirname(__DIR__);
 $failures = 0; $checks = 0;
@@ -43,7 +43,7 @@ function line_of(string $src, int $offset): int { return substr_count($src, "\n"
 $all = csp_sources($root, ['views', 'includes']);
 
 // Not browser pages: email bodies and the card/PDF templates (rendered by mPDF or put in an email).
-$notPage = static fn(string $p): bool => (bool) preg_match('~^includes/(mail/|(event|member)_card_(template|pdf)\.php$)~', $p);
+$notPage = static fn(string $p): bool => (bool) preg_match('~^includes/(mail/|(event|member)_card_(template|pdf)\.php$|(internet|reimbursement)_receipt_template\.php$)~', $p);
 
 // The policy's own docs and the test helper mention tags as text.
 $skipText = ['includes/csp.php'];
@@ -84,6 +84,13 @@ foreach (glob($root . '/assets/js/*.js') as $f) {
     }
 }
 check('JS files use no eval, Function(), document.write or string timers, and build no handlers', $jsBad === [], 'found: ' . implode(', ', $jsBad));
+
+// Markup built in JS is held to none: a style attribute there needs 'unsafe-inline' just like one in a page.
+$jsStyle = [];
+foreach (glob($root . '/assets/js/*.js') as $f) {
+    if (preg_match('~\sstyle\s*=\s*["\']|<style\b~i', (string) file_get_contents($f))) $jsStyle[] = basename($f);
+}
+check('JS files build no inline styles', $jsStyle === [], 'found: ' . implode(', ', $jsStyle));
 
 // 4. one source for the header
 $ht = (string) file_get_contents($root . '/.htaccess');

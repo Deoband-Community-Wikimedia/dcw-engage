@@ -1,0 +1,2 @@
+/* Loaded only without JavaScript: the dashboard tabs cannot switch, so show every panel. */
+.vpanel[hidden] { display: block; margin-bottom: 24px; }
