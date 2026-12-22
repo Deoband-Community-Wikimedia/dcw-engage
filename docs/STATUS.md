@@ -41,6 +41,8 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 Since #357:
 
 - ✅ Receipts on new reimbursement claims carry the tracking ID; PHPUnit tests; new passwords are checked against known breaches.
+- ✅ Errors that are caught and ignored are no longer silent. `app_log_ignored()` writes every one to `app_errors.log` with the file and line that ignored it; a missing table or column is logged once an hour as `MIGRATION?` (before, a missing table left no trace).
+- ✅ The older date formatter wrappers are gone: callers use `ist_format()`, `ist_datetime()` and `ist_label()` directly (`includes/dates.php`).
 
 Pull requests #347 to #357:
 
@@ -83,7 +85,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 | Item | State | Notes |
 |---|---|---|
-| Retention for drafts and unfinished applications | 🟡 | Built in `includes/retention.php`, off until `privacy.retention_rules` is set after a dry run. Membership applications are never scrubbed. No minimal archive record is defined |
+| Retention for drafts and unfinished applications | 🟡 | Built in `includes/retention.php` and switched on in production (`privacy.retention_rules`; `config.example.php` still ships it as `false`). Membership applications are never scrubbed. No minimal archive record is defined |
 
 ## Not built yet
 
@@ -113,17 +115,18 @@ Audit follow-up (#314) and one shared layout (#255):
 - Success screens, validation summary and two-factor pages on real devices and with a screen reader.
 - Mobile upload and form flows.
 
-## Open decisions
+## Decisions
 
-- Should a remembered device skip the two-factor code? It does now.
-- Is "dedicated database per form" closed as designed (`forms.schema_json` and JSON answers)?
+- **Remembered devices and two-factor:** a remembered device skips the two-factor code. Remember-me lasts up to 6 months, or 7 days for owners and finance. Payments, role changes and bulk email still ask for the password again after 15 minutes, and a remembered session counts as not recently confirmed.
+- **Form storage:** forms share one database. Questions are stored in `forms.schema_json` and answers as JSON in `applications.form_data`. We do not plan a separate database per form. The cost is that finding a file or a word in the answers scans JSON with `LIKE` (see the `application_files` row above).
 
 ## Suggested next steps
 
-1. Read a `scrub_pii.php --dry-run` on the live server, then switch on `privacy.retention_rules`.
-2. Run the checks that need a person.
-3. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
-4. Decide on a malware scan.
-5. Scope multi-step and nested forms.
+1. Run the checks that need a person.
+2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
+3. Define the minimal archive record for retention.
+4. Add the `application_files` table, so `/file` access and review search stop scanning JSON.
+5. Decide on a malware scan.
+6. Scope multi-step and nested forms.
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
