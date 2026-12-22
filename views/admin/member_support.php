@@ -16,7 +16,7 @@ require_once __DIR__ . '/../../models/MemberTicketModel.php';
  * The audit log records who did what, never what was written.
  *
  * Design: same shell as the workspace dashboard (slim band, who + sign-out in the top bar, white cards on the
- * overlap). The .ms-* styles live in assets/css/engage.css; this file prints no <style> of its own.
+ * overlap). The .ms-* styles live in assets/css/engage.css; this file prints no style block of its own.
  */
 requireRole([MemberTicketModel::SUPPORT_ROLE, 'owner']);
 

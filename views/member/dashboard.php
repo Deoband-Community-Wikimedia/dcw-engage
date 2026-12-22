@@ -72,7 +72,7 @@ require_once __DIR__ . '/../../includes/points_ui.php';
  * It is rendered "bare" (top bar only); the greeting lives in the identity card below.
  *
  * Shared look comes from /assets/css/engage.css. Certificate rows, buttons and icons come from
- * includes/cert_rows.php. Points titles and dates come from includes/points_ui.php. The <style> block
+ * includes/cert_rows.php. Points titles and dates come from includes/points_ui.php. The style block
  * below only adds what the dashboard needs, scoped under .dash.
  */
 MemberSession::requireLogin();

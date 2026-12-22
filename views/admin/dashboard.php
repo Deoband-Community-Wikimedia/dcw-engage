@@ -551,7 +551,7 @@ engage_header([
             </nav>
 
             <div class="adm-main">
-                <noscript><style>.vpanel[hidden] { display: block; margin-bottom: 24px; }</style></noscript>
+                <noscript><link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/noscript.css')) ?>"></noscript>
 
                 <?php if ($showReviewPanel): ?>
                 <section class="vpanel" id="p-review" role="tabpanel" aria-labelledby="t-review" hidden>
