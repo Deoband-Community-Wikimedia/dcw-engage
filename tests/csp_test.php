@@ -25,8 +25,12 @@ foreach (explode('; ', $p) as $d) { $bits = explode(' ', $d, 2); $dir[$bits[0]] 
 check('script-src: self and the nonce only', $dir['script-src'] === "'self' 'nonce-abc123'");
 check("script-src has no 'unsafe-inline' and no 'unsafe-eval'", strpos($dir['script-src'], 'unsafe') === false);
 check('script-src has no wildcard or https: source', !preg_match('/\*|https:/', $dir['script-src']));
-check("styles still allow inline (previews and style attributes need it), with no nonce that would switch it off",
-    strpos($dir['style-src'], "'unsafe-inline'") !== false && strpos($dir['style-src'], 'nonce') === false);
+check('style-src needs the nonce and has no unsafe-inline',
+    strpos($dir['style-src'], "'nonce-abc123'") !== false && strpos($dir['style-src'], 'unsafe') === false);
+$preview = Csp::policy('abc123', null, true);
+check('a preview page allows inline styles, with no nonce that would switch that off',
+    preg_match("~style-src 'self' 'unsafe-inline' https://fonts\.googleapis\.com;~", $preview) === 1);
+check('a preview page keeps the strict script policy', strpos($preview, "script-src 'self' 'nonce-abc123';") !== false);
 check('default-src is self', $dir['default-src'] === "'self'");
 check('frames cannot be embedded elsewhere', $dir['frame-ancestors'] === "'self'");
 check('base-uri is self', $dir['base-uri'] === "'self'");

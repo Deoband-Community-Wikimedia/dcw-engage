@@ -17,8 +17,8 @@
  * Email templates (includes/mail/) and the PDF/card templates are not browser pages, so their inline styles are not
  * counted. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
  */
-const STYLE_ATTR_MAX  = 2;     // left: the stand-alone fatal-error page
-const STYLE_BLOCK_MAX = 1;     // left: the chapter theme block in engage_frame.php
+const STYLE_ATTR_MAX  = 0;     // the policy blocks style attributes
+const STYLE_BLOCK_MAX = 2;     // the chapter theme and the fatal-error page, both with a nonce
 
 $root = dirname(__DIR__);
 $failures = 0; $checks = 0;
@@ -84,6 +84,14 @@ foreach (glob($root . '/assets/js/*.js') as $f) {
     }
 }
 check('JS files use no eval, Function(), document.write or string timers, and build no handlers', $jsBad === [], 'found: ' . implode(', ', $jsBad));
+
+// A <style> block in a page only applies with the nonce.
+$styleBad = [];
+foreach ($all as $path => $src) {
+    if ($notPage($path) || in_array($path, $skipText, true)) continue;
+    if (preg_match('~<style\b(?![^\n]*nonce=)~i', $src)) $styleBad[] = $path;
+}
+check('every <style> block carries a nonce', $styleBad === [], 'missing: ' . implode(', ', $styleBad));
 
 // Markup built in JS is held to none: a style attribute there needs 'unsafe-inline' just like one in a page.
 $jsStyle = [];

@@ -8,9 +8,9 @@
  *
  *   script-src 'self' 'nonce-<random>'    inline scripts need  <script nonce="<?= Csp::nonce() ?>">
  *                                         no inline event handlers (onclick=...), no javascript: links, no eval
- *   style-src  'self' 'unsafe-inline' ... style="" attributes and <style> blocks are still allowed. Moving them
- *                                         into CSS files is a separate, later step. The email and card previews
- *                                         (iframe srcdoc) also inherit this policy and depend on inline styles.
+ *   style-src  'self' 'nonce-<random>'    no style="" attributes; a <style> block needs the nonce.
+ *                                         Pages that show an email or card preview call allowInlineStyles(),
+ *                                         because that HTML (an iframe srcdoc inherits this policy) is styled inline.
  *
  * Mode, set in config.php as security.csp_mode:
  *   'report-only'  (default)  nothing is blocked; browsers send violations to /csp-report, which logs a short line.
@@ -36,11 +36,13 @@ class Csp {
     }
 
     /** The policy text for a nonce. Pure, so a test can check it. */
-    public static function policy(string $nonce, ?string $reportUri = self::REPORT_PATH): string {
+    public static function policy(string $nonce, ?string $reportUri = self::REPORT_PATH, bool $inlineStyles = false): string {
+        // A nonce in style-src makes browsers ignore 'unsafe-inline', so it is one or the other.
+        $style = $inlineStyles ? "'unsafe-inline'" : "'nonce-$nonce'";
         $parts = [
             "default-src 'self'",
             "script-src 'self' 'nonce-$nonce'",
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "style-src 'self' $style https://fonts.googleapis.com",
             "img-src 'self' data: https:",
             "font-src 'self' https://fonts.gstatic.com data:",
             "connect-src 'self'",
@@ -75,12 +77,20 @@ class Csp {
         return null;
     }
 
+    private static bool $inlineStyles = false;
+
+    /** For the few responses that show inline-styled HTML. Call before any output; replaces the header already set. */
+    public static function allowInlineStyles(): void {
+        self::$inlineStyles = true;
+        self::send();
+    }
+
     /** Sends the header for this response. Does nothing for the command line, after output has started, or when off. */
     public static function send(): void {
         if (PHP_SAPI === 'cli' || headers_sent()) return;
         $name = self::headerName(self::mode());
         if ($name === null) return;
-        header($name . ': ' . self::policy(self::nonce()));
+        header($name . ': ' . self::policy(self::nonce(), self::REPORT_PATH, self::$inlineStyles));
     }
 
     /**

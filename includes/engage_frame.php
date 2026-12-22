@@ -104,7 +104,7 @@ function engage_header(array $o) {
     ]); ?>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/engage.css')) ?>">
-    <?php if ($themeCss !== ''): ?><style><?= $themeCss ?></style><?php endif; ?>
+    <?php if ($themeCss !== ''): ?><style nonce="<?= Csp::nonce() ?>"><?= $themeCss ?></style><?php endif; ?>
     <?php if ($isStaff): ?><link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/staff.css')) ?>"><?php endif; ?>
     <link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/shell.css')) ?>">
     <link rel="stylesheet" href="<?= $e(engage_asset('/assets/css/utilities.css')) ?>">

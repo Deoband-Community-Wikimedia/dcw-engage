@@ -98,6 +98,7 @@ if ($event !== null && isset($_GET['preview'])) {
     try {
         $page = event_card_preview_html($event, $row, $side);
         header('Content-Type: text/html; charset=utf-8');
+        Csp::allowInlineStyles();   // the card template is styled inline
         echo $page;
     } catch (Throwable $e) {
         app_log('Event card preview failed: ' . $e->getMessage());
