@@ -74,6 +74,13 @@ return [
         'redirect'      => '',
     ],
 
+    'privacy' => [
+        // Auto-reject applications awaiting the applicant for over 30 days, and scrub old drafts, discarded
+        // and auto-rejected applications (includes/retention.php). Deletion is permanent: read
+        // `php cron/scrub_pii.php --dry-run` before setting this to true.
+        'retention_rules' => false,
+    ],
+
     'whatsapp' => [
         'generic'       => '',   // DCW Generic Community
         'amu'           => '',   // Wiki Club AMU
