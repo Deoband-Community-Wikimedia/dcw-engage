@@ -104,7 +104,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
 | Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
 | PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
-| Migration runner | ⬜ | Migrations are run by hand |
+| Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |
 | `application_files` table | ⬜ | `/file` access and review search still use `LIKE` on JSON answers |
 | Encryption key rotation | ⬜ | Rotation must also cover two-factor secrets and recovery codes |
 | `public/` web root | ⬜ | Internal folders are blocked by `.htaccess` |

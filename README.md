@@ -260,7 +260,11 @@ Run these from the CLI through the host's scheduler, after reviewing each script
 
 Other tools: `bin/create_admin.php` (create an owner or reset a password), `bin/reset_2fa.php` (reset a lost two-factor device), `bin/backfill_tracking_ids.php` and `bin/backfill_applicant_names.php` (one-off data repairs; the latter supports `--dry-run`).
 
-**Upgrading an existing database.** Run any of these you have not run yet, once each, in this order (apply older files in `migrations/` first if your installation predates them):
+**Upgrading an existing database.** `php bin/migrate.php` lists pending migrations and `php bin/migrate.php up` runs them. Back up the database first: a failed file cannot be rolled back.
+
+First time only: run by hand any migration below that you have not run yet, then `php bin/migrate.php baseline`, which records every file as applied without running it. On a fresh install from `database.sql`, run `baseline` right away.
+
+Before the baseline, run any of these you have not run yet, once each, in this order (apply older files in `migrations/` first if your installation predates them):
 
 - `migrations/2026-11-26_reimbursement_info_requested_status.sql` ("Info Requested" reimbursement status)
 - `migrations/2026_12_02_application_history.sql` (application decision history)
