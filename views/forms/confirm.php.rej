@@ -1,0 +1,13 @@
+diff a/views/forms/confirm.php b/views/forms/confirm.php	(rejected hunks)
+@@ -138,7 +138,10 @@
+                 $success = 'We have recorded that you are unable to accept the scholarship. Thank you for informing us.';
+             }
+ 
+-            if ($srcReady) {
++            // Answers can be changed until the deadline, so receipts for "confirmed" are capped. The answer is
++            // always saved. A decline happens once and always gets its receipt.
++            if ($srcReady && ($response !== 'confirmed'
++                    || RateLimiter::allow('award_receipt', 'conf:' . (int) $row['conf_id'], 5, 3600))) {
+                 try {
+                     Mailer::sendAwardReceipt($row['email'], $row['applicant_name'], $row['form_title'] ?: $row['form_type'],
+                         $response, $deadlineLabel, $myUrl, $srcReplyTo, $srcName, $previous);

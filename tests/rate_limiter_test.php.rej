@@ -1,0 +1,14 @@
+diff a/tests/rate_limiter_test.php b/tests/rate_limiter_test.php	(rejected hunks)
+@@ -124,6 +124,12 @@
+ $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+ check('forwarded headers are ignored unless configured', RateLimiter::ip() === '203.0.113.9');
+ 
++// --- allow() ----------------------------------------------------------------------------------------------
++$pdo = freshDb();
++check('allow: first two pass', RateLimiter::allow('x', 'k', 2, 900) && RateLimiter::allow('x', 'k', 2, 900));
++check('allow: third is refused', !RateLimiter::allow('x', 'k', 2, 900));
++check('allow: a refusal is not counted', (int) $pdo->query('SELECT COUNT(*) FROM rate_limit_hits')->fetchColumn() === 2);
++
+ // --- minutes() ----------------------------------------------------------------------------------------------
+ check('1 second shows as 1 minute', RateLimiter::minutes(1) === '1 minute');
+ check('61 seconds rounds up to 2 minutes', RateLimiter::minutes(61) === '2 minutes');
