@@ -100,7 +100,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Upload file names | ✅ | Older files keep their names |
 | Rate limiting on public actions | 🟡 | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes, member emails and the live preview are capped. Member sign-in uses its own per-account lock. Other public actions need a review |
 | Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
-| Inline styles | 🟡 | `style=` attributes moved to `assets/css/utilities.css`, or to `data-css` for values from PHP. 7 `<style>` blocks remain. `style-src` still allows inline (the email previews need it) |
+| Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
 | PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
 | Migration runner | ⬜ | Migrations are run by hand |
 | `application_files` table | ⬜ | `/file` access and review search still use `LIKE` on JSON answers |
@@ -122,7 +122,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 1. Read a `scrub_pii.php --dry-run` on the live server, then switch on `privacy.retention_rules`.
 2. Run the checks that need a person.
-3. Give the previews their own policy, then drop `'unsafe-inline'` from `style-src`.
+3. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
 4. Decide on a malware scan.
 5. Scope multi-step and nested forms.
 

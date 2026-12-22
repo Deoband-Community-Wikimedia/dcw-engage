@@ -451,6 +451,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
         $pf = $formModel->getFormById($lf);
         $title = (string) ($pf['schema']['title'] ?? $pf['form_type'] ?? '');
         header('Content-Type: text/html; charset=utf-8');
+        Csp::allowInlineStyles();   // email HTML is styled inline
         echo ApplicationMail::decisionLetterPreview('Sample Applicant', $title,
             (string) ($_POST[$kind . '_subject'] ?? ''), (string) ($_POST[$kind . '_body'] ?? ''), $srcReplyTo, $srcName);
         exit;

@@ -31,9 +31,10 @@ function engage_error_page(string $ref): void {
         header('Cache-Control: no-store');
     }
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-       . '<meta name="robots" content="noindex"><title>Something went wrong - DCW Engage</title></head>'
-       . '<body style="font-family:system-ui,sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;color:#1e293b;">'
-       . '<h1 style="font-size:22px;">Something went wrong</h1>'
+       . '<meta name="robots" content="noindex"><title>Something went wrong - DCW Engage</title>'
+       . '<style nonce="' . Csp::nonce() . '">body{font-family:system-ui,sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;color:#1e293b}h1{font-size:22px}</style></head>'
+       . '<body>'
+       . '<h1>Something went wrong</h1>'
        . '<p>Please try again in a moment. If it keeps happening, tell the DCW team this reference: <strong>'
        . htmlspecialchars($ref) . '</strong></p><p><a href="/">Back to DCW Engage</a></p></body></html>';
 }
