@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/field_errors.php';
+require_once __DIR__ . '/../../includes/choice_field.php';
 require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/applicant_name.php';
@@ -294,6 +295,9 @@ engage_header([
                             </label>
                         <?php endforeach; ?>
                     </div>
+
+                <?php elseif ($type === 'radio' || $type === 'rating'): ?>
+                    <?= engage_choice_field($field, $value, $errors, 'choices stack', '', $isLocked) ?>
 
                 <?php else: ?>
                     <label for="<?= $e($name) ?>"><?= $label_html($label) ?><?= $star ?></label>

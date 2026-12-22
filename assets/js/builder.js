@@ -2,6 +2,9 @@ const sectionsContainer = document.getElementById('sections_container');
 const builderForm = document.getElementById('builderForm');
 let fieldCounter = 0;
 
+// Question types whose answers the organiser lists. A rating's 1 to 5 scale is fixed.
+const OPTION_TYPES = ['select', 'radio', 'checkbox_group'];
+
 // Every field key that was ever loaded from a saved schema in this session.
 // Never shrinks, so a trashed question's key can't be handed to a new question
 // (which would silently attach the old question's answers to it).
@@ -41,6 +44,8 @@ function createFieldCard(fieldData = null, targetContainer = null) {
                     <option value="textarea" ${type === 'textarea' ? 'selected' : ''}>Paragraph</option>
                     <option value="email" ${type === 'email' ? 'selected' : ''}>Email Address</option>
                     <option value="select" ${type === 'select' ? 'selected' : ''}>Dropdown Menu</option>
+                    <option value="radio" ${type === 'radio' ? 'selected' : ''}>Radio Buttons (one choice)</option>
+                    <option value="rating" ${type === 'rating' ? 'selected' : ''}>Rating Scale (1 to 5)</option>
                     <option value="checkbox" ${type === 'checkbox' ? 'selected' : ''}>Checkbox</option>
                     <option value="checkbox_group" ${type === 'checkbox_group' ? 'selected' : ''}>Multiple Choice (Checkboxes)</option>
                     <option value="file" ${type === 'file' ? 'selected' : ''}>File Upload</option>
@@ -49,7 +54,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
         </div>
 
         <div class="options-wrapper" id="options_wrapper_${fieldCounter}">
-            <label>Dropdown Options (comma separated)</label>
+            <label>Options (comma separated)</label>
             <input type="text" class="field-options" placeholder="Option 1, Option 2, Option 3" value="${optionsStr.replace(/"/g, '&quot;')}">
         </div>
 
@@ -66,7 +71,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
         </div>
     `;
     // Set from script: the policy allows that, unlike a style attribute in the markup above.
-    card.querySelector('.options-wrapper').style.display = (type === 'select' || type === 'checkbox_group') ? 'block' : 'none';
+    card.querySelector('.options-wrapper').style.display = OPTION_TYPES.includes(type) ? 'block' : 'none';
 
     (targetContainer || document.querySelector('.section-fields')).appendChild(card);
 }
@@ -74,8 +79,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
 // Toggle options visibility if select is chosen
 window.toggleOptions = function (selectElement, id) {
     const wrapper = document.getElementById(`options_wrapper_${id}`);
-    const showFor = ['select', 'checkbox_group'];
-    wrapper.style.display = showFor.includes(selectElement.value) ? 'block' : 'none';
+    wrapper.style.display = OPTION_TYPES.includes(selectElement.value) ? 'block' : 'none';
 };
 
 // Remove a field block
@@ -629,7 +633,7 @@ function buildSchemaFromForm() {
 
         const fieldData = {name, label, type, required: isRequired};
 
-        if (type === 'select' || type === 'checkbox_group') {
+        if (OPTION_TYPES.includes(type)) {
             fieldData.options = card.querySelector('.field-options').value
                 .split(',')
                 .map(option => option.trim())

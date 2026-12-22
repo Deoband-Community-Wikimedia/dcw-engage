@@ -61,10 +61,13 @@ $allowedStatuses = ['New', 'Under Review', 'Accepted', 'Rejected'];
 $statusById = $appModel->statusMapByForm($formId);
 $ownedIds = array_keys($statusById);
 
-// Determine select-type fields in the schema (used to build filter dropdowns).
+// Determine the fields with a fixed set of answers (dropdown, radio, rating) in the schema (used to build filter dropdowns).
 // Defined early so it's available both to buildFilterQueryString() below
 // and to the POST handler's redirects further down.
-$selectFields = array_filter($form['schema']['fields'] ?? [], fn($f) => ($f['type'] ?? '') === 'select');
+$selectFields = array_filter($form['schema']['fields'] ?? [], fn($f) => in_array($f['type'] ?? '', ['select', 'radio', 'rating'], true));
+foreach ($selectFields as $i => $sf) {
+    if ($sf['type'] === 'rating') $selectFields[$i]['options'] = FormModel::RATING_VALUES;
+}
 
 /**
  * Rebuilds the current filter query string (status, any dynamic field filters and the page)
