@@ -467,6 +467,15 @@ class FormModel {
         return $postData;
     }
 
+    /** The answers a 'rating' question offers. */
+    public const RATING_VALUES = ['1', '2', '3', '4', '5'];
+
+    /** The answers a radio or rating question accepts. */
+    public static function choicesFor(array $field): array {
+        if (($field['type'] ?? '') === 'rating') return self::RATING_VALUES;
+        return array_map('strval', array_values((array) ($field['options'] ?? [])));
+    }
+
     public function validateSubmission($schema, $postData, $skipRequired = false) {
         $errors = [];
 
@@ -476,6 +485,18 @@ class FormModel {
             $name = $field['name'];
             $isRequired = $field['required'] ?? false;
             $type = $field['type'] ?? 'text';
+
+            // One button of a set. The value is checked even for a draft: it can only be wrong
+            // if the request was edited or the options changed. ("0" is a valid option.)
+            if ($type === 'radio' || $type === 'rating') {
+                $answer = $postData[$name] ?? '';
+                if ($answer === '') {
+                    if ($isRequired && !$skipRequired) $errors[$name] = ($field['label'] ?? $name) . " is required.";
+                } elseif (!in_array($answer, self::choicesFor($field), true)) {
+                    $errors[$name] = "Please choose one of the listed options for " . ($field['label'] ?? $name) . ".";
+                }
+                continue;
+            }
 
             // Check required — skipped entirely for a draft save, which is
             // allowed to be incomplete by definition.

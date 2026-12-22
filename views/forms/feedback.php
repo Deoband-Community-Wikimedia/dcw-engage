@@ -38,6 +38,7 @@
  */
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/field_errors.php';
+require_once __DIR__ . '/../../includes/choice_field.php';
 require_once __DIR__ . '/../../includes/wikitext.php';
 require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../includes/member_session.php';
@@ -538,6 +539,9 @@ engage_header([
                                 </label>
                             <?php endforeach; ?>
                         </div>
+
+                    <?php elseif ($type === 'radio' || $type === 'rating'): ?>
+                        <?= engage_choice_field($field, $rawValue, $fbErrors, 'opt-group', 'opt') ?>
 
                     <?php else: ?>
                         <label for="<?= $safeName ?>"><?= $labelHtml ?><?= $star ?></label>

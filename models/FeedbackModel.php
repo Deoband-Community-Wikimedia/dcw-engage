@@ -101,6 +101,9 @@ class FeedbackModel {
                     break;
 
                 case 'select':
+                case 'radio':
+                case 'rating':
+                    if ($type === 'rating') $options = FormModel::RATING_VALUES;
                     $v = is_string($raw) ? $raw : '';
                     if ($v !== '' && !in_array($v, $options, true)) {
                         $errors[$name] = "Please choose one of the listed options for $label.";

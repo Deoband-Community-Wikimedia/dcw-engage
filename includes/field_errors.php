@@ -11,7 +11,7 @@ function engage_field_id(array $field): string
     $name = (string) ($field['name'] ?? '');
     return match ($field['type'] ?? 'text') {
         'file'           => 'file_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $name),
-        'checkbox_group' => $name . '-group',
+        'checkbox_group', 'radio', 'rating' => $name . '-group',
         default          => $name,
     };
 }

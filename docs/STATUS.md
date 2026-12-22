@@ -90,7 +90,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Item | State | Notes |
 |---|---|---|
 | Multi-step forms with progress | ⬜ | Sections show on one page |
-| Rating scale and radio fields | ⬜ | Dropdown and checkboxes are available |
+| Rating scale and radio fields | ✅ | Rating is a fixed 1 to 5 scale. Conditional sections still depend on dropdowns only |
 | Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
 | Alert emails by answer | ⬜ | Alert addresses are set per form |
 | Review queue filters by answer, saved filters | ⬜ | |
