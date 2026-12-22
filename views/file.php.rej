@@ -1,0 +1,31 @@
+diff a/views/file.php b/views/file.php	(rejected hunks)
+@@ -2,8 +2,8 @@
+ /**
+  * DCW Engage - uploaded files, served only to people allowed to see them.
+  *
+- *   /file?p=uploads/NAME          staff, signed in
+- *   /file?p=uploads/NAME&t=TOKEN  an applicant, with the resume link of the application the file belongs to
++ *   /file?p=uploads/NAME          staff, signed in, or an applicant who opened the resume link of the
++ *                                 application the file belongs to (kept in the session, never in this URL)
+  *   /file?g=NAME                  a goody picture (uploads/goodies/NAME): a signed-in member, or a support
+  *                                 reviewer / owner. Shown inline in the page, not as a download.
+  *   /file?a=NAME                  a gadget picture (uploads/assets/NAME): anyone, when its gadget is Public and
+@@ -104,7 +104,6 @@
+ }
+ 
+ $path  = (string) ($_GET['p'] ?? '');
+-$token = (string) ($_GET['t'] ?? '');
+ 
+ // Only plain file names directly inside uploads/ (FileUploader never writes anywhere else).
+ if (!preg_match('#^uploads/[A-Za-z0-9._-]+$#', $path) || str_contains($path, '..')) {
+@@ -150,7 +149,9 @@
+             $form = (new FormModel())->getFormById((int) $row['form_id']);
+             if ($form && FormModel::userCanOpen($form)) { $allowed = true; break; }
+         }
+-        if ($token !== '' && preg_match('/^[A-Za-z0-9_-]+$/', $token)) {
++        // Checked again here, so an expired or replaced link stops working.
++        $token = (string) ($_SESSION['resume_files'][(int) $row['id']] ?? '');
++        if ($token !== '') {
+             $app = (new ApplicationModel())->getApplicationByToken($token);
+             if ($app && (int) $app['id'] === (int) $row['id']) { $allowed = true; break; }
+         }

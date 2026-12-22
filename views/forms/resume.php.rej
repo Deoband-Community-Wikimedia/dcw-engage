@@ -1,0 +1,21 @@
+diff a/views/forms/resume.php b/views/forms/resume.php	(rejected hunks)
+@@ -31,6 +31,10 @@
+     die();
+ }
+ 
++// Lets /file serve this application's uploads without the token in its address. The last 10 are kept.
++$_SESSION['resume_files'] = array_slice(
++    [(int) $application['id'] => (string) $resumeToken] + (array) ($_SESSION['resume_files'] ?? []), 0, 10, true);
++
+ $schema = json_decode($application['schema_json'], true);
+ $schemaSections = FormModel::schemaSections(is_array($schema) ? $schema : []);
+ $schema['fields'] = FormModel::schemaFields(is_array($schema) ? $schema : []);
+@@ -328,7 +332,7 @@
+                         ?>
+                         <?php if (!empty($value)): ?>
+                             <div class="current-file">
+-                                Currently uploaded: <a href="<?= $e(engage_upload_url((string) $value, (string) $resumeToken)) ?>" target="_blank" rel="noopener">View file</a>
++                                Currently uploaded: <a href="<?= $e(engage_upload_url((string) $value)) ?>" target="_blank" rel="noopener">View file</a>
+                             </div>
+                         <?php endif; ?>
+ 
