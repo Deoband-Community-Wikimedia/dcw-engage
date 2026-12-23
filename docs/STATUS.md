@@ -101,7 +101,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Nested dropdowns (Club → Active Call) | ✅ | Conditional sections can depend on a dropdown inside another conditional section. Each club has its own call dropdown in its own section |
 | Alert emails by answer | ✅ | Per option on dropdown, radio and multiple-choice questions, added to the form's addresses. Not on feedback forms |
 | Review queue filters by answer | ✅ | One program at a time; the address can be bookmarked |
-| Saved filters inside Engage | ⬜ | |
+| Saved filters inside Engage | ✅ | Per staff account, up to 20. Needs `migrations/2026_12_24_review_filters.sql` |
 | "File or link" either/or required rule | ✅ | Upload a file or share a link |
 | Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
 | Malware scan on uploads | ⬜ | Planned for later. Content type and extension are checked; files are not virus-scanned |

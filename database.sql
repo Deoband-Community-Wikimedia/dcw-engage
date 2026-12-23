@@ -15,6 +15,7 @@
 --   1. Organizer accounts, roles and security   admin_users, admin_user_roles,
 --                                               admin_invites, password_resets,
 --                                               admin_2fa, admin_recovery_codes,
+--                                               admin_review_filters,
 --                                               audit_log, remember_tokens,
 --                                               rate_limit_hits
 --   2. Forms and applications                   forms, applications,
@@ -128,6 +129,16 @@ CREATE TABLE IF NOT EXISTS `admin_user_roles` (
   PRIMARY KEY (`admin_id`,`role`),
   KEY `idx_role` (`role`),
   CONSTRAINT `fk_admin_user_roles_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `admin_review_filters` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `admin_id` int(11) NOT NULL,
+  `name` varchar(60) NOT NULL,
+  `query` varchar(1000) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_admin_name` (`admin_id`,`name`),
+  CONSTRAINT `fk_review_filters_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `admin_invites` (

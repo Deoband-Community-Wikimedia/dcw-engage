@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../models/FeedbackModel.php';
 require_once __DIR__ . '/../../models/ApplicationModel.php';
 require_once __DIR__ . '/../../models/ScholarshipLetterModel.php';
 require_once __DIR__ . '/../../models/AwardConfirmationModel.php';   // award confirmation: link, response, settings
+require_once __DIR__ . '/../../models/ReviewFilterModel.php';
 require_once __DIR__ . '/../../includes/mailer.php';   // Mailer::sendStatusUpdate(), Mailer::sendSentBack() and Mailer::sendResumeLink()
 require_once __DIR__ . '/../../includes/mail/ApplicationMail.php';   // ApplicationMail::decisionLetter()
 
@@ -106,6 +107,7 @@ $letterModel = new ScholarshipLetterModel();
 $letters = $letterModel->allByForm();   // form id => letters row; [] until the migration has been run
 $letterOn = fn($formId) => ScholarshipLetterModel::isActive($letters[(int) $formId] ?? null);
 
+$filterModel = new ReviewFilterModel(DB::getInstance()->getConnection());
 $confModel = new AwardConfirmationModel();
 $confSettings = $confModel->allSettings();        // form id => settings row; [] until the migration has been run
 $confOn = fn($formId) => AwardConfirmationModel::isOn($confSettings[(int) $formId] ?? null);
@@ -463,6 +465,23 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
 // so editing the request can never reach a form outside the allowed list, and
 // anything not in the right state is skipped instead of failing the whole batch.
 // ---------------------------------------------------------------------------
+// Saved filters. What is saved comes from this page's own address, which the form posts back to.
+if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['save_filter', 'delete_filter'], true)) {
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
+    $done = 'deleted';
+    if ($_POST['action'] === 'save_filter') {
+        $done = 'saved';
+        $error = (string) $filterModel->save((int) Auth::id(), (string) ($_POST['filter_name'] ?? ''), $_GET);
+    } else {
+        $filterModel->delete((int) Auth::id(), (int) ($_POST['filter_id'] ?? 0));
+    }
+    if ($error === '') {
+        $keep = ReviewFilterModel::queryFrom($_GET);
+        header('Location: /admin/application-review?' . ($keep !== '' ? $keep . '&' : '') . 'filter=' . $done);
+        exit;
+    }
+}
+
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
 
@@ -752,6 +771,8 @@ $doneText = ['approve' => 'Accepted.', 'reject' => 'Rejected.', 'review' => 'Mar
 if (!empty($_GET['done'])) $notice = $doneText[$_GET['done']] ?? 'Saved.';
 if (($_GET['letters'] ?? '') === 'saved') $notice = 'Scholarship letters saved.';
 if (($_GET['confirm'] ?? '') === 'saved') $notice = 'Award confirmation settings saved.';
+if (($_GET['filter'] ?? '') === 'saved') $notice = 'Filter saved.';
+if (($_GET['filter'] ?? '') === 'deleted') $notice = 'Filter deleted.';
 
 // ---------------------------------------------------------------------------
 // CSV of one program's awardees and their confirmation answers (organizers and owners only, like this page).
@@ -1249,6 +1270,31 @@ engage_header([
                 <?php endif; ?>
             </span>
         </form>
+
+        <?php $saved = $filterModel->forAdmin((int) Auth::id());
+        $current = ReviewFilterModel::queryFrom($_GET); ?>
+        <?php if ($saved !== null && ($saved || $current !== '')): ?>
+            <div class="saved-filters">
+                <?php if ($saved): ?><span class="total">Saved filters</span><?php endif; ?>
+                <?php foreach ($saved as $sf): ?>
+                    <form method="POST"><?= CSRF::getInputField() ?>
+                        <input type="hidden" name="action" value="delete_filter">
+                        <input type="hidden" name="filter_id" value="<?= (int) $sf['id'] ?>">
+                        <a class="btn-ghost sm u-text-decoration-none" href="/admin/application-review?<?= $h($sf['query']) ?>"
+                            <?= $sf['query'] === $current ? 'aria-current="page"' : '' ?>><?= $h($sf['name']) ?></a>
+                        <button type="submit" class="btn-ghost sm" data-confirm="Delete this saved filter?" aria-label="Delete saved filter <?= $h($sf['name']) ?>">&times;</button>
+                    </form>
+                <?php endforeach; ?>
+                <?php if ($current !== ''): ?>
+                    <form method="POST"><?= CSRF::getInputField() ?>
+                        <input type="hidden" name="action" value="save_filter">
+                        <input type="text" name="filter_name" required maxlength="<?= ReviewFilterModel::NAME_MAX ?>"
+                            aria-label="Filter name" placeholder="Name this filter">
+                        <button type="submit" class="btn-ghost sm">Save filter</button>
+                    </form>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
 
         <?php /* Posts back to this same URL, so the active filters are kept. Ticks from every program count together. */ ?>
         <form method="POST" id="bulkForm" class="bulkbar u-display-none"><?= CSRF::getInputField() ?>
