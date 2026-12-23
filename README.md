@@ -48,6 +48,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - **Scholarships and fellowships:** preview and send award and decline letters. Awardees use a private `/confirm/{token}` link to accept or decline and answer logistics questions (answers are encrypted). Staff can send reminders and record declines.
 - **Swag:** mark accepted applications dispatched with courier and consignment details, and email the applicant.
 - With one program selected, the queue can also be filtered by the answer to a dropdown, radio or multiple-choice question (for example, one club). The filter is part of the page address, so bookmark it to keep it.
+- **Application stats** (`/admin/stats`, organizers and owners) totals each program's applications: applied, waiting, accepted, rejected, discarded and never submitted. It holds counts only, so it stays after personal data is scrubbed. Deleting a form removes its numbers.
 
 ### Membership
 

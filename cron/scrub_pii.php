@@ -163,6 +163,9 @@ try {
             // A scrubbed draft must not stay editable or listed as waiting.
             if ($app['status'] === 'Draft') {
                 $db->prepare("UPDATE applications SET status = 'Discarded' WHERE id = ?")->execute([$app['id']]);
+                // Tells /admin/stats this was never submitted, unlike an application a person discarded.
+                $db->prepare("INSERT INTO application_history (application_id, decision, reason, decided_by)
+                    VALUES (?, 'discarded', 'Unsubmitted draft expired', ?)")->execute([$app['id'], Retention::SYSTEM]);
             }
             $db->prepare('DELETE FROM magic_links WHERE application_id = ?')->execute([$app['id']]);
 

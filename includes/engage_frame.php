@@ -225,6 +225,7 @@ function engage_nav_items(string $aud, array $c = []): array {
         // [label, href, roles that see it (null = everyone signed in)]. Each mirrors the gate on the page it opens.
         $all = [
             ['Workspace',        '/admin/dashboard',      null],
+            ['Application stats', '/admin/stats',         ['organizer', 'owner']],
             ['Finance',          '/finance',              ['finance', 'owner']],
             ['Team',             '/admin/team',           ['owner']],
             ['Audit log',        '/admin/audit',          ['owner']],

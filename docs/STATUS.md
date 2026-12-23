@@ -40,6 +40,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Since #357:
 
+- ✅ Application stats page: totals per program that stay after scrubbing.
 - ✅ Conditional sections can be chained (Club, then call, then questions about the call).
 - ✅ The review queue can be filtered by an answer within a program.
 - ✅ Alert emails can depend on the answer (for example a different organiser for each club).
@@ -89,7 +90,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 | Item | State | Notes |
 |---|---|---|
-| Retention for drafts and unfinished applications | 🟡 | Built in `includes/retention.php` and switched on in production (`privacy.retention_rules`; `config.example.php` still ships it as `false`). Membership applications are never scrubbed. No minimal archive record is defined |
+| Retention for drafts and unfinished applications | ✅ | Built in `includes/retention.php` and switched on in production (`privacy.retention_rules`; `config.example.php` still ships it as `false`). Membership applications are never scrubbed. No per-person archive record is kept; `/admin/stats` gives the totals |
 
 ## Not built yet
 
@@ -129,8 +130,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
-3. Define the minimal archive record for retention.
-4. Scope multi-step forms.
-5. Plan the malware scan (later).
+3. Scope multi-step forms.
+4. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
