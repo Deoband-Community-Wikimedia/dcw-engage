@@ -331,6 +331,9 @@ body.admin footer a { color: var(--primary-dark); }
 .copy-btn:hover { background: var(--primary-tint); }
 
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }
+.saved-filters { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 0 0 16px; }
+.saved-filters form { display: inline-flex; gap: 6px; align-items: center; margin: 0; }
+.saved-filters a[aria-current] { background: var(--primary-tint); }
 .bulkbar {
     display: none; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; padding: 12px 14px;
     background: var(--primary-tint); border: 1.5px solid var(--primary-light); border-radius: 12px;
