@@ -7,7 +7,10 @@ require_once __DIR__ . '/../../models/FormModel.php';
 require_once __DIR__ . '/../../models/FeedbackModel.php';
 require_once __DIR__ . '/../../models/ApplicationStatsModel.php';
 
-Auth::requireRole(['organizer', 'owner']);
+Auth::requireLogin();
+if (!Auth::hasAnyRole(['organizer', 'owner'])) {
+    engage_forbidden('Application stats are limited to organizers and owners.');
+}
 
 // The same programs as Application review: no membership or feedback forms, and only ones this person may open.
 $forms = array_filter(
