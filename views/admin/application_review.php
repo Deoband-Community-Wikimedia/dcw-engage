@@ -286,7 +286,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
                 (string) ($_POST['decline_subject'] ?? ''), (string) ($_POST['decline_body'] ?? ''),
                 currentAdminIdentifier());
             AuditLog::record('scholarship.letters_saved', Auth::id(), Auth::email(), 'Form #' . $lf);
-            $keep = array_filter(['form' => $_GET['form'] ?? '', 'status' => $_GET['status'] ?? ''], 'strlen');
+            $keep = array_filter(['form' => $_GET['form'] ?? '', 'status' => $_GET['status'] ?? '', 'answer' => $_GET['answer'] ?? ''], 'strlen');
             header('Location: /admin/application-review?' . http_build_query($keep + ['letters' => 'saved']));
             exit;
         } catch (Throwable $e) {
@@ -309,7 +309,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
             $confModel->saveSettings($lf, $on, (string) ($_POST['confirm_deadline'] ?? ''),
                 (string) ($_POST['confirm_fields'] ?? ''), (string) ($_POST['confirm_intro'] ?? ''), currentAdminIdentifier());
             AuditLog::record('award.settings_saved', Auth::id(), Auth::email(), 'Form #' . $lf);
-            $keep = array_filter(['form' => $_GET['form'] ?? '', 'status' => $_GET['status'] ?? ''], 'strlen');
+            $keep = array_filter(['form' => $_GET['form'] ?? '', 'status' => $_GET['status'] ?? '', 'answer' => $_GET['answer'] ?? ''], 'strlen');
             header('Location: /admin/application-review?' . http_build_query($keep + ['confirm' => 'saved']));
             exit;
         } catch (Throwable $e) {
@@ -616,7 +616,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
         }
 
         $_SESSION['application_bulk'] = $result;
-        $keep = array_filter(['form' => $_GET['form'] ?? '', 'status' => $_GET['status'] ?? '', 'page' => $_GET['page'] ?? ''], 'strlen');
+        $keep = array_filter(['form' => $_GET['form'] ?? '', 'status' => $_GET['status'] ?? '', 'answer' => $_GET['answer'] ?? '', 'page' => $_GET['page'] ?? ''], 'strlen');
         header('Location: /admin/application-review' . ($keep ? '?' . http_build_query($keep) : ''));
         exit;
     }
@@ -1144,6 +1144,29 @@ engage_header([
     // ---- The queue -------------------------------------------------------------------------------------------
     // One query gives every program's count per status. Rows are then read per program, a few at a time.
     $counts = $model->statusCountsByForm();                       // form id => [status => n]
+    // A closed or test program is listed once it has an open application; the program named in ?form= is always listed.
+    $listedForms = []; $hiddenForms = [];
+    foreach ($allForms as $f) {
+        $fid = (int) $f['id'];
+        $open = ($counts[$fid]['New'] ?? 0) + ($counts[$fid]['Submitted'] ?? 0) + ($counts[$fid]['Under Review'] ?? 0);
+        if (!review_hidden_form($f) || $open > 0 || $f['form_type'] === $fForm) $listedForms[] = $f; else $hiddenForms[] = $f;
+    }
+
+    $single = $fForm !== '';
+
+    // Filtering by an answer needs one program, because each program has its own questions.
+    $answerFilters = [];
+    foreach ($listedForms as $f) {
+        if ($single && $f['form_type'] === $fForm) $answerFilters = FormModel::answerFilters($f['schema_json'] ?? null);
+    }
+    $answer = FormModel::parseAnswerFilter($answerFilters, (string) ($_GET['answer'] ?? ''));
+    $fAnswer = $answer === null ? '' : $answer[0] . '=' . $answer[1];
+    if ($answer !== null) {
+        foreach ($listedForms as $f) {
+            if ($f['form_type'] === $fForm) $counts[(int) $f['id']] = $model->statusCountsForAnswer((int) $f['id'], $answer);
+        }
+    }
+    $page = max(1, (int) ($_GET['page'] ?? 1));
     $cnt = fn(int $fid, string $s): int => (int) ($counts[$fid][$s] ?? 0);
     $openN = fn(int $fid): int => $cnt($fid, 'New') + $cnt($fid, 'Submitted') + $cnt($fid, 'Under Review');
     // What the current filter shows for a program: one status, or everything except Rejected and Discarded.
@@ -1153,15 +1176,6 @@ engage_header([
         return (int) array_sum($c) - (int) ($c['Discarded'] ?? 0) - (int) ($c['Rejected'] ?? 0);
     };
 
-    // A closed or test program is listed once it has an open application; the program named in ?form= is always listed.
-    $listedForms = []; $hiddenForms = [];
-    foreach ($allForms as $f) {
-        $fid = (int) $f['id'];
-        if (!review_hidden_form($f) || $openN($fid) > 0 || $f['form_type'] === $fForm) $listedForms[] = $f; else $hiddenForms[] = $f;
-    }
-
-    $single = $fForm !== '';
-    $page = max(1, (int) ($_GET['page'] ?? 1));
     $groups = [];
     foreach ($listedForms as $f) {
         if ($single && $f['form_type'] !== $fForm) continue;
@@ -1180,7 +1194,7 @@ engage_header([
         if ($single) {
             $pages = max(1, (int) ceil($g['n'] / REVIEW_PER_PAGE));
             $page = min($page, $pages);
-            $g['rows'] = $model->reviewRows($fid, $fStatus, REVIEW_PER_PAGE, ($page - 1) * REVIEW_PER_PAGE);
+            $g['rows'] = $model->reviewRows($fid, $fStatus, REVIEW_PER_PAGE, ($page - 1) * REVIEW_PER_PAGE, $answer);
         } else {
             $g['rows'] = $model->reviewRows($fid, $fStatus, GROUP_PREVIEW, 0);
         }
@@ -1196,8 +1210,8 @@ engage_header([
     $filtering = $fForm !== '' || $fStatus !== '';
     $totalRows = array_sum(array_column($groups, 'n'));
     $totalWaiting = array_sum(array_column($groups, 'waiting'));
-    $pageUrl = function (int $p) use ($fForm, $fStatus): string {
-        $q = array_filter(['form' => $fForm, 'status' => $fStatus, 'page' => $p > 1 ? (string) $p : ''], 'strlen');
+    $pageUrl = function (int $p) use ($fForm, $fStatus, $fAnswer): string {
+        $q = array_filter(['form' => $fForm, 'status' => $fStatus, 'answer' => $fAnswer, 'page' => $p > 1 ? (string) $p : ''], 'strlen');
         return '/admin/application-review' . ($q ? '?' . http_build_query($q) : '');
     };
     $optionFor = fn($f) => '<option value="' . $h($f['form_type']) . '"' . ($f['form_type'] === $fForm ? ' selected' : '') . '>' . $h($f['title'] ?: $f['form_type']) . '</option>'; ?>
@@ -1214,6 +1228,16 @@ engage_header([
                 <?php foreach ($statusChoices as $s): ?>
                     <option value="<?= $h($s) ?>" <?= $s === $fStatus ? 'selected' : '' ?>><?= $h($label($s)) ?></option>
                 <?php endforeach; ?></select>
+            <?php if ($answerFilters): ?>
+                <select name="answer" aria-label="Answer"><option value="">All answers</option>
+                    <?php foreach ($answerFilters as $name => $q): ?>
+                        <optgroup label="<?= $h($q['label']) ?>">
+                            <?php foreach ($q['options'] as $opt): ?>
+                                <option value="<?= $h($name . '=' . $opt) ?>" <?= $fAnswer === $name . '=' . $opt ? 'selected' : '' ?>><?= $h($opt) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endforeach; ?></select>
+            <?php endif; ?>
             <button class="btn-ghost sm">Filter</button>
             <?php if ($filtering): ?><a href="/admin/application-review" class="btn-ghost sm u-text-decoration-none">Clear</a><?php endif; ?>
             <span class="toolbar-right">

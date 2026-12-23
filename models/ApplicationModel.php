@@ -499,11 +499,33 @@ class ApplicationModel {
     }
 
     /**
+     * The SQL for "gave this answer" ($answer is [field name, option] from FormModel::parseAnswerFilter()).
+     * JSON_CONTAINS matches a single answer and one of several ticked boxes alike.
+     */
+    private function answerSql(array $answer, array &$args): string {
+        $args['av'] = json_encode((string) $answer[1], JSON_UNESCAPED_UNICODE);
+        $args['ap'] = '$.' . json_encode((string) $answer[0], JSON_UNESCAPED_UNICODE);
+        return ' AND JSON_CONTAINS(a.form_data, :av, :ap)';
+    }
+
+    /** One program's count per status, among the applications that gave $answer: [status => n]. */
+    public function statusCountsForAnswer(int $formId, array $answer): array {
+        $args = ['f' => $formId];
+        $sql = 'SELECT a.status, COUNT(*) AS n FROM applications a WHERE a.form_id = :f'
+             . $this->answerSql($answer, $args) . ' GROUP BY a.status';
+        $st = $this->db->prepare($sql);
+        $st->execute($args);
+        $out = [];
+        foreach ($st->fetchAll() as $r) $out[(string) $r['status']] = (int) $r['n'];
+        return $out;
+    }
+
+    /**
      * One page of one program's applications for the review queue. No form_data.
      * $status '' = everything except Discarded and Rejected (hidden by default); otherwise exactly that status.
      * Open applications come first, then newest first.
      */
-    public function reviewRows(int $formId, string $status, int $limit, int $offset): array {
+    public function reviewRows(int $formId, string $status, int $limit, int $offset, ?array $answer = null): array {
         $where = 'a.form_id = :f';
         $args = ['f' => $formId];
         if ($status === '') {
@@ -512,6 +534,7 @@ class ApplicationModel {
             $where .= ' AND a.status = :s';
             $args['s'] = $status;
         }
+        if ($answer !== null) $where .= $this->answerSql($answer, $args);
         $limit = max(1, $limit);
         $offset = max(0, $offset);
         $stmt = $this->db->prepare("

@@ -476,6 +476,30 @@ class FormModel {
         return array_map('strval', array_values((array) ($field['options'] ?? [])));
     }
 
+    /**
+     * The questions the review queue can filter by (those with fixed options): field name => [label, options].
+     * $schema is schema_json, decoded or not.
+     */
+    public static function answerFilters($schema): array {
+        if (is_string($schema)) $schema = json_decode($schema, true);
+        if (!is_array($schema)) return [];
+        $out = [];
+        foreach (self::schemaFields($schema) as $field) {
+            $name = (string) ($field['name'] ?? '');
+            $options = array_values(array_filter(array_map('strval', (array) ($field['options'] ?? [])), 'strlen'));
+            if ($name === '' || !$options || !in_array($field['type'] ?? '', self::ALERT_TYPES, true)) continue;
+            $out[$name] = ['label' => (string) ($field['label'] ?? $name), 'options' => $options];
+        }
+        return $out;
+    }
+
+    /** Reads "field=option" from the address. [field, option] only if the form really has that pair, else null. */
+    public static function parseAnswerFilter(array $filters, string $value): ?array {
+        [$name, $option] = array_pad(explode('=', $value, 2), 2, null);
+        return $option !== null && isset($filters[$name]) && in_array($option, $filters[$name]['options'], true)
+            ? [$name, $option] : null;
+    }
+
     /** Question types whose answers can each have their own alert addresses (field['alerts']: answer => emails). */
     private const ALERT_TYPES = ['select', 'radio', 'checkbox_group'];
 
