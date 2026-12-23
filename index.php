@@ -6,6 +6,17 @@
  * Ensures clean architecture, separating routing from business logic.
  */
 
+// Local development only (php -S localhost:8000 index.php): this file is the router, so it has to hand static
+// files back to PHP's server. Only /assets/ and /robots.txt, so uploads, SQL and config files are never served.
+// On Apache, .htaccess does this and the block never runs.
+if (PHP_SAPI === 'cli-server') {
+    $staticPath = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+    if (preg_match('#^/(assets/[\w./-]+|robots\.txt)$#', $staticPath) && !str_contains($staticPath, '..')
+            && is_file(__DIR__ . $staticPath)) {
+        return false;
+    }
+}
+
 // Initialize application (Session, DB, CSRF, Configuration).
 // The session is started inside init.php so that every entry point gets the
 // same hardened cookie flags. Starting one here first would win and quietly
