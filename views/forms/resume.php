@@ -257,7 +257,7 @@ engage_header([
         </fieldset>
 
         <?php foreach ($schemaSections as $section): ?>
-            <?php if ($isLocked && !FormModel::sectionIsVisible($section, (array) $formData)) continue; /* the script that hides these is not loaded on a locked page */ ?>
+            <?php if ($isLocked && !FormModel::sectionIsVisible($section, (array) $formData, FormModel::schemaSections($schema))) continue; /* the script that hides these is not loaded on a locked page */ ?>
             <?php if (isset($section['show_if'])): ?><div class="cond-section" <?= FormModel::showIfAttrs($section) ?>><?php endif; ?>
             <?php if (trim($section['title']) !== '' || trim($section['description']) !== ''): ?>
                 <section class="form-section">

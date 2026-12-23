@@ -13,6 +13,7 @@
         });
     }
 
+    var rules = [];
     document.querySelectorAll('.cond-section').forEach(function (section) {
         var form = section.closest('form');
         var field = section.getAttribute('data-show-if-field');
@@ -20,15 +21,25 @@
         try { values = JSON.parse(section.getAttribute('data-show-if-values') || '[]'); } catch (e) { values = []; }
         if (!form || !field) return;
 
-        // The controlling question lives in an always-shown section, so it is never disabled by us.
         var control = form.elements[field];
         if (!control || !control.addEventListener) return;
-
-        function update() {
-            setHidden(section, values.indexOf((control.value || '').trim()) === -1);
-        }
-        control.addEventListener('change', update);
-        control.addEventListener('input', update);
-        update();
+        rules.push({section: section, control: control, values: values});
     });
+
+    // A controlling question may itself sit in a conditional section, so one change can ripple down a chain.
+    // One pass per rule is enough for the longest possible chain.
+    function update() {
+        rules.forEach(function () {
+            rules.forEach(function (rule) {
+                var parent = rule.control.closest('.cond-section');
+                var shown = !(parent && parent.hidden) && rule.values.indexOf((rule.control.value || '').trim()) !== -1;
+                setHidden(rule.section, !shown);
+            });
+        });
+    }
+    rules.forEach(function (rule) {
+        rule.control.addEventListener('change', update);
+        rule.control.addEventListener('input', update);
+    });
+    update();
 })();

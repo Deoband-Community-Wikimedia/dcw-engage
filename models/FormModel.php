@@ -361,9 +361,9 @@ class FormModel {
      * Checks (and tidies) every section's "show only when" rule on a schema about to be saved.
      * Returns an error message for the organizer, or null when the rules are fine.
      *
-     * A rule must point at a dropdown question that exists, sits in a different section and is itself
-     * always shown (no chains: a conditional section cannot depend on another conditional one), and
-     * every answer it lists must be one of that dropdown's options. A half-filled rule is dropped, so
+     * A rule must point at a dropdown question that exists and sits in a different section. That section may
+     * be conditional itself (Club, then that club's call, then questions about the call), but the rules must
+     * not form a loop. Every answer a rule lists must be one of that dropdown's options. A half-filled rule is dropped, so
      * the section is simply always shown. Feedback forms do not support rules at all.
      */
     public static function applyShowIfRules(array &$schema, string $kind): ?string {
@@ -402,8 +402,13 @@ class FormModel {
             if (($controller['type'] ?? '') !== 'select') {
                 return "$title can only depend on a dropdown question.";
             }
-            if (isset($schema['sections'][$controllerSection]['show_if'])) {
-                return "$title depends on a question in another conditional section. Choose a question in a section that is always shown.";
+            // Follow the chain upwards: coming back to a section already passed means nothing in it could ever show.
+            $seen = [$i => true];
+            for ($up = $controllerSection; $up !== null; ) {
+                if (isset($seen[$up])) return "$title is part of a loop of sections that depend on each other, so none could ever show.";
+                $seen[$up] = true;
+                $next = $schema['sections'][$up]['show_if']['field'] ?? null;
+                $up = $next !== null ? ($home[$next][0] ?? null) : null;
             }
             if (empty($controller['required'])) {
                 $q = trim((string) ($controller['label'] ?? '')) !== '' ? '"' . trim((string) $controller['label']) . '"' : 'The question it depends on';
@@ -427,19 +432,32 @@ class FormModel {
              . 'data-show-if-values="' . htmlspecialchars(json_encode($rule['values'], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') . '"';
     }
 
-    /** Is this section shown for these answers? A section with no rule is always shown. */
-    public static function sectionIsVisible(array $section, array $postData): bool {
-        $rule = $section['show_if'] ?? null;
-        if (!is_array($rule)) return true;
-        $answer = $postData[$rule['field']] ?? null;
-        return is_string($answer) && in_array(trim($answer), $rule['values'], true);
+    /**
+     * Is this section shown for these answers? A section with no rule is always shown. $sections is every
+     * section of the form: a section is shown only if the section holding the question it depends on is too.
+     */
+    public static function sectionIsVisible(array $section, array $postData, array $sections): bool {
+        $passed = [];
+        while (is_array($rule = $section['show_if'] ?? null)) {
+            $name = $rule['field'];
+            $answer = $postData[$name] ?? null;
+            if (isset($passed[$name]) || !is_string($answer) || !in_array(trim($answer), $rule['values'], true)) return false;
+            $passed[$name] = true;
+
+            $section = [];   // if no section holds the question, the chain ends here
+            foreach ($sections as $candidate) {
+                if (in_array($name, array_column($candidate['fields'] ?? [], 'name'), true)) { $section = $candidate; break; }
+            }
+        }
+        return true;
     }
 
     /** The questions the applicant can actually see for these answers (hidden sections left out). */
     public static function visibleFields(array $schema, array $postData): array {
         $fields = [];
-        foreach (self::schemaSections($schema) as $section) {
-            if (!self::sectionIsVisible($section, $postData)) continue;
+        $sections = self::schemaSections($schema);
+        foreach ($sections as $section) {
+            if (!self::sectionIsVisible($section, $postData, $sections)) continue;
             foreach ($section['fields'] as $field) {
                 if (is_array($field)) $fields[] = $field;
             }
@@ -450,8 +468,9 @@ class FormModel {
     /** Names of the questions that sit in a section hidden for these answers. */
     public static function hiddenFieldNames(array $schema, array $postData): array {
         $hidden = [];
-        foreach (self::schemaSections($schema) as $section) {
-            if (self::sectionIsVisible($section, $postData)) continue;
+        $sections = self::schemaSections($schema);
+        foreach ($sections as $section) {
+            if (self::sectionIsVisible($section, $postData, $sections)) continue;
             foreach ($section['fields'] as $field) {
                 if (is_array($field) && isset($field['name'])) $hidden[] = (string) $field['name'];
             }
