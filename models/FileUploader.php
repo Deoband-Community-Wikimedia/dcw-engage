@@ -21,7 +21,6 @@ class FileUploader {
         'jpeg' => ['image/jpeg'],
         'png'  => ['image/png'],
         'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-        'doc'  => ['application/msword'],
     ];
 
     /**
@@ -45,6 +44,57 @@ class FileUploader {
             throw new Exception("The file's content does not match its extension (.$ext). Save or export it again in that format.");
         }
         return $ext;
+    }
+
+    /**
+     * Refuses a PDF that runs scripts or starts programs, and a DOCX that carries macros. This is not a virus
+     * scan: it looks only for these things, and cannot see inside a PDF's compressed or encrypted parts.
+     * Throws an Exception with a message fit to show the person.
+     */
+    public static function checkContent(string $path, string $ext): void
+    {
+        if ($ext === 'pdf') {
+            $data = (string) file_get_contents($path);
+            if (self::pdfHasActions($data)) {
+                throw new Exception("This PDF contains scripts or launch actions, so it cannot be accepted. Print or export it to a new PDF and upload that.");
+            }
+        } elseif ($ext === 'docx') {
+            $zip = new ZipArchive();
+            if ($zip->open($path, ZipArchive::RDONLY) !== true) {
+                throw new Exception("This Word file could not be read. Save it again as .docx and upload that.");
+            }
+            $macros = stripos((string) $zip->getFromName('[Content_Types].xml'), 'vbaProject') !== false
+                || stripos((string) $zip->getFromName('[Content_Types].xml'), 'macroEnabled') !== false;
+            for ($i = 0; !$macros && $i < $zip->numFiles; $i++) {
+                $macros = stripos((string) $zip->getNameIndex($i), 'vbaProject') !== false;
+            }
+            $zip->close();
+            if ($macros) {
+                throw new Exception("This Word file contains macros, so it cannot be accepted. Save it as a .docx without macros and upload that.");
+            }
+        }
+    }
+
+    /** Looks for script and launch actions in a PDF's plain objects. */
+    private static function pdfHasActions(string $data): bool
+    {
+        // Stream data is skipped: it is mostly compressed, and random bytes there can look like a short name.
+        $plain = '';
+        $from = 0;
+        while (preg_match('/(?<![A-Za-z])stream\r?\n/', $data, $m, PREG_OFFSET_CAPTURE, $from)) {
+            $start = $m[0][1] + strlen($m[0][0]);
+            $end = strpos($data, 'endstream', $start);
+            if ($end === false) break;   // unclosed: keep the rest, so nothing hides behind a stray "stream"
+            $plain .= substr($data, $from, $start - $from);
+            $from = $end;
+        }
+        $plain .= substr($data, $from);
+
+        // A name may spell any character as #xx ("/J#53" is "/JS").
+        $plain = (string) preg_replace_callback('/#([0-9A-Fa-f]{2})/', fn($m) => chr(hexdec($m[1])), $plain);
+
+        // An action of one of these types, or a script given to /JS. A web address containing "/JS/" is neither.
+        return (bool) preg_match('~/S\s*/(?:JavaScript|Launch)(?![A-Za-z0-9])|/JS\s*(?:\(|<|\d+\s+\d+\s+R)~', $plain);
     }
 
     /**
@@ -90,6 +140,7 @@ class FileUploader {
         // Real content type from the file's bytes, checked against the extension it was uploaded with.
         $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->file($fileArray['tmp_name']);
         $ext = self::checkFile((string) ($fileArray['name'] ?? ''), $mime);
+        self::checkContent((string) $fileArray['tmp_name'], $ext);
 
         $newFileName = self::storedName((string) $reference, (string) $fieldName, $ext, bin2hex(random_bytes(8)));
         $destination = $this->uploadDir . $newFileName;
