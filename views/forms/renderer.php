@@ -897,7 +897,7 @@ engage_header([
                                 ?>
                                 <div class="dropzone <?= $fieldError ? 'dropzone-has-error' : '' ?>" id="dropzone_<?= $fieldId ?>">
                                     <input type="file" name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $fieldId ?>" class="dropzone-input"
-                                        accept=".pdf,.jpg,.jpeg,.png,.docx,.doc" <?= $required ?>>
+                                        accept=".pdf,.jpg,.jpeg,.png,.docx" <?= $required ?>>
 
                                     <div class="dropzone-content" id="<?= $fieldId ?>_content">
                                         <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -905,7 +905,7 @@ engage_header([
                                             <path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke-linecap="round" stroke-linejoin="round" />
                                         </svg>
                                         <p class="dropzone-text">Drag &amp; drop your file here, or <span class="dropzone-browse">click to browse</span></p>
-                                        <p class="dropzone-hint">PDF, JPG, PNG, DOC, DOCX — up to 10MB</p>
+                                        <p class="dropzone-hint">PDF, JPG, PNG, DOCX — up to 10MB</p>
                                     </div>
 
                                     <div class="dropzone-preview u-display-none" id="<?= $fieldId ?>_preview">

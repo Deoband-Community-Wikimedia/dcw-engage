@@ -51,7 +51,7 @@ same('jpg',          FileUploader::checkFile('photo.jpg', $mime['jpg']), 'jpg');
 same('jpeg',         FileUploader::checkFile('photo.jpeg', $mime['jpg']), 'jpeg');
 same('upper case',   FileUploader::checkFile('CV.PDF', $mime['pdf']), 'pdf');
 same('docx',         FileUploader::checkFile('a.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'), 'docx');
-same('doc',          FileUploader::checkFile('a.doc', 'application/msword'), 'doc');
+refused('old Word format', fn() => FileUploader::checkFile('a.doc', 'application/msword'), 'extension');
 
 // Names with several dots are accepted: the original name is never stored
 same('multi-dot pdf',    FileUploader::checkFile('my.resume.v2.pdf', $mime['pdf']), 'pdf');
@@ -74,6 +74,42 @@ refused('trailing dot',        fn() => FileUploader::checkFile('resume.', $mime[
 refused('double extension ending in php', fn() => FileUploader::checkFile('x.pdf.php', $mime['pdf']), 'extension');
 refused('empty detected type', fn() => FileUploader::checkFile('x.pdf', ''), 'MIME');
 refused('svg',                 fn() => FileUploader::checkFile('x.svg', 'image/svg+xml'), 'extension');
+
+// Content checks
+$pdf = function (string $body) use ($dir): string {
+    file_put_contents("$dir/c.pdf", "%PDF-1.7\n$body\n%%EOF\n");
+    return "$dir/c.pdf";
+};
+$accepted = function (string $name, string $path, string $ext): void {
+    try { FileUploader::checkContent($path, $ext); check($name, true); }
+    catch (Exception $e) { check("$name (refused: " . $e->getMessage() . ")", false); }
+};
+foreach ([
+    'script action'        => '1 0 obj<</S/JavaScript/JS(app.alert\(1\))>>endobj',
+    'script in an object'  => '1 0 obj<</JS 5 0 R>>endobj',
+    'launch action'        => '1 0 obj<</S /Launch /F (cmd.exe)>>endobj',
+    'hex-spelled name'     => '1 0 obj<</S/J#61vaScript>>endobj',
+    'after a stray stream' => "(a stream\n of text) 1 0 obj<</S/Launch>>endobj",
+] as $name => $body) {
+    refused($name, fn() => FileUploader::checkContent($pdf($body), 'pdf'), 'scripts or launch');
+}
+$accepted('plain PDF', $pdf('1 0 obj<</Type/Catalog/OpenAction[2 0 R /Fit]>>endobj'), 'pdf');
+$accepted('web address containing /JS/', $pdf('1 0 obj<</S/URI/URI(https://example.org/JS/JavaScript)>>endobj'), 'pdf');
+$accepted('bytes inside a stream', $pdf("1 0 obj<<>>stream\n\x01/JS(\x02/S/Launch \nendstream endobj"), 'pdf');
+
+$docx = function (array $entries) use ($dir): string {
+    @unlink("$dir/c.docx");
+    $zip = new ZipArchive();
+    $zip->open("$dir/c.docx", ZipArchive::CREATE);
+    foreach ($entries as $name => $text) $zip->addFromString($name, $text);
+    $zip->close();
+    return "$dir/c.docx";
+};
+$types = '<Types><Override ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+$accepted('plain DOCX', $docx(['[Content_Types].xml' => $types, 'word/document.xml' => '<w/>']), 'docx');
+refused('macro file in DOCX', fn() => FileUploader::checkContent($docx(['[Content_Types].xml' => $types, 'word/vbaProject.bin' => 'x']), 'docx'), 'macros');
+refused('macro-enabled type', fn() => FileUploader::checkContent($docx(['[Content_Types].xml' => '<Override ContentType="application/vnd.ms-word.document.macroEnabled.main+xml"/>']), 'docx'), 'macros');
+refused('broken DOCX', fn() => FileUploader::checkContent("$dir/txt", 'docx'), 'could not be read');
 
 // Stored names
 $r = str_repeat('a', 16);
