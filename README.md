@@ -273,6 +273,7 @@ Before the baseline, run any of these you have not run yet, once each, in this o
 - `migrations/2026_12_reimbursement_payment_fix.sql` (payout correction after a failed payment)
 - `migrations/2026_12_member_bulk_email.sql` (bulk email queue), then schedule `cron/send_member_bulk.php`
 - `migrations/2026_12_20_member_bulk_attachment.sql` (PDF on bulk email; adds columns to the table above)
+- `migrations/2026_12_22_member_bulk_optout.sql` (members who unsubscribed from announcements). Run `php bin/migrate.php up`. Until it is run, bulk email is not sent and cannot be queued, because every announcement carries an unsubscribe link (which also needs a valid `security.field_encryption_key`)
 - `migrations/2026_12_21_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
 
 Do not run migration or data-maintenance scripts blindly against production.

@@ -1089,7 +1089,7 @@ class MemberModel {
 
     /** Every table that stores a Member ID, as [table, column]. Add new ones here. */
     private const MEMBER_ID_COLUMNS = [
-        ['member_profile', 'member_id'], ['member_directory_optout', 'member_id'],
+        ['member_profile', 'member_id'], ['member_directory_optout', 'member_id'], ['member_bulk_optout', 'member_id'],
         ['member_strikes', 'member_id'], ['member_cards', 'member_id'], ['member_tickets', 'member_id'],
         ['ch_attendance', 'member_id'], ['ch_eligibility_snapshots', 'member_id'],
         ['ch_session_hosts', 'member_id'], ['tech_contributors', 'member_id'],

@@ -3,7 +3,7 @@ require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/MemberModel.php';   // CHAPTER_NAMES only
 
 /**
- * Bulk email to members. A message is queued with its recipients; cron/send_member_bulk.php sends a few
+ * Bulk email to members. Members who unsubscribed (member_bulk_optout, see includes/unsubscribe.php) are left out. A message is queued with its recipients; cron/send_member_bulk.php sends a few
  * at a time. Active members only, one email per address, struck-off members left out (and checked again
  * at send time).
  *
@@ -52,11 +52,13 @@ class MemberBulkMailModel
         $struck = array_flip($this->db->query('SELECT DISTINCT member_id FROM member_strikes WHERE lifted_at IS NULL')
                                       ->fetchAll(PDO::FETCH_COLUMN));
         $keep = $only === null ? null : array_flip(array_map('strval', $only));
+        $optedOut = array_flip($this->optedOutIds());
         $out = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $email = strtolower(trim((string) $r['email']));
             if ($keep !== null && !isset($keep[(string) $r['member_id']])) continue;
-            if (isset($out[$email]) || isset($struck[$r['member_id']]) || !filter_var($email, FILTER_VALIDATE_EMAIL)) continue;
+            if (isset($out[$email]) || isset($struck[$r['member_id']]) || isset($optedOut[$r['member_id']])
+                    || !filter_var($email, FILTER_VALIDATE_EMAIL)) continue;
             $out[$email] = ['member_id' => $r['member_id'], 'name' => (string) $r['full_name'], 'email' => $email];
         }
         return array_values($out);
@@ -196,6 +198,53 @@ class MemberBulkMailModel
             ->fetchAll(PDO::FETCH_COLUMN);
         foreach ($ids as $id) $this->db->prepare("UPDATE member_bulk_emails SET status = 'done' WHERE id = ?")->execute([$id]);
         return array_map('intval', $ids);
+    }
+
+    // ---- unsubscribe ---------------------------------------------------------------------------------------
+
+    /** Is the opt-out table there (has migrations/2026_12_22_member_bulk_optout.sql been run)? */
+    public function optoutReady(): bool {
+        try {
+            $this->db->query('SELECT 1 FROM member_bulk_optout LIMIT 1');
+            return true;
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Member IDs that unsubscribed. Empty (not an error) while the table does not exist yet: nobody can have used it. */
+    public function optedOutIds(): array {
+        try {
+            return array_map('strval', $this->db->query('SELECT member_id FROM member_bulk_optout')->fetchAll(PDO::FETCH_COLUMN));
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
+    public function isOptedOut(string $memberId): bool {
+        try {
+            $st = $this->db->prepare('SELECT 1 FROM member_bulk_optout WHERE member_id = ?');
+            $st->execute([$memberId]);
+            return (bool) $st->fetchColumn();
+        } catch (Throwable $e) {
+            return false;
+        }
+    }
+
+    /** Leaves the member out of bulk announcements. Doing it twice is fine. $source: 'link', 'one-click' or 'staff'. */
+    public function optOut(string $memberId, string $source = 'link'): void {
+        if ($this->isOptedOut($memberId)) return;
+        try {
+            $this->db->prepare('INSERT INTO member_bulk_optout (member_id, opted_out_at, source) VALUES (?, ?, ?)')
+                     ->execute([$memberId, gmdate('Y-m-d H:i:s'), mb_substr($source, 0, 20)]);
+        } catch (PDOException $e) {
+            if ($e->getCode() !== '23000') throw $e;   // a second click at the same moment: already recorded
+        }
+    }
+
+    /** Puts the member back on the list. Doing it twice is fine. */
+    public function optIn(string $memberId): void {
+        $this->db->prepare('DELETE FROM member_bulk_optout WHERE member_id = ?')->execute([$memberId]);
     }
 
     /** Stops a queued message whose PDF has gone missing, so nobody gets the text without the document it promises. */

@@ -17,6 +17,7 @@ require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/mailer.php';
 require_once __DIR__ . '/../includes/mail/MemberMessageMail.php';
 require_once __DIR__ . '/../includes/member_email_flow.php';
+require_once __DIR__ . '/../includes/unsubscribe.php';
 require_once __DIR__ . '/../models/MemberBulkMailModel.php';
 require_once __DIR__ . '/../models/MemberStrikeModel.php';
 
@@ -25,6 +26,12 @@ if ((int) $db->query("SELECT GET_LOCK('member_bulk_send', 0)")->fetchColumn() !=
 
 $bulk = new MemberBulkMailModel();
 $strikes = new MemberStrikeModel();
+// Every announcement carries an unsubscribe link. Without the opt-out table or the key the link cannot work, so send nothing.
+if (!$bulk->optoutReady() || !BulkUnsubscribe::available()) {
+    app_log('Bulk email not sent: the unsubscribe link cannot work (run bin/migrate.php, and check security.field_encryption_key).');
+    exit(0);
+}
+
 $sent = 0;
 $gone = [];   // messages whose PDF is missing: stopped, so nobody gets the text without the document
 try {
@@ -38,9 +45,9 @@ try {
             app_log("Bulk email {$r['bulk_id']} stopped: its PDF is missing.");
             continue;
         }
-        if ($strikes->isStruck($r['member_id'])) { $bulk->mark((int) $r['id'], 'skipped'); continue; }
+        if ($strikes->isStruck($r['member_id']) || $bulk->isOptedOut($r['member_id'])) { $bulk->mark((int) $r['id'], 'skipped'); continue; }
         try {
-            $ok = MemberMessageMail::send($r['email'], $r['name'], $r['subject'], $r['body'], $att);
+            $ok = MemberMessageMail::send($r['email'], $r['name'], $r['subject'], $r['body'], $att, BulkUnsubscribe::url($r['member_id']));
         } catch (Throwable $e) {
             app_log("Bulk email {$r['bulk_id']} to {$r['member_id']} failed: " . $e->getMessage());
             $ok = false;

@@ -138,6 +138,8 @@ class CoreMail {
      *   header_sub  string        optional. Small line under the title in the header
      *                             (e.g. a club name). Plain text; escaped here.
      *   footer_note string        optional. Leave it out for the default footer line
+     *   headers     array         optional. [name => value] extra headers (for example List-Unsubscribe). A name with
+     *                             anything but letters, digits and hyphens, or a value with a line break, is skipped.
      *                             "This is an automated message; please do not reply."
      *                             Pass '' to drop that line (emails people can reply to), or
      *                             any plain text to show that instead. Escaped here.
@@ -211,6 +213,11 @@ class CoreMail {
             $mail->Subject = $o['subject'];   // plain text: never HTML-escape a subject line
             $mail->Body    = self::template($o['html'], $o['header_sub'] ?? null, $o['footer_note'] ?? null);
             $mail->AltBody = $o['alt'];
+            foreach ((array) ($o['headers'] ?? []) as $hName => $hValue) {
+                if (preg_match('/^[A-Za-z0-9-]+$/', (string) $hName) && !preg_match('/[\r\n]/', (string) $hValue)) {
+                    $mail->addCustomHeader((string) $hName, (string) $hValue);
+                }
+            }
 
             // Attachments are read straight from the given path. addAttachment() throws when the file is
             // missing or unreadable, which is caught below and makes this return false.
