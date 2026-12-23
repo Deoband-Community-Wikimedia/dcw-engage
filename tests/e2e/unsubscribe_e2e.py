@@ -51,7 +51,7 @@ try:
     T('page says account emails still arrive', 'sign-in codes' in r.text)
     T('page is private: no-store and no-referrer', 'no-store' in r.headers.get('Cache-Control', '') and r.headers.get('Referrer-Policy') == 'no-referrer', dict(r.headers))
     T('page is not indexed', 'noindex' in r.text.lower())
-    inline = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>', r.text)
+    inline = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>', r.text, flags=re.IGNORECASE)
     nonce = re.search(r"'nonce-([A-Za-z0-9_-]+)'", r.headers.get('Content-Security-Policy-Report-Only', '') + r.headers.get('Content-Security-Policy', ''))
     T('every inline script carries the nonce', all(nonce and f'nonce="{nonce.group(1)}"' in s for s in inline), inline)
     T('the Member ID and token are in the form, escaped', f'name="m" value="{M1}"' in r.text and f'name="t" value="{T1}"' in r.text)
