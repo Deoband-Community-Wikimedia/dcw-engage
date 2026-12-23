@@ -101,7 +101,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Malware scan on uploads | ⬜ | Content type and extension are checked; files are not virus-scanned |
 | Upload file names | ✅ | Older files keep their names |
 | Rate limiting on public actions | ✅ | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes (per address and IP), member emails and the live preview are capped. Member sign-in uses its own per-account lock. Contest entry checks, resume-link uploads and award receipts are capped |
-| Unsubscribe link on bulk email | ⬜ | Bulk email goes to members only; check against the privacy policy |
+| Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/2026_12_22_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
 | Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
 | PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
 | Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |

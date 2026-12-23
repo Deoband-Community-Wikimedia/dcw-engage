@@ -10,12 +10,14 @@ require_once __DIR__ . '/../../includes/member_support_helpers.php';
 require_once __DIR__ . '/../../models/MemberBulkMailModel.php';
 require_once __DIR__ . '/../../includes/mail/MemberMessageMail.php';
 require_once __DIR__ . '/../../includes/member_email_flow.php';   // the PDF checks and limits shared with /admin/email-member
+require_once __DIR__ . '/../../includes/unsubscribe.php';         // every announcement ends with an unsubscribe link
 
 /**
  * DCW Engage - email many members (/admin/email-bulk). Owners only.
  *
  * The message is queued with its recipients and sent a few at a time by cron/send_member_bulk.php, so it
- * can take a while to finish. Active members only, one email per address, struck-off members left out.
+ * can take a while to finish. Active members only, one email per address, struck-off members and members who
+ * unsubscribed (includes/unsubscribe.php) left out. Every email ends with each member's own unsubscribe link.
  *
  * Audience: a chapter or everyone, optionally narrowed by hand ("Choose recipients": a list with a tick per
  * member, a filter and select all / none). The picked Member IDs are intersected with the audience on the
@@ -111,11 +113,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($fileError !== '') {
             $error = $fileError;
         } elseif ($act === 'preview') {
-            $p = MemberMessageMail::preview('Member Name', $subject, $message, $att);
+            // The preview shows the footer as sent, with a sample link (a real one for a made-up Member ID).
+            try { $sample = BulkUnsubscribe::url('A00000000'); }
+            catch (Throwable $e) { $sample = CoreMail::appUrl() . '/unsubscribe?m=A00000000&t=sample'; }
+            $p = MemberMessageMail::preview('Member Name', $subject, $message, $att, $sample);
             $preview = ['html' => $p['html'], 'count' => count($people), 'file' => $att ? $p['file'] : ''];
         } elseif ($act === 'queue') {
-            if (!ms_submit_once()) { header('Location: ' . $self); exit; }   // double click: only the first counts
-            try {
+            if (!$model->optoutReady() || !BulkUnsubscribe::available()) {
+                // Every announcement carries an unsubscribe link, so queueing without a working one is refused.
+                $error = 'Announcements need an unsubscribe link. Run php bin/migrate.php up on the server, and check the encryption key on Technical diagnostics.';
+            } elseif (!ms_submit_once()) { header('Location: ' . $self); exit; }   // double click: only the first counts
+            else try {
                 [$id, $n] = $model->queue($subject, $message, $audience, (string) Auth::email(), $att, $picked);
                 AuditLog::record('member.bulk_email_queued', Auth::id(), (string) Auth::email(), 'bulk #' . $id,
                     mb_strimwidth("Audience: $audience, $n recipients" . ($pickMode ? " (picked from $audienceSize)" : '')
@@ -152,7 +160,7 @@ echo ms_flash_html();
                     <option value="<?= ms_e($k) ?>"<?= $keep['audience'] === $k ? ' selected' : '' ?>><?= ms_e($label) ?></option>
 <?php endforeach; ?>
                 </select>
-                <p class="ms-meta">Active members only, one email per address. Struck-off members are left out. You can narrow the group to chosen members below.</p>
+                <p class="ms-meta">Active members only, one email per address. Struck-off members and members who unsubscribed (<?= count($model->optedOutIds()) ?> so far) are left out. Each email ends with an unsubscribe link. You can narrow the group to chosen members below.</p>
 
                 <label for="eb-subject">Subject</label>
                 <input type="text" id="eb-subject" name="subject" maxlength="<?= (int) EB_SUBJECT_MAX ?>" required value="<?= ms_e($keep['subject']) ?>">

@@ -47,7 +47,7 @@ class MemberMessageMail {
     }
 
     /** Builds the email: [clean subject, html, plain text, attachment file name or '']. Sends nothing. */
-    private static function build($name, $subject, $message, ?array $attachment): array {
+    private static function build($name, $subject, $message, ?array $attachment, ?string $unsubscribeUrl = null): array {
         $subject = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $subject));
         $message = trim(str_replace(["\r\n", "\r"], "\n", (string) $message));
         $supportUrl = CoreMail::appUrl() . '/member/talk';
@@ -100,6 +100,16 @@ class MemberMessageMail {
           . "<a href='" . CoreMail::e($supportUrl) . "' style='color:" . self::BRAND . "; word-break:break-all;'>"
           . CoreMail::e($supportUrl) . '</a></p>';
 
+        // Bulk announcements only (the caller passes the link); one-to-one messages never have it.
+        $unsubscribeBlock = '';
+        if ($unsubscribeUrl !== null) {
+            $unsubscribeBlock =
+                "<p style='margin:18px 0 0 0; font-size:13px; line-height:1.6; color:" . self::MUTED . "; text-align:center;'>"
+              . 'You are receiving this announcement because you are a DCW member. '
+              . "<a href='" . CoreMail::e($unsubscribeUrl) . "' style='color:" . self::BRAND . ";'>Unsubscribe from announcements</a>. "
+              . 'You will still get emails about your own account, such as sign-in codes.</p>';
+        }
+
         $body =
             "<p style='margin:0 0 20px 0; font-size:18px; line-height:1.5; color:" . self::TEXT . ";'>"
           . CoreMail::greeting($name) . '</p>'
@@ -107,7 +117,8 @@ class MemberMessageMail {
           . $attachmentBlock
           . "<hr style='border:0; border-top:1px solid " . self::BORDER . "; margin:0 0 24px 0;'>"
           . $supportPanel
-          . $finePrint;
+          . $finePrint
+          . $unsubscribeBlock;
 
         $html = self::preheaderHtml($preheader) . $body;   // CoreMail::template() adds header, card and footer
 
@@ -120,7 +131,11 @@ class MemberMessageMail {
              . "Need more help?\n"
              . "Sign in to your DCW account and write to DCW Support:\n$supportUrl\n\n"
              . "$rule\n"
-             . "This message was sent to you by the DCW team through DCW Engage.\n";
+             . "This message was sent to you by the DCW team through DCW Engage.\n"
+             . ($unsubscribeUrl !== null
+                 ? "\nTo stop receiving announcements like this one, open:\n$unsubscribeUrl\n"
+                   . "You will still get emails about your own account, such as sign-in codes.\n"
+                 : '');
 
         return [$subject, $html, $alt, $fileName];
     }
@@ -129,8 +144,8 @@ class MemberMessageMail {
      * What the member will see, for the Preview button: ['html' => the whole email as it is sent,
      * 'file' => the attachment's file name or '']. Nothing is sent and no file is read.
      */
-    public static function preview($name, $subject, $message, ?array $attachment = null): array {
-        [, $html, , $fileName] = self::build($name, $subject, $message, $attachment);
+    public static function preview($name, $subject, $message, ?array $attachment = null, ?string $unsubscribeUrl = null): array {
+        [, $html, , $fileName] = self::build($name, $subject, $message, $attachment, $unsubscribeUrl);
         return ['html' => CoreMail::template($html, 'A message from the DCW team'), 'file' => $fileName];
     }
 
@@ -144,9 +159,10 @@ class MemberMessageMail {
      *                         'doc_other' => text typed when doc_type is "other" (optional),
      *                         'type'      => MIME type (optional, default application/pdf)
      *                       ]
+     *   $unsubscribeUrl     null, or the member's link from BulkUnsubscribe::url() (bulk announcements only)
      */
-    public static function send($email, $name, $subject, $message, ?array $attachment = null) {
-        return CoreMail::send(self::outgoing($email, $name, $subject, $message, $attachment));
+    public static function send($email, $name, $subject, $message, ?array $attachment = null, ?string $unsubscribeUrl = null) {
+        return CoreMail::send(self::outgoing($email, $name, $subject, $message, $attachment, $unsubscribeUrl));
     }
 
     /**
@@ -154,8 +170,8 @@ class MemberMessageMail {
      * the attachment (with its final file name). send() is exactly CoreMail::send(outgoing(...)), so a test can
      * read the file name the member will receive here and compare it with what the audit log records.
      */
-    public static function outgoing($email, $name, $subject, $message, ?array $attachment = null): array {
-        [$subject, $html, $alt, $fileName] = self::build($name, $subject, $message, $attachment);
+    public static function outgoing($email, $name, $subject, $message, ?array $attachment = null, ?string $unsubscribeUrl = null): array {
+        [$subject, $html, $alt, $fileName] = self::build($name, $subject, $message, $attachment, $unsubscribeUrl);
 
         $opts = [
             'to'         => $email,
@@ -167,6 +183,14 @@ class MemberMessageMail {
             'dev_result' => false,   // dev mode sends nothing, so the reviewer is told it was not sent
             'dev_log'    => "Member message to $email: $subject" . ($attachment !== null ? " (with $fileName)" : ''),
         ];
+        if ($unsubscribeUrl !== null) {
+            // Mail apps show their own "Unsubscribe" button from these; the POST header makes it one click (RFC 8058).
+            $opts['headers'] = [
+                'List-Unsubscribe'      => '<' . $unsubscribeUrl . '>',
+                'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+                'Precedence'            => 'bulk',
+            ];
+        }
         if ($attachment !== null) {
             $opts['attachments'] = [[
                 'path' => (string) $attachment['path'],
