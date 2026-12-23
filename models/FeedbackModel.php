@@ -131,6 +131,10 @@ class FeedbackModel {
                             $errors[$name] = "$label must be a valid date.";
                         }
                     }
+                    if (!isset($errors[$name]) && in_array($type, ['text', 'textarea'], true)
+                            && ($lengthError = FormModel::lengthError($field, $v)) !== null) {
+                        $errors[$name] = $lengthError;
+                    }
                     $value = $v;
             }
 

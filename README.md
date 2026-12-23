@@ -34,6 +34,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Form kinds: program application, scholarship or fellowship, swag, and feedback. Membership forms are identified by their URL slug.
 - Per-form description, banner image, success message, deadline, notification addresses, on/off switch and "link only" (unlisted) option, with preview before publishing.
 - Guests verify their email before submitting; signed-in members skip this step.
+- Short answer and paragraph questions can have a minimum and maximum length. Both are checked in the browser and on the server, and not when saving a draft.
 - Errors appear under each field, with a summary at the top of the form.
 - Drafts and emailed resume/edit links, with one application per email address per form.
 - File uploads (PDF, JPG, PNG, DOC, DOCX; up to 10 MB each), served only after an access check. The extension must match the detected content. Files are not virus-scanned.

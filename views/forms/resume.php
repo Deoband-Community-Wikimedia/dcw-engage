@@ -325,7 +325,7 @@ engage_header([
                         </select>
 
                     <?php elseif ($type === 'textarea'): ?>
-                        <textarea name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $e($name) ?>" rows="4" <?= $required ?> <?= $disabledAttr ?>><?= $e($value) ?></textarea>
+                        <textarea name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $e($name) ?>" rows="4" <?= $required ?> <?= $disabledAttr ?><?= FormModel::lengthAttrs($field) ?>><?= $e($value) ?></textarea>
 
                     <?php elseif ($type === 'file'):
                         $fieldId = 'file_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $name);
@@ -373,12 +373,13 @@ engage_header([
 
                     <?php else: ?>
                         <input type="<?= $e($type) ?>" name="<?= $e($name) ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $e($name) ?>"
-                            value="<?= $e($value) ?>" <?= $required ?> <?= $disabledAttr ?>>
+                            value="<?= $e($value) ?>" <?= $required ?> <?= $disabledAttr ?><?= FormModel::lengthAttrs($field) ?>>
                     <?php endif; ?>
                 <?php endif; ?>
 
                 <?php if (!$isLocked): ?>
                     <?php if ($eitherHint !== ''): ?><span class="hint"><?= $eitherHint ?></span><?php endif; ?>
+                <?php if (!$isLocked && ($lengthHint = FormModel::lengthHint($field)) !== ''): ?><span class="hint"><?= $lengthHint ?></span><?php endif; ?>
                     <?= engage_field_error($errors, $name, engage_field_id($field)) ?>
                 <?php endif; ?>
             </div>

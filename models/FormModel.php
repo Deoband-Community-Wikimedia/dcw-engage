@@ -596,6 +596,86 @@ class FormModel {
         return $pairs;
     }
 
+    /** The largest length a question may ask for. */
+    public const LENGTH_LIMIT = 10000;
+
+    /**
+     * Checks and tidies every question's min_length and max_length before a form is saved. Only short answer and
+     * paragraph questions keep them. Returns what is wrong, or null.
+     */
+    public static function applyLengthRules(array &$schema, string $kind): ?string {
+        $error = null;
+        $tidy = function (array &$fields) use (&$error, $kind): void {
+            foreach ($fields as &$field) {
+                $given = [];
+                foreach (['min_length', 'max_length'] as $key) {
+                    if (isset($field[$key]) && $field[$key] !== '') $given[$key] = $field[$key];
+                    unset($field[$key]);
+                }
+                $type = $field['type'] ?? 'text';
+                if (!$given || !in_array($type, ['text', 'textarea'], true)) continue;
+
+                $label = (string) ($field['label'] ?? $field['name'] ?? '');
+                // Feedback answers are capped anyway, so a longer rule could never be met.
+                $limit = $kind !== 'feedback' ? self::LENGTH_LIMIT
+                    : ($type === 'textarea' ? FeedbackModel::MAX_LONG : FeedbackModel::MAX_TEXT);
+                foreach ($given as $key => $value) {
+                    $number = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $limit]]);
+                    if ($number === false) {
+                        $error ??= "\"$label\": a length must be a whole number from 1 to $limit.";
+                        continue;
+                    }
+                    $field[$key] = $number;
+                }
+                if (isset($field['min_length'], $field['max_length']) && $field['min_length'] > $field['max_length']) {
+                    $error ??= "\"$label\": the minimum length is larger than the maximum.";
+                }
+            }
+        };
+        if (isset($schema['sections']) && is_array($schema['sections'])) {
+            foreach ($schema['sections'] as &$section) {
+                if (isset($section['fields']) && is_array($section['fields'])) $tidy($section['fields']);
+            }
+            unset($section);
+        }
+        if (isset($schema['fields']) && is_array($schema['fields'])) $tidy($schema['fields']);
+        return $error;
+    }
+
+    /**
+     * What is wrong with an answer's length, or null. An empty answer is for the required rule, not this one.
+     * A line break counts as one character, as it does in the browser.
+     */
+    public static function lengthError(array $field, $value): ?string {
+        if (!is_string($value)) return null;
+        $length = mb_strlen(trim(str_replace("\r\n", "\n", $value)));
+        if ($length === 0) return null;
+        $label = $field['label'] ?? $field['name'] ?? 'This answer';
+        if (isset($field['min_length']) && $length < $field['min_length']) {
+            return "$label is too short (minimum {$field['min_length']} characters).";
+        }
+        if (isset($field['max_length']) && $length > $field['max_length']) {
+            return "$label is too long (maximum {$field['max_length']} characters).";
+        }
+        return null;
+    }
+
+    /** minlength / maxlength attributes for a question's box. $cap is the limit that applies without a rule. */
+    public static function lengthAttrs(array $field, ?int $cap = null): string {
+        $max = $field['max_length'] ?? $cap;
+        return (isset($field['min_length']) ? ' minlength="' . (int) $field['min_length'] . '"' : '')
+            . ($max !== null ? ' maxlength="' . (int) $max . '"' : '');
+    }
+
+    /** The line shown under a question with a length rule, or ''. */
+    public static function lengthHint(array $field): string {
+        $min = (int) ($field['min_length'] ?? 0);
+        $max = (int) ($field['max_length'] ?? 0);
+        if ($min && $max) return "Between $min and $max characters.";
+        if ($min) return "At least $min characters.";
+        return $max ? "Up to $max characters." : '';
+    }
+
     public function validateSubmission($schema, $postData, $skipRequired = false) {
         $errors = [];
         $pairs = self::eitherPairs(is_array($schema) ? $schema : []);
@@ -636,6 +716,12 @@ class FormModel {
                         $errors[$name] = ($field['label'] ?? $name) . " is required.";
                     }
                 }
+            }
+
+            // Length rules wait for the real submission, like the required rule.
+            if (!$skipRequired && !isset($errors[$name])
+                    && ($lengthError = self::lengthError($field, $postData[$name] ?? '')) !== null) {
+                $errors[$name] = $lengthError;
             }
 
             $link = $type === 'url' ? trim((string) ($postData[$name] ?? '')) : '';

@@ -890,7 +890,7 @@ engage_header([
                                 </select>
 
                             <?php elseif ($type === 'textarea'): ?>
-                                <textarea name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" rows="4" <?= $required ?>><?= $value ?></textarea>
+                                <textarea name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" rows="4" <?= $required ?><?= FormModel::lengthAttrs($field) ?>><?= $value ?></textarea>
 
                             <?php elseif ($type === 'file'):
                                 $fieldId = 'file_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $name);
@@ -924,12 +924,13 @@ engage_header([
 
                             <?php else: ?>
                                 <input type="<?= htmlspecialchars($type) ?>" name="<?= $safeName ?>" <?= engage_field_aria($errors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>"
-                                    value="<?= $value ?>" <?= $required ?>
+                                    value="<?= $value ?>" <?= $required ?><?= FormModel::lengthAttrs($field) ?>
                                     <?= WikiUsername::isField($field) ? 'data-wikiuser="1" autocapitalize="sentences" autocomplete="off" spellcheck="false"' : '' ?>>
                             <?php endif; ?>
                         <?php endif; ?>
 
                         <?php if ($eitherHint !== ''): ?><span class="hint"><?= $eitherHint ?></span><?php endif; ?>
+                        <?php if (($lengthHint = FormModel::lengthHint($field)) !== ''): ?><span class="hint"><?= $lengthHint ?></span><?php endif; ?>
                         <?= engage_field_error($errors, $name, engage_field_id($field)) ?>
                     </div>
                     <?php endforeach; ?>

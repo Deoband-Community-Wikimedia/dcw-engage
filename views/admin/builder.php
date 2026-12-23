@@ -4,6 +4,7 @@ require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/FormModel.php';
+require_once __DIR__ . '/../../models/FeedbackModel.php';   // applyLengthRules() reads its answer caps
 
 // Creating and editing forms (and their schemas): organizers and owners for ordinary forms.
 // Membership coordinators get in too, but only for membership forms of their OWN chapters
@@ -167,6 +168,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = htmlspecialchars($showIfError);
         } elseif (($alertError = FormModel::applyAlertRules($decodedSchema, $kind)) !== null) {
             $error = htmlspecialchars($alertError);
+        } elseif (($lengthError = FormModel::applyLengthRules($decodedSchema, $kind)) !== null) {
+            $error = htmlspecialchars($lengthError);
         } else {
             // "Link only" is set here, on the server, from the checkbox, rather than by builder.js.
             // That way the flag is always exactly what the checkbox says, and a builder that only
