@@ -571,6 +571,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     // to $form['form_type'] — the URL slug — instead of the
                     // actual title. Synchronize it with the title resolved above for the applicant email.
                     $form['title'] = $formTitle;
+                    $form['notify_emails'] = FormModel::alertRecipients($schema, $postData, $form['notify_emails'] ?? '');
                     Mailer::sendOrganizerAlert($form, $email, $applicantName, $trackingId);
                 }
             } catch (Exception $e) {

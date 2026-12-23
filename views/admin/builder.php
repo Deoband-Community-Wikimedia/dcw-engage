@@ -165,6 +165,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (($showIfError = FormModel::applyShowIfRules($decodedSchema, $kind)) !== null) {
             // Sections that only show for certain answers: checked and tidied here, not trusted from builder.js.
             $error = htmlspecialchars($showIfError);
+        } elseif (($alertError = FormModel::applyAlertRules($decodedSchema, $kind)) !== null) {
+            $error = htmlspecialchars($alertError);
         } else {
             // "Link only" is set here, on the server, from the checkbox, rather than by builder.js.
             // That way the flag is always exactly what the checkbox says, and a builder that only

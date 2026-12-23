@@ -28,6 +28,10 @@ function createFieldCard(fieldData = null, targetContainer = null) {
     const requiredStr = fieldData && fieldData.required ? 'checked' : '';
     const optionsStr = fieldData && fieldData.options ? fieldData.options.join(', ') : '';
 
+    const alertsStr = fieldData && fieldData.alerts
+        ? Object.entries(fieldData.alerts).map(([answer, emails]) => emails ? `${answer} = ${emails}` : answer).join('\n')
+        : '';
+
     card.innerHTML = `
         <div class="row">
             <div class="field-main">
@@ -57,6 +61,8 @@ function createFieldCard(fieldData = null, targetContainer = null) {
         <div class="options-wrapper" id="options_wrapper_${fieldCounter}">
             <label>Options (comma separated)</label>
             <input type="text" class="field-options" placeholder="Option 1, Option 2, Option 3" value="${optionsStr.replace(/"/g, '&quot;')}">
+            <label for="alerts_${fieldCounter}">Alert emails by answer (optional)</label>
+            <textarea class="field-alerts" id="alerts_${fieldCounter}" rows="2" placeholder="One answer per line: answer = name@example.org, other@example.org">${alertsStr.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
         </div>
 
         <div class="toggle-wrapper either-wrapper" id="either_wrapper_${fieldCounter}">
@@ -647,6 +653,19 @@ function buildSchemaFromForm() {
                 .split(',')
                 .map(option => option.trim())
                 .filter(option => option.length > 0);
+        }
+
+        if (OPTION_TYPES.includes(type)) {
+            const alerts = Object.create(null);
+            card.querySelector('.field-alerts').value.split('\n').map(line => line.trim()).filter(Boolean).forEach(line => {
+                // The last "=" separates them: an answer may contain one. A line without it is sent as it is,
+                // so the server can say what is wrong instead of it vanishing.
+                const at = line.lastIndexOf('=');
+                const answer = (at < 0 ? line : line.slice(0, at)).trim();
+                const emails = at < 0 ? '' : line.slice(at + 1).trim();
+                alerts[answer] = [alerts[answer], emails].filter(Boolean).join(', ');
+            });
+            if (Object.keys(alerts).length) fieldData.alerts = alerts;
         }
 
         return fieldData;
