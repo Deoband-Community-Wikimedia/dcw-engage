@@ -21,6 +21,7 @@
  * counts come from one GROUP BY query and rows are paged per program, without form_data.
  */
 
+require_once __DIR__ . '/../includes/application_files.php';
 require_once __DIR__ . '/MemberModel.php';
 require_once __DIR__ . '/FormModel.php';   // FormModel::isOpen(): the one open/closed rule (active + deadline)
 
@@ -235,6 +236,7 @@ class ApplicationModel {
                 'data' => $formDataJson,
                 'id' => $appId
             ]);
+            ApplicationFiles::sync($this->db, (int) $appId, $formDataJson);
             return $appId;
         } else {
             // A handful of retries against the UNIQUE constraint, not a
@@ -258,7 +260,9 @@ class ApplicationModel {
                         'data' => $formDataJson,
                         'tracking_id' => $trackingId
                     ]);
-                    return $this->db->lastInsertId();
+                    $newId = $this->db->lastInsertId();   // read before sync() inserts anything
+                    ApplicationFiles::sync($this->db, (int) $newId, $formDataJson);
+                    return $newId;
                 } catch (PDOException $e) {
                     // Only retry a tracking_id clash specifically — a
                     // duplicate (form_id, email) race on uniq_form_email is

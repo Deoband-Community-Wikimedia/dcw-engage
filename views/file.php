@@ -22,6 +22,7 @@
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/member_session.php';
+require_once __DIR__ . '/../includes/application_files.php';
 require_once __DIR__ . '/../models/FormModel.php';
 require_once __DIR__ . '/../models/ApplicationModel.php';
 require_once __DIR__ . '/../models/GoodyImages.php';
@@ -131,16 +132,24 @@ foreach (['reimbursement_line_items', 'internet_requests'] as $table) {
     }
 }
 
-// Application answers. LIKE only narrows the search, on the file name alone because answers are stored
-// with json_encode(), which writes "/" as "\/" ('_' is a LIKE wildcard, which only widens it);
-// the exact match is checked on the decoded answers below.
+// Application answers. application_files says which applications hold this file; the exact match is still
+// checked on the decoded answers below. Before that table exists, LIKE narrows the search instead (on the file
+// name alone, because json_encode() writes "/" as "\/").
 if (!$allowed) {
+    $ids    = ApplicationFiles::applicationIds($db, $path);
+    $where  = 'a.form_data LIKE ?';
+    $params = ['%' . basename($path) . '%'];
+    if ($ids !== null) {
+        // id 0 never exists, so a file no application holds matches nothing.
+        $params = $ids ?: [0];
+        $where  = 'a.id IN (' . implode(',', array_fill(0, count($params), '?')) . ')';
+    }
     $st = $db->prepare(
         "SELECT a.id, a.form_data, f.id AS form_id, f.form_type
            FROM applications a JOIN forms f ON f.id = a.form_id
-          WHERE a.form_data LIKE :p"
+          WHERE $where"
     );
-    $st->execute(['p' => '%' . basename($path) . '%']);
+    $st->execute($params);
     foreach ($st->fetchAll() as $row) {
         $data = json_decode((string) $row['form_data'], true);
         if (!is_array($data) || !in_array($path, $data, true)) continue;
