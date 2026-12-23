@@ -34,5 +34,12 @@ $t = schema(['AMU' => 'a@x.org'], 'text');
 check('dropped from other question types', FormModel::applyAlertRules($t, 'application') === null
     && !isset($t['sections'][0]['fields'][0]['alerts']));
 
+// The review queue's filter by answer accepts only pairs the form really has.
+$filters = FormModel::answerFilters(json_encode(schema([])));
+check('choice questions can be filtered', array_keys($filters) === ['club']);
+check('a real pair is read', FormModel::parseAnswerFilter($filters, 'club=AMU') === ['club', 'AMU']);
+check('anything else is ignored', FormModel::parseAnswerFilter($filters, 'club=Other') === null
+    && FormModel::parseAnswerFilter($filters, 'x=AMU') === null && FormModel::parseAnswerFilter($filters, '') === null);
+
 echo $failures ? "$failures failure(s)\n" : "OK\n";
 exit($failures ? 1 : 0);

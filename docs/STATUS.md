@@ -40,6 +40,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Since #357:
 
+- ✅ The review queue can be filtered by an answer within a program.
 - ✅ Alert emails can depend on the answer (for example a different organiser for each club).
 - ✅ `/file` finds application uploads through the new `application_files` table instead of scanning every answer.
 - ✅ Receipts on new reimbursement claims carry the tracking ID; PHPUnit tests; new passwords are checked against known breaches.
@@ -97,7 +98,8 @@ Audit follow-up (#314) and one shared layout (#255):
 | Rating scale and radio fields | ✅ | Rating is a fixed 1 to 5 scale. Conditional sections still depend on dropdowns only |
 | Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
 | Alert emails by answer | ✅ | Per option on dropdown, radio and multiple-choice questions, added to the form's addresses. Not on feedback forms |
-| Review queue filters by answer, saved filters | ⬜ | |
+| Review queue filters by answer | ✅ | One program at a time; the address can be bookmarked |
+| Saved filters inside Engage | ⬜ | |
 | "File or link" either/or required rule | ✅ | Upload a file or share a link |
 | Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
 | Malware scan on uploads | ⬜ | Planned for later. Content type and extension are checked; files are not virus-scanned |
