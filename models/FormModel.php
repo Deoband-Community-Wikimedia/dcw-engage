@@ -476,6 +476,65 @@ class FormModel {
         return array_map('strval', array_values((array) ($field['options'] ?? [])));
     }
 
+    /** Question types whose answers can each have their own alert addresses (field['alerts']: answer => emails). */
+    private const ALERT_TYPES = ['select', 'radio', 'checkbox_group'];
+
+    /** Checks and tidies every question's alert rules before a form is saved. Returns what is wrong, or null. */
+    public static function applyAlertRules(array &$schema, string $kind): ?string {
+        $error = null;
+        $tidy = function (array &$fields) use (&$error, $kind): void {
+            foreach ($fields as &$field) {
+                if (!array_key_exists('alerts', $field)) continue;
+                $rules = $field['alerts'];
+                unset($field['alerts']);
+                if (!is_array($rules) || !$rules || !in_array($field['type'] ?? '', self::ALERT_TYPES, true)) continue;
+
+                $label = (string) ($field['label'] ?? $field['name'] ?? '');
+                if ($kind === 'feedback') { $error ??= 'Feedback forms cannot send alerts by answer.'; continue; }
+                $clean = [];
+                foreach ($rules as $answer => $list) {
+                    $answer = (string) $answer;
+                    if (!in_array($answer, array_map('strval', (array) ($field['options'] ?? [])), true)) {
+                        $error ??= "\"$label\" has alert emails for \"$answer\", which is not one of its options.";
+                        continue;
+                    }
+                    $emails = array_values(array_filter(array_map('trim', explode(',', is_string($list) ? $list : ''))));
+                    $bad = array_filter($emails, fn($e) => !filter_var($e, FILTER_VALIDATE_EMAIL));
+                    if (!$emails || $bad) {
+                        $error ??= "\"$label\", answer \"$answer\": write it as Answer = name@example.org, other@example.org.";
+                        continue;
+                    }
+                    $clean[$answer] = implode(', ', $emails);
+                }
+                if ($clean) $field['alerts'] = $clean;
+            }
+        };
+        if (isset($schema['sections']) && is_array($schema['sections'])) {
+            foreach ($schema['sections'] as &$section) {
+                if (isset($section['fields']) && is_array($section['fields'])) $tidy($section['fields']);
+            }
+            unset($section);
+        }
+        if (isset($schema['fields']) && is_array($schema['fields'])) $tidy($schema['fields']);
+        return $error;
+    }
+
+    /** Who to alert about a submission: the form's own addresses plus those of the answers given. Comma-separated. */
+    public static function alertRecipients(array $schema, array $answers, ?string $formEmails): string {
+        $lists = [(string) $formEmails];
+        foreach (self::visibleFields($schema, $answers) as $field) {
+            foreach ((array) ($answers[$field['name'] ?? ''] ?? []) as $answer) {
+                if (is_string($answer) && isset($field['alerts'][$answer])) $lists[] = (string) $field['alerts'][$answer];
+            }
+        }
+        $unique = [];
+        foreach (explode(',', implode(',', $lists)) as $email) {
+            $email = trim($email);
+            if ($email !== '') $unique[strtolower($email)] ??= $email;
+        }
+        return implode(', ', $unique);
+    }
+
     /**
      * "Upload or link" pairs, [file field => link field]: a file question marked or_next, followed in the
      * same section by a link (url) question. Either answer is enough, and one of the two is required.

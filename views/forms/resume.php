@@ -158,7 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
                     $formTitle = $schema['title'] ?? $application['form_type'];
                     Mailer::sendApplicationReceived($email, $name, $trackingId, $formTitle, $revised);
                     Mailer::sendOrganizerAlert(
-                        ['id' => $application['form_id'], 'form_type' => $application['form_type'], 'title' => $formTitle, 'notify_emails' => $application['notify_emails'] ?? ''],
+                        ['id' => $application['form_id'], 'form_type' => $application['form_type'], 'title' => $formTitle, 'notify_emails' => FormModel::alertRecipients($schema, $postData, $application['notify_emails'] ?? '')],
                         $email,
                         $name,
                         $trackingId,

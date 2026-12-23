@@ -38,6 +38,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Drafts and emailed resume/edit links, with one application per email address per form.
 - File uploads (PDF, JPG, PNG, DOC, DOCX; up to 10 MB each), served only after an access check. The extension must match the detected content. Files are not virus-scanned.
 - Feedback forms have no drafts or tracking IDs. Staff can read responses, reply by email and delete them.
+- A dropdown, radio or multiple-choice question can send alerts to extra addresses for particular answers. In the builder, write one answer per line under **Alert emails by answer**: `Answer = name@example.org, other@example.org`. They are added to the form's own alert emails. Alerts include the applicant's name and email address, so list only people who should see them.
 
 ### Application review
 
