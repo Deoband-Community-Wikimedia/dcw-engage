@@ -58,7 +58,7 @@ class MemberMessageMail {
         if ($attachment !== null) {
             $label    = self::documentLabel($attachment);
             $fileName = self::attachmentName($name, $attachment);
-            $sentence = 'Please find your ' . self::sentenceLabel($attachment, $label) . ' attached.';
+            $sentence = 'Your ' . self::sentenceLabel($attachment, $label) . ' is attached.';
         }
 
         // ---- HTML -------------------------------------------------------------------------------------------
@@ -88,7 +88,7 @@ class MemberMessageMail {
         $supportPanel =
             "<table role='presentation' width='100%' cellpadding='0' cellspacing='0' style='margin:8px 0 0 0;'><tr>"
           . "<td style='background:" . self::PANEL . "; border-radius:10px; padding:24px 24px 0 24px; text-align:center;'>"
-          . "<p style='margin:0 0 6px 0; font-size:17px; font-weight:bold; color:" . self::TEXT . ";'>Need more help?</p>"
+          . "<p style='margin:0 0 6px 0; font-size:17px; font-weight:bold; color:" . self::TEXT . ";'>Need further assistance?</p>"
           . "<p style='margin:0 0 18px 0; font-size:15px; line-height:1.55; color:" . self::TEXT . ";'>"
           . 'Sign in to your DCW account and write to DCW Support.</p>'
           . CoreMail::button($supportUrl, 'Write to DCW Support')
@@ -96,7 +96,7 @@ class MemberMessageMail {
 
         $finePrint =
             "<p style='margin:24px 0 0 0; font-size:13px; line-height:1.6; color:" . self::MUTED . "; text-align:center;'>"
-          . "Button not working? Paste this link into your browser:<br>"
+          . "If the button does not work, copy and paste this link into your browser:<br>"
           . "<a href='" . CoreMail::e($supportUrl) . "' style='color:" . self::BRAND . "; word-break:break-all;'>"
           . CoreMail::e($supportUrl) . '</a></p>';
 
@@ -105,9 +105,9 @@ class MemberMessageMail {
         if ($unsubscribeUrl !== null) {
             $unsubscribeBlock =
                 "<p style='margin:18px 0 0 0; font-size:13px; line-height:1.6; color:" . self::MUTED . "; text-align:center;'>"
-              . 'You are receiving this announcement because you are a DCW member. '
+              . 'You are receiving this announcement as a DCW member. '
               . "<a href='" . CoreMail::e($unsubscribeUrl) . "' style='color:" . self::BRAND . ";'>Unsubscribe from announcements</a>. "
-              . 'You will still get emails about your own account, such as sign-in codes.</p>';
+              . 'Account-related emails, such as sign-in codes, will continue to be sent.</p>';
         }
 
         $body =
@@ -128,13 +128,13 @@ class MemberMessageMail {
              . self::plainMessage($message) . "\n\n"
              . ($attachment !== null ? "$sentence ($fileName)\n\n" : '')
              . "$rule\n\n"
-             . "Need more help?\n"
+             . "Need further assistance?\n"
              . "Sign in to your DCW account and write to DCW Support:\n$supportUrl\n\n"
              . "$rule\n"
-             . "This message was sent to you by the DCW team through DCW Engage.\n"
+             . "This message was sent to you by the DCW team via DCW Engage.\n"
              . ($unsubscribeUrl !== null
-                 ? "\nTo stop receiving announcements like this one, open:\n$unsubscribeUrl\n"
-                   . "You will still get emails about your own account, such as sign-in codes.\n"
+                 ? "\nTo unsubscribe from similar announcements, visit:\n$unsubscribeUrl\n"
+                   . "Account-related emails, such as sign-in codes, will continue to be sent.\n"
                  : '');
 
         return [$subject, $html, $alt, $fileName];
