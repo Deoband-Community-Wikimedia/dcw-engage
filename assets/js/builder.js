@@ -4,6 +4,7 @@ let fieldCounter = 0;
 
 // Question types whose answers the organiser lists. A rating's 1 to 5 scale is fixed.
 const OPTION_TYPES = ['select', 'radio', 'checkbox_group'];
+const LENGTH_TYPES = ['text', 'textarea'];
 
 // Every field key that was ever loaded from a saved schema in this session.
 // Never shrinks, so a trashed question's key can't be handed to a new question
@@ -65,6 +66,13 @@ function createFieldCard(fieldData = null, targetContainer = null) {
             <textarea class="field-alerts" id="alerts_${fieldCounter}" rows="2" placeholder="One answer per line: answer = name@example.org, other@example.org">${alertsStr.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea>
         </div>
 
+        <div class="length-wrapper" id="length_wrapper_${fieldCounter}">
+            <label for="min_length_${fieldCounter}">Minimum characters (optional)</label>
+            <input type="number" class="field-min-length" id="min_length_${fieldCounter}" min="1" step="1" value="${Number(fieldData && fieldData.min_length) || ''}">
+            <label for="max_length_${fieldCounter}">Maximum characters (optional)</label>
+            <input type="number" class="field-max-length" id="max_length_${fieldCounter}" min="1" step="1" value="${Number(fieldData && fieldData.max_length) || ''}">
+        </div>
+
         <div class="toggle-wrapper either-wrapper" id="either_wrapper_${fieldCounter}">
             <input type="checkbox" class="field-or-next" id="either_${fieldCounter}" ${fieldData && fieldData.or_next ? 'checked' : ''}>
             <label for="either_${fieldCounter}">Accept a link instead (add a Link question right below; one of the two is required)</label>
@@ -85,6 +93,7 @@ function createFieldCard(fieldData = null, targetContainer = null) {
     // Set from script: the policy allows that, unlike a style attribute in the markup above.
     card.querySelector('.options-wrapper').style.display = OPTION_TYPES.includes(type) ? 'block' : 'none';
     card.querySelector('.either-wrapper').style.display = type === 'file' ? '' : 'none';
+    card.querySelector('.length-wrapper').style.display = LENGTH_TYPES.includes(type) ? '' : 'none';
 
     (targetContainer || document.querySelector('.section-fields')).appendChild(card);
 }
@@ -94,6 +103,7 @@ window.toggleOptions = function (selectElement, id) {
     const wrapper = document.getElementById(`options_wrapper_${id}`);
     wrapper.style.display = OPTION_TYPES.includes(selectElement.value) ? 'block' : 'none';
     document.getElementById(`either_wrapper_${id}`).style.display = selectElement.value === 'file' ? '' : 'none';
+    document.getElementById(`length_wrapper_${id}`).style.display = LENGTH_TYPES.includes(selectElement.value) ? '' : 'none';
 };
 
 // Remove a field block
@@ -660,6 +670,12 @@ function buildSchemaFromForm() {
 
         const fieldData = {name, label, type, required: isRequired};
         if (type === 'file' && card.querySelector('.field-or-next').checked) fieldData.or_next = true;
+        if (LENGTH_TYPES.includes(type)) {
+            const min = card.querySelector('.field-min-length').value;
+            const max = card.querySelector('.field-max-length').value;
+            if (min) fieldData.min_length = Number(min);
+            if (max) fieldData.max_length = Number(max);
+        }
 
         if (OPTION_TYPES.includes(type)) {
             fieldData.options = card.querySelector('.field-options').value

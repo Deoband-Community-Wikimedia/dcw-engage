@@ -561,15 +561,16 @@ engage_header([
 
                         <?php elseif ($type === 'textarea'): ?>
                             <textarea name="<?= $safeName ?>" <?= engage_field_aria($fbErrors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" rows="5"
-                                maxlength="<?= FeedbackModel::MAX_LONG ?>" <?= $required ?>><?= $value ?></textarea>
+                                <?= $required ?><?= FormModel::lengthAttrs($field, FeedbackModel::MAX_LONG) ?>><?= $value ?></textarea>
 
                         <?php else: ?>
                             <input type="<?= in_array($type, $inputTypes, true) ? $type : 'text' ?>"
                                 name="<?= $safeName ?>" <?= engage_field_aria($fbErrors, $name, engage_field_id($field)) ?> id="<?= $safeName ?>" value="<?= $value ?>"
-                                maxlength="<?= FeedbackModel::MAX_TEXT ?>" <?= $required ?>>
+                                <?= $required ?><?= FormModel::lengthAttrs($field, FeedbackModel::MAX_TEXT) ?>>
                         <?php endif; ?>
                     <?php endif; ?>
 
+                    <?php if (($lengthHint = FormModel::lengthHint($field)) !== ''): ?><span class="hint"><?= $lengthHint ?></span><?php endif; ?>
                     <?= engage_field_error($fbErrors, $name, engage_field_id($field)) ?>
                 </div>
                 <?php endforeach; ?>
