@@ -53,7 +53,7 @@ php -S localhost:8000
 
 ## 🛠️ Codebase Structure
 
-- `index.php` — Single entry router mapping public & admin URLs.
+- `index.php` — Front controller. The route table mapping public & admin URLs is in `includes/router.php`.
 - `views/` — View templates (public forms in `views/forms/`, admin tools in `views/admin/`).
 - `models/` — Data models (`FormModel.php`, `ApplicationModel.php`, `NotesModel.php`, `InviteModel.php`).
 - `includes/` — Core infrastructure (`init.php`, `auth.php`, `db.php`, `csrf.php`, `mailer.php`, `audit.php`, `markdown.php`).

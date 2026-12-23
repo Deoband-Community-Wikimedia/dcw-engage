@@ -162,7 +162,7 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 ├── views/         # Public, member, admin, finance and form pages
 ├── composer.json
 ├── database.sql   # Complete schema for a fresh database
-└── index.php      # Front controller and route definitions
+└── index.php      # Front controller (route table in includes/router.php)
 ```
 
 ## Local setup
@@ -236,7 +236,7 @@ Then visit `http://localhost:8000/`. Useful routes include:
 | `/admin/goodies`, `/admin/assets`, `/admin/contests`, `/admin/event-cards` | Program administration |
 | `/finance` | Combined payment queue |
 
-The full route list is in `index.php`.
+The full route list is in `includes/router.php`.
 
 For production, deploy behind a web server configured to use the repository's rewrite and access-control rules. Do not expose configuration, SQL files, internal PHP directories, or uploaded files directly. The `/file` route checks access before returning uploaded content. It finds the application that holds a file through the `application_files` table; if files go missing from that index, `php bin/backfill_application_files.php` rebuilds it.
 
