@@ -289,6 +289,15 @@ CREATE TABLE IF NOT EXISTS `applications` (
   CONSTRAINT `applications_ibfk_1` FOREIGN KEY (`form_id`) REFERENCES `forms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Which uploads each application holds, for /file (includes/application_files.php).
+CREATE TABLE IF NOT EXISTS `application_files` (
+  `application_id` int(11) NOT NULL,
+  `file_path` varchar(255) NOT NULL,
+  PRIMARY KEY (`application_id`,`file_path`),
+  KEY `idx_application_files_path` (`file_path`),
+  CONSTRAINT `application_files_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Swag: courier details of a dispatched application, one row each. Removed with the application
 -- (ON DELETE CASCADE) and by the PII scrub 30 days after dispatch (cron/scrub_pii.php).
 --   awb            the courier's consignment number; not the DCW- tracking ID

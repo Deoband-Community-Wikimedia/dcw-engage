@@ -47,6 +47,7 @@ $dryRun = in_array('--dry-run', $args, true);
 
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/pii_scrub.php';
+require_once __DIR__ . '/../includes/application_files.php';
 require_once __DIR__ . '/../models/FormModel.php';
 require_once __DIR__ . '/../includes/retention.php';
 require_once __DIR__ . '/../includes/audit.php';
@@ -157,6 +158,7 @@ try {
                 'data'  => json_encode($formData),
                 'id'    => $app['id'],
             ]);
+            ApplicationFiles::sync($db, (int) $app['id'], $formData);
 
             // A scrubbed draft must not stay editable or listed as waiting.
             if ($app['status'] === 'Draft') {

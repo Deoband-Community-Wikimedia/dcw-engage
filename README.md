@@ -233,7 +233,7 @@ Then visit `http://localhost:8000/`. Useful routes include:
 
 The full route list is in `index.php`.
 
-For production, deploy behind a web server configured to use the repository's rewrite and access-control rules. Do not expose configuration, SQL files, internal PHP directories, or uploaded files directly. The `/file` route checks access before returning uploaded content.
+For production, deploy behind a web server configured to use the repository's rewrite and access-control rules. Do not expose configuration, SQL files, internal PHP directories, or uploaded files directly. The `/file` route checks access before returning uploaded content. It finds the application that holds a file through the `application_files` table; if files go missing from that index, `php bin/backfill_application_files.php` rebuilds it.
 
 ## Optional integrations
 
@@ -275,6 +275,7 @@ Before the baseline, run any of these you have not run yet, once each, in this o
 - `migrations/2026_12_20_member_bulk_attachment.sql` (PDF on bulk email; adds columns to the table above)
 - `migrations/2026_12_22_member_bulk_optout.sql` (members who unsubscribed from announcements). Run `php bin/migrate.php up`. Until it is run, bulk email is not sent and cannot be queued, because every announcement carries an unsubscribe link (which also needs a valid `security.field_encryption_key`)
 - `migrations/2026_12_21_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
+- `migrations/2026_12_23_application_files.sql` (index of uploaded files per application). Run `php bin/migrate.php up`, then `php bin/backfill_application_files.php` straight away: until the backfill finishes, older application files return "File not found". Before the migration, `/file` works as it did
 
 Do not run migration or data-maintenance scripts blindly against production.
 

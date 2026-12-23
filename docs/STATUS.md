@@ -2,7 +2,7 @@
 
 Living document: what is built, what is in progress and what is left. See [README.md](../README.md) for feature detail and setup.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 
 Legend: ✅ built · 🟡 partial or waiting · ⬜ not started
 
@@ -40,6 +40,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Since #357:
 
+- ✅ `/file` finds application uploads through the new `application_files` table instead of scanning every answer.
 - ✅ Receipts on new reimbursement claims carry the tracking ID; PHPUnit tests; new passwords are checked against known breaches.
 - ✅ Errors that are caught and ignored are no longer silent. `app_log_ignored()` writes every one to `app_errors.log` with the file and line that ignored it; a missing table or column is logged once an hour as `MIGRATION?` (before, a missing table left no trace).
 - ✅ The older date formatter wrappers are gone: callers use `ist_format()`, `ist_datetime()` and `ist_label()` directly (`includes/dates.php`).
@@ -96,17 +97,17 @@ Audit follow-up (#314) and one shared layout (#255):
 | Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
 | Alert emails by answer | ⬜ | Alert addresses are set per form |
 | Review queue filters by answer, saved filters | ⬜ | |
-| "File or link" either/or required rule | ⬜ | |
+| "File or link" either/or required rule | ✅ | Upload a file or share a link |
 | Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
-| Malware scan on uploads | ⬜ | Content type and extension are checked; files are not virus-scanned |
+| Malware scan on uploads | ⬜ | Planned for later. Content type and extension are checked; files are not virus-scanned |
 | Upload file names | ✅ | Older files keep their names |
 | Rate limiting on public actions | ✅ | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes (per address and IP), member emails and the live preview are capped. Member sign-in uses its own per-account lock. Contest entry checks, resume-link uploads and award receipts are capped |
 | Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/2026_12_22_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
 | Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
 | PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
 | Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |
-| `application_files` table | ⬜ | `/file` access and review search still use `LIKE` on JSON answers |
-| Encryption key rotation | ⬜ | Rotation must also cover two-factor secrets and recovery codes |
+| `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
+| Encryption key rotation | ⬜ | Not planned for now |
 | `public/` web root | ⬜ | Internal folders are blocked by `.htaccess` |
 
 ## Needs a person
@@ -118,15 +119,14 @@ Audit follow-up (#314) and one shared layout (#255):
 ## Decisions
 
 - **Remembered devices and two-factor:** a remembered device skips the two-factor code. Remember-me lasts up to 6 months, or 7 days for owners and finance. Payments, role changes and bulk email still ask for the password again after 15 minutes, and a remembered session counts as not recently confirmed.
-- **Form storage:** forms share one database. Questions are stored in `forms.schema_json` and answers as JSON in `applications.form_data`. We do not plan a separate database per form. The cost is that finding a file or a word in the answers scans JSON with `LIKE` (see the `application_files` row above).
+- **Form storage:** forms share one database. Questions are stored in `forms.schema_json` and answers as JSON in `applications.form_data`. We do not plan a separate database per form. Uploaded files are indexed in `application_files`; finding a word in the answers still scans JSON with `LIKE`.
 
 ## Suggested next steps
 
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
 3. Define the minimal archive record for retention.
-4. Add the `application_files` table, so `/file` access and review search stop scanning JSON.
-5. Decide on a malware scan.
-6. Scope multi-step and nested forms.
+4. Scope multi-step and nested forms.
+5. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
