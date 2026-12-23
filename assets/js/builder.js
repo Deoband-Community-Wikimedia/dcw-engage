@@ -464,6 +464,19 @@ function dropdownOptions(card) {
     return card.querySelector('.field-options').value.split(',').map(o => o.trim()).filter(o => o.length > 0);
 }
 
+// Does "from" depend on "target", directly or through other sections?
+function sectionDependsOn(from, target) {
+    const seen = new Set();
+    let section = from;
+    while (section && !seen.has(section)) {
+        seen.add(section);
+        const card = section._cond && section._cond.cardId ? document.getElementById(section._cond.cardId) : null;
+        section = card ? card.closest('.form-section-card') : null;
+        if (section === target) return true;
+    }
+    return false;
+}
+
 function refreshConditions() {
     const sections = Array.from(document.querySelectorAll('.form-section-card'));
     const kindSelect = document.getElementById('form_kind');
@@ -491,10 +504,10 @@ function refreshConditions() {
         if (!cond || !box) return;
         box.style.display = feedback ? 'none' : '';
 
-        // Dropdown questions in OTHER sections that are always shown (no chains of conditions).
+        // Dropdown questions in OTHER sections, except ones that already depend on this section (a loop).
         const candidates = [];
         sections.forEach(other => {
-            if (other === section || (other._cond && other._cond.cardId)) return;
+            if (other === section || sectionDependsOn(other, section)) return;
             other.querySelectorAll('.field-card').forEach(card => {
                 if (card.querySelector('.field-type').value === 'select') candidates.push(card);
             });
@@ -533,7 +546,7 @@ function refreshConditions() {
         };
         const controller = cond.cardId ? document.getElementById(cond.cardId) : null;
         if (gone || (cond.cardId && !controller)) {
-            warn('The question this section depends on was removed, is no longer a dropdown, or is now inside a conditional section. Pick a question, or choose "Always show this section".');
+            warn('The question this section depends on was removed, is no longer a dropdown, or now depends on this section. Pick a question, or choose "Always show this section".');
         } else if (controller) {
             const options = dropdownOptions(controller);
             const stale = cond.values.filter(v => !options.includes(v));

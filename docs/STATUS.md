@@ -40,6 +40,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Since #357:
 
+- ✅ Conditional sections can be chained (Club, then call, then questions about the call).
 - ✅ The review queue can be filtered by an answer within a program.
 - ✅ Alert emails can depend on the answer (for example a different organiser for each club).
 - ✅ `/file` finds application uploads through the new `application_files` table instead of scanning every answer.
@@ -96,7 +97,7 @@ Audit follow-up (#314) and one shared layout (#255):
 |---|---|---|
 | Multi-step forms with progress | ⬜ | Sections show on one page |
 | Rating scale and radio fields | ✅ | Rating is a fixed 1 to 5 scale. Conditional sections still depend on dropdowns only |
-| Nested dropdowns (Club → Active Call) | ⬜ | Conditional sections cover only part of this |
+| Nested dropdowns (Club → Active Call) | ✅ | Conditional sections can depend on a dropdown inside another conditional section. Each club has its own call dropdown in its own section |
 | Alert emails by answer | ✅ | Per option on dropdown, radio and multiple-choice questions, added to the form's addresses. Not on feedback forms |
 | Review queue filters by answer | ✅ | One program at a time; the address can be bookmarked |
 | Saved filters inside Engage | ⬜ | |
@@ -129,7 +130,7 @@ Audit follow-up (#314) and one shared layout (#255):
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
 3. Define the minimal archive record for retention.
-4. Scope multi-step and nested forms.
+4. Scope multi-step forms.
 5. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
