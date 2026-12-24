@@ -50,3 +50,7 @@ body.ui main table thead th { position:sticky; top:0; background:#fff; z-index:1
 body.ui main table tbody tr:hover > td { background:#f0f4f9; }
 body.f2 .alert:focus { outline:2px solid var(--primary); outline-offset:2px; }
 body.f2 :is(a,button,input,select,textarea,summary):focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+
+/* The member menu panel leaves out what the side menu already shows. On small screens the side menu is a
+   scrolling strip, so the panel keeps everything there. */
+@media (min-width:861px) { body.has-rail .mpop .in-rail { display:none; } }
