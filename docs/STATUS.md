@@ -58,6 +58,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Since #357:
 
+- ✅ Step 1 of the `public/` web root plan: picture folders and asset files are found without relying on the web root (`includes/paths.php`). No files moved.
 - ✅ Multi-step forms: a per-form switch in the builder shows one titled section per step, with a progress bar (`assets/js/form-steps.js`). Off by default. Not yet tried on a phone or with a screen reader.
 - ✅ Application stats page: totals per program that stay after scrubbing.
 - ✅ Conditional sections can be chained (Club, then call, then questions about the call).
@@ -118,7 +119,7 @@ Audit follow-up (#314) and one shared layout (#255):
 | Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
 | Malware scan on uploads | ⬜ | Planned for later. Content type and extension are checked; files are not virus-scanned |
 | Encryption key rotation | ⬜ | Not planned for now |
-| `public/` web root | ⬜ | Internal folders are blocked by `.htaccess` |
+| `public/` web root | 🟡 | [Plan](PUBLIC_WEB_ROOT.md) written and step 1 done; no files moved. Internal folders are blocked by `.htaccess` |
 
 ## Needs a person
 
@@ -136,7 +137,7 @@ Audit follow-up (#314) and one shared layout (#255):
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
 3. Try a multi-step form on a phone before turning it on for a live program.
-4. Write the `public/` web root plan.
+4. Finish the server checks in [PUBLIC_WEB_ROOT.md](PUBLIC_WEB_ROOT.md), then do its step 2.
 5. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.

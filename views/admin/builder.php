@@ -476,5 +476,5 @@ engage_header([
         pf.addEventListener('submit', patch);
     })();
 </script>
-<script src="/assets/js/builder.js?v=<?= filemtime(__DIR__ . '/../../assets/js/builder.js') ?>"></script>
+<script src="<?= htmlspecialchars(engage_asset('/assets/js/builder.js'), ENT_QUOTES) ?>"></script>
 <?php engage_footer(); ?>

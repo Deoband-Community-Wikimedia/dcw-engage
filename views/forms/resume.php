@@ -402,8 +402,8 @@ engage_header([
 </div>
 
 <?php if (!$isLocked): ?>
-<script src="/assets/js/conditional-sections.js?v=<?= filemtime(__DIR__ . '/../../assets/js/conditional-sections.js') ?>"></script>
-<script src="/assets/js/form-steps.js?v=<?= filemtime(__DIR__ . '/../../assets/js/form-steps.js') ?>"></script>
+<script src="<?= htmlspecialchars(engage_asset('/assets/js/conditional-sections.js'), ENT_QUOTES) ?>"></script>
+<script src="<?= htmlspecialchars(engage_asset('/assets/js/form-steps.js'), ENT_QUOTES) ?>"></script>
 <script nonce="<?= Csp::nonce() ?>">
     // Drag-and-drop wiring for every file field on the page.
     document.querySelectorAll('.dropzone-input').forEach(function (input) {

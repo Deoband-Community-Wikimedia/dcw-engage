@@ -951,8 +951,8 @@ engage_header([
     <?php endif; ?>
 </div>
 
-<script src="/assets/js/conditional-sections.js?v=<?= filemtime(__DIR__ . '/../../assets/js/conditional-sections.js') ?>"></script>
-<script src="/assets/js/form-steps.js?v=<?= filemtime(__DIR__ . '/../../assets/js/form-steps.js') ?>"></script>
+<script src="<?= htmlspecialchars(engage_asset('/assets/js/conditional-sections.js'), ENT_QUOTES) ?>"></script>
+<script src="<?= htmlspecialchars(engage_asset('/assets/js/form-steps.js'), ENT_QUOTES) ?>"></script>
 <script nonce="<?= Csp::nonce() ?>">
     document.querySelectorAll('.dropzone-input').forEach(input => {
         const fieldId = input.id;

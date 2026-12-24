@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../includes/paths.php';
 require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/MemberAuthModel.php';
@@ -79,7 +80,7 @@ class MemberCardModel
      */
     private static function logoFile(string $chapter, array $exts): ?string
     {
-        $dir = dirname(__DIR__) . self::LOGO_DIR;
+        $dir = engage_public_dir() . self::LOGO_DIR;
         foreach ([$chapter, 'generic'] as $key) {
             if (!preg_match('/^[a-z]+$/', $key)) {
                 continue;
@@ -106,7 +107,7 @@ class MemberCardModel
         if ($name === null) {
             return null;
         }
-        $v = @filemtime(dirname(__DIR__) . self::LOGO_DIR . $name);
+        $v = @filemtime(engage_public_dir() . self::LOGO_DIR . $name);
         return self::LOGO_DIR . $name . ($v ? '?v=' . $v : '');
     }
 
@@ -117,7 +118,7 @@ class MemberCardModel
         if ($name === null) {
             return null;
         }
-        $bytes = @file_get_contents(dirname(__DIR__) . self::LOGO_DIR . $name);
+        $bytes = @file_get_contents(engage_public_dir() . self::LOGO_DIR . $name);
         if ($bytes === false) {
             return null;
         }

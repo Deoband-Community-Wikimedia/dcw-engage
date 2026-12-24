@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/paths.php';
 require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/app_log.php';
 require_once __DIR__ . '/event_card_template.php';
@@ -49,7 +50,7 @@ function event_card_frame_png(string $colour): string
     }
     $cache[$hex] = '';
 
-    $path = __DIR__ . '/../assets/event-cards/jali-frame.png';
+    $path = engage_public_dir() . '/assets/event-cards/jali-frame.png';
     if (!is_file($path) || !function_exists('imagecreatefrompng')) {
         return '';
     }

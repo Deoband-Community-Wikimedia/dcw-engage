@@ -37,8 +37,7 @@ HT;
     public static function dir(): string
     {
         if (defined('ASSET_IMAGES_DIR')) return rtrim((string) ASSET_IMAGES_DIR, '/\\');
-        $root = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
-        return $root === '' ? '' : $root . '/uploads/assets';
+        return dirname(__DIR__) . '/uploads/assets';
     }
 
     public static function url(string $file): string
