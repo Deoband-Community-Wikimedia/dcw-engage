@@ -1,6 +1,6 @@
 # Plan: a `public/` web root
 
-Status: proposal. No code or server setting has changed.
+Status: step 1 done. No files have moved and no server setting has changed.
 
 ## Goal
 
@@ -23,13 +23,16 @@ files (above all uploads and logs) can be fetched by address.
 
 Private folders do not move, so stored `uploads/...` values, cron commands and `includes/config.php` stay as they are.
 
-## What would break today
+## What depends on the layout
+
+The first four rows are fixed (step 1). The rest belong to step 2.
 
 | Where | Problem | Fix |
 |---|---|---|
 | `models/GoodyImages.php`, `models/AssetImages.php` | Picture folder is `DOCUMENT_ROOT/uploads/...`. With the new root, existing pictures vanish and new ones are saved inside `public/`, where a later deploy or clean-up may miss them | Use the app folder, not `DOCUMENT_ROOT` |
+| `models/EventCardModel.php`, `models/MemberCardModel.php` | Read chapter logos from `assets/` on disk | `engage_public_dir()` |
 | `views/admin/builder.php`, `views/forms/renderer.php`, `views/forms/resume.php` | `filemtime(__DIR__ . '/../../assets/js/...')` | `engage_asset()`, which already looks in `public/` |
-| `includes/event_card_pdf.php`, `includes/member_card_template.php` | Read images from `assets/` on disk | `engage_asset_file()` or the new path |
+| `includes/event_card_pdf.php`, `includes/member_card_template.php` | Read images from `assets/` on disk | `engage_public_dir()` |
 | `index.php` | Includes are relative to the app folder; the local-server block serves `assets/` beside it | Move to `public/index.php` and adjust both |
 | `.htaccess` | Routing and security headers live at the top level | Give `public/.htaccess` its own full copy; do not rely on the parent file |
 | Tests, `verify.yml`, README | Paths to `assets/` and `index.php`; `php -S` command | `php -S localhost:8000 -t public public/index.php` |
@@ -57,7 +60,7 @@ If the answer to 2 is no, see "If the document root cannot change".
 
 ## Steps (one PR each)
 
-1. **Remove the layout assumptions.** The first three rows of the table. No file moves; works as now.
+1. **Remove the layout assumptions.** Done. The first four rows of the table; no files moved.
 2. **Add `public/`, keeping both roots working.** Move `assets/` and `robots.txt` into `public/`. Add
    `public/index.php` and `public/.htaccess`. The top-level `index.php` becomes one line that loads
    `public/index.php`, and the top-level `.htaccess` rewrites `/assets/...` and `/robots.txt` to `public/`.

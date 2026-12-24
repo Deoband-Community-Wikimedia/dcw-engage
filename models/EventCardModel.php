@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../includes/paths.php';
 require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/MemberCardModel.php';
@@ -82,7 +83,7 @@ class EventCardModel
     public static function availableLogos(): array
     {
         $keys = [];
-        foreach (glob(dirname(__DIR__) . self::LOGO_DIR . '*.{png,svg}', GLOB_BRACE) ?: [] as $file) {
+        foreach (glob(engage_public_dir() . self::LOGO_DIR . '*.{png,svg}', GLOB_BRACE) ?: [] as $file) {
             $key = pathinfo($file, PATHINFO_FILENAME);
             if ($key !== 'generic' && preg_match('/^[A-Za-z0-9_-]+$/', $key)) {
                 $keys[$key] = true;
@@ -100,7 +101,7 @@ class EventCardModel
             return null;
         }
         foreach (['png', 'svg'] as $ext) {
-            $file = dirname(__DIR__) . self::LOGO_DIR . $key . '.' . $ext;
+            $file = engage_public_dir() . self::LOGO_DIR . $key . '.' . $ext;
             if (is_file($file)) {
                 $bytes = @file_get_contents($file);
                 if ($bytes === false) {

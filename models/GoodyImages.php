@@ -18,7 +18,7 @@
  *     EXIF is applied first so the picture does not turn sideways;
  *   - it is saved under a random name. The uploaded name is never kept or used.
  *
- * Where the folder is: $_SERVER['DOCUMENT_ROOT'] . '/uploads/goodies', unless config defines
+ * Where the folder is: uploads/goodies in the app folder, unless config defines
  * GOODY_IMAGES_DIR (an absolute path). A folder outside the web root is the strongest choice.
  * If config defines GOODY_IMAGES_URL (a public URL path ending in /), url() uses it instead of the gate;
  * leave it undefined to keep the pictures members-only.
@@ -53,8 +53,7 @@ HT;
     public static function dir(): string
     {
         if (defined('GOODY_IMAGES_DIR')) return rtrim((string) GOODY_IMAGES_DIR, '/\\');
-        $root = rtrim((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''), '/\\');
-        return $root === '' ? '' : $root . '/uploads/goodies';
+        return dirname(__DIR__) . '/uploads/goodies';
     }
 
     /** The address a page uses for a picture: the members-only gate, unless config defines GOODY_IMAGES_URL. */
