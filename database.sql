@@ -1397,6 +1397,10 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
   `recall_due_on` date DEFAULT NULL,
   `return_method` enum('handover','courier') DEFAULT NULL,
   `return_tracking` varchar(120) DEFAULT NULL,      -- courier and tracking number, only for types that allow shipping
+  `handover_proposal` varchar(300) DEFAULT NULL,
+  `picker_member_id` varchar(40) DEFAULT NULL,
+  `pickup_note` varchar(300) DEFAULT NULL,
+  `pickup_set_at` datetime DEFAULT NULL,
   `custodian_member_id` varchar(40) DEFAULT NULL,   -- NULL = the holder has it. Set = the member who collected it for DCW.
   `custody_since` datetime DEFAULT NULL,            -- when that member confirmed collection
   `returned_at` datetime DEFAULT NULL,
