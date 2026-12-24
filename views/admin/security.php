@@ -240,7 +240,7 @@ engage_header([
         <input type="password" name="password" id="ds-password" required autocomplete="current-password">
         <label for="ds-code">Authentication code</label>
         <input type="text" name="code" id="ds-code" required autocomplete="one-time-code" spellcheck="false" maxlength="24">
-        <button type="submit" class="btn-danger">Turn off two-factor sign-in</button>
+        <button type="submit" class="btn-danger-ghost">Turn off two-factor sign-in</button>
     </form>
 <?php endif; ?>
 <?php endif; ?>
@@ -276,7 +276,7 @@ engage_header([
         <?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?>
         <input type="hidden" name="action" value="email_reset">
         <p>Forgot your current password?</p>
-        <button type="submit" class="btn-primary">Email me a reset link</button>
+        <button type="submit" class="btn-ghost">Email me a reset link</button>
     </form>
 <?php endif; ?>
 </section>
