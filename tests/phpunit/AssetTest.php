@@ -357,6 +357,46 @@ final class AssetTest extends DatabaseTestCase
         $this->assertSame('In stock', $this->status($a));
     }
 
+    public function testPickupCanBeDeclinedReassignedAndCleared(): void
+    {
+        [$loan, $holder] = $this->recalledLoan();
+        $first = $this->member();
+        $this->assertTrue($this->assets->assignPickup($loan, $first, 'Friday', self::STAFF)['ok']);
+        $this->assertFalse($this->assets->pickerRespond($loan, $this->member(), true)['ok']);
+        $this->assertTrue($this->assets->pickerRespond($loan, $first, false, 'Away')['ok']);
+        $this->assertSame(1, $this->assets->pickupsNeedingStaffCount());
+        $this->assertSame([], $this->assets->pickupsForPicker($first));
+
+        $second = $this->member();
+        $this->assertTrue($this->assets->assignPickup($loan, $second, 'Monday', self::STAFF)['ok']);
+        $this->assertSame(0, $this->assets->pickupsNeedingStaffCount());
+        $view = $this->assets->pickupsForPicker($second)[0];
+        $this->assertArrayNotHasKey('holder_member_id', $view);
+        $this->assertSame("User$holder", $view['holder_name']);
+
+        $this->assertTrue($this->assets->holderHandedOver($loan, $holder)['ok']);
+        $this->assertFalse($this->assets->holderHandedOver($loan, $holder)['ok']);
+        $this->assertNull($this->assets->getLoan($loan)['custodian_member_id'], 'the holder cannot move custody');
+
+        $this->assertTrue($this->assets->clearPickup($loan, self::STAFF)['ok']);
+        $this->assertSame([], $this->assets->pickupsForPicker($second));
+    }
+
+    public function testStaffCanReverseACollection(): void
+    {
+        [$loan, $holder] = $this->recalledLoan();
+        $picker = $this->member();
+        $this->assets->assignPickup($loan, $picker, 'Friday', self::STAFF);
+        $this->assets->pickerRespond($loan, $picker, true);
+        $this->assertFalse($this->assets->pickerCollect($loan, $picker, 'Good', false)['ok'], 'box not ticked');
+        $this->assertTrue($this->assets->pickerCollect($loan, $picker, 'Good', true)['ok']);
+        $this->assertFalse($this->assets->clearPickup($loan, self::STAFF)['ok']);
+        $this->assertTrue($this->assets->reverseCollection($loan, self::STAFF)['ok']);
+        $this->assertNull($this->assets->getLoan($loan)['custodian_member_id']);
+        $this->assertTrue($this->assets->memberEligibility($holder)['holds']);
+        $this->assertFalse($this->assets->reverseCollection($loan, self::STAFF)['ok']);
+    }
+
     // ---- Defaults -----------------------------------------------------------------------------
 
     public function testOverdueRecallIsFlaggedThenConfirmedAndOnlyStaffCanLiftIt(): void
