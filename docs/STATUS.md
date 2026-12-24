@@ -137,7 +137,7 @@ Audit follow-up (#314) and one shared layout (#255):
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
 3. Try a multi-step form on a phone before turning it on for a live program.
-4. Add tests for `AssetModel.php`, then split it.
+4. Keep splitting the largest views and models, one file per pull request (`AssetModel.php` and `PointsModel.php` are done).
 5. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
