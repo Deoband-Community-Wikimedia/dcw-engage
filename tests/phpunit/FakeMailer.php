@@ -25,4 +25,8 @@ class Mailer
     public static function sendAssetDefaultCleared(string $email, ...$rest): bool { return self::record('sendAssetDefaultCleared', $email); }
     public static function sendAssetChatNotice(string $email, ...$rest): bool { return self::record('sendAssetChatNotice', $email); }
     public static function sendAssetPickupUpdate(string $email, ...$rest): bool { return self::record('sendAssetPickupUpdate', $email); }
+    public static function sendOrderPlaced(string $email, ...$rest): bool { return self::record('sendOrderPlaced', $email); }
+    public static function sendOrderDispatched(string $email, ...$rest): bool { return self::record('sendOrderDispatched', $email); }
+    public static function sendOrderRefunded(string $email, ...$rest): bool { return self::record('sendOrderRefunded', $email); }
+    public static function sendOrderCancelled(string $email, ...$rest): bool { return self::record('sendOrderCancelled', $email); }
 }
