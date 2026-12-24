@@ -224,6 +224,32 @@ final class AssetTest extends DatabaseTestCase
         $this->assertSame('In stock', $this->status($a));
     }
 
+    public function testRejectionNeedsAReasonAndAQuestionCanBeAnswered(): void
+    {
+        $m = $this->member();
+        $a = $this->gadget();
+        $tracking = $this->request($m, $a)['tracking_id'];
+        $this->assertNull($this->assets->requestForMember($tracking, $this->member()));
+        $id = (int) $this->assets->requestForMember($tracking, $m)['id'];
+        $this->assertSame($id, (int) $this->assets->requestForAsset($a)['id']);
+        $this->assertSame(1, $this->assets->pendingRequestCount());
+
+        $this->assertFalse($this->assets->memberReply($id, $m, 'Early')['ok']);
+        $this->assertTrue($this->assets->staffDecide($id, 'info', 'Which event?', self::STAFF)['ok']);
+        $this->assertSame(0, $this->assets->pendingRequestCount());
+        $this->assertFalse($this->assets->memberReply($id, $this->member(), 'Not mine')['ok']);
+        $this->assertTrue($this->assets->memberReply($id, $m, 'The workshop')['ok']);
+        $this->assertArrayNotHasKey('author', $this->assets->requestMessages($id, true)[0]);
+        $this->assertCount(2, $this->assets->requestMessages($id));
+
+        $this->assertFalse($this->assets->staffDecide($id, 'reject', '', self::STAFF)['ok']);
+        $this->assertTrue($this->assets->staffDecide($id, 'reject', 'Needed elsewhere', self::STAFF)['ok']);
+        $this->assertSame('In stock', $this->status($a));
+        $this->assertArrayNotHasKey('decided_by', $this->assets->requestsForMember($m)[0]);
+        $this->assertCount(0, $this->assets->requestsList());
+        $this->assertCount(1, $this->assets->requestsList('all'));
+    }
+
     // ---- Usage reports ------------------------------------------------------------------------
 
     public function testReportOpensOnceAndProblemsAreFlagged(): void
