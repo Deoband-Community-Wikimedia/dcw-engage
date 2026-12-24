@@ -83,7 +83,9 @@ function engage_header(array $o) {
     // One width for every signed-in page (staff, finance, member), so the layout does not jump between pages.
     if ($aud !== 'guest' && !$auth && empty($o['narrow'])) $wide = true;
     $ui         = $aud !== 'guest' && !$auth;
-    $bodyClass  = ($ui ? 'ui ' : '') . 'f2 aud-' . $aud . ($isStaff ? ' admin' : '') . ($wide ? ' f2-wide' : '') . ($narrow ? ' f2-narrow' : '')
+    // Side menu on every signed-in page. The dashboard has its own, and narrow pages have no room.
+    $rail       = $ui && !$narrow && (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) !== '/admin/dashboard';
+    $bodyClass  = ($ui ? 'ui ' : '') . ($rail ? 'has-rail ' : '') . 'f2 aud-' . $aud . ($isStaff ? ' admin' : '') . ($wide ? ' f2-wide' : '') . ($narrow ? ' f2-narrow' : '')
                 . ($auth ? ' f2-auth' : '') . ($page !== '' ? ' pg-' . $page : '');
     ?>
 <!DOCTYPE html>
@@ -121,9 +123,8 @@ function engage_header(array $o) {
 </header>
 <main class="wrap<?= $wide ? ' wide' : '' ?>">
 <?php
-    // Side menu on every signed-in page. The dashboard has its own, and narrow pages have no room.
     $here = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
-    $GLOBALS['engage_rail'] = $ui && !$narrow && $here !== '/admin/dashboard';
+    $GLOBALS['engage_rail'] = $rail;
     if ($GLOBALS['engage_rail']): ?>
 <div class="ui-layout">
 <nav class="ui-rail" aria-label="Sections">
@@ -212,15 +213,16 @@ function engage_nav_items(string $aud, array $c = []): array {
         }
         $items[] = $link('Track Application', '/track');
         $items[] = $link('Members', '/members');
-        $items[] = ['sep' => true];
-        $items[] = $link('My Dashboard', '/member/dashboard');
-        $items[] = $link('My Applications', '/member/applications');
-        $items[] = $link('My Profile', '/member/profile');
-        $items[] = $link('My Certificates', '/member/certificates');
-        $items[] = $link('My Gadgets', '/member/gadgets');
-        $items[] = $link('Support', '/member/support');
-        $items[] = $link('Talk to DCW Support', '/member/talk');
-        $items[] = $link('Report a problem', '/member/report-problem');
+        // 'in-rail': also in the side menu, so the panel leaves it out when that is on screen (shell.css).
+        $items[] = ['sep' => true, 'class' => 'in-rail'];
+        $items[] = $link('My Dashboard', '/member/dashboard', 'in-rail');
+        $items[] = $link('My Applications', '/member/applications', 'in-rail');
+        $items[] = $link('My Profile', '/member/profile', 'in-rail');
+        $items[] = $link('My Certificates', '/member/certificates', 'in-rail');
+        $items[] = $link('My Gadgets', '/member/gadgets', 'in-rail');
+        $items[] = $link('Support', '/member/support', 'in-rail');
+        $items[] = $link('Talk to DCW Support', '/member/talk', 'in-rail');
+        $items[] = $link('Report a problem', '/member/report-problem', 'in-rail');
     } elseif ($aud === 'staff') {
         // [label, href, roles that see it (null = everyone signed in)]. Each mirrors the gate on the page it opens.
         $all = [
@@ -244,8 +246,8 @@ function engage_nav_items(string $aud, array $c = []): array {
         $items[] = $link('Members', '/members');
     }
 
-    // About DCW links: everyone except staff.
-    if ($aud !== 'staff') {
+    // About DCW links: guests only. Members and staff are already part of DCW (the footer still has them).
+    if ($aud === 'guest') {
         $about = engage_about_links(true);
         if ($about) {
             $items[] = ['sep' => true];
@@ -316,7 +318,7 @@ function engage_nav(array $o = []): string {
                 </div>
                 <?php endif; ?>
                 <?php foreach ($items as $it): ?>
-                    <?php if (!empty($it['sep'])): ?><div class="msep"></div>
+                    <?php if (!empty($it['sep'])): ?><div class="msep<?= !empty($it['class']) ? ' ' . $e($it['class']) : '' ?>"></div>
                     <?php elseif (!empty($it['heading'])): ?><div class="mlabel"><?= $e($it['heading']) ?></div>
                     <?php elseif (!empty($it['post'])): ?>
                                                <form method="POST" action="<?= $e($it['post']) ?>"><?= $csrf ?><?php foreach ((array) ($it['fields'] ?? []) as $fk => $fv): ?><input type="hidden" name="<?= $e($fk) ?>" value="<?= $e($fv) ?>"><?php endforeach; ?><button type="submit" class="out"><?= $e($it['label']) ?></button></form>
