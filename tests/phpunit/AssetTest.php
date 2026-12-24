@@ -270,6 +270,40 @@ final class AssetTest extends DatabaseTestCase
         $this->assertSame(0, $this->assets->reportAttentionCount());
     }
 
+    public function testReportReminderGoesOncePerStageAndLateOnesReachStaffOnce(): void
+    {
+        [$loan] = $this->activeLoan();
+        $this->run_('UPDATE asset_loans SET issued_on = ? WHERE id = ?', [$this->day('-200 days'), $loan]);
+        $this->assets->createDueReports();
+        $dueIn = fn(string $shift) => $this->run_('UPDATE asset_reports SET due_on = ? WHERE loan_id = ?', [$this->day($shift), $loan]);
+
+        $dueIn('+10 days');
+        $this->assertSame(1, $this->assets->sendReminders()['sent']);
+        $this->assertSame(0, $this->assets->sendReminders()['sent']);
+        $this->assertCount(0, $this->assets->reportsList());
+
+        $dueIn('-14 days');
+        Mailer::$works = false;
+        $r = $this->assets->sendReminders();
+        $this->assertSame(0, $r['sent']);
+        $this->assertCount(1, $r['escalations'], 'staff are told even if the member email fails');
+        Mailer::$works = true;
+        $r = $this->assets->sendReminders();
+        $this->assertSame(1, $r['sent']);
+        $this->assertCount(0, $r['escalations']);
+        $this->assertTrue($this->assets->reportsList()[0]['overdue']);
+    }
+
+    public function testRecalledLoanGetsNoReportReminder(): void
+    {
+        [$loan] = $this->activeLoan();
+        $this->run_('UPDATE asset_loans SET issued_on = ? WHERE id = ?', [$this->day('-200 days'), $loan]);
+        $this->assets->createDueReports();
+        $this->assets->recall($loan, array_key_first(AssetModel::RECALL_REASONS), '', '', self::STAFF);
+        $this->assertSame(0, $this->assets->sendReminders()['sent']);
+        $this->assertSame(0, $this->mails('sendAssetReportReminder'));
+    }
+
     // ---- Recalls ------------------------------------------------------------------------------
 
     public function testRecallAndCancel(): void
