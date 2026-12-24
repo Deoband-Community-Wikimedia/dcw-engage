@@ -149,7 +149,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 ## Decisions
 
-- **Remembered devices and two-factor:** a remembered device skips the two-factor code. Remember-me lasts up to 6 months, or 7 days for owners and finance. Payments, role changes and bulk email still ask for the password again after 15 minutes, and a remembered session counts as not recently confirmed.
+- **Remembered devices and two-factor:** a remembered device skips the two-factor code. Remember-me lasts up to 6 months, or 30 days from sign-in for owners and finance. On a remembered device, payments and bulk email ask for the password again after 15 days without one of them. Team changes and two-factor resets always ask after 15 minutes.
 - **Form storage:** forms share one database. Questions are stored in `forms.schema_json` and answers as JSON in `applications.form_data`. We do not plan a separate database per form. Uploaded files are indexed in `application_files`; finding a word in the answers still scans JSON with `LIKE`.
 
 ## Suggested next steps
@@ -158,4 +158,4 @@ Audit follow-up (#314) and one shared layout (#255):
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
 3. Plan the malware scan (later).
 
-**Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
+**Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 30 days for owners and finance; see Decisions for when the password is asked again. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.

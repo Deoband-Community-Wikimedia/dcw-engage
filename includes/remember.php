@@ -112,6 +112,9 @@ $db->prepare('INSERT INTO remember_tokens
        'x' => gmdate('Y-m-d H:i:s', $expires),
    ]);
 
+            // Signing in is a confirmation. A separate statement, so remember-me still works before the migration.
+            if ($type === 'admin') self::setConfirmed((int) $db->lastInsertId());
+
             // Keep only the newest few devices for this person.
             $st = $db->prepare('SELECT id FROM remember_tokens WHERE user_type = :t AND user_id = :u
                 ORDER BY last_used_at DESC, id DESC LIMIT 100 OFFSET ' . (int) self::MAX_PER_USER);
@@ -169,6 +172,36 @@ $db->prepare('INSERT INTO remember_tokens
         } catch (Throwable $e) {
             app_log_ignored('remember.php:lookup', $e);
             return null;
+        }
+    }
+
+    /** When this browser's remembered device last confirmed who it is (UTC), or null. Only for $userId's own device. */
+    public static function confirmedAt(string $type, int $userId): ?string {
+        $tok = self::lookup($type);
+        if (!$tok || $tok['user_id'] !== $userId) return null;
+        try {
+            $st = self::db()->prepare('SELECT confirmed_at FROM remember_tokens WHERE id = :id');
+            $st->execute(['id' => $tok['id']]);
+            $at = $st->fetchColumn();
+            return is_string($at) ? $at : null;
+        } catch (Throwable $e) {
+            app_log_ignored('remember.php:confirmedAt', $e);
+            return null;
+        }
+    }
+
+    /** Restart the confirmation window of this browser's remembered device, if it is $userId's. */
+    public static function confirm(string $type, int $userId): void {
+        $tok = self::lookup($type);
+        if ($tok && $tok['user_id'] === $userId) self::setConfirmed($tok['id']);
+    }
+
+    private static function setConfirmed(int $tokenId): void {
+        try {
+            self::db()->prepare('UPDATE remember_tokens SET confirmed_at = :n WHERE id = :id')
+                ->execute(['n' => self::now(), 'id' => $tokenId]);
+        } catch (Throwable $e) {
+            app_log_ignored('remember.php:setConfirmed', $e);
         }
     }
 

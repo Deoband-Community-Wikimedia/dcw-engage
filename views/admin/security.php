@@ -192,8 +192,9 @@ engage_header([
     <p>Status:
         <strong><?= $enrolled ? 'On' : 'Off' ?></strong>.
         <?= $required ? 'Your role needs it, so it cannot be turned off.' : 'It is optional for your role.' ?>
-        Staying signed in on a device lasts <?= $required ? '7 days at most' : 'up to 6 months' ?>.
-        Payments, role changes and bulk email ask for your password again if you have not signed in within the last 15 minutes.</p>
+        Staying signed in on a device lasts <?= $required ? '30 days at most' : 'up to 6 months' ?>.
+        On a device that keeps you signed in, payments and bulk email ask for your password again after 15 days without one of them.
+        Team changes, and everything on other devices, ask after 15 minutes.</p>
 
 <?php if (!$enrolled): ?>
     <ol class="tf-steps">

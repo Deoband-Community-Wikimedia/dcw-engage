@@ -89,8 +89,11 @@ class Auth {
     /** A password check (or sign-in) counts as recent for this long, for the sensitive actions. */
     public const REAUTH_SECONDS = 900;
 
+    /** On a remembered device, payments and bulk email accept a confirmation used within this long. */
+    public const SENSITIVE_IDLE_SECONDS = 15 * 86400;
+
     /** Remember-me for roles that must use two-factor: at most this many days, from the day it was made. */
-    public const REMEMBER_PRIVILEGED_DAYS = 7;
+    public const REMEMBER_PRIVILEGED_DAYS = 30;
 
     /**
      * A structurally valid bcrypt hash that no password matches.
@@ -422,7 +425,30 @@ class Auth {
         }
         RateLimiter::clear('admin_reauth', 'reauth:' . $id);
         $_SESSION['admin_auth_at'] = time();
+        Remember::confirm('admin', $id);
         return null;
+    }
+
+    /** Is a device confirmation last used at $confirmedUtc (UTC "Y-m-d H:i:s") still good? */
+    public static function deviceConfirmationValid(?string $confirmedUtc, ?int $now = null): bool {
+        $at = $confirmedUtc === null ? false : strtotime($confirmedUtc . ' UTC');
+        $now = $now ?? time();
+        return $at !== false && ($now - $at) <= self::SENSITIVE_IDLE_SECONDS && $at <= $now + 5;
+    }
+
+    /**
+     * The guard for payments and bulk email; same place in a handler as requireRecentAuth(). A remembered device
+     * is not asked again while these actions (or a sign-in) happened within SENSITIVE_IDLE_SECONDS, and each one
+     * restarts that window. Without a remembered device it is exactly requireRecentAuth().
+     * Team changes and two-factor resets must keep using requireRecentAuth().
+     */
+    public static function requireSensitiveAuth(): void {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
+        $id = (int) ($_SESSION['admin_id'] ?? 0);
+        if (!self::deviceConfirmationValid(Remember::confirmedAt('admin', $id))) {
+            self::requireRecentAuth();   // shows the confirm page and stops, unless confirmed just now
+        }
+        Remember::confirm('admin', $id);
     }
 
     /**

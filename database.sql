@@ -231,6 +231,7 @@ CREATE TABLE IF NOT EXISTS `remember_tokens` (
   `created_at` datetime NOT NULL,
   `last_used_at` datetime NOT NULL,
   `expires_at` datetime NOT NULL,
+  `confirmed_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_remember_selector` (`selector`),
   KEY `idx_remember_user` (`user_type`,`user_id`),
