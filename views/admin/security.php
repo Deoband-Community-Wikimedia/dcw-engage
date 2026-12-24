@@ -6,7 +6,7 @@ require_once __DIR__ . '/../../includes/qr.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 
 /**
- * DCW Engage - account security (/admin/security): two-factor sign-in for the signed-in person's own account.
+ * DCW Engage - account security (/admin/security): password and two-factor sign-in for the signed-in person's own account.
  *
  * Everyone may turn two-factor on. Owners and finance must have it (they cannot turn it off, and cannot hold a session
  * without it: Auth::check()). Every change here asks for the password again, and for a current code when two-factor is
@@ -38,8 +38,51 @@ unset($_SESSION['twofa_codes_once'], $_SESSION['twofa_next']);
 $notice = $_SESSION['security_notice'] ?? '';
 unset($_SESSION['security_notice']);
 
-if ($active && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = (string) ($_POST['action'] ?? '');
+$pwError = '';
+$action  = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string) ($_POST['action'] ?? '') : '';
+
+// The password section works whether or not two-factor is available on this server.
+if ($action === 'change_password' || $action === 'email_reset') {
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
+        $pwError = 'Your session expired. Please try again.';
+    } elseif (!CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {
+        header('Location: /admin/security');
+        exit;
+    } elseif ($action === 'email_reset') {
+        // For someone signed in (a remembered device) who no longer knows the current password.
+        require_once __DIR__ . '/../../includes/mailer.php';
+        require_once __DIR__ . '/../../models/PasswordResetModel.php';
+        $reset = (new PasswordResetModel())->request($email);
+        if (!$reset) {
+            $pwError = 'Several links were asked for already. Check your email, or try again in an hour.';
+        } elseif (!Mailer::sendPasswordReset($reset['email'], $reset['token'], $reset['expires_at'])) {
+            $pwError = 'The email could not be sent. Please try again later.';
+        } else {
+            $_SESSION['security_notice'] = 'reset_sent';
+            header('Location: /admin/security#password');
+            exit;
+        }
+    } else {
+        $new = (string) ($_POST['new_password'] ?? '');
+        // The new password is checked first, so a typing mistake there does not use up a two-factor code.
+        if (strlen($new) < Auth::MIN_PASSWORD_LENGTH) {
+            $pwError = 'Password must be at least ' . Auth::MIN_PASSWORD_LENGTH . ' characters.';
+        } elseif ($new !== (string) ($_POST['new_password_confirm'] ?? '')) {
+            $pwError = 'Those passwords do not match.';
+        } elseif (PasswordBreach::isBreached($new)) {
+            $pwError = PasswordBreach::MESSAGE;
+        } else {
+            $pwError = (string) Auth::verifyReauth((string) ($_POST['password'] ?? ''), (string) ($_POST['code'] ?? ''));
+            if ($pwError === '') {
+                Auth::changePassword($new);
+                AuditLog::record('password.changed', $me, $email, $email, 'Changed from account security');
+                $_SESSION['security_notice'] = 'password';
+                header('Location: /admin/security#password');
+                exit;
+            }
+        }
+    }
+} elseif ($active && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
         $error = 'Your session expired. Please try again.';
     } elseif (!CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {
@@ -109,7 +152,7 @@ $left = $enrolled ? $model->remainingCodes($me) : 0;
 engage_header([
     'title'   => 'Account security',
     'heading' => 'Account security',
-    'lead'    => 'Two-factor sign-in asks for a code from your phone as well as your password.',
+    'lead'    => 'Your password and two-factor sign-in.',
     'page'    => 'admin-security',
 ]);
 ?>
@@ -202,6 +245,39 @@ engage_header([
 <?php endif; ?>
 <?php endif; ?>
 <?php endif; ?>
+<?php endif; ?>
+
+<?php if (!is_array($codesOnce)): ?>
+    <h2 id="password">Change password</h2>
+    <?php if ($notice === 'password'): ?>
+        <div class="alert ok" role="status">Password changed. Your other sessions and remembered devices are signed out.</div>
+    <?php elseif ($notice === 'reset_sent'): ?>
+        <div class="alert ok" role="status">A reset link is on its way to <?= htmlspecialchars($email) ?>. It expires in an hour.</div>
+    <?php endif; ?>
+    <?php if ($pwError): ?>
+        <div class="alert error" role="alert"><?= htmlspecialchars($pwError) ?></div>
+    <?php endif; ?>
+    <form method="POST" action="/admin/security#password" autocomplete="off" class="tf-form">
+        <?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?>
+        <input type="hidden" name="action" value="change_password">
+        <label for="pw-current">Current password</label>
+        <input type="password" name="password" id="pw-current" required autocomplete="current-password">
+<?php if ($enrolled): ?>
+        <label for="pw-code">Authentication code or recovery code</label>
+        <input type="text" name="code" id="pw-code" required autocomplete="one-time-code" spellcheck="false" maxlength="24">
+<?php endif; ?>
+        <label for="pw-new">New password</label>
+        <input type="password" name="new_password" id="pw-new" required minlength="<?= Auth::MIN_PASSWORD_LENGTH ?>" autocomplete="new-password">
+        <label for="pw-confirm">Confirm new password</label>
+        <input type="password" name="new_password_confirm" id="pw-confirm" required autocomplete="new-password">
+        <button type="submit" class="btn-primary">Change password</button>
+    </form>
+    <form method="POST" action="/admin/security#password" class="tf-form">
+        <?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?>
+        <input type="hidden" name="action" value="email_reset">
+        <p>Forgot your current password?</p>
+        <button type="submit" class="btn-primary">Email me a reset link</button>
+    </form>
 <?php endif; ?>
 </section>
 <?php engage_footer(); ?>

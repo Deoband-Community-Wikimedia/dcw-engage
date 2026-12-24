@@ -425,6 +425,40 @@ class Auth {
         return null;
     }
 
+    /**
+     * Stores a new password for the signed-in account. The caller has already checked the rules and the current
+     * password (verifyReauth()). Every other session, remembered device and reset link of the account stops
+     * working; this session carries on, and stays remembered if it was.
+     */
+    public static function changePassword(string $newPassword): void {
+        $id = (int) ($_SESSION['admin_id'] ?? 0);
+        if ($id <= 0) return;
+        $db = DB::getInstance()->getConnection();
+        $remembered = Remember::lookup('admin');
+
+        // At least one second past the old stamp, so the new value always differs from it.
+        $db->prepare(
+            "UPDATE admin_users
+             SET password_hash = :hash,
+                 password_changed_at = GREATEST(NOW(), DATE_ADD(COALESCE(password_changed_at, NOW()), INTERVAL 1 SECOND))
+             WHERE id = :id"
+        )->execute(['hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $id]);
+        $db->prepare('UPDATE password_resets SET invalidated_at = NOW()
+                      WHERE admin_id = :id AND used_at IS NULL AND invalidated_at IS NULL')->execute(['id' => $id]);
+
+        $st = $db->prepare('SELECT password_changed_at FROM admin_users WHERE id = :id');
+        $st->execute(['id' => $id]);
+        $stamp = $st->fetchColumn();
+
+        session_regenerate_id(true);
+        $_SESSION['admin_pw_stamp'] = $stamp;
+
+        Remember::forgetAll('admin', $id);
+        if ($remembered && (int) $remembered['user_id'] === $id) {
+            Remember::issue('admin', $id, $stamp, self::rememberDays(self::roles()));
+        }
+    }
+
     /** Does the signed-in account have two-factor on (so the confirm form should ask for a code)? */
     public static function hasTwoFactor(): bool {
         $id = (int) ($_SESSION['admin_id'] ?? 0);
