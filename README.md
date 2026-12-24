@@ -239,7 +239,7 @@ Then visit `http://localhost:8000/`. Useful routes include:
 
 The full route list is in `includes/router.php`.
 
-Code finds files on disk through `includes/paths.php`, not `DOCUMENT_ROOT`. A staged plan for serving the site from a `public/` folder is in [docs/PUBLIC_WEB_ROOT.md](docs/PUBLIC_WEB_ROOT.md).
+Code finds files on disk through `includes/paths.php`, not `DOCUMENT_ROOT`. A staged plan for serving the site from a `public/` folder (on hold) is in [docs/PUBLIC_WEB_ROOT.md](docs/PUBLIC_WEB_ROOT.md).
 
 For production, deploy behind a web server configured to use the repository's rewrite and access-control rules. Do not expose configuration, SQL files, internal PHP directories, or uploaded files directly. The `/file` route checks access before returning uploaded content. It finds the application that holds a file through the `application_files` table; if files go missing from that index, `php bin/backfill_application_files.php` rebuilds it.
 

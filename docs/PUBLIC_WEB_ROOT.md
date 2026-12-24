@@ -1,6 +1,8 @@
 # Plan: a `public/` web root
 
-Status: step 1 done. No files have moved and no server setting has changed.
+Status: step 1 done. **Steps 2 and 3 are on hold:** on 2026-12-24 the hPanel menu for the subdomain offered only
+"Manage DNS" and "Delete subdomain", with no way to change its folder. Do not delete the subdomain for this.
+Revisit if Hostinger support can change the folder. Until then the `.htaccess` rules protect private files.
 
 ## Goal
 
