@@ -20,22 +20,27 @@ final class AuthPolicyTest extends TestCase
         $failures = 0; $checks = 0;
 
         // --- remember-me for owners and finance ----------------------------------------------------------------------------------
-        check('owner: 7 days', Auth::rememberDays(['owner']) === 7);
-        check('finance: 7 days', Auth::rememberDays(['organizer', 'finance']) === 7);
+        check('owner: 30 days', Auth::rememberDays(['owner']) === 30);
+        check('finance: 30 days', Auth::rememberDays(['organizer', 'finance']) === 30);
         check('organizer: the usual 6 months (null)', Auth::rememberDays(['organizer']) === null);
         check('no roles: the usual', Auth::rememberDays([]) === null);
 
         $now = strtotime('2026-12-20 12:00:00 UTC');
         $ago = fn(int $seconds) => gmdate('Y-m-d H:i:s', $now - $seconds);
         check('owner: a login from 1 day ago is fine', Auth::rememberAllowed(['owner'], $ago(86400), $now));
-        check('owner: exactly 7 days is fine', Auth::rememberAllowed(['owner'], $ago(7 * 86400), $now));
-        check('owner: 7 days and a second is not', !Auth::rememberAllowed(['owner'], $ago(7 * 86400 + 1), $now));
+        check('owner: exactly 30 days is fine', Auth::rememberAllowed(['owner'], $ago(30 * 86400), $now));
+        check('owner: 30 days and a second is not', !Auth::rememberAllowed(['owner'], $ago(30 * 86400 + 1), $now));
         check('owner: a 5-month-old login (the old rule) is cut', !Auth::rememberAllowed(['owner'], $ago(150 * 86400), $now));
-        check('finance: 8 days is not', !Auth::rememberAllowed(['finance'], $ago(8 * 86400), $now));
+        check('finance: 31 days is not', !Auth::rememberAllowed(['finance'], $ago(31 * 86400), $now));
         check('organizer: 5 months is fine', Auth::rememberAllowed(['organizer'], $ago(150 * 86400), $now));
         check('owner: an unreadable date is refused', !Auth::rememberAllowed(['owner'], 'garbage', $now));
         check('organizer: an unreadable date does not matter', Auth::rememberAllowed(['organizer'], 'garbage', $now));
-        check('someone who became an owner after the cookie was made is cut', !Auth::rememberAllowed(['owner', 'organizer'], $ago(30 * 86400), $now));
+        check('someone who became an owner after the cookie was made is cut', !Auth::rememberAllowed(['owner', 'organizer'], $ago(31 * 86400), $now));
+
+        check('device: 15 days is still good', Auth::deviceConfirmationValid($ago(15 * 86400), $now));
+        check('device: 15 days and a second is not', !Auth::deviceConfirmationValid($ago(15 * 86400 + 1), $now));
+        check('device: never confirmed is not', !Auth::deviceConfirmationValid(null, $now));
+        check('device: a future time is not trusted', !Auth::deviceConfirmationValid($ago(-3600), $now));
 
         // --- a recent confirmation -----------------------------------------------------------------------------------------------------------
         $_SESSION = [];

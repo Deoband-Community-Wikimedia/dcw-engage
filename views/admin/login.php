@@ -74,7 +74,7 @@ engage_header([
                    <?= !empty($_POST['remember']) ? 'checked' : '' ?>>
             Keep me signed in
         </label>
-        <p class="hint u-margin-top-0">Only on your own device. Do not tick this on a shared or public computer. Stays signed in for up to 6 months, or 7 days for owners and finance.</p>
+        <p class="hint u-margin-top-0">Only on your own device. Do not tick this on a shared or public computer. Stays signed in for up to 6 months, or 30 days for owners and finance.</p>
 
         <button type="submit" class="btn-primary">Sign in</button>
     </form>

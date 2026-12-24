@@ -65,11 +65,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . $self); exit;
     }
 
-    // Mailing many members needs a sign-in or password confirmation from the last 15 minutes. Asked at Preview, so a
+    // Mailing many members needs a sign-in or password confirmation that is still recent (Auth::requireSensitiveAuth()). Asked at Preview, so a
     // PDF chosen there is only lost once (a chosen file cannot be carried through the confirm page), and again at Queue
-    // if more than 15 minutes pass. Cancel is not gated: it only stops mail. Choosing recipients changes nothing.
+    // if it is no longer recent. Cancel is not gated: it only stops mail. Choosing recipients changes nothing.
     if ($act === 'preview' || $act === 'queue') {
-        Auth::requireRecentAuth();
+        Auth::requireSensitiveAuth();
     }
 
     $subject  = em_clean_subject((string) ($_POST['subject'] ?? ''));

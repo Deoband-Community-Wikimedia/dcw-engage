@@ -133,8 +133,8 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 ### Staff sign-in security
 
 - Two-factor sign-in (authenticator app plus 10 single-use recovery codes) is required for owners and finance, and optional for others at `/admin/security`.
-- Owners and finance stay signed in on a remembered device for 7 days at most. A remembered device skips the code step.
-- Payments, contest prizes, team changes, two-factor resets and bulk email ask for the password (and code) again after 15 minutes.
+- Owners and finance stay signed in on a remembered device for 30 days at most. A remembered device skips the code step.
+- Team changes and two-factor resets ask for the password (and code) again after 15 minutes. So do payments, contest prizes and bulk email, except on a remembered device, where they ask after 15 days without one of these actions. Needs `migrations/2026_12_25_remember_confirmed_at.sql`.
 - Admin sign-in, application tracking and Member ID recovery are rate-limited by account and IP.
 
 ## Technology
@@ -285,6 +285,7 @@ Before the baseline, run any of these you have not run yet, once each, in this o
 - `migrations/2026_12_21_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
 - `migrations/2026_12_23_application_files.sql` (index of uploaded files per application). Run `php bin/migrate.php up`, then `php bin/backfill_application_files.php` straight away: until the backfill finishes, older application files return "File not found". Before the migration, `/file` works as it did
 - `migrations/2026_12_24_review_filters.sql` (saved review filters).
+- `migrations/2026_12_25_remember_confirmed_at.sql` (longer trusted sign-in for payments and bulk email). Until it is run, they ask for the password after 15 minutes
 
 Do not run migration or data-maintenance scripts blindly against production.
 
