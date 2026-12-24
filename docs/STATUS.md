@@ -58,6 +58,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Since #357:
 
+- ✅ `InternetSupportModel.php` is split into submission, review, send-back and finance parts (code moved unchanged), with `tests/phpunit/InternetSupportTest.php`.
 - ✅ Step 1 of the `public/` web root plan: picture folders and asset files are found without relying on the web root (`includes/paths.php`). No files moved.
 - ✅ Multi-step forms: a per-form switch in the builder shows one titled section per step, with a progress bar (`assets/js/form-steps.js`). Off by default. Not yet tried on a phone or with a screen reader.
 - ✅ Application stats page: totals per program that stay after scrubbing.
@@ -137,7 +138,7 @@ Audit follow-up (#314) and one shared layout (#255):
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
 3. Try a multi-step form on a phone before turning it on for a live program.
-4. Keep splitting the largest views and models, one file per pull request (`AssetModel.php`, `PointsModel.php`, `ReimbursementModel.php` and the application review page are done).
+4. Keep splitting the largest views and models, one file per pull request (`AssetModel.php`, `PointsModel.php`, `ReimbursementModel.php`, `InternetSupportModel.php` and the application review page are done).
 5. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.

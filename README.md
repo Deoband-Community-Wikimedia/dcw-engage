@@ -157,7 +157,7 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 ├── docs/          # Project notes and database-related documentation
 ├── includes/      # Initialization, configuration, auth, database, mail and shared services
 ├── migrations/    # Upgrade scripts for existing databases
-├── models/        # Application and domain logic
+├── models/        # Application and domain logic (large ones are split into trait files beside them)
 ├── tests/         # Unit, browser and end-to-end checks
 ├── uploads/       # User-uploaded files; served only through an access-checked route
 ├── views/         # Public, member, admin, finance and form pages
