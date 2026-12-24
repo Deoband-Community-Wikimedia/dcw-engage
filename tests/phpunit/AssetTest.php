@@ -417,6 +417,31 @@ final class AssetTest extends DatabaseTestCase
         $this->assertFalse($this->assets->isDefaulted($m));
     }
 
+    public function testDismissedFlagBlocksNothingAndCannotBeConfirmed(): void
+    {
+        [$loan, $m] = $this->recalledLoan();
+        $this->makeOverdue($loan, AssetModel::DEFAULT_AFTER_DAYS);
+        $this->assets->defaultFlags();
+        $this->assertSame(1, $this->assets->defaultsAwaitingStaffCount());
+        $this->assertSame([], $this->assets->memberDefaultState($m), 'a member never sees a flag');
+        $this->assertFalse($this->assets->dismissDefault($loan, self::STAFF, '')['ok']);
+        $this->assertTrue($this->assets->dismissDefault($loan, self::STAFF, 'In hospital')['ok']);
+        $this->assertFalse($this->assets->confirmDefault($loan, self::STAFF, 'No reply')['ok']);
+        $this->assertFalse($this->assets->isDefaulted($m));
+        $this->assertSame('Dismissed', $this->assets->defaultFor($loan)['status']);
+    }
+
+    public function testHolderReminderNeedsAnOverdueRecallAndHasACooldown(): void
+    {
+        [$loan] = $this->recalledLoan();
+        $this->assertFalse($this->assets->remindHolder($loan, self::STAFF)['ok'], 'not overdue yet');
+        $this->makeOverdue($loan, 2);
+        $this->assertSame(1, $this->assets->overdueRecallCount());
+        $this->assertTrue($this->assets->remindHolder($loan, self::STAFF)['ok']);
+        $this->assertFalse($this->assets->remindHolder($loan, self::STAFF)['ok']);
+        $this->assertSame(1, $this->mails('sendAssetOverdueReminder'));
+    }
+
     // ---- Recall chat --------------------------------------------------------------------------
 
     public function testStaffNotesAndHiddenMessagesStayFromTheHolder(): void
