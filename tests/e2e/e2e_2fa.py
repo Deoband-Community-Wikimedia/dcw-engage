@@ -291,6 +291,31 @@ try:
     r = c.post('/admin/team', {'csrf_token': tok, 'submit_token': sub, 'action': 'reset_2fa', 'admin_id': '1'})
     T('an owner cannot reset their own from the team page', sql("SELECT COUNT(*) FROM admin_2fa WHERE admin_id=1") == '1')
 
+    # ======================================================================== password change from account security
+    NEW = 'Organizer-changed-91'
+    here, other = C(), C()
+    here.login(ORG, GPW, remember=True); other.login(ORG, GPW, remember=True)
+    def change(current, new, again=None):
+        r = here.get('/admin/security')
+        return here.post('/admin/security', {'csrf_token': here.csrf(r.text), 'submit_token': here.submit(r.text),
+            'action': 'change_password', 'password': current, 'new_password': new, 'new_password_confirm': again or new})
+    T('password: wrong current one is refused', 'password or code is not right' in change('nope-nope', NEW).text)
+    T('password: mismatch is refused', 'do not match' in change(GPW, NEW, NEW + 'x').text)
+    r = change(GPW, NEW)
+    T('password: changed', r.status_code == 302, r.status_code)
+    T('password: this session carries on', here.get('/admin/dashboard').status_code == 200)
+    T('password: other sessions and remembered devices end', other.get('/admin/dashboard').status_code == 302)
+    T('password: this device stays remembered', sql("SELECT COUNT(*) FROM remember_tokens WHERE user_type='admin' AND user_id=3") == '1')
+    T('password: the old one no longer signs in', C().login(ORG, GPW).status_code == 200)
+    T('password: the new one does', C().login(ORG, NEW).status_code == 302)
+    T('audit: password.changed', sql("SELECT COUNT(*) FROM audit_log WHERE action='password.changed'") == '1')
+
+    r = here.get('/admin/security')
+    r = here.post('/admin/security', {'csrf_token': here.csrf(r.text), 'submit_token': here.submit(r.text), 'action': 'email_reset'})
+    T('password: a reset link is made for the signed-in account', sql('SELECT COUNT(*) FROM password_resets WHERE admin_id=3 AND invalidated_at IS NULL') == '1', (r.status_code, r.headers.get('Location')))
+    T('password: restored for the other scripts', change(NEW, GPW).status_code == 302)
+    T('password: that also cancels the unused reset link', sql('SELECT COUNT(*) FROM password_resets WHERE admin_id=3 AND invalidated_at IS NULL') == '0')
+
     # ======================================================================== 10. diagnostics + kill switch + CLI
     r = c.get('/admin/tech-diagnostics')
     T('diagnostics shows two-factor running', r.status_code == 200 and 'Two-factor sign-in (owners and finance)' in r.text and 'Running' in r.text, r.status_code)
