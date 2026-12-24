@@ -2773,7 +2773,7 @@ class AssetModel
     private function mailMember(string $memberId, string $method, array $args): bool
     {
         try {
-            require_once __DIR__ . '/../includes/mailer.php';
+            if (!class_exists('Mailer', false)) require_once __DIR__ . '/../includes/mailer.php';   // tests define their own
             if (!class_exists('Mailer') || !method_exists('Mailer', $method)) return false;
             $st = $this->pdo->prepare("SELECT email, full_name FROM members WHERE member_id = :m ORDER BY (chapter = 'generic') DESC, id ASC LIMIT 1");
             $st->execute([':m' => $memberId]);
