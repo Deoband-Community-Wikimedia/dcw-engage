@@ -161,13 +161,13 @@ try:
     T('the same recovery code does not work twice', r.status_code == 200 and 'not right' in r.text)
     sql('DELETE FROM rate_limit_hits')
 
-    # ======================================================================== 6. remember-me: 7 days, no 2FA on a trusted device, not "recent"
+    # ======================================================================== 6. remember-me: 30 days, no 2FA on a trusted device, not "recent"
     sql('UPDATE admin_2fa SET last_step = NULL')
     c = C(); c.login(OWNER, OPW, remember=True); t = c.csrf(c.get('/admin/2fa').text)
     r = c.post('/admin/2fa', {'csrf_token': t, 'code': totp(secret), 'next': '/admin/dashboard'})
     T('sign in with remember-me', r.status_code == 302 and c.loc(r).endswith('/admin/dashboard'))
     days = sql("SELECT ROUND(TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at)/86400) FROM remember_tokens WHERE user_id=1 ORDER BY id DESC LIMIT 1")
-    T('owner remember-me lasts 7 days, not 6 months', days == '7', days)
+    T('owner remember-me lasts 30 days, not 6 months', days == '30', days)
     cookies = {k: v for k, v in c.s.cookies.items() if k == 'engage_ra'}
     T('a remember cookie was set', len(cookies) >= 1, list(c.s.cookies.keys()))
 
@@ -213,12 +213,12 @@ try:
     r = d2.post('/admin/team', {'action': 'invite', 'email': 'x@example.org', 'roles[]': ['organizer'], 'csrf_token': 'forged'})
     T('a forged request is refused before any prompt', 'Confirm your password' not in r.text and sql("SELECT COUNT(*) FROM admin_invites WHERE email='x@example.org'") == '0')
 
-    # the 7-day cap, whatever the cookie says
-    sql("UPDATE remember_tokens SET created_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 8 DAY)")
+    # the 30-day cap, whatever the cookie says
+    sql("UPDATE remember_tokens SET created_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 31 DAY)")
     e = C()
     for k, v in cookies.items(): e.s.cookies.set(k, v)
     r = e.get('/admin/dashboard')
-    T('an owner remember-cookie older than 7 days is refused', r.status_code == 302 and '/admin/login' in e.loc(r), (r.status_code, e.loc(r)))
+    T('an owner remember-cookie older than 30 days is refused', r.status_code == 302 and '/admin/login' in e.loc(r), (r.status_code, e.loc(r)))
     T('and the token is dropped', sql("SELECT COUNT(*) FROM remember_tokens WHERE user_id=1") == '0')
 
     # ======================================================================== 7. enforcement inside check()

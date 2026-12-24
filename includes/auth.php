@@ -22,11 +22,11 @@
  * NOT start a session: it starts a short-lived "pending" sign-in (no admin_id, so nothing treats it as signed in)
  * that only /admin/2fa can finish, with a code from the app or a recovery code. check() also refuses any session
  * for an owner or finance account that has no two-factor, so no view, and not /file either, can be reached around it.
- * Remember-me for those roles lasts 7 days at most, and a remembered or restored session counts as NOT recently
- * confirmed, so the sensitive actions below ask for the password again.
+ * Remember-me for those roles lasts 30 days at most, and a remembered or restored session counts as NOT recently
+ * confirmed: role changes always ask again, payments and bulk email only if the device was not confirmed lately.
  *
  * RE-CONFIRMING FOR SENSITIVE ACTIONS
- * Auth::requireRecentAuth() on a POST handler (payments, role changes, bulk email) asks for the password (and the
+ * Auth::requireRecentAuth() on a POST handler (role changes; payments and bulk email use requireSensitiveAuth()) asks for the password (and the
  * two-factor code) when the last sign-in or confirmation was more than REAUTH_SECONDS ago. It shows the person's
  * own form fields back as hidden inputs, so confirming carries on with the same request and nothing is retyped.
  */
@@ -627,8 +627,8 @@ class Auth {
             return false;
         }
 
-        // Owners and finance: a remembered login is good for 7 days from the day it was made, whatever the cookie
-        // itself says (it may predate the 7-day rule, or the person may have become an owner since).
+        // Owners and finance: a remembered login is good for 30 days from the day it was made, whatever the cookie
+        // itself says (it may predate the current limit, or the person may have become an owner since).
         $roles = self::rolesFor((int) $admin['id'], (string) ($admin['role'] ?? ''));
         if (!self::rememberAllowed($roles, (string) ($tok['created_at'] ?? ''))) {
             Remember::drop($tok);

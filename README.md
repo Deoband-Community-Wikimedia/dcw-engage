@@ -133,7 +133,7 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 ### Staff sign-in security
 
 - Two-factor sign-in (authenticator app plus 10 single-use recovery codes) is required for owners and finance, and optional for others at `/admin/security`.
-- Owners and finance stay signed in on a remembered device for 7 days at most. A remembered device skips the code step.
+- Owners and finance stay signed in on a remembered device for 30 days at most. A remembered device skips the code step.
 - Team changes and two-factor resets ask for the password (and code) again after 15 minutes. So do payments, contest prizes and bulk email, except on a remembered device, where they ask after 15 days without one of these actions. Needs `migrations/2026_12_25_remember_confirmed_at.sql`.
 - Admin sign-in, application tracking and Member ID recovery are rate-limited by account and IP.
 
