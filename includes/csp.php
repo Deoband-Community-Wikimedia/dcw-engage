@@ -17,7 +17,7 @@
  *   'enforce'                 the policy is applied. Switch to this once the log has been quiet for a while.
  *   'off'                     no header at all (an emergency way out if enforcing breaks a page).
  *
- * tests/csp_lint_test.php keeps the markup compatible: every inline <script nonce="<?= Csp::nonce() ?>"> carries a nonce, and there are no
+ * tests/phpunit/unit/CspLintTest.php keeps the markup compatible: every inline <script nonce="<?= Csp::nonce() ?>"> carries a nonce, and there are no
  * inline handlers, javascript: links or eval().
  */
 class Csp {

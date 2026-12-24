@@ -50,7 +50,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Rate limiting on public actions | ✅ | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes (per address and IP), member emails and the live preview are capped. Member sign-in uses its own per-account lock. Contest entry checks, resume-link uploads and award receipts are capped |
 | Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/2026_12_22_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
 | Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
-| PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
+| PHPUnit | ✅ | All PHP tests run under PHPUnit: `tests/phpunit/unit/` (no database server) and `tests/phpunit/` (MariaDB) |
 | Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |
 | `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
 
@@ -58,6 +58,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Since #357:
 
+- ✅ The plain PHP test scripts are now PHPUnit tests in `tests/phpunit/unit/`; the "PHP Syntax Check" job runs them.
 - ✅ `MemberModel.php`, the goodies admin page and the membership review page are split into smaller files (code moved unchanged), with `tests/phpunit/MemberTest.php`.
 - ✅ `InternetSupportModel.php` is split into submission, review, send-back and finance parts (code moved unchanged), with `tests/phpunit/InternetSupportTest.php`.
 - ✅ Step 1 of the `public/` web root plan: picture folders and asset files are found without relying on the web root (`includes/paths.php`). No files moved.
@@ -99,13 +100,13 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ The member sign-in page gives one message for a wrong password and for a locked account, so it no longer shows that a Member ID exists; a locked account also takes the same time to answer as a wrong password.
 - ✅ Workflows run with a read-only `GITHUB_TOKEN` (`permissions: contents: read`).
 - ✅ `/file` releases the session lock before it streams a receipt or an application file.
-- ✅ `app_log()` folds every kind of line break (CRLF, CR, LF) into one line in unredacted dev lines too; the chapter names on `/membership` come from `MemberModel::CHAPTER_NAMES`; tests for attachment file names (`tests/member_message_test.php`); form labels in `views/` are linked to their fields, with a markup check in `tests/label_lint_test.php`.
+- ✅ `app_log()` folds every kind of line break (CRLF, CR, LF) into one line in unredacted dev lines too; the chapter names on `/membership` come from `MemberModel::CHAPTER_NAMES`; tests for attachment file names (`tests/phpunit/unit/MemberMessageTest.php`); form labels in `views/` are linked to their fields, with a markup check in `tests/phpunit/unit/LabelLintTest.php`.
 - ✅ Browser validation failures show a message under each bad field and an error summary at the top of the form, and set `aria-invalid` (`assets/js/a11y.js`). Server-printed errors are left as they were. A hand-run check is in `tests/js/a11y_validation_test.js` (needs `jsdom`; not part of CI).
-- ✅ Sentence case for email subjects, buttons and headings, with `tests/sentence_case_test.php` to keep it that way. Names and defined terms (DCW, Member ID, Conversation Hour) are on an allow-list in that test.
-- ✅ One India-time helper, `includes/dates.php` (`ist_format()`, `ist_datetime()`, `ist_label()`). The older formatters call it, so there is one conversion. Empty or unreadable values now give an empty string instead of the current time. Community records showed the wrong day for `logged_at`, `added_at` and `removed_at` late in the UTC day; fixed (`tests/dates_test.php`).
+- ✅ Sentence case for email subjects, buttons and headings, with `tests/phpunit/unit/SentenceCaseTest.php` to keep it that way. Names and defined terms (DCW, Member ID, Conversation Hour) are on an allow-list in that test.
+- ✅ One India-time helper, `includes/dates.php` (`ist_format()`, `ist_datetime()`, `ist_label()`). The older formatters call it, so there is one conversion. Empty or unreadable values now give an empty string instead of the current time. Community records showed the wrong day for `logged_at`, `added_at` and `removed_at` late in the UTC day; fixed (`tests/phpunit/unit/DatesTest.php`).
 - ✅ Success screens say what happens next (`includes/next_steps.php`): application received, draft saved, feedback sent, edits saved, Internet Support and reimbursement requests, with a link to check status.
-- ✅ Uploads: the extension has to match the file's detected content (a PNG renamed `.pdf` is refused), names with several dots are accepted, and stored names are `application_<tracking ID>_<field>_<random>` with no applicant name or Member ID (`tests/file_uploader_test.php`).
-- ✅ Email a member: `**bold**`, `*italic*`, bullet and numbered lines and `[text](https://…)` links, escaped before any mark is turned into HTML. The text part and the inbox preview line carry no marks. Toolbar buttons type the marks into the box and stay hidden without JavaScript (`tests/member_message_format_test.php`; hand-run `tests/js/email_toolbar_test.js`).
+- ✅ Uploads: the extension has to match the file's detected content (a PNG renamed `.pdf` is refused), names with several dots are accepted, and stored names are `application_<tracking ID>_<field>_<random>` with no applicant name or Member ID (`tests/phpunit/unit/FileUploaderTest.php`).
+- ✅ Email a member: `**bold**`, `*italic*`, bullet and numbered lines and `[text](https://…)` links, escaped before any mark is turned into HTML. The text part and the inbox preview line carry no marks. Toolbar buttons type the marks into the box and stay hidden without JavaScript (`tests/phpunit/unit/MemberMessageFormatTest.php`; hand-run `tests/js/email_toolbar_test.js`).
 - ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.
 
 ## Known gaps

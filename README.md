@@ -294,10 +294,11 @@ GitHub Actions workflows are in `.github/workflows/` (`verify.yml` and `deploy.y
 
 `.github/workflows/verify.yml` runs on every pull request to `main`: unit tests and a PHP syntax check, PHPStan (level 0), `composer audit`, browser checks and end-to-end scripts. `deploy.yml` runs on every push to `main`.
 
-To run the main checks locally (the unit tests need `pdo_sqlite`, the browser checks need Node):
+To run the main checks locally (the tests need PHPUnit 9.6, the unit tests need `pdo_sqlite` and `zip`, the browser checks need Node):
 
 ```bash
-for t in tests/*_test.php; do php "$t"; done
+phpunit -c tests/phpunit/unit.xml      # no database server needed
+phpunit -c tests/phpunit/phpunit.xml   # database tests: see tests/phpunit/bootstrap.php
 find . -type f -name '*.php' -not -path './vendor/*' -exec php -l {} \;
 npm install --no-save jsdom@26.1.0
 for t in tests/js/*_test.js; do node "$t"; done
