@@ -236,11 +236,12 @@ engage_header([
         </div>
     <?php endif; ?>
 
-    <form method="POST" enctype="multipart/form-data">
+    <?php $multistep = !$isLocked && !empty($schema['multistep']); // a locked application is read on one page ?>
+    <form method="POST" enctype="multipart/form-data"<?= $multistep ? ' data-multistep' : '' ?>>
         <?= CSRF::getInputField() ?>
         <?= $isLocked ? '' : engage_error_summary($errors, $schemaSections) ?>
 
-        <fieldset class="group">
+        <fieldset class="group" data-step-lead>
             <legend>Contact</legend>
             <?php if ($nameFieldKey !== null): ?>
                 <div class="field">
@@ -258,6 +259,7 @@ engage_header([
 
         <?php foreach ($schemaSections as $section): ?>
             <?php if ($isLocked && !FormModel::sectionIsVisible($section, (array) $formData, FormModel::schemaSections($schema))) continue; /* the script that hides these is not loaded on a locked page */ ?>
+            <?php if ($multistep): ?><div class="step-part" data-step-title="<?= $e(MiniWikiText::stripToPlainText($section['title'])) ?>"><?php endif; ?>
             <?php if (isset($section['show_if'])): ?><div class="cond-section" <?= FormModel::showIfAttrs($section) ?>><?php endif; ?>
             <?php if (trim($section['title']) !== '' || trim($section['description']) !== ''): ?>
                 <section class="form-section">
@@ -385,6 +387,7 @@ engage_header([
             </div>
             <?php endforeach; ?>
             <?php if (isset($section['show_if'])): ?></div><?php endif; ?>
+            <?php if ($multistep): ?></div><?php endif; ?>
         <?php endforeach; ?>
 
         <?php if (!$isLocked && $wasDraft): ?>
@@ -400,6 +403,7 @@ engage_header([
 
 <?php if (!$isLocked): ?>
 <script src="/assets/js/conditional-sections.js?v=<?= filemtime(__DIR__ . '/../../assets/js/conditional-sections.js') ?>"></script>
+<script src="/assets/js/form-steps.js?v=<?= filemtime(__DIR__ . '/../../assets/js/form-steps.js') ?>"></script>
 <script nonce="<?= Csp::nonce() ?>">
     // Drag-and-drop wiring for every file field on the page.
     document.querySelectorAll('.dropzone-input').forEach(function (input) {

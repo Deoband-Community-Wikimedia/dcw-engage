@@ -27,6 +27,7 @@ $existingFormType = '';
 $existingNotifyEmails = '';
 $existingDeadlineInput = '';   // the saved deadline, in IST, in datetime-local format
 $existingUnlisted = false;     // "link only": live, but not listed on the home page
+$existingMultistep = false;    // one titled section per step
 $existingSuccessMessage = '';  // wikitext shown after a final submission instead of the default text
 // New form: ?kind=feedback (or scholarship, swag) preselects the type. Fixed once the form exists.
 $existingKind = in_array($_GET['kind'] ?? '', BUILDER_KINDS, true) ? (string) $_GET['kind'] : 'application';
@@ -44,6 +45,7 @@ if (isset($_GET['edit'])) {
     $existingDeadlineInput = FormModel::utcToIstInput($form['deadline_at'] ?? null);
     $existingUnlisted = !empty($form['schema']['unlisted']);
     $existingSuccessMessage = (string) ($form['schema']['success_message'] ?? '');
+    $existingMultistep = !empty($form['schema']['multistep']);
     $k = FormModel::kindOf($form);
     $existingKind = $k === 'membership' ? 'application' : $k;   // membership is never stored as a kind
 }
@@ -53,6 +55,7 @@ $deadlineValue = $existingDeadlineInput;
 // Same for the "link only" checkbox.
 $unlistedValue = $existingUnlisted;
 $successMessageValue = $existingSuccessMessage;
+$multistepValue = $existingMultistep;
 // And for the form type.
 $kindValue = $existingKind;
 
@@ -68,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $deadlineValue = $deadlineRaw;
     $unlistedChecked = !empty($_POST['unlisted']);
     $unlistedValue = $unlistedChecked;
+    $multistepValue = !empty($_POST['multistep']);
     // Normalise line endings; trimmed so a box holding only spaces counts as empty.
     $successMessageRaw = trim(str_replace("\r\n", "\n", (string) ($_POST['success_message'] ?? '')));
     $successMessageValue = $successMessageRaw;
@@ -178,6 +182,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $decodedSchema['unlisted'] = true;
             } else {
                 unset($decodedSchema['unlisted']);
+            }
+
+            // "One section per step" comes from its checkbox too. Feedback forms have their own page.
+            if ($multistepValue && $kind !== 'feedback') {
+                $decodedSchema['multistep'] = true;
+            } else {
+                unset($decodedSchema['multistep']);
             }
 
             // The after-submission message is set here too, from its own box, for the same reason.
@@ -355,6 +366,14 @@ engage_header([
             <span class="hint">The form stays live and anyone with its link can open it, but it is left out of the
                 public "Open programs" list and asked not to be indexed by search engines. Share the link only with the
                 people who should fill it in.</span>
+
+            <label class="u-margin-top-20px-display-flex-1cd14a">
+                <input type="checkbox" name="multistep" id="multistep" value="1" <?= $multistepValue ? 'checked' : '' ?>
+                    class="u-margin-0">
+                <span>Show one section per step</span>
+            </label>
+            <span class="hint">Applicants see a progress bar with Back and Next, and each titled section is one step.
+                Needs at least two titled sections. Does not apply to feedback forms.</span>
         </div>
 
         <div class="b-notice" id="notice_application">
@@ -438,6 +457,7 @@ engage_header([
         var out = document.getElementById('preview_schema_json_input');
         var kindSel = document.getElementById('form_kind');
         var unl = document.getElementById('unlisted');
+        var steps = document.getElementById('multistep');
         if (!pf || !out || !kindSel) return;
 
         function patch() {
@@ -446,6 +466,7 @@ engage_header([
                 if (!s || typeof s !== 'object') return;
                 if (kindSel.value !== 'application') { s.kind = kindSel.value; } else { delete s.kind; }
                 if (unl && unl.checked) { s.unlisted = true; } else { delete s.unlisted; }
+                if (steps && steps.checked) { s.multistep = true; } else { delete s.multistep; }
                 out.value = JSON.stringify(s);
             } catch (e) { /* leave the value as builder.js set it */ }
         }

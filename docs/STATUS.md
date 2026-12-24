@@ -2,7 +2,7 @@
 
 Living document: what is built, what is in progress and what is left. See [README.md](../README.md) for feature detail and setup.
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 Legend: ✅ built · 🟡 partial or waiting · ⬜ not started
 
@@ -17,7 +17,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Area | State | Includes |
 |---|---|---|
 | Public site | ✅ | Home, application tracking, member directory and activity, gadget register, membership and event card checks |
-| Forms | ✅ | Builder with sections and conditional sections, file upload with drag and drop, email verification, per-field error messages, drafts and resume links, deadlines, link-only forms, notification addresses, preview |
+| Forms | ✅ | Builder with sections and conditional sections, file upload with drag and drop, email verification, per-field error messages, drafts and resume links, deadlines, link-only forms, notification addresses, preview, optional multi-step layout |
 | Form kinds | ✅ | Program applications, scholarships and fellowships, swag, feedback, membership |
 | Application review | ✅ | Single and bulk status changes, send back, notes, history, status emails, CSV export |
 | Scholarships | ✅ | Award and decline letters, awardee confirmation, reminders |
@@ -36,10 +36,29 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Automated checks | ✅ | On pull requests: PHP lint and tests, PHPStan (level 0), composer audit, browser checks, end-to-end scripts |
 | Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
+### More detail
+
+| Item | State | Notes |
+|---|---|---|
+| Rating scale and radio fields | ✅ | Rating is a fixed 1 to 5 scale. Conditional sections still depend on dropdowns only |
+| Nested dropdowns (Club → Active Call) | ✅ | Conditional sections can depend on a dropdown inside another conditional section. Each club has its own call dropdown in its own section |
+| Alert emails by answer | ✅ | Per option on dropdown, radio and multiple-choice questions, added to the form's addresses. Not on feedback forms |
+| Review queue filters by answer | ✅ | One program at a time; the address can be bookmarked |
+| Saved filters inside Engage | ✅ | Per staff account, up to 20. Needs `migrations/2026_12_24_review_filters.sql` |
+| "File or link" either/or required rule | ✅ | Upload a file or share a link |
+| Upload file names | ✅ | Older files keep their names |
+| Rate limiting on public actions | ✅ | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes (per address and IP), member emails and the live preview are capped. Member sign-in uses its own per-account lock. Contest entry checks, resume-link uploads and award receipts are capped |
+| Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/2026_12_22_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
+| Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
+| PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
+| Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |
+| `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
+
 ## Recent changes
 
 Since #357:
 
+- ✅ Multi-step forms: a per-form switch in the builder shows one titled section per step, with a progress bar (`assets/js/form-steps.js`). Off by default. Not yet tried on a phone or with a screen reader.
 - ✅ Application stats page: totals per program that stay after scrubbing.
 - ✅ Conditional sections can be chained (Club, then call, then questions about the call).
 - ✅ The review queue can be filtered by an answer within a program.
@@ -96,22 +115,8 @@ Audit follow-up (#314) and one shared layout (#255):
 
 | Item | State | Notes |
 |---|---|---|
-| Multi-step forms with progress | ⬜ | Sections show on one page |
-| Rating scale and radio fields | ✅ | Rating is a fixed 1 to 5 scale. Conditional sections still depend on dropdowns only |
-| Nested dropdowns (Club → Active Call) | ✅ | Conditional sections can depend on a dropdown inside another conditional section. Each club has its own call dropdown in its own section |
-| Alert emails by answer | ✅ | Per option on dropdown, radio and multiple-choice questions, added to the form's addresses. Not on feedback forms |
-| Review queue filters by answer | ✅ | One program at a time; the address can be bookmarked |
-| Saved filters inside Engage | ✅ | Per staff account, up to 20. Needs `migrations/2026_12_24_review_filters.sql` |
-| "File or link" either/or required rule | ✅ | Upload a file or share a link |
 | Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
 | Malware scan on uploads | ⬜ | Planned for later. Content type and extension are checked; files are not virus-scanned |
-| Upload file names | ✅ | Older files keep their names |
-| Rate limiting on public actions | ✅ | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes (per address and IP), member emails and the live preview are capped. Member sign-in uses its own per-account lock. Contest entry checks, resume-link uploads and award receipts are capped |
-| Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/2026_12_22_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
-| Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
-| PHPUnit | ✅ | `tests/phpunit/` covers points, reimbursements, Member ID move, crypto, CSRF and retention |
-| Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |
-| `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
 | Encryption key rotation | ⬜ | Not planned for now |
 | `public/` web root | ⬜ | Internal folders are blocked by `.htaccess` |
 
@@ -119,7 +124,7 @@ Audit follow-up (#314) and one shared layout (#255):
 
 - Email formatting in Gmail, Outlook and Apple Mail, including dark mode, and a bulk PDF through the real SMTP server.
 - Success screens, validation summary and two-factor pages on real devices and with a screen reader.
-- Mobile upload and form flows.
+- Mobile upload and form flows, including multi-step forms.
 
 ## Decisions
 
@@ -130,7 +135,8 @@ Audit follow-up (#314) and one shared layout (#255):
 
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
-3. Scope multi-step forms.
-4. Plan the malware scan (later).
+3. Try a multi-step form on a phone before turning it on for a live program.
+4. Write the `public/` web root plan.
+5. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.

@@ -814,11 +814,12 @@ engage_header([
                 </form>
             <?php endif; ?>
 
-            <form method="POST" enctype="multipart/form-data">
+            <?php $multistep = !empty($schema['multistep']); // one titled section per step, see assets/js/form-steps.js ?>
+            <form method="POST" enctype="multipart/form-data"<?= $multistep ? ' data-multistep' : '' ?>>
                 <?= CSRF::getInputField() ?>
                 <?= engage_error_summary($errors, $schemaSections) ?>
 
-                <div class="boxed">
+                <div class="boxed" data-step-lead>
                     <div class="field">
                         <label for="applicant_email">Email Address <span class="req-star">*</span></label>
                         <input type="email" name="email" id="applicant_email" value="<?= htmlspecialchars($verifiedEmail) ?>"
@@ -828,6 +829,7 @@ engage_header([
                 </div>
 
                 <?php foreach ($schemaSections as $section): ?>
+                    <?php if ($multistep): ?><div class="step-part" data-step-title="<?= htmlspecialchars(MiniWikiText::stripToPlainText($section['title']), ENT_QUOTES, 'UTF-8') ?>"><?php endif; ?>
                     <?php if (isset($section['show_if'])): ?><div class="cond-section" <?= FormModel::showIfAttrs($section) ?>><?php endif; ?>
                     <?php if (trim($section['title']) !== '' || trim($section['description']) !== ''): ?>
                         <section class="form-section">
@@ -935,6 +937,7 @@ engage_header([
                     </div>
                     <?php endforeach; ?>
                     <?php if (isset($section['show_if'])): ?></div><?php endif; ?>
+                    <?php if ($multistep): ?></div><?php endif; ?>
                 <?php endforeach; ?>
 
                 <div class="btnrow">
@@ -949,6 +952,7 @@ engage_header([
 </div>
 
 <script src="/assets/js/conditional-sections.js?v=<?= filemtime(__DIR__ . '/../../assets/js/conditional-sections.js') ?>"></script>
+<script src="/assets/js/form-steps.js?v=<?= filemtime(__DIR__ . '/../../assets/js/form-steps.js') ?>"></script>
 <script nonce="<?= Csp::nonce() ?>">
     document.querySelectorAll('.dropzone-input').forEach(input => {
         const fieldId = input.id;
