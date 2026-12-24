@@ -2,7 +2,7 @@
 
 Living document: what is built, what is in progress and what is left. See [README.md](../README.md) for feature detail and setup.
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 Legend: ✅ built · 🟡 partial or waiting · ⬜ not started
 
@@ -55,6 +55,12 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
 
 ## Recent changes
+
+Code health follow-up (#391):
+
+- ✅ `AssetModel.php`, `PointsModel.php`, `ReimbursementModel.php` and the application review page are split into smaller files (code moved unchanged).
+- ✅ `dcwwiki.org/engage/...` addresses are redirected to the subdomain, keeping the path and query string (`.htaccess`).
+- ✅ Short answer and long answer questions can have a minimum and maximum length, set in the builder.
 
 Since #357:
 
@@ -109,26 +115,37 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ Email a member: `**bold**`, `*italic*`, bullet and numbered lines and `[text](https://…)` links, escaped before any mark is turned into HTML. The text part and the inbox preview line carry no marks. Toolbar buttons type the marks into the box and stay hidden without JavaScript (`tests/phpunit/unit/MemberMessageFormatTest.php`; hand-run `tests/js/email_toolbar_test.js`).
 - ✅ Earlier: shared review cards for contests, jury queue design, photo contest tabs, grouped dashboard sidebar.
 
-## Known gaps
-
-| Item | State | Notes |
-|---|---|---|
-| Retention for drafts and unfinished applications | ✅ | Built in `includes/retention.php` and switched on in production (`privacy.retention_rules`; `config.example.php` still ships it as `false`). Membership applications are never scrubbed. No per-person archive record is kept; `/admin/stats` gives the totals |
-
 ## Not built yet
 
 | Item | State | Notes |
 |---|---|---|
-| Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. No rules beyond the built-in ones in the builder. Not yet tried with screen readers |
+| Custom validation rules on forms | 🟡 | Browser and server errors show per field with a summary. The builder offers minimum and maximum length; there are no other custom rules. Not yet tried with screen readers |
 | Malware scan on uploads | ⬜ | Planned for later. Content type and extension are checked; files are not virus-scanned |
 | Encryption key rotation | ⬜ | Not planned for now |
-| `public/` web root | 🟡 | [Plan](PUBLIC_WEB_ROOT.md) written and step 1 done. Moving files is on hold: hPanel showed no way to change the subdomain's folder. Internal folders are blocked by `.htaccess` |
+| `public/` web root | 🟡 | [Plan](PUBLIC_WEB_ROOT.md) written and step 1 done. Moving files is on hold: hPanel showed no way to change the subdomain's folder. Internal folders are blocked by `.htaccess`. Tracked in #393 |
 
 ## Needs a person
 
+**Devices and browsers**
+
+- Multi-step forms on a phone and a desktop, before turning them on for a live program.
+- Mobile upload and form flows on real devices.
+- Validation summary in Chrome, Firefox and Safari (desktop and mobile), and once with a screen reader.
+- Success screens and two-factor pages on real devices and with a screen reader.
+- Application stats, saved filters and length rules in a real browser, desktop and phone.
+
+**Staging**
+
+- Success screens: check the step wording against how reviewers and finance work.
+- Team page "Reset two-factor", and the confirm step on a payment, a role change and a bulk email.
+- `password123` is refused and a strong passphrase is accepted.
+- Upload typical CVs and receipts (PDF and `.docx`) and confirm none is wrongly refused.
+
+**Server and email**
+
+- Confirm the bulk opt-out, `application_files` and saved filter migrations have run, then run `php bin/backfill_application_files.php`.
+- Update mail filters that match the old Title Case subject lines.
 - Email formatting in Gmail, Outlook and Apple Mail, including dark mode, and a bulk PDF through the real SMTP server.
-- Success screens, validation summary and two-factor pages on real devices and with a screen reader.
-- Mobile upload and form flows, including multi-step forms.
 
 ## Decisions
 
@@ -139,8 +156,6 @@ Audit follow-up (#314) and one shared layout (#255):
 
 1. Run the checks that need a person.
 2. Watch the `CSP violation` log for a few days after the strict style policy is deployed.
-3. Try a multi-step form on a phone before turning it on for a live program.
-4. Keep splitting the largest views and models, one file per pull request (`AssetModel.php`, `PointsModel.php`, `ReimbursementModel.php`, `InternetSupportModel.php`, `MemberModel.php` and the application review, goodies and membership review pages are done).
-5. Plan the malware scan (later).
+3. Plan the malware scan (later).
 
 **Security:** two-factor sign-in (authenticator app, recovery codes) is required for owners and finance and optional for others. Remember-me is 7 days for owners and finance. Payments, role changes and bulk email ask for the password again after 15 minutes. The Content-Security-Policy mode is set per server (`security.csp_mode`); the example configuration ships as `report-only`.
