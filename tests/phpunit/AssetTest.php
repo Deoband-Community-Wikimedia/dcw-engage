@@ -361,6 +361,32 @@ final class AssetTest extends DatabaseTestCase
         $this->assertSame('Removed by the DCW team', $this->assets->thread($loan, 'holder', $m)[0]['body']);
     }
 
+    public function testUnreadCountAndOneNoticeUntilRead(): void
+    {
+        [$loan, $m] = $this->recalledLoan();
+        $this->assets->staffRecallMessage($loan, 'First', self::STAFF);
+        $this->assets->staffRecallMessage($loan, 'Second', self::STAFF);
+        $this->assertSame(1, $this->mails('sendAssetChatNotice'), 'one email while unread');
+        $this->assertSame(2, $this->assets->unreadCount($loan, 'holder', $m));
+        $this->assertSame(2, $this->assets->memberChatAlerts($m)[0]['count']);
+        $this->assets->markRead($loan, 'holder', $m);
+        $this->assertSame(0, $this->assets->unreadCount($loan, 'holder', $m));
+        $this->assertSame([], $this->assets->memberChatAlerts($m));
+        $this->assets->staffRecallMessage($loan, 'Third', self::STAFF);
+        $this->assertSame(2, $this->mails('sendAssetChatNotice'));
+    }
+
+    public function testUnansweredPickupIsEscalatedOnce(): void
+    {
+        [$loan] = $this->recalledLoan();
+        $this->assertTrue($this->assets->assignPickup($loan, $this->member(), 'Friday', self::STAFF)['ok']);
+        $issue = 'The collector has not answered the pickup request';
+        $this->assertNotContains($issue, array_column($this->assets->chatEscalations(), 'issue'));
+        $this->run_('UPDATE asset_pickups SET assigned_at = UTC_TIMESTAMP() - INTERVAL 4 DAY WHERE loan_id = ?', [$loan]);
+        $this->assertContains($issue, array_column($this->assets->chatEscalations(), 'issue'));
+        $this->assertNotContains($issue, array_column($this->assets->chatEscalations(), 'issue'));
+    }
+
     public function testChatIsPurgedAfterTheRetentionPeriod(): void
     {
         [$loan, $m] = $this->recalledLoan();
