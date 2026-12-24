@@ -3,6 +3,8 @@
     <testsuites>
         <testsuite name="engage">
             <directory>.</directory>
+            <exclude>unit</exclude>
+            <exclude>stubs</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

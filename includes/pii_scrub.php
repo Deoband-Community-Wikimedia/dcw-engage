@@ -3,7 +3,7 @@
  * DCW Engage - PII scrubbing helpers.
  *
  * The decisions cron/scrub_pii.php makes about a single application, kept free of any database or
- * filesystem writes so they can be tested (tests/pii_scrub_test.php) and so --dry-run can run the very same
+ * filesystem writes so they can be tested (tests/phpunit/unit/PiiScrubTest.php) and so --dry-run can run the very same
  * code as a real run.
  */
 final class PiiScrub {
