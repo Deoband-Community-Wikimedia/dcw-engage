@@ -43,6 +43,11 @@ ServerSignature Off
 
 RewriteEngine On
 
+# 4b. The app folder also sits inside the main domain, so dcwwiki.org/engage/... reaches these files.
+#     Send every such address to the subdomain, keeping the path and query string.
+RewriteCond %{HTTP_HOST} ^(www\.)?dcwwiki\.org\.?(:\d+)?$ [NC]
+RewriteRule ^(.*)$ https://engage.dcwwiki.org/$1 [R=302,L]
+
 # 5. Internal code folders are for PHP to require(), never for browsers.
 #    (PHP includes read from disk, so this does not affect the site.)
 #    views/ is reached only through index.php's routes; opening a view file
