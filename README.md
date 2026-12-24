@@ -40,6 +40,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - File uploads (PDF, JPG, PNG, DOC, DOCX; up to 10 MB each), served only after an access check. The extension must match the detected content. Files are not virus-scanned.
 - Feedback forms have no drafts or tracking IDs. Staff can read responses, reply by email and delete them.
 - A dropdown, radio or multiple-choice question can send alerts to extra addresses for particular answers. In the builder, write one answer per line under **Alert emails by answer**: `Answer = name@example.org, other@example.org`. They are added to the form's own alert emails. Alerts include the applicant's name and email address, so list only people who should see them.
+- Longer forms can show one titled section per step, with Back, Next and a progress bar. Turn it on per form with "Show one section per step" in the builder. It is still a single form, so drafts, uploads and validation work the same, and without JavaScript it shows as one page. Feedback forms are not affected.
 - Conditional sections can be chained: choosing a club can show a section with that club's calls, and choosing a call can show further questions. Hiding a section also hides everything that depends on it.
 
 ### Application review
@@ -281,6 +282,7 @@ Before the baseline, run any of these you have not run yet, once each, in this o
 - `migrations/2026_12_22_member_bulk_optout.sql` (members who unsubscribed from announcements). Run `php bin/migrate.php up`. Until it is run, bulk email is not sent and cannot be queued, because every announcement carries an unsubscribe link (which also needs a valid `security.field_encryption_key`)
 - `migrations/2026_12_21_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
 - `migrations/2026_12_23_application_files.sql` (index of uploaded files per application). Run `php bin/migrate.php up`, then `php bin/backfill_application_files.php` straight away: until the backfill finishes, older application files return "File not found". Before the migration, `/file` works as it did
+- `migrations/2026_12_24_review_filters.sql` (saved review filters).
 
 Do not run migration or data-maintenance scripts blindly against production.
 

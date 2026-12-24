@@ -3327,3 +3327,14 @@ body.pg-member-support .field label .opt { font-weight: 400; color: var(--muted)
 body.pg-member-support .li-kept { margin: 0 0 8px; font-size: 13.5px; }
 body.pg-member-support .li-kept-remove { margin-left: 8px; }
 body.pg-member-support .li-kept-hint { display: block; color: var(--muted); }
+
+/* Multi-step forms (assets/js/form-steps.js). */
+.step-part[hidden], form [data-step-lead][hidden], .steps-head[hidden], form[data-multistep] button[hidden] { display: none !important; }
+.steps-head { margin: 0 0 20px; }
+.steps-label { margin: 0 0 8px; font-weight: 700; color: var(--primary-dark); }
+.steps-bar { display: block; width: 100%; height: 8px; border: 0; border-radius: 999px; overflow: hidden; background: var(--primary-tint); }
+.steps-bar::-webkit-progress-bar { background: var(--primary-tint); }
+.steps-bar::-webkit-progress-value { background: var(--primary); }
+.steps-bar::-moz-progress-bar { background: var(--primary); }
+.steps-nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 16px; }
+.steps-nav .steps-next { margin-left: auto; }
