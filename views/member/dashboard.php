@@ -22,6 +22,7 @@ require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../includes/member_requests.php';
 require_once __DIR__ . '/../../includes/cert_rows.php';
 require_once __DIR__ . '/../../includes/points_ui.php';
+require_once __DIR__ . '/../../includes/contest_teaser.php';
 
 /**
  * DCW Engage - member dashboard (/member/dashboard).
@@ -180,6 +181,14 @@ $dashProfile = null;
 try { $dashProfile = (new MemberProfileModel())->get((string) $member['member_id']); } catch (Throwable $e) { app_log_ignored('dashboard.php:148', $e); /* table not created yet: stay quiet */ }
 $wmName = (string) ($dashProfile['wikimedia_username'] ?? '');
 $wmOk   = $wmName !== '' && !empty($dashProfile['username_verified_at']);
+
+// Running, upcoming and just-finished contests, with the ones this member has joined marked.
+try {
+    $contests = contest_teasers(DB::getInstance()->getConnection(), (string) $member['member_id'], $wmOk ? $wmName : '');
+} catch (Throwable $e) {
+    app_log_ignored('dashboard.php:contests', $e);
+    $contests = [];
+}
 
 // ---- Goodies points balance (null until the goodies tables exist, so nothing shows before then) ----
 $pointsBalance = null;
@@ -572,6 +581,22 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
         </section>
     <?php endif; ?>
 
+    <!-- Contests: near the top while there is something to show -->
+    <?php if (!empty($contests)): ?>
+    <section class="panel" id="contests">
+        <div class="panel-head">
+            <h2>Contests</h2>
+            <p><a href="/contests">All contests</a></p>
+        </div>
+        <div class="tiles">
+            <?php foreach ($contests as $x) {
+                dash_tile($icons, '#97161b', 'trophy', $x['name'], $x['kind'] . ' · ' . $x['dates'] . ' · ' . $x['when'], $x['url'],
+                    $x['joined'] ? 'Joined' : ['open' => 'Open', 'upcoming' => 'Upcoming', 'results' => 'Results'][$x['state']]);
+            } ?>
+        </div>
+    </section>
+    <?php endif; ?>
+
     <!-- My applications: the latest few. Drafts to finish come first. Everything else is on /member/applications -->
     <section class="panel" id="applications">
         <div class="panel-head">
@@ -803,7 +828,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             <?php
             dash_tile($icons, '#106b9a', 'search', 'Track an application', 'Check the status of a public application (ID begins with DCW-).', '/track');
             dash_tile($icons, '#97161b', 'people', $memberActive ? 'Membership' : 'Renew membership', 'Join a club or renew your membership.', '/membership');
-            dash_tile($icons, '#106b9a', 'trophy', 'Contests', 'Join a contest and track your entries.', '/contests');
+            if (empty($contests)) dash_tile($icons, '#106b9a', 'trophy', 'Contests', 'Join a contest and track your entries.', '/contests');
             foreach ($programs as $p) {
                 $title = $p['title'] ?: ucwords(str_replace(['-', '_'], ' ', $p['form_type']));
                 $desc = !empty($p['description']) ? MiniWikiText::stripToPlainText($p['description']) : 'Currently open for applications.';

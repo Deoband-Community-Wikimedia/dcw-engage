@@ -211,6 +211,7 @@ function engage_nav_items(string $aud, array $c = []): array {
         } else {
             $items[] = $link('Home', '/');
         }
+        $items[] = $link('Contests', '/contests');
         $items[] = $link('Track Application', '/track');
         $items[] = $link('Members', '/members');
         // 'in-rail': also in the side menu, so the panel leaves it out when that is on screen (shell.css).
@@ -242,6 +243,7 @@ function engage_nav_items(string $aud, array $c = []): array {
         }
     } else { // guest
         if (!empty($c['join'])) $items[] = $link('Join DCW', '/membership', 'xs-only');
+        $items[] = $link('Contests', '/contests');
         $items[] = $link('Track application', '/track');
         $items[] = $link('Members', '/members');
     }
