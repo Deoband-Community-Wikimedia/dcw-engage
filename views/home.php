@@ -8,6 +8,7 @@ require_once __DIR__ . '/../includes/member_stats.php';
 require_once __DIR__ . '/../includes/dcw_events.php';
 require_once __DIR__ . '/../includes/dcw_videos.php';
 require_once __DIR__ . '/../includes/contest_teaser.php';
+require_once __DIR__ . '/../includes/home_title.php';
 require_once __DIR__ . '/../models/PublicDirectoryModel.php';
 
 $formModel = new FormModel();
@@ -288,7 +289,7 @@ $eventCard = function (array $ev): string {
             <span class="wm"><span class="w"><?= $h($ev['wday']) ?></span><span class="m"><?= $h($ev['month']) ?></span></span>
         </span>
         <span class="evt-body">
-            <h3><?= $h($ev['title']) ?></h3>
+            <h3><?= $h(home_title($ev['title'])) ?></h3>
             <?php if ($ev['desc'] !== ''): ?><p><?= $h($ev['desc']) ?></p><?php endif; ?>
         </span>
         <?php if ($ev['time'] !== '' || $ev['range'] !== ''): ?>
@@ -414,7 +415,7 @@ $onBand = false; // headings no longer sit on the blue band
                     <?php foreach ($contests as $x): ?>
                         <a class="prog" href="<?= $h($x['url']) ?>" data-css="--tone: var(--accent);">
                             <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['trophy'] ?></svg></span>
-                            <h3 dir="auto"><?= $h($x['name']) ?></h3>
+                            <h3 dir="auto"><?= $h(home_title($x['name'])) ?></h3>
                             <p><?= $h($x['kind']) ?><br><?= $h($x['dates']) ?><br><strong><?= $h($x['when']) ?></strong></p>
                             <span class="go"><?= $x['state'] === 'results' ? 'See results' : 'View contest' ?> <span aria-hidden="true">→</span></span>
                         </a>
