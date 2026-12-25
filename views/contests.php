@@ -140,7 +140,7 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
 <nav class="tabs"><?php foreach ($tabs as $k => $l): ?>
     <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?><?php if ($k === 'review' && $pending): ?> <span class="count"><?= (int) $pending ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 <?php if ($tab === 'rules'): ?><div class="fcard wide" dir="auto"><?= MiniWikiText::render($c['rules']) ?>
-    <p class="hint">Entries need at least <?= (int) $c['min_new_words'] ?> words added for a new page, or <?= (int) $c['min_expand_words'] ?> for an expanded one, from your own edits made during the contest.</p></div>
+    <p class="hint">Entries need at least <?= (int) $c['min_new_words'] ?> words added for a new page, or <?= (int) $c['min_expand_words'] ?> for an expanded one, from your own edits made during the contest. Removing poor text does not reduce your count.</p></div>
 <?php elseif ($tab === 'board'): $board = $m->leaderboard((int) $c['id']); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: ?>
     <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
