@@ -21,8 +21,7 @@ class ContestClaim
     public static function needsDetails(array $w): bool
     {
         if ($w['prize_type'] === 'cash') return $w['status'] === 'awaiting_details';
-        return $w['prize_type'] === 'voucher' && $w['status'] === 'ready'
-            && strncmp($w['member_id'], 'wm-', 3) === 0 && empty($w['email']);
+        return $w['prize_type'] === 'voucher' && in_array($w['status'], ['awaiting_details', 'ready'], true) && empty($w['voucher_brand']);
     }
 
     /** Keeps a participant's Wikimedia email until publication. Does nothing for anyone who has not joined. */

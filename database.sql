@@ -1723,7 +1723,7 @@ CREATE TABLE IF NOT EXISTS `contest_winners` (
   `points` int(10) UNSIGNED NOT NULL,
   `status` enum('awaiting_details','ready','paid','no_payment') NOT NULL,
   `upi_id` varchar(100) DEFAULT NULL,
-  `email` varchar(255) DEFAULT NULL,           -- voucher email for non-members; cleared when paid
+  `email` varchar(255) DEFAULT NULL,           -- voucher email; kept for the receipt
   `reference` varchar(255) DEFAULT NULL,
   `paid_by` varchar(255) DEFAULT NULL,
   `paid_at` datetime DEFAULT NULL,
@@ -1732,6 +1732,8 @@ CREATE TABLE IF NOT EXISTS `contest_winners` (
   `claim_token_hash` char(64) DEFAULT NULL,
   `claim_expires_at` datetime DEFAULT NULL,
   `notified_at` datetime DEFAULT NULL,
+  `voucher_brand` varchar(40) DEFAULT NULL,
+  `upi_masked` varchar(120) DEFAULT NULL,       -- kept for the receipt after upi_id is cleared
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_winner_place` (`contest_id`,`position`),
   UNIQUE KEY `uq_winner_member` (`contest_id`,`member_id`),

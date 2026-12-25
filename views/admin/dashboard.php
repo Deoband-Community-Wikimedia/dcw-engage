@@ -121,13 +121,13 @@ if ($canProcessFinance) {
 $financeKnown = array_filter([$financeReimb, $financeRecharge, $financeReceipts], fn($v) => $v !== null);
 $financeTotal = $financeKnown ? (int) array_sum($financeKnown) : null;
 
-// Contest prizes ready to pay: cash prizes with a UPI ID, and vouchers that have an email (the same rule the
+// Contest prizes ready to pay: cash prizes with a UPI ID, and vouchers the winner has chosen (the same rule the
 // /finance/contest-prizes page uses to show "Mark sent"). Winners still to add their details are not counted.
 $contestPrizes = null;
 if ($canProcessFinance) {
     $contestPrizes = dash_count(fn() => count(array_filter(
         (new ContestRewardModel())->financeQueue(),
-        fn($w) => $w['status'] === 'ready' && ($w['prize_type'] === 'cash' || !empty($w['email']))
+        fn($w) => $w['status'] === 'ready' && ($w['prize_type'] === 'cash' || !empty($w['voucher_brand']))
     )));
 }
 

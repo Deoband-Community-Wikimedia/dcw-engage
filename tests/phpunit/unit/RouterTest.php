@@ -34,6 +34,7 @@ final class RouterTest extends TestCase
             "/event-card/$hex32"            => ['event_card_check.php', ['eventCardToken' => $hex32]],
             "/confirm/$hex64"               => ['forms/confirm.php', ['confirmToken' => $hex64]],
             '/resume/Ab_9-x'                => ['forms/resume.php', ['resumeToken' => 'Ab_9-x']],
+            '/finance/contest-prizes/receipt/7'    => ['finance/contest_prize_receipt.php', ['contestReceiptId' => 7]],
             '/finance/reimbursements/receipt/12'   => ['finance/reimbursement_receipt.php', ['reimbursementReceiptId' => 12]],
             '/finance/internet-support/receipt/7'  => ['finance/internet_receipt.php', ['internetReceiptId' => 7]],
             '/scholarship'         => ['forms/renderer.php', ['formType' => 'scholarship']],

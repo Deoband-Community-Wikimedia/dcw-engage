@@ -49,7 +49,7 @@ final class CspLintTest extends TestCase
         $all = csp_sources($root, ['views', 'includes']);
 
         // Not browser pages: email bodies and the card/PDF templates (rendered by mPDF or put in an email).
-        $notPage = static fn(string $p): bool => (bool) preg_match('~^includes/(mail/|(event|member)_card_(template|pdf)\.php$|(internet|reimbursement)_receipt_template\.php$)~', $p);
+        $notPage = static fn(string $p): bool => (bool) preg_match('~^includes/(mail/|(event|member)_card_(template|pdf)\.php$|(internet|reimbursement|contest_prize)_receipt_template\.php$)~', $p);
 
         // The policy's own docs and the test helper mention tags as text.
         $skipText = ['includes/csp.php'];

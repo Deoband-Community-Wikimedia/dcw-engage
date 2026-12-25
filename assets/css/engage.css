@@ -3359,3 +3359,5 @@ body.pg-member-support .li-kept-hint { display: block; color: var(--muted); }
 .winners em { font-style: normal; font-weight: 700; color: var(--leaf-dark); }
 .prize-claim .qform { flex-basis: 100%; align-items: center; }
 .prize-claim .qform input[type=text] { flex: 1 1 220px; min-height: 44px; padding: 10px 12px; border: 1.5px solid #C5D3DE; border-radius: 6px; font: inherit; }
+.prize-claim .qform select, .prize-claim .qform input[type=email] { min-height: 44px; padding: 10px 12px; border: 1.5px solid #C5D3DE; border-radius: 6px; font: inherit; }
+.prize-claim .qform input[type=email] { flex: 1 1 220px; }
