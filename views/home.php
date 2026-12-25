@@ -7,6 +7,7 @@ require_once __DIR__ . '/../includes/member_session.php';
 require_once __DIR__ . '/../includes/member_stats.php';
 require_once __DIR__ . '/../includes/dcw_events.php';
 require_once __DIR__ . '/../includes/dcw_videos.php';
+require_once __DIR__ . '/../includes/contest_teaser.php';
 require_once __DIR__ . '/../models/PublicDirectoryModel.php';
 
 $formModel = new FormModel();
@@ -55,10 +56,19 @@ $stats = member_stats();
 // Cached, never throws: if the wiki can't be reached, this is just empty and the "What's on"
 // section is left out.
 try {
-    $events = dcw_upcoming_events(3);
+    $events = dcw_upcoming_events(10);
 } catch (Throwable $e) {
     $events = [];
 }
+
+// Engage's own contests (includes/contest_teaser.php). A contest that also has a wiki event page is listed here
+// only, so it is taken out of the events before they are cut to three.
+try {
+    $contests = contest_teasers(DB::getInstance()->getConnection());
+} catch (Throwable $e) {
+    $contests = [];
+}
+$events = array_slice(contest_teaser_without_duplicates($events, $contests), 0, 3);
 
 // Latest videos from the DCW YouTube channel (public RSS feed, no Shorts; see includes/dcw_videos.php).
 // Cached, never throws. The section needs three videos (one large, two small): with fewer it is left out.
@@ -158,6 +168,7 @@ $icons = [
     'pulse'  => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
     'layers' => '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     'quote'  => '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    'trophy' => '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H3a4 4 0 0 0 4 5M17 6h4a4 4 0 0 1-4 5"/>',
 ];
 
 $cards = [];
@@ -388,11 +399,28 @@ $onBand = false; // headings no longer sit on the blue band
             </section>
         <?php endif; ?>
 
-        <?php if (empty($cards) && empty($programs) && empty($feedbackCards) && $reflectionCard === '' && empty($events)): ?>
+        <?php if (empty($cards) && empty($programs) && empty($feedbackCards) && $reflectionCard === '' && empty($events) && empty($contests)): ?>
             <div class="empty">
                 <h3>No open programs right now</h3>
                 <p>There are no forms accepting submissions at the moment. Please check back soon — new opportunities are added here as they open.</p>
             </div>
+        <?php endif; ?>
+
+        <?php /* Contests: running and upcoming, plus recent results. Left out when there are none. */ ?>
+        <?php if (!empty($contests)): ?>
+            <section id="contests" aria-label="Contests">
+                <h2 class="section-title">Contests<span class="st-sub">Write, photograph and win</span></h2>
+                <div class="grid<?= $fewCardsClass(count($contests)) ?>">
+                    <?php foreach ($contests as $x): ?>
+                        <a class="prog" href="<?= $h($x['url']) ?>" data-css="--tone: var(--accent);">
+                            <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['trophy'] ?></svg></span>
+                            <h3 dir="auto"><?= $h($x['name']) ?></h3>
+                            <p><?= $h($x['kind']) ?><br><?= $h($x['dates']) ?><br><strong><?= $h($x['when']) ?></strong></p>
+                            <span class="go"><?= $x['state'] === 'results' ? 'See results' : 'View contest' ?> <span aria-hidden="true">→</span></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </section>
         <?php endif; ?>
 
         <?php if (!empty($cards)): ?>

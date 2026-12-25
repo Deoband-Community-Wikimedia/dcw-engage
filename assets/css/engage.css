@@ -1025,6 +1025,8 @@ table.ms-table { width: 100%; border-collapse: collapse; min-width: 720px; }
 
 /* Break long titles at spaces, not mid-word */
 .dash .tile h3 { overflow-wrap: break-word; word-break: normal; hyphens: auto; }
+/* Contest tiles are not clamped: the days left are at the end of the line and must show on a phone. */
+.dash #contests .tile p { display: block; }
 
 /* ---------- Menu pieces used by the staff menu ---------- */
 .mpop .mwho em { overflow-wrap: anywhere; letter-spacing: 0; }
