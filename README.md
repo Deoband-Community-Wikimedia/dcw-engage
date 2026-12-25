@@ -245,6 +245,10 @@ Code finds files on disk through `includes/paths.php`, not `DOCUMENT_ROOT`. A st
 
 For production, deploy behind a web server configured to use the repository's rewrite and access-control rules. Do not expose configuration, SQL files, internal PHP directories, or uploaded files directly. The `/file` route checks access before returning uploaded content. It finds the application that holds a file through the `application_files` table; if files go missing from that index, `php bin/backfill_application_files.php` rebuilds it.
 
+### Releases
+
+A push to `main` runs all the checks in `verify.yml`, then uploads over FTP. The upload cannot run migrations. If `migrations/` has changed since the last successful deploy, it stops before uploading: apply the files on production (`php bin/migrate.php up` where you have a shell), then run **Deploy to DCW Production** by hand with **migrations applied** ticked.
+
 ## Optional integrations
 
 - **Certificates:** copy `includes/certs_db.example.php` to `includes/certs_db.php` and configure read-only credentials for the certificates database (view definition in `docs/member_certificates_view.sql`). Without it, the member certificates section has no data.

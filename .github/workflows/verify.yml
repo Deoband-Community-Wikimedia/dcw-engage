@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+  workflow_call:   # deploy.yml runs every job here before it uploads anything
 
 # The jobs only read the repository, so the token gets no more than that.
 permissions:
