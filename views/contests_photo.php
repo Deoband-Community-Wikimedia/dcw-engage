@@ -11,14 +11,20 @@ $isJuror = $m->isJuror($c, $u);
 $rounds = $pm->rounds($id);
 $round = $rounds ? end($rounds) : null;
 $voting = $isJuror && $round && $round['status'] === 'open';
-$error = '';
+$error = $claimError;
+$mrow = MemberSession::current();
 $ok = (string) ($_SESSION['cflash'] ?? ''); unset($_SESSION['cflash']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
-        if (!$u) throw new InvalidArgumentException('Please log in first.');
         $a = (string) ($_POST['action'] ?? '');
+        if ($a === 'upi' || $a === 'email') {
+            contest_prize_save($rm, $rm->winners($id), $claim, $u, $mrow);
+            header('Location: ' . $self);
+            exit;
+        }
+        if (!$u) throw new InvalidArgumentException('Please log in first.');
         $rid = (int) ($_POST['round_id'] ?? 0);
         $next = '';
         if ($a === 'vote' || $a === 'rank') {
@@ -31,34 +37,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['cflash'] = 'Your ranking is saved.';
             }
         }
-        elseif ($a === 'upi') $rm->saveUpi((int) $_POST['winner_id'], $u['key'], (string) $_POST['upi']);
-        elseif ($a === 'email') $rm->saveEmail((int) $_POST['winner_id'], $u['key'], (string) $_POST['email']);
         header('Location: ' . $self . $next);
         exit;
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
 }
 
-engage_header(['page' => 'contests', 'title' => $c['name'], 'wide' => true, 'member' => MemberSession::current(), 'back' => ['All contests', '/contests']]);
+engage_header(['page' => 'contests', 'title' => $c['name'], 'wide' => true, 'member' => $mrow, 'back' => ['All contests', '/contests']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if ($ok) echo '<div class="alert ok">' . $h($ok) . '</div>';
 $csrf = CSRF::getInputField();
 $results = $pm->results($id);
 
-if ($results): ?>
-<h2 class="sec-title">Winners</h2>
-<div class="tiles"><?php foreach ($results as $w): ?>
-    <div class="qcard">
-        <a href="<?= $h($w['page_url']) ?>" target="_blank" rel="noopener"><img class="photo-thumb" loading="lazy" src="<?= $h($w['thumb_url']) ?>" alt="<?= $h(preg_replace('/^File:|\.\w+$/', '', $w['title'])) ?>"></a>
-        <h3><?= $h($w['label']) ?></h3>
-        <p class="qmeta">Photo by <?= $h($w['username']) ?><?= $w['licence'] ? ', ' . $h($w['licence']) : '' ?></p>
-        <?php if ($u && $u['key'] === $w['member_id'] && in_array($w['status'], ['awaiting_details', 'ready'], true) && $w['prize_type'] !== 'none'): $cash = $w['prize_type'] === 'cash'; ?>
-        <form method="POST" class="qform"><?= $csrf ?><input type="hidden" name="winner_id" value="<?= (int) $w['id'] ?>">
-            <input name="<?= $cash ? 'upi' : 'email' ?>" required placeholder="<?= $cash ? 'Your UPI ID' : 'Email for your voucher' ?>" value="<?= $h($cash ? $w['upi_id'] : $w['email']) ?>">
-            <button name="action" value="<?= $cash ? 'upi' : 'email' ?>">Save</button></form>
-        <?php endif; ?>
-    </div>
-<?php endforeach; ?></div>
-<?php if (!$u): ?><p><a href="/contests/login?next=<?= $h(rawurlencode($self)) ?>">Winners: sign in with Wikimedia to add your prize details</a></p><?php endif; ?>
+if ($results):
+    contest_prize_banners($results, $claim, $u, $mrow, $prize);
+    contest_winner_cards($results, $prize);
+    $cat = (string) (array_column($pm->all(), 'category', 'id')[$id] ?? ''); ?>
+<p><a href="https://commons.wikimedia.org/wiki/Category:<?= $h(rawurlencode(str_replace(' ', '_', $cat))) ?>" target="_blank" rel="noopener">See all entries on Commons</a></p>
+<?php if (trim((string) $c['rules']) !== ''): ?><div class="fcard wide" dir="auto"><h2>About and rules</h2><?= MiniWikiText::render($c['rules']) ?></div><?php endif; ?>
 <?php else:
     $total = count($pm->photos($id));
     $cat = (string) (array_column($pm->all(), 'category', 'id')[$id] ?? '');

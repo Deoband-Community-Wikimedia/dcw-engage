@@ -1668,6 +1668,7 @@ CREATE TABLE IF NOT EXISTS `contest_participants` (
   `member_id` varchar(32) NOT NULL,
   `username` varchar(255) NOT NULL,
   `fetched_at` datetime DEFAULT NULL,
+  `notify_email` varbinary(512) DEFAULT NULL,     -- encrypted; cleared when results are published
   PRIMARY KEY (`contest_id`,`member_id`),
   CONSTRAINT `fk_cp_contest` FOREIGN KEY (`contest_id`) REFERENCES `contests` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1727,6 +1728,10 @@ CREATE TABLE IF NOT EXISTS `contest_winners` (
   `paid_by` varchar(255) DEFAULT NULL,
   `paid_at` datetime DEFAULT NULL,
   `photo_id` int(10) UNSIGNED DEFAULT NULL,
+  `notify_email` varbinary(512) DEFAULT NULL,     -- encrypted; cleared when paid
+  `claim_token_hash` char(64) DEFAULT NULL,
+  `claim_expires_at` datetime DEFAULT NULL,
+  `notified_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_winner_place` (`contest_id`,`position`),
   UNIQUE KEY `uq_winner_member` (`contest_id`,`member_id`),

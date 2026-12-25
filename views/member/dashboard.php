@@ -397,13 +397,16 @@ if ($memberActive && $internetOpen) {
     }
 }
 
-// A cash prize waiting for the member's UPI ID.
+// A contest prize on its way: asks for the UPI ID, or says where the voucher goes.
 try {
     require_once __DIR__ . '/../../models/ContestRewardModel.php';
     foreach ((new ContestRewardModel())->financeQueue() as $w) {
-        if ($w['member_id'] === $member['member_id'] && $w['status'] === 'awaiting_details') {
-            $alerts[] = ['who' => 'Contest', 'text' => 'You won a prize in ' . $w['contest'] . '. Add your UPI ID.', 'href' => '/contests?c=' . rawurlencode((string) $w['contest_slug']), 'cta' => 'Add UPI ID'];
-        }
+        if ($w['member_id'] !== $member['member_id']) continue;
+        $cash = $w['prize_type'] === 'cash';
+        if (!($cash && $w['status'] === 'awaiting_details') && !(!$cash && $w['status'] === 'ready')) continue;
+        $alerts[] = ['who' => 'Contest', 'href' => '/contests?c=' . rawurlencode((string) $w['contest_slug']),
+                     'text' => 'Congratulations, you won a prize in ' . $w['contest'] . '. ' . ($cash ? 'Add your UPI ID.' : 'Your voucher will be emailed to you.'),
+                     'cta' => $cash ? 'Add UPI ID' : 'See results'];
     }
 } catch (Throwable $e) { app_log_ignored('dashboard.php:contest', $e); }
 

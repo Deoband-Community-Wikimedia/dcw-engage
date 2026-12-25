@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
+require_once __DIR__ . '/../../includes/contest_winners_admin.php';
 require_once __DIR__ . '/../../includes/amount_helpers.php';
 require_once __DIR__ . '/../../models/PhotoContestModel.php';
 require_once __DIR__ . '/../../models/ContestRewardModel.php';
@@ -38,9 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($c && $a === 'start') $m->startRound($c, (string) ($_POST['type'] ?? ''), (int) ($_POST['advance'] ?? 0), $by);
         elseif ($c && $a === 'close') $m->closeRound($c, $by);
         elseif ($c && $a === 'reopen') $m->reopenRound($c, $by);
+        elseif ($c && ($a === 'notify' || $a === 'claim_link')) $_SESSION['aflash'] = contest_winner_action($c, $a, (int) ($_POST['winner_id'] ?? 0), $by);
         elseif ($c && $a === 'publish') {
             if (empty($_POST['checked'])) throw new InvalidArgumentException('Confirm the copyright check first.');
             $m->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
+            $_SESSION['aflash'] = (new ContestClaim())->afterPublish($c);
         }
         header('Location: /admin/photo-contests?c=' . $id . '&tab=' . $tab . '&f=' . $f); exit;
     } catch (InvalidArgumentException $e) {
@@ -142,7 +145,7 @@ if (!$c): ?>
 </form>
 <?php elseif ($tab === 'results'): ?>
 <?php if ($results): ?>
-<div class="fcard wide"><h2>Published results</h2><?php foreach ($results as $w): ?><p><?= $h($w['label']) ?>: <?= $h($w['username']) ?></p><?php endforeach; ?></div>
+<h2 class="sec-title">Winners</h2><?php contest_winners_admin($results); ?>
 <?php elseif ($finalists): $places = array_keys($rewards); $pick = PhotoContestModel::suggest($finalists, $places); ?>
 <?= $post ?><input type="hidden" name="action" value="publish">
     <h2>Publish results</h2>

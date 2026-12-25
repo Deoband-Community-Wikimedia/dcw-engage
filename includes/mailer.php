@@ -41,6 +41,7 @@ require_once __DIR__ . '/mail/InternetSupportMail.php';
 require_once __DIR__ . '/mail/MemberSupportMail.php';
 require_once __DIR__ . '/mail/MemberMessageMail.php';
 require_once __DIR__ . '/mail/PointsMail.php';
+require_once __DIR__ . '/mail/ContestMail.php';
 require_once __DIR__ . '/mail/membership_mailer.php';
 require_once __DIR__ . '/mail/feedback_mailer.php';
 require_once __DIR__ . '/mail/AssetMail.php';
@@ -91,6 +92,10 @@ class Mailer {
     // --- Organizer accounts -------------------------------------------------
     public static function sendOrganizerInvite(...$a)     { return OrganizerAccountMail::invite(...$a); }
     public static function sendPasswordReset(...$a)       { return OrganizerAccountMail::passwordReset(...$a); }
+
+    // --- Contest winners ----------------------------------------------------
+    // ($email, $name, $contest, $place, $link)
+    public static function sendContestWinner(...$a)       { return ContestMail::winner(...$a); }
 
     // --- Reimbursements (members only) --------------------------------------
     // ($email, $applicantName, $trackingId, $eventTitle)

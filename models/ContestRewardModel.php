@@ -135,7 +135,11 @@ class ContestRewardModel
         // The UPI ID is deleted as soon as the prize is paid.
         $ok = $this->q("UPDATE contest_winners SET status = 'paid', reference = ?, upi_id = NULL, email = NULL, paid_by = ?, paid_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'ready'",
             [mb_substr(trim($ref), 0, 255), $by, $id])->rowCount() > 0;
-        if ($ok) AuditLog::activity('contest.prize_paid', (string) $id, $ref, $by);
+        if ($ok) {
+            require_once __DIR__ . '/ContestClaim.php';
+            (new ContestClaim())->forget($id);
+            AuditLog::activity('contest.prize_paid', (string) $id, $ref, $by);
+        }
         return $ok;
     }
 }
