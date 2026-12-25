@@ -379,6 +379,16 @@ class ContestModel
 
         $api = new WikiActivityModel($this->db);
         $api->interactive = true;   // someone is waiting
+        return $this->measure($c, $u, $wiki, $title, $api);
+    }
+
+    /**
+     * Counts one person's edits on a page inside the contest dates and saves the result. The caller has checked
+     * that the person may do this now. With $onlyPageId, a title that now leads to a different page is refused,
+     * so a refresh never turns one entry into another.
+     */
+    private function measure(array $c, array $u, string $wiki, string $title, WikiActivityModel $api, ?int $onlyPageId = null): array
+    {
         $iso = fn($t) => str_replace(' ', 'T', $t) . 'Z';
         $params = ['action' => 'query', 'titles' => $title, 'redirects' => 1, 'prop' => 'revisions', 'rvuser' => $u['username'],
             'rvprop' => 'ids|tags', 'rvlimit' => 'max', 'rvdir' => 'newer', 'rvstart' => $iso($c['starts_at']), 'rvend' => $iso($c['ends_at'])];
@@ -388,6 +398,7 @@ class ContestModel
             $page = $data['query']['pages'][0] ?? null;
             if (!$page || !empty($page['missing']) || !empty($page['invalid'])) throw new InvalidArgumentException('That page does not exist.');
             if ((int) $page['ns'] !== 0) throw new InvalidArgumentException('Only articles in the main namespace count.');
+            if ($onlyPageId !== null && (int) $page['pageid'] !== $onlyPageId) throw new InvalidArgumentException('The title now leads to a different page.');
             foreach ($page['revisions'] ?? [] as $r) {
                 // Reverted edits don't count, and nor does restoring text by undo or rollback.
                 if (!array_intersect(['mw-reverted', 'mw-rollback', 'mw-undo', 'mw-manual-revert'], $r['tags'] ?? [])) $edits[] = $r;
@@ -427,6 +438,30 @@ class ContestModel
         $p = $this->q('SELECT wiki, title FROM contest_pages WHERE id = ? AND contest_id = ? AND member_id = ?', [$pageId, $c['id'], $u['key']])->fetch(PDO::FETCH_ASSOC);
         if (!$p) throw new InvalidArgumentException('That entry no longer exists.');
         return $this->submit($c, $u, 'https://' . $p['wiki'] . '/wiki/' . rawurlencode(str_replace(' ', '_', $p['title'])));
+    }
+
+    /**
+     * Counts a participant's saved entries again, for cron/fetch_contests.php. It runs for a short while after the
+     * end too: only edits made inside the contest dates are counted. It never adds entries. One failing page does
+     * not stop the others.
+     * @return array{checked:int, failed:list<string>}
+     */
+    public function refresh(array $c, array $participant, ?WikiActivityModel $api = null): array
+    {
+        $out = ['checked' => 0, 'failed' => []];
+        if ($c['status'] !== 'open') return $out;
+        $api = $api ?? new WikiActivityModel($this->db);
+        $u = ['key' => (string) $participant['member_id'], 'username' => (string) $participant['username']];
+        $entries = $this->q('SELECT wiki, page_id, title FROM contest_pages WHERE contest_id = ? AND member_id = ?', [$c['id'], $u['key']])->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($entries as $p) {
+            try {
+                $this->measure($c, $u, $p['wiki'], $p['title'], $api, (int) $p['page_id']);
+                $out['checked']++;
+            } catch (Throwable $e) {
+                $out['failed'][] = $p['title'] . ': ' . $e->getMessage();
+            }
+        }
+        return $out;
     }
 
     /** A participant removes their own entry while the contest runs. Accepted entries stay. */
