@@ -182,7 +182,7 @@ jobs:
     - name: Run end-to-end scripts
       run: |
         status=0
-        for t in csp_crawl email_smoke e2e_2fa application_review_e2e; do
+        for t in csp_crawl email_smoke e2e_2fa application_review_e2e unsubscribe_e2e; do
           echo "== $t"
           python3 "tests/e2e/$t.py" || status=1
         done

@@ -1,0 +1,1165 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Variable \$app might not be defined\.$#'
+			identifier: variable.undefined
+			count: 37
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$confFor might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$confLabel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$confOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$confState might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$confTone might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$formModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$h might not be defined\.$#'
+			identifier: variable.undefined
+			count: 31
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$label might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$letterOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$tone might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_application.php
+
+		-
+			message: '#^Variable \$bulk might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_banners.php
+
+		-
+			message: '#^Variable \$error might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_banners.php
+
+		-
+			message: '#^Variable \$h might not be defined\.$#'
+			identifier: variable.undefined
+			count: 18
+			path: views/admin/application_review/_banners.php
+
+		-
+			message: '#^Variable \$manual might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_banners.php
+
+		-
+			message: '#^Variable \$notice might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_banners.php
+
+		-
+			message: '#^Variable \$confModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$confOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$confSettings might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$config might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$letterModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$letters might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$srcName might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$srcReplyTo might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_emails.php
+
+		-
+			message: '#^Variable \$confModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_export_confirm.php
+
+		-
+			message: '#^Variable \$confState might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_export_confirm.php
+
+		-
+			message: '#^Variable \$id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_export_confirm.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_export_confirm.php
+
+		-
+			message: '#^Variable \$confModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$confOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$formModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$letterModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$letterOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$srcName might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$srcReady might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Variable \$srcReplyTo might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_program_actions.php
+
+		-
+			message: '#^Comparison operation "\>" between \(array\|float\|int\) and 0 results in an error\.$#'
+			identifier: greater.invalid
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$allForms might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$confLabel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$confModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$confOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$confSettings might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$confState might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$confTone might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$fForm might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$fStatus might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$filterModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$keepConfirm might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$keepLetters might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$label might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$letterOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$srcReady might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$statusChoices might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$tone might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue.php
+
+		-
+			message: '#^Variable \$confModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$confOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$confState might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$emailSentBack might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$error might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$filterModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$letterModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$letterOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$notifyApplicant might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$resumeUrl might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$sendConfirmLink might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$sendLetter might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$srcReady might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/admin/application_review/_queue_actions.php
+
+		-
+			message: '#^Variable \$app might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$confModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$confOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$confState might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$emailResumeLink might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$emailSentBack might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$letterModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$letterOn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 10
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$notifyApplicant might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$resumeUrl might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$sendConfirmLink might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$sendLetter might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$srcReady might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/admin/application_review/_single_actions.php
+
+		-
+			message: '#^Variable \$pointsPreview might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies.php
+
+		-
+			message: '#^Variable \$actor might not be defined\.$#'
+			identifier: variable.undefined
+			count: 18
+			path: views/admin/goodies/_actions.php
+
+		-
+			message: '#^Variable \$claimModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_actions.php
+
+		-
+			message: '#^Variable \$isOwner might not be defined\.$#'
+			identifier: variable.undefined
+			count: 12
+			path: views/admin/goodies/_actions.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 22
+			path: views/admin/goodies/_actions.php
+
+		-
+			message: '#^Variable \$ownIds might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_actions.php
+
+		-
+			message: '#^Variable \$planOwn might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_actions.php
+
+		-
+			message: '#^Variable \$tab might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_actions.php
+
+		-
+			message: '#^Variable \$allTypes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_activities.php
+
+		-
+			message: '#^Variable \$bulkMode might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_activities.php
+
+		-
+			message: '#^Variable \$gdCatKeys might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_activities.php
+
+		-
+			message: '#^Variable \$gdHue might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_activities.php
+
+		-
+			message: '#^Variable \$pointsPreview might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_activities.php
+
+		-
+			message: '#^Variable \$actor might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$awaiting might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$bulk might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$bulkResult might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$chAttendId might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$chError might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$chRows might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$directory might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$gdTiles might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$isOwner might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$ownIds might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$types might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$when might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_award.php
+
+		-
+			message: '#^Variable \$gdImages might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_catalogue.php
+
+		-
+			message: '#^Variable \$gdStock might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_catalogue.php
+
+		-
+			message: '#^Variable \$goodies might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/goodies/_tab_catalogue.php
+
+		-
+			message: '#^Variable \$gdCatKeys might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_guide.php
+
+		-
+			message: '#^Variable \$gdHue might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_guide.php
+
+		-
+			message: '#^Variable \$types might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_guide.php
+
+		-
+			message: '#^Variable \$orders might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_orders.php
+
+		-
+			message: '#^Variable \$statusFilter might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_orders.php
+
+		-
+			message: '#^Variable \$when might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/goodies/_tab_orders.php
+
+		-
+			message: '#^Variable \$app might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$canLinkIds might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$canStrike might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$id might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$mayEditProfile might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 19
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$profiles might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$scope might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$strikes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/admin/membership_review/_actions.php
+
+		-
+			message: '#^Variable \$app might not be defined\.$#'
+			identifier: variable.undefined
+			count: 37
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$canLinkIds might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$canStrike might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$chapChip might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$chapterLabel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$h might not be defined\.$#'
+			identifier: variable.undefined
+			count: 42
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$idGroups might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$label might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$mayEditProfile might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$profiles might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$qUrl might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$strikes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$tone might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$wmLinks might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: views/admin/membership_review/_detail.php
+
+		-
+			message: '#^Variable \$canLinkIds might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$canStrike might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$chapChip might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$chapterLabel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$daysSince might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$fSlug might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$fStatus might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$h might not be defined\.$#'
+			identifier: variable.undefined
+			count: 34
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$idGroups might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$label might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$mayEditProfile might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$model might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$page might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$pager might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$profiles might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$qUrl might not be defined\.$#'
+			identifier: variable.undefined
+			count: 5
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$scope might not be defined\.$#'
+			identifier: variable.undefined
+			count: 4
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$search might not be defined\.$#'
+			identifier: variable.undefined
+			count: 6
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$slugLabel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$strikes might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$tab might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$tone might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/membership_review/_list.php
+
+		-
+			message: '#^Variable \$droppedFile might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/reauth.php
+
+		-
+			message: '#^Variable \$error might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/reauth.php
+
+		-
+			message: '#^Variable \$needCode might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/reauth.php
+
+		-
+			message: '#^Variable \$replay might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/reauth.php
+
+		-
+			message: '#^Variable \$keyShown might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/security.php
+
+		-
+			message: '#^Variable \$qr might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/admin/security.php
+
+		-
+			message: '#^Variable \$all might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/contests.php
+
+		-
+			message: '#^Variable \$blocked might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/contests.php
+
+		-
+			message: '#^Variable \$cnt might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/contests.php
+
+		-
+			message: '#^Variable \$route might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/contests/auth.php
+
+		-
+			message: '#^Variable \$c might not be defined\.$#'
+			identifier: variable.undefined
+			count: 16
+			path: views/contests_photo.php
+
+		-
+			message: '#^Variable \$claim might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/contests_photo.php
+
+		-
+			message: '#^Variable \$claimError might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/contests_photo.php
+
+		-
+			message: '#^Variable \$m might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/contests_photo.php
+
+		-
+			message: '#^Variable \$prize might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/contests_photo.php
+
+		-
+			message: '#^Variable \$rm might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/contests_photo.php
+
+		-
+			message: '#^Variable \$u might not be defined\.$#'
+			identifier: variable.undefined
+			count: 7
+			path: views/contests_photo.php
+
+		-
+			message: '#^Variable \$formType might not be defined\.$#'
+			identifier: variable.undefined
+			count: 5
+			path: views/forms/feedback.php
+
+		-
+			message: '#^Variable \$schema might not be defined\.$#'
+			identifier: variable.undefined
+			count: 3
+			path: views/forms/feedback.php
+
+		-
+			message: '#^Variable \$formModel might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/forms/renderer.php
+
+		-
+			message: '#^Variable \$newTrackingId might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/forms/renderer.php
+
+		-
+			message: '#^Variable \$trackingId might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/forms/renderer.php
+
+		-
+			message: '#^Variable \$reflections in empty\(\) always exists and is always falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: views/home.php
+
+		-
+			message: '#^Variable \$member might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/member/wiki_activity.php
+
+		-
+			message: '#^Variable \$wmName might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: views/member/wiki_activity.php
+
+		-
+			message: '#^Variable \$wmOk might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: views/member/wiki_activity.php

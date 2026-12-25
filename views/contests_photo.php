@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../models/PhotoContestModel.php';
 
 require_once __DIR__ . '/../includes/wikitext.php';
+require_once __DIR__ . '/../includes/wm_oauth.php';
 $pm = new PhotoContestModel();
 $h = fn($v) => htmlspecialchars((string) $v);
 $id = (int) $c['id'];
@@ -63,7 +64,7 @@ if ($results):
     <p><?= ist_datetime($c['starts_at']) ?> to <?= ist_datetime($c['ends_at']) ?> IST</p>
     <?php if ($total): ?><p class="big"><b><?= $total ?></b> images received</p><?php endif; ?>
     <div><a class="go" href="https://commons.wikimedia.org/wiki/Category:<?= $h(rawurlencode(str_replace(' ', '_', $cat))) ?>" target="_blank" rel="noopener">See the entries on Commons</a>
-    <?php if (!$u): ?><a href="/contests/login?next=<?= $h(rawurlencode($self)) ?>">Jury sign in</a><?php endif; ?></div>
+    <?php if (!$u && WmOAuth::configured()): ?><a href="/contests/login?next=<?= $h(rawurlencode($self)) ?>">Jury sign in</a><?php endif; ?></div>
 </section>
 <?php if (trim((string) $c['rules']) !== ''): ?><div class="fcard wide" dir="auto"><h2>About and rules</h2><?= MiniWikiText::render($c['rules']) ?></div><?php endif; ?>
 <?php endif;
