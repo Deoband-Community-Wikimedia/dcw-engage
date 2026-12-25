@@ -11,7 +11,7 @@ final class ContestTeaserTest extends TestCase
         require_once ENGAGE_TESTS_DIR . '/../includes/contest_teaser.php';
         $this->now = strtotime('2026-12-25 06:00:00 UTC');
         $this->db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $this->db->exec('CREATE TABLE contests (id INTEGER PRIMARY KEY, slug, name, type, status, starts_at, ends_at)');
+        $this->db->exec('CREATE TABLE contests (id INTEGER PRIMARY KEY, slug, name, type, status, starts_at, ends_at, wiki_page)');
         $this->db->exec('CREATE TABLE contest_participants (contest_id INTEGER, member_id, username)');
         $this->db->exec('CREATE TABLE contest_winners (contest_id)');
         $this->db->exec('CREATE TABLE audit_log (action, target, created_at)');
@@ -20,7 +20,7 @@ final class ContestTeaserTest extends TestCase
     private function add(int $id, string $status, int $startDays, int $endDays, ?int $publishedDaysAgo = null): void
     {
         $at = fn(int $d) => gmdate('Y-m-d H:i:s', $this->now + $d * 86400);
-        $this->db->prepare('INSERT INTO contests VALUES (?,?,?,?,?,?,?)')->execute([$id, "c$id", "Contest $id", 'article', $status, $at($startDays), $at($endDays)]);
+        $this->db->prepare('INSERT INTO contests (id, slug, name, type, status, starts_at, ends_at) VALUES (?,?,?,?,?,?,?)')->execute([$id, "c$id", "Contest $id", 'article', $status, $at($startDays), $at($endDays)]);
         if ($publishedDaysAgo !== null) {
             $this->db->exec("INSERT INTO contest_winners VALUES ($id)");
             $this->db->prepare("INSERT INTO audit_log VALUES ('contest.published', ?, ?)")->execute(["c$id", $at(-$publishedDaysAgo)]);
@@ -67,6 +67,13 @@ final class ContestTeaserTest extends TestCase
         // 19:00 UTC is already the next day in India.
         $this->assertSame('1 day left', contest_teaser_when('open', '2026-12-25 19:00:00', $this->now));
         $this->assertSame('Starts tomorrow', contest_teaser_when('upcoming', '2026-12-26 06:00:00', $this->now));
+    }
+
+    public function testWikiEventLinkedByItsPageIsDropped(): void
+    {
+        $events = [['title' => 'Urdu Contest, December 2026'], ['title' => 'Workshop']];
+        $contests = [['name' => 'Winter writing drive', 'wiki_page' => 'Urdu Contest, December 2026']];
+        $this->assertSame(['Workshop'], array_column(contest_teaser_without_duplicates($events, $contests), 'title'));
     }
 
     public function testWikiEventWithTheSameNameIsDropped(): void

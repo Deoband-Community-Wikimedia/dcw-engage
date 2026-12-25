@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($c && $a === 'decide') $m->decide($id, (int) ($_POST['photo_id'] ?? 0), (string) ($_POST['decision'] ?? ''), $by);
         elseif ($c && $a === 'remove_all') $m->removeAllFlagged($id, $by);
         elseif ($c && $a === 'status') $cm->setStatus($id, (string) ($_POST['status'] ?? ''), $by);
-        elseif ($c && $a === 'jurors') $m->saveJuryAndRules($c, (string) ($_POST['jurors'] ?? ''), (string) ($_POST['rules'] ?? ''), $by);
+        elseif ($c && $a === 'jurors') $m->saveJuryAndRules($c, (string) ($_POST['jurors'] ?? ''), (string) ($_POST['rules'] ?? ''), $by, (string) ($_POST['wiki_page'] ?? ''));
         elseif ($c && $a === 'rewards') $rm->save($id, 'both', (array) ($_POST['r'] ?? []));
         elseif ($c && $a === 'start') $m->startRound($c, (string) ($_POST['type'] ?? ''), (int) ($_POST['advance'] ?? 0), $by);
         elseif ($c && $a === 'close') $m->closeRound($c, $by);
@@ -100,12 +100,13 @@ if (!$c): ?>
     <div><span>Going to jury</span><strong class="big"><?= $count['in'] ?></strong></div><div><span>Rounds</span><strong class="big"><?= count($rounds) ?></strong></div></div>
 <div class="mstrip"><strong>Next step</strong><span><?= $next ?></span><a class="btn-solid sm" href="<?= $h($to($where)) ?>">Go</a></div>
 <?php if ($c['status'] !== 'draft'): ?><div class="mstrip"><strong>Public page</strong><span dir="ltr"><?= $h($public) ?></span><a class="btn-ghost" href="<?= $h($public) ?>" target="_blank" rel="noopener">View</a></div><?php endif; ?>
-<?php if ($results): ?><div class="empty-note">Results are published, so the jury and rules are locked.</div>
+<?php if ($results): ?><div class="empty-note">Results are published, so the jury, rules and event page are locked.</div>
 <?php else: ?>
 <?= $post ?><input type="hidden" name="action" value="jurors">
     <h2>Jury and rules</h2>
     <div class="field"><label>Jury Wikimedia usernames, one per line <textarea name="jurors" rows="4"><?= $h($c['jurors']) ?></textarea></label></div>
     <div class="field"><label>Rules <textarea name="rules" rows="5" dir="auto"><?= $h($c['rules']) ?></textarea></label><span class="hint">Wikitext: '''bold''', == heading ==, * list, [https://… link text]</span></div>
+    <div class="field"><label>Event page on dcwwiki.org (optional) <input type="text" name="wiki_page" maxlength="500" value="<?= $h($c['wiki_page'] ?? '') ?>"></label><span class="hint">Address or title. The home page then lists this contest once, not also as an event.</span></div>
     <button class="btn-solid sm">Save</button>
 </form>
 <?php endif; ?>

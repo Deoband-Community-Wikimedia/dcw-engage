@@ -20,7 +20,7 @@ function contest_teasers(PDO $db, string $memberId = '', string $username = '', 
     $now = $now ?? time();
     $utc = fn(int $t): string => gmdate('Y-m-d H:i:s', $t);
     try {
-        $st = $db->prepare("SELECT id, slug, name, type, starts_at, ends_at FROM contests WHERE status = 'open' AND ends_at >= ?");
+        $st = $db->prepare("SELECT id, slug, name, type, starts_at, ends_at, wiki_page FROM contests WHERE status = 'open' AND ends_at >= ?");
         $st->execute([$utc($now)]);
         $rows = $st->fetchAll(PDO::FETCH_ASSOC);
 
@@ -34,10 +34,10 @@ function contest_teasers(PDO $db, string $memberId = '', string $username = '', 
 
     // The publish date is the audit log's 'contest.published' entry. A separate try: the list above still shows.
     try {
-        $st = $db->prepare("SELECT c.id, c.slug, c.name, c.type, c.starts_at, c.ends_at, MAX(a.created_at) AS published_at
+        $st = $db->prepare("SELECT c.id, c.slug, c.name, c.type, c.starts_at, c.ends_at, c.wiki_page, MAX(a.created_at) AS published_at
               FROM contests c JOIN audit_log a ON a.target = c.slug AND a.action = 'contest.published'
              WHERE c.status = 'closed' AND a.created_at >= ? AND EXISTS (SELECT 1 FROM contest_winners w WHERE w.contest_id = c.id)
-             GROUP BY c.id, c.slug, c.name, c.type, c.starts_at, c.ends_at
+             GROUP BY c.id, c.slug, c.name, c.type, c.starts_at, c.ends_at, c.wiki_page
              ORDER BY published_at DESC");
         $st->execute([$utc($now - CONTEST_RESULTS_DAYS * 86400)]);
         $rows = array_merge($rows, $st->fetchAll(PDO::FETCH_ASSOC));
@@ -70,6 +70,7 @@ function contest_teasers(PDO $db, string $memberId = '', string $username = '', 
         return [
             'id'     => (int) $c['id'],
             'name'   => (string) $c['name'],
+            'wiki_page' => (string) ($c['wiki_page'] ?? ''),
             'type'   => (string) $c['type'],
             'url'    => '/contests?c=' . rawurlencode((string) $c['slug']),
             'state'  => $state,
@@ -93,11 +94,12 @@ function contest_teaser_when(string $state, string $at, int $now): string
 
 /**
  * Leaves out wiki events that are the same thing as a listed contest, so it does not appear twice on the home page.
- * Matched on the title, ignoring case, spaces and punctuation: the two have no other link.
+ * Matched on the contest's event page or its name, ignoring case, spaces and punctuation.
  */
 function contest_teaser_without_duplicates(array $events, array $contests): array
 {
     $key = fn(string $s): string => preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower($s)) ?? '';
-    $names = array_filter(array_map(fn($c) => $key($c['name']), $contests));
+    $names = array_filter(array_merge(array_map(fn($c) => $key($c['name']), $contests),
+        array_map(fn($c) => $key($c['wiki_page'] ?? ''), $contests)));
     return array_values(array_filter($events, fn($e) => !in_array($key((string) $e['title']), $names, true)));
 }

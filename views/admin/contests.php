@@ -91,6 +91,7 @@ function contest_form_values(?array $c, string $error): array
         'starts_at' => $p('starts_at', $c ? ist_format($c['starts_at'], 'Y-m-d\TH:i') : ''),
         'ends_at' => $p('ends_at', $c ? ist_format($c['ends_at'], 'Y-m-d\TH:i') : ''),
         'jurors' => $p('jurors', $c['jurors'] ?? ''), 'rules' => $p('rules', $c['rules'] ?? ''),
+        'wiki_page' => $p('wiki_page', $c['wiki_page'] ?? ''),
         'min_new_words' => $p('min_new_words', $c['min_new_words'] ?? 300), 'points_new' => $p('points_new', $c['points_new'] ?? 3),
         'min_expand_words' => $p('min_expand_words', $c['min_expand_words'] ?? 150), 'points_expand' => $p('points_expand', $c['points_expand'] ?? 1),
     ];
@@ -126,6 +127,9 @@ function contest_form(array $v, ?array $c, string $action): void
     <div class="row">
         <div class="field"><label for="contests-jurors">Jury usernames (one per line)</label><textarea id="contests-jurors" name="jurors" rows="4"><?= $h($v['jurors']) ?></textarea><span class="hint">Jurors review entries from the public contest page after signing in. They can enter the contest too, but cannot review their own entries. A jury decision is final; only organisers and owners can change it here.</span></div>
         <div class="field wide-field"><label for="contests-rules">Rules</label><textarea id="contests-rules" name="rules" rows="4"><?= $h($v['rules']) ?></textarea></div>
+    </div>
+    <div class="row">
+        <div class="field wide-field"><label for="contests-wiki-page">Event page on dcwwiki.org (optional)</label><input id="contests-wiki-page" name="wiki_page" type="text" maxlength="500" value="<?= $h($v['wiki_page']) ?>"><span class="hint">Address or title. The home page then lists this contest once, not also as an event.</span></div>
     </div>
     <h3>Scoring</h3>
     <div class="row">
