@@ -18,7 +18,7 @@ class ContestMail {
         }
         $alt .= 'Deoband Community Wikimedia';
         return CoreMail::send([
-            'to' => $email, 'subject' => 'Congratulations: You have won a prize in ' . $contest,
+            'to' => $email, 'subject' => 'Congratulations, you have won a prize in ' . $contest,
             'html' => $inner, 'alt' => $alt,
             'dev_result' => false, 'dev_log' => "Contest winner email for $email",
         ]);
