@@ -34,6 +34,22 @@ class ContestModel
         return mb_strtolower(trim(str_replace('_', ' ', $name)));
     }
 
+    /** A dcwwiki.org page, typed as its address or its title, returned as the title. '' when left empty. */
+    public static function wikiPageTitle(string $typed): string
+    {
+        $t = trim($typed);
+        if ($t === '') return '';
+        if (preg_match('#^(?:https?://)?(?:www\.)?dcwwiki\.org/(.*)$#i', $t, $x)) {
+            $t = preg_match('#^index\.php\?(?:.*&)?title=([^&\#]+)#i', $x[1], $q) ? $q[1] : strtok($x[1], '?#');
+            $t = rawurldecode((string) $t);
+        } elseif (preg_match('#^https?://#i', $t)) {
+            throw new InvalidArgumentException('The wiki event page must be on dcwwiki.org.');
+        }
+        $t = trim(str_replace('_', ' ', $t));
+        if (mb_strlen($t) > 255) throw new InvalidArgumentException('That wiki page title is too long.');
+        return $t;
+    }
+
     /** The jury list (one username per line) as a clean array. */
     public static function jurorList(?string $raw): array
     {
@@ -136,6 +152,7 @@ class ContestModel
             'starts_at' => $start->format('Y-m-d H:i:s'), 'ends_at' => $end->format('Y-m-d H:i:s'),
             'min_new_words' => $num('min_new_words'), 'min_expand_words' => $num('min_expand_words'),
             'points_new' => $num('points_new'), 'points_expand' => $num('points_expand'),
+            'wiki_page' => self::wikiPageTitle((string) ($in['wiki_page'] ?? ($c['wiki_page'] ?? ''))),
         ];
     }
 
@@ -143,10 +160,10 @@ class ContestModel
     public function create(array $in, string $by): string
     {
         $v = $this->clean($in);
-        $this->q('INSERT INTO contests (slug, name, rules, wikis, jurors, starts_at, ends_at, min_new_words, min_expand_words, points_new, points_expand, created_by)
-                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        $this->q('INSERT INTO contests (slug, name, rules, wikis, jurors, starts_at, ends_at, min_new_words, min_expand_words, points_new, points_expand, created_by, wiki_page)
+                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [$v['slug'], $v['name'], $v['rules'], $v['wikis'], $v['jurors'], $v['starts_at'], $v['ends_at'],
-             $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $by]);
+             $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $by, $v['wiki_page']]);
         AuditLog::activity('contest.created', $v['slug'], $v['name'], $by);
         return $v['slug'];
     }
@@ -163,14 +180,14 @@ class ContestModel
             throw new InvalidArgumentException('The end date must be in the future while the contest is open. Close it instead.');
         }
         $changed = [];
-        foreach (['name', 'slug', 'rules', 'wikis', 'jurors', 'starts_at', 'ends_at', 'min_new_words', 'min_expand_words', 'points_new', 'points_expand'] as $k) {
-            if ((string) $c[$k] !== (string) $v[$k]) $changed[] = $k;
+        foreach (['name', 'slug', 'rules', 'wikis', 'jurors', 'starts_at', 'ends_at', 'min_new_words', 'min_expand_words', 'points_new', 'points_expand', 'wiki_page'] as $k) {
+            if ((string) ($c[$k] ?? '') !== (string) $v[$k]) $changed[] = $k;
         }
         if (!$changed) return;
         $this->q('UPDATE contests SET slug = ?, name = ?, rules = ?, wikis = ?, jurors = ?, starts_at = ?, ends_at = ?,
-                  min_new_words = ?, min_expand_words = ?, points_new = ?, points_expand = ? WHERE id = ?',
+                  min_new_words = ?, min_expand_words = ?, points_new = ?, points_expand = ?, wiki_page = ? WHERE id = ?',
             [$v['slug'], $v['name'], $v['rules'], $v['wikis'], $v['jurors'], $v['starts_at'], $v['ends_at'],
-             $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $c['id']]);
+             $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $v['wiki_page'], $c['id']]);
         $detail = implode(', ', $changed);
         foreach (['starts_at', 'ends_at'] as $k) {
             if (in_array($k, $changed, true)) $detail .= ' (' . $k . ' ' . ist_datetime($c[$k]) . ' -> ' . ist_datetime($v[$k]) . ')';

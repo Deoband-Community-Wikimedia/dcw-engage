@@ -1659,6 +1659,7 @@ CREATE TABLE IF NOT EXISTS `contests` (
   `status` enum('draft','open','closed') NOT NULL DEFAULT 'draft',
   `created_by` varchar(255) NOT NULL,
   `type` enum('article','photo') NOT NULL DEFAULT 'article',
+  `wiki_page` varchar(255) NOT NULL DEFAULT '',   -- event page on dcwwiki.org, if any
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_contest_slug` (`slug`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
