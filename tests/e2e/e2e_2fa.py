@@ -325,7 +325,7 @@ try:
         open(CFG, 'w').write(cfg)
     try:
         open(CFG, 'w').write(cfg.replace("'two_factor_required'     => true", "'two_factor_required'     => false"))
-        time.sleep(2.5)   # PHP's opcache re-checks a file's mtime every 2 seconds
+        time.sleep(3.5)   # opcache re-checks a file after 2 WHOLE seconds, so 2.5 could still serve the old one
         k = C(); r = k.login(OWNER, OPW)
         T('kill switch (config false): owner signs in with the password alone', r.status_code == 302 and '/admin/dashboard' in k.loc(r), k.loc(r))
         T('...and has a real session', k.get('/admin/dashboard').status_code == 200)
@@ -333,7 +333,7 @@ try:
         T('...and diagnostics says it is OFF', 'Switched off' in r.text, r.status_code)
     finally:
         open(CFG, 'w').write(cfg)
-        time.sleep(2.5)
+        time.sleep(3.5)
     k = C(); r = k.login(OWNER, OPW)
     T('switch back on: the code step returns', '/admin/2fa' in k.loc(r), (r.status_code, k.loc(r), re.findall(r'class="alert[^"]*"[^>]*>([^<]+)', r.text), sql('SELECT COUNT(*) FROM rate_limit_hits'), sql('SELECT * FROM rate_limit_hits LIMIT 3')))
 
