@@ -103,6 +103,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Anyone can read `/contests`. Participants join as verified members or through Wikimedia sign-in, add pages, and follow the results.
 - Jurors accept or reject entries.
 - Organizers publish winners with cash, voucher and/or points rewards. Finance handles prizes at `/finance/contest-prizes`.
+- Publishing emails each winner. Where prize details are needed, the email has a private 30-day link, so no sign-in is needed. For a winner with no email address, an organizer can make the link and send it themselves. Needs `migrations/2026_12_25_contest_claims.sql`.
 
 ### Events, community records and support
 

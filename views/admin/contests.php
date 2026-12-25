@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
+require_once __DIR__ . '/../../includes/contest_winners_admin.php';
 require_once __DIR__ . '/../../includes/amount_helpers.php';
 require_once __DIR__ . '/../../includes/wikitext.php';
 require_once __DIR__ . '/../../models/ContestRewardModel.php';
@@ -55,6 +56,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($a === 'publish') {
                 $rm->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
+                $_SESSION['aflash'] = (new ContestClaim())->afterPublish($c);
+                header('Location: ' . $url($c['slug'], 'results')); exit;
+            }
+            if ($a === 'notify' || $a === 'claim_link') {
+                $_SESSION['aflash'] = contest_winner_action($c, $a, (int) ($_POST['winner_id'] ?? 0), $by);
                 header('Location: ' . $url($c['slug'], 'results')); exit;
             }
             if ($a === 'duplicate') {
@@ -290,7 +296,7 @@ if (!$c):
     <?php endif; ?>
 
 <?php else: /* results */ ?>
-    <?php if ($winners): ?><h2 class="sec-title">Results</h2><div class="kv"><?php foreach ($winners as $w): ?><div><span><?= $h($w['label']) ?></span><strong><?= $h($w['username']) ?></strong> <?= $h(str_replace('_', ' ', $w['status'])) ?></div><?php endforeach; ?></div><?php endif; ?>
+    <?php if ($winners): ?><h2 class="sec-title">Winners</h2><?php contest_winners_admin($winners); endif; ?>
     <h2 class="sec-title"><?= $c['status'] === 'closed' ? 'Final standings' : 'Standing so far' ?></h2>
     <?php $board = $m->leaderboard($id); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: ?>
         <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>

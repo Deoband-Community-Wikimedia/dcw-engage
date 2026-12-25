@@ -6,6 +6,8 @@ require_once __DIR__ . '/../includes/amount_helpers.php';
 require_once __DIR__ . '/../includes/wikitext.php';
 require_once __DIR__ . '/../includes/wm_oauth.php';
 require_once __DIR__ . '/../models/ContestRewardModel.php';
+require_once __DIR__ . '/../models/ContestClaim.php';
+require_once __DIR__ . '/../includes/contest_prize_ui.php';
 
 
 require_once __DIR__ . '/../includes/contest_review.php';
@@ -14,21 +16,42 @@ $u = ContestAuth::user();
 $m = new ContestModel(); $rm = new ContestRewardModel();
 $c = isset($_GET['c']) ? $m->find((string) $_GET['c']) : null;
 if ($c && $c['status'] === 'draft') $c = null;
+// A winner's private link: keep the token in the session and take it out of the address bar.
+if ($c && isset($_GET['claim'])) {
+    $_SESSION['contest_claim'][(int) $c['id']] = (string) $_GET['claim'];
+    header('Location: /contests?c=' . rawurlencode($c['slug']));
+    exit;
+}
+$claim = null; $claimError = '';
+if ($c && isset($_SESSION['contest_claim'][(int) $c['id']])) {
+    $claim = (new ContestClaim())->winnerByToken((int) $c['id'], $_SESSION['contest_claim'][(int) $c['id']]);
+    if (!$claim) {
+        unset($_SESSION['contest_claim'][(int) $c['id']]);
+        $claimError = 'That link has expired or was replaced. Ask the organisers to send a new one.';
+    }
+}
+$prize = fn($r) => implode(' + ', array_filter([$r['amount_paise'] ? rupees_label((int) $r['amount_paise']) . ' ' . $r['prize_type'] : '', ($r['points'] && strncmp($r['member_id'] ?? 'x', 'wm-', 3) !== 0) ? $r['points'] . ' points' : '']));
 if ($c && $c['type'] === 'photo') { require __DIR__ . '/contests_photo.php'; return; }
 $isJuror = $c && $m->isJuror($c, $u);
 if ($c && $u) {
     try { $m->mergeIdentity($c, $u); }
     catch (Throwable $e) { app_log('Contest merge: ' . $e->getMessage()); }
 }
+if ($c && $u && empty($u['member'])) (new ContestClaim())->rememberEmail((int) $c['id'], (string) $u['key'], (string) $u['email']);
 $self = '/contests' . ($c ? '?c=' . rawurlencode($c['slug']) : '');
 $ok = (string) ($_SESSION['cflash'] ?? ''); unset($_SESSION['cflash']);
-$error = isset($_GET['login']) ? 'Sign-in did not work. Please try again.' : '';
+$error = isset($_GET['login']) ? 'Sign-in did not work. Please try again.' : $claimError;
 
 if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
-        if (!$u) throw new InvalidArgumentException('Please log in first.');
         $a = (string) ($_POST['action'] ?? '');
+        if ($a === 'upi' || $a === 'email') {
+            contest_prize_save($rm, $rm->winners((int) $c['id']), $claim, $u, MemberSession::current());
+            header('Location: ' . $self);
+            exit;
+        }
+        if (!$u) throw new InvalidArgumentException('Please log in first.');
         // The pause protects the Wikimedia API, so it applies to adding and re-checking only, not to reviewing.
         if (in_array($a, ['add', 'recheck'], true)) {
             if (time() - (int) ($_SESSION['cs_last'] ?? 0) < 3) throw new InvalidArgumentException('Please wait a few seconds between requests.');
@@ -51,8 +74,6 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($a === 'add') $_SESSION['cflash'] = 'Added. ' . $say($m->submit($c, $u, (string) ($_POST['entry'] ?? '')));
         elseif ($a === 'recheck') $_SESSION['cflash'] = 'Checked again. ' . $say($m->recheck($c, $u, (int) $_POST['page_id']));
         elseif ($a === 'withdraw') { $m->withdraw($c, $u, (int) $_POST['page_id']); $_SESSION['cflash'] = 'Entry removed.'; }
-        elseif ($a === 'upi') $rm->saveUpi((int) $_POST['winner_id'], $u['key'], (string) $_POST['upi']);
-        elseif ($a === 'email') $rm->saveEmail((int) $_POST['winner_id'], $u['key'], (string) $_POST['email']);
         header('Location: ' . $self);
         exit;
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
@@ -60,7 +81,6 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $h = fn($v) => htmlspecialchars((string) $v);
 $date = fn($v) => ist_datetime($v);
-$prize = fn($r) => implode(' + ', array_filter([$r['amount_paise'] ? rupees_label((int) $r['amount_paise']) . ' ' . $r['prize_type'] : '', ($r['points'] && strncmp($r['member_id'] ?? 'x', 'wm-', 3) !== 0) ? $r['points'] . ' points' : '']));
 $login = '/contests/login?next=' . rawurlencode($self);
 $memberLogin = '/member/login?next=' . rawurlencode($self);
 $mrow = MemberSession::current();   // a member signed in to the portal gets the member look and menu
@@ -90,8 +110,9 @@ usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['s
     $open = $c['status'] === 'open' && time() <= strtotime($c['ends_at'] . ' UTC');   // joining is allowed before the start too
     $left = (int) ceil((strtotime($c['ends_at'] . ' UTC') - time()) / 86400);
     $tabs = ['board' => 'Leaderboard', 'mine' => 'My entries', 'rules' => 'Rules'] + ($isJuror ? ['review' => 'Jury review'] : []);
-    $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'board';
     $winners = $rm->winners((int) $c['id']);
+    if ($winners && !$u) unset($tabs['mine']);   // published: nothing to sign in for
+    $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'board';
     $joined = $u && $m->participant((int) $c['id'], (string) $u['key']);
     $people = $m->participation((int) $c['id']);
     $pending = 0;
@@ -103,25 +124,19 @@ usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['s
         $pending = count(array_filter($all, fn($e) => $e['decision'] === 'pending' && !$blocked($e)));
     } ?>
 <div class="mstrip">
-    <div><span class="pill"><?= $running ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Not running' ?></span>
+    <div><span class="pill"><?= $winners ? 'Results published' : ($running ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Not running') ?></span>
         <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> IST &middot; <?= $h($c['wikis']) ?> &middot; <?= $people['joined'] ?> joined &middot; <?= $people['submitted'] ?> submitted</p></div>
     <?php if ($joined): ?><span class="pill">Joined</span>
     <?php elseif ($u && $open): ?><form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="join"><button class="btn-ok">Join contest</button></form><?php endif; ?>
-    <?php if (!$u && $mrow): ?><a class="btn-pill" href="/member/profile#wikimedia">Verify your Wikimedia username to join</a>
+    <?php if ($winners): // no join or sign-in prompts once results are out ?>
+    <?php elseif (!$u && $mrow): ?><a class="btn-pill" href="/member/profile#wikimedia">Verify your Wikimedia username to join</a>
     <?php elseif (!$u): ?><a class="btn-pill" href="<?= $h($memberLogin) ?>"><?= $open ? 'Join as member' : 'Member login' ?></a> <a class="btn-pill" href="<?= $h($login) ?>"><?= $open ? 'Join with Wikimedia' : 'Log in with Wikimedia' ?></a><?php endif; ?>
 </div>
-<?php foreach ($winners as $w): if (!$u || $w['member_id'] !== $u['key'] || $w['status'] === 'no_payment') continue; ?>
-    <div class="action-banner"><strong><?= $h($w['label']) ?>: <?= $h($prize($w)) ?></strong>
-    <?php if ($w['status'] === 'paid'): ?><span>Sent.</span>
-    <?php elseif ($w['prize_type'] === 'cash'): ?>
-        <form method="POST" class="qform"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="upi"><input type="hidden" name="winner_id" value="<?= (int) $w['id'] ?>"><input type="text" name="upi" required placeholder="Your UPI ID" value="<?= $h($w['upi_id']) ?>"><button class="btn-ok">Save</button></form>
-    <?php elseif (!$u['member']): ?>
-        <form method="POST" class="qform"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="email"><input type="hidden" name="winner_id" value="<?= (int) $w['id'] ?>"><input type="text" name="email" required placeholder="Email for your voucher" value="<?= $h($w['email'] ?: $u['email']) ?>"><button class="btn-ok">Save</button></form>
-    <?php else: ?><span>Your voucher will be emailed to your member email.</span><?php endif; ?></div>
-<?php endforeach; ?>
-<?php $show = $winners ?: $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
-    <?php foreach ($show as $r): ?><div><span><?= $h($r['label']) ?></span><strong><?= isset($r['username']) ? $h($r['username']) . ' &middot; ' : '' ?><?= $h($prize($r)) ?></strong></div><?php endforeach; ?>
-</div><?php endif; ?>
+<?php if ($open && !$winners && empty($u['member']) && !$mrow): ?><p class="hint">If you join with Wikimedia, we keep your account’s email, encrypted, only to tell you if you win.</p><?php endif; ?>
+<?php if ($winners) { contest_prize_banners($winners, $claim, $u, $mrow, $prize); contest_winner_cards($winners, $prize); }
+else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
+    <?php foreach ($show as $r): ?><div><span><?= $h($r['label']) ?></span><strong><?= $h($prize($r)) ?></strong></div><?php endforeach; ?>
+</div><?php endif; } ?>
 <nav class="tabs"><?php foreach ($tabs as $k => $l): ?>
     <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?><?php if ($k === 'review' && $pending): ?> <span class="count"><?= (int) $pending ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 <?php if ($tab === 'rules'): ?><div class="fcard wide" dir="auto"><?= MiniWikiText::render($c['rules']) ?>
