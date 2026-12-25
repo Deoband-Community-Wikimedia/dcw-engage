@@ -142,6 +142,21 @@ class PhotoContestModel
         AuditLog::activity('contest.photo', (string) $contestId, "removed all flagged ($n)", $by);
     }
 
+    /**
+     * The jury list and the rules. They can change while judging runs, also after the contest is closed (to
+     * replace a juror, say), but not once the results are published.
+     */
+    public function saveJuryAndRules(array $c, string $jurorList, string $rules, string $by): void
+    {
+        if ($this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$c['id']])->fetchColumn()) {
+            throw new InvalidArgumentException('Results are published, so the jury and rules are locked.');
+        }
+        $jurors = implode("\n", ContestModel::jurorList($jurorList));
+        if (mb_strlen($jurors) > 1000) throw new InvalidArgumentException('The jury list is too long.');
+        $this->q('UPDATE contests SET jurors = ?, rules = ? WHERE id = ?', [$jurors, trim($rules), $c['id']]);
+        AuditLog::activity('contest.updated', $c['slug'], 'jury and rules', $by);
+    }
+
     // ---- Jury rounds ----
 
     public function rounds(int $contestId): array
