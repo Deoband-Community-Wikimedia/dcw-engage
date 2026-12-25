@@ -407,13 +407,21 @@ class ContestModel
         } while ($next);
         if (!$edits) throw new InvalidArgumentException('You have no counted edits on this page during the contest.');
 
-        $words = $this->wordsFor($api, $wiki, array_merge(array_column($edits, 'revid'), array_column($edits, 'parentid')));
-        $total = 0; $new = false; $measured = 0;
+        // Back-to-back edits are compared as one, from the text before the first to the text after the last, so
+        // removing something and putting it back earns nothing.
+        $runs = [];
         foreach ($edits as $e) {
-            $isNew = empty($e['parentid']);
-            // A hidden or deleted revision cannot be measured, so that edit is skipped.
-            if (!isset($words[$e['revid']]) || (!$isNew && !isset($words[$e['parentid']]))) continue;
-            $total += $words[$e['revid']] - ($isNew ? 0 : $words[$e['parentid']]);
+            $last = count($runs) - 1;
+            if ($last >= 0 && (int) ($e['parentid'] ?? 0) === (int) $runs[$last]['to']) $runs[$last]['to'] = $e['revid'];
+            else $runs[] = ['from' => (int) ($e['parentid'] ?? 0), 'to' => $e['revid']];
+        }
+        $texts = $this->textsFor($api, $wiki, array_merge(array_column($runs, 'from'), array_column($runs, 'to')));
+        $total = 0; $new = false; $measured = 0;
+        foreach ($runs as $r) {
+            $isNew = !$r['from'];
+            // A hidden or deleted revision cannot be measured, so that run of edits is skipped.
+            if (!isset($texts[$r['to']]) || (!$isNew && !isset($texts[$r['from']]))) continue;
+            $total += wiki_words_added($isNew ? '' : $texts[$r['from']], $texts[$r['to']]);
             $new = $new || $isNew;
             $measured++;
         }
@@ -471,25 +479,18 @@ class ContestModel
         $this->q("DELETE FROM contest_pages WHERE id = ? AND contest_id = ? AND member_id = ? AND decision <> 'accepted'", [$pageId, $c['id'], $u['key']]);
     }
 
-    /** [revision id => word count], from the cache or from the wiki. */
-    private function wordsFor(WikiActivityModel $api, string $wiki, array $ids): array
+    /** Wikitext of the given revisions: [revision ID => text]. Hidden and deleted ones are left out. */
+    private function textsFor(WikiActivityModel $api, string $wiki, array $ids): array
     {
-        $ids = array_values(array_unique(array_filter($ids)));
         $out = [];
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $in = implode(',', array_fill(0, count($chunk), '?'));
-            $out += $this->q("SELECT rev_id, words FROM contest_revision_words WHERE wiki = ? AND rev_id IN ($in)", [$wiki, ...$chunk])->fetchAll(PDO::FETCH_KEY_PAIR);
-        }
-        foreach (array_chunk(array_values(array_diff($ids, array_keys($out))), 50) as $chunk) {
+        foreach (array_chunk(array_values(array_unique(array_filter($ids))), 50) as $chunk) {
             $params = ['action' => 'query', 'prop' => 'revisions', 'revids' => implode('|', $chunk), 'rvprop' => 'ids|content', 'rvslots' => 'main'];
             $next = [];
             do {
                 $data = $api->api('https://' . $wiki . '/w/api.php', $params + $next);
                 foreach ($data['query']['pages'] ?? [] as $page) {
                     foreach ($page['revisions'] ?? [] as $r) {
-                        if (!isset($r['slots']['main']['content'])) continue;
-                        $out[$r['revid']] = wiki_word_count($r['slots']['main']['content']);
-                        $this->q('INSERT IGNORE INTO contest_revision_words (wiki, rev_id, words) VALUES (?,?,?)', [$wiki, $r['revid'], $out[$r['revid']]]);
+                        if (isset($r['slots']['main']['content'])) $out[$r['revid']] = $r['slots']['main']['content'];
                     }
                 }
                 $next = $data['continue'] ?? [];

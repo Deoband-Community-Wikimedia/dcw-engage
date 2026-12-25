@@ -56,6 +56,10 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+Contest word counting:
+
+- ✅ Contests count words added, so replacing poor text with referenced text counts in full. Back-to-back edits are compared as one. `contest_revision_words` is no longer used.
+
 Account and contest work (#407):
 
 - ✅ Staff can change their password on `/admin/security`.
