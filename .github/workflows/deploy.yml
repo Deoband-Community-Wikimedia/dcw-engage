@@ -5,10 +5,16 @@ on:
     branches:
       - main # This will trigger the deployment every time you merge code into the main branch
   workflow_dispatch: # Allows you to manually trigger the deployment from the GitHub Actions tab
+    inputs:
+      migrations_applied:
+        description: 'The new database migrations are already applied on production'
+        type: boolean
+        default: false
 
-# Checkout only needs to read the repository; the upload uses the FTP secrets, not the GitHub token.
+# Checkout reads the repository and the migration check reads earlier runs; the upload uses the FTP secrets.
 permissions:
   contents: read
+  actions: read
 
 # One deploy at a time: a merge made while another deploy is still uploading
 # waits for it, instead of both uploading to the server at once.
@@ -17,13 +23,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The same jobs as on a pull request. Nothing is uploaded unless all of them pass.
+  verify:
+    uses: ./.github/workflows/verify.yml
+
   web-deploy:
     name: Deploy
+    needs: verify
     runs-on: ubuntu-latest
     steps:
     - name: Get latest code
       uses: actions/checkout@v7
-      
+      with:
+        fetch-depth: 0   # the migration check compares with the last deployed commit
+
+    # The upload cannot run migrations, so stop before new code reaches a database that is not ready for it.
+    # Compared with the last SUCCESSFUL deploy, so a later merge cannot slip past a migration that was held back.
+    - name: Check for new database migrations
+      if: ${{ !inputs.migrations_applied }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        last=$(gh run list --workflow deploy.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+        if [ -z "$last" ]; then
+          echo "No earlier successful deploy to compare with."
+          exit 0
+        fi
+        new=$(git diff --name-only --diff-filter=AMR "$last" HEAD -- 'migrations/*.sql')
+        if [ -n "$new" ]; then
+          echo "::error::Deploy stopped: apply these migrations on production, then run this workflow by hand with 'migrations applied' ticked: $(echo $new)"
+          exit 1
+        fi
+
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
