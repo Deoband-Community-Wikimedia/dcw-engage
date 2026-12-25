@@ -28,7 +28,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Internet Support | ✅ | Eligibility, review, recharge, receipts |
 | Reimbursements | ✅ | Itemised claims, review, payment, payout correction after a failed payment, receipt PDFs |
 | Gadgets | ✅ | Inventory, borrowing, reports, recalls, pickup, defaults |
-| Contests | ✅ | Writing contests with jury, leaderboard and rewards; photo contests with Commons import and jury rounds |
+| Contests | ✅ | Writing contests with jury, leaderboard and rewards; photo contests with Commons import and jury rounds; winner emails, private prize links, Amazon or Flipkart vouchers, prize receipt PDFs |
 | Events and records | ✅ | Event cards, Conversation Hour attendance, technical contributors |
 | Support | ✅ | Member conversations, email a member with formatting (bold, italic, lists, links) and a live preview, bulk email queue with PDF and chosen recipients (owners), problem reports, diagnostics |
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
@@ -55,6 +55,13 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
 
 ## Recent changes
+
+Account and contest work (#407):
+
+- ✅ Staff can change their password on `/admin/security`.
+- ✅ Remembered sign-in lasts 30 days for owners and finance, with a longer confirmation window for payments and bulk email.
+- ✅ Contest winners are emailed on publish and can send prize details through a private link, without signing in.
+- ✅ Winners choose Amazon or Flipkart for vouchers, and each paid prize has a receipt PDF.
 
 Code health follow-up (#391):
 
@@ -133,6 +140,9 @@ Audit follow-up (#314) and one shared layout (#255):
 - Validation summary in Chrome, Firefox and Safari (desktop and mobile), and once with a screen reader.
 - Success screens and two-factor pages on real devices and with a screen reader.
 - Application stats, saved filters and length rules in a real browser, desktop and phone.
+- Account security forms on desktop and phone.
+- Member menu: opens fully on screen with no sideways scrolling, closes on outside click and Esc, works by keyboard, and every link opens, including both sign-out options.
+- Both contest results pages and the winner email on desktop and phone.
 
 **Staging**
 
@@ -140,10 +150,14 @@ Audit follow-up (#314) and one shared layout (#255):
 - Team page "Reset two-factor", and the confirm step on a payment, a role change and a bulk email.
 - `password123` is refused and a strong passphrase is accepted.
 - Upload typical CVs and receipts (PDF and `.docx`) and confirm none is wrongly refused.
+- Trusted device (owner or finance): restart the browser and make a payment; a team role change still asks after 15 minutes; signing out and changing password end the trust.
+- Contests: publish a test contest and use the emailed link signed out; join with Wikimedia and confirm the winner email arrives.
+- Prizes: choose a voucher, mark it sent and download the receipt; pay a UPI prize and check the masked ID on the receipt.
 
 **Server and email**
 
-- Confirm the bulk opt-out, `application_files` and saved filter migrations have run, then run `php bin/backfill_application_files.php`.
+- Run `php bin/backfill_application_files.php`.
+- Resend the winner email for any voucher not yet sent, so the winner can choose one.
 - Update mail filters that match the old Title Case subject lines.
 - Email formatting in Gmail, Outlook and Apple Mail, including dark mode, and a bulk PDF through the real SMTP server.
 
