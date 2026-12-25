@@ -19,11 +19,16 @@ require_once __DIR__ . '/../includes/password_breach.php';
  */
 require_once __DIR__ . '/MemberStrikeModel.php';
 require_once __DIR__ . '/../includes/dates.php';
+require_once __DIR__ . '/../includes/rate_limiter.php';
 
 class MemberAuthModel {
     const MIN_PASSWORD_LENGTH = 10;
     const MAX_PASSWORD_BYTES  = 72;     // bcrypt ignores everything after 72 bytes, so refuse longer ones
-    const MAX_FAILED_LOGINS   = 5;      // wrong passwords in a row before the account is locked
+    // Wrong passwords are counted three ways. The tight limit is per Member ID AND address, so a stranger who
+    // knows an ID pauses only their own attempts, not the member's.
+    const MAX_PER_ID_AND_IP   = 5;      // in LOCK_MINUTES
+    const MAX_PER_IP          = 50;     // in LOCK_MINUTES, across all IDs
+    const MAX_FAILED_LOGINS   = 25;     // in a row from anywhere before the account itself is locked
     const LOCK_MINUTES        = 15;
     const RESET_COOLDOWN_SECONDS = 120; // at most one link email per member in this time
     const TOKEN_TTL = ['set' => '+7 days', 'reset' => '+1 hour'];
@@ -122,6 +127,11 @@ class MemberAuthModel {
      */
     public function authenticate(string $memberId, string $password): array {
         $m = $this->findByMemberId($memberId);
+        $rules = self::limits($memberId);
+        if (RateLimiter::retryAfter('member_login', $rules) > 0) {
+            password_hash($password, PASSWORD_DEFAULT);
+            return ['status' => 'locked', 'member' => null];
+        }
 
         if ($m && !empty($m['locked_until']) && self::utcTs($m['locked_until']) > time()) {
             // Same amount of work as a wrong password below, so the answer time does not show that the ID exists.
@@ -140,6 +150,7 @@ class MemberAuthModel {
         }
 
         if (!$ok) {
+            RateLimiter::hit('member_login', $rules);
             if ($m) $this->recordFailure($m);
             return ['status' => 'invalid', 'member' => null];
         }
@@ -157,8 +168,18 @@ class MemberAuthModel {
             $args['h'] = password_hash($password, PASSWORD_DEFAULT);
         }
         $this->db->prepare($sql . ' WHERE id = :id')->execute($args);
+        RateLimiter::clear('member_login', $rules[0]['key']);
 
         return ['status' => 'ok', 'member' => $m];
+    }
+
+    /** The first rule is this ID from this address; the second is this address. */
+    private static function limits(string $memberId): array {
+        $ip = RateLimiter::ip();
+        return [
+            RateLimiter::rule('pair:' . strtoupper(trim($memberId)) . '|' . $ip, self::MAX_PER_ID_AND_IP, self::LOCK_MINUTES * 60),
+            RateLimiter::rule('ip:' . $ip, self::MAX_PER_IP, self::LOCK_MINUTES * 60),
+        ];
     }
 
     private function recordFailure(array $m): void {
@@ -260,6 +281,8 @@ class MemberAuthModel {
 
             $this->db->prepare('UPDATE members SET password_hash = :h, password_set_at = :n, failed_logins = 0, locked_until = NULL WHERE id = :id')
                 ->execute(['h' => password_hash($password, PASSWORD_DEFAULT), 'n' => $now, 'id' => $t['member_row_id']]);
+            // "Reset your password" is the way out the login page offers, so it lifts the pause on this address too.
+            RateLimiter::clear('member_login', self::limits((string) $t['member_id'])[0]['key']);
 
             try {
                 $this->db->prepare("DELETE FROM remember_tokens WHERE user_type = 'member' AND user_id = :m")
