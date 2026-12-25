@@ -1,5 +1,5 @@
 """
-Runtime check of the bulk-email unsubscribe link against a real database and web server (not part of CI).
+Runtime check of the bulk-email unsubscribe link against a real database and web server.
 
 Starts `php -S`, then checks:
   - GET /unsubscribe never changes anything; POST does; one-click POST (RFC 8058) works
@@ -12,12 +12,12 @@ Starts `php -S`, then checks:
 
 Needs: MariaDB with database.sql loaded, a throw-away includes/config.php (two_factor_required false), an owner
 owner@example.org / OwnerPass123 and members A00000001-A00000003 (see tests/e2e/csp_crawl.py for the same set-up).
-Run: python3 tests/e2e/unsubscribe_e2e.py        (REPO=/path/to/checkout if it is not the default)
+Run: python3 tests/e2e/unsubscribe_e2e.py        (REPO=/path/to/another/checkout)
 """
 import os, re, subprocess, sys, time, html
 import requests
 
-REPO = os.environ.get('REPO', '/tmp/w1')
+REPO = os.environ.get('REPO') or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BASE = 'http://127.0.0.1:8000'
 ok = bad = 0
 def T(name, cond, extra=''):

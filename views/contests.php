@@ -82,6 +82,7 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
 $h = fn($v) => htmlspecialchars((string) $v);
 $date = fn($v) => ist_datetime($v);
 $login = '/contests/login?next=' . rawurlencode($self);
+$wmLogin = WmOAuth::configured();   // no Wikimedia links until it is set up: they would answer 503
 $memberLogin = '/member/login?next=' . rawurlencode($self);
 $mrow = MemberSession::current();   // a member signed in to the portal gets the member look and menu
 $wmChip = ($u && empty($u['portal'])) ? '<a class="chip-btn" href="/contests/logout">Sign out ' . $h($u['username']) . '</a>' : '';
@@ -130,7 +131,7 @@ usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['s
     <?php elseif ($u && $open): ?><form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="join"><button class="btn-ok">Join contest</button></form><?php endif; ?>
     <?php if ($winners): // no join or sign-in prompts once results are out ?>
     <?php elseif (!$u && $mrow): ?><a class="btn-pill" href="/member/profile#wikimedia">Verify your Wikimedia username to join</a>
-    <?php elseif (!$u): ?><a class="btn-pill" href="<?= $h($memberLogin) ?>"><?= $open ? 'Join as member' : 'Member login' ?></a> <a class="btn-pill" href="<?= $h($login) ?>"><?= $open ? 'Join with Wikimedia' : 'Log in with Wikimedia' ?></a><?php endif; ?>
+    <?php elseif (!$u): ?><a class="btn-pill" href="<?= $h($memberLogin) ?>"><?= $open ? 'Join as member' : 'Member login' ?></a><?php if ($wmLogin): ?> <a class="btn-pill" href="<?= $h($login) ?>"><?= $open ? 'Join with Wikimedia' : 'Log in with Wikimedia' ?></a><?php endif; endif; ?>
 </div>
 <?php if ($open && !$winners && empty($u['member']) && !$mrow): ?><p class="hint">If you join with Wikimedia, we keep your account’s email, encrypted, only to tell you if you win.</p><?php endif; ?>
 <?php if ($winners) { contest_prize_banners($winners, $claim, $u, $mrow, $prize); contest_winner_cards($winners, $prize); }
@@ -150,7 +151,7 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
         'own' => count(array_filter($all, fn($e) => $e['decision'] === 'pending' && $blocked($e)))]);
     contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked]);
 else: ?>
-    <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a> to join and add entries.<?php endif; ?></div>
+    <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a><?php if ($wmLogin): ?>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a><?php endif; ?> to join and add entries.<?php endif; ?></div>
     <?php else: ?>
         <?php if ($open && !$joined): ?><div class="empty-note">Press Join contest above to add entries.</div>
         <?php elseif ($running && $joined): ?><form method="POST" class="fcard wide"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add">
