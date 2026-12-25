@@ -108,10 +108,11 @@ class Router
         '#^/resume/([a-zA-Z0-9_-]+)$#'                     => ['forms/resume.php', 'resumeToken'],
         '#^/finance/reimbursements/receipt/(\d+)$#'        => ['finance/reimbursement_receipt.php', 'reimbursementReceiptId'],
         '#^/finance/internet-support/receipt/(\d+)$#'      => ['finance/internet_receipt.php', 'internetReceiptId'],
+        '#^/finance/contest-prizes/receipt/(\d+)$#'        => ['finance/contest_prize_receipt.php', 'contestReceiptId'],
     ];
 
     /** Captured values that the views expect as integers. */
-    private const INTEGERS = ['reimbursementReceiptId', 'internetReceiptId'];
+    private const INTEGERS = ['reimbursementReceiptId', 'internetReceiptId', 'contestReceiptId'];
 
     /** Old public support addresses => the request type to preselect (null: none). */
     private const LEGACY_SUPPORT = ['/support' => null, '/reimbursement' => 'reimbursement', '/internet-support' => 'internet'];

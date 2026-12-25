@@ -5,6 +5,7 @@ require_once __DIR__ . '/PointsModel.php';
 class ContestRewardModel
 {
     public const PLACES = ['1st prize', '2nd prize', '3rd prize', 'Consolation 1', 'Consolation 2', 'Consolation 3'];
+    public const VOUCHERS = ['Amazon', 'Flipkart'];
     private PDO $db;
     public function __construct() { $this->db = DB::getInstance()->getConnection(); }
 
@@ -85,7 +86,7 @@ class ContestRewardModel
         try {
             foreach ($winners as $pos => $w) {
                 $r = $rewards[$pos];
-                $status = ['cash' => 'awaiting_details', 'voucher' => 'ready', 'none' => 'no_payment'][$r['prize_type']];
+                $status = ['cash' => 'awaiting_details', 'voucher' => 'awaiting_details', 'none' => 'no_payment'][$r['prize_type']];
                 $this->q('INSERT INTO contest_winners (contest_id, position, label, member_id, username, amount_paise, prize_type, points, status) VALUES (?,?,?,?,?,?,?,?,?)',
                     [$c, $pos, $r['label'], $w['member_id'], $w['username'], $r['amount_paise'], $r['prize_type'], $r['points'], $status]);
                 if (!empty($w['photo_id'])) $this->q('UPDATE contest_winners SET photo_id = ? WHERE contest_id = ? AND position = ?', [$w['photo_id'], $c, $pos]);
@@ -112,18 +113,37 @@ class ContestRewardModel
         $this->q("UPDATE contest_winners SET upi_id = ?, status = 'ready' WHERE id = ? AND member_id = ? AND status IN ('awaiting_details','ready') AND prize_type = 'cash'", [$upi, $id, $memberId]);
     }
 
-    /** A winner's email for a voucher, kept only until the prize is sent. */
-    public function saveEmail(int $id, string $memberId, string $email): void
+    /** The voucher the winner wants, and where to send it. */
+    public function saveVoucher(int $id, string $memberId, string $brand, string $email): void
     {
         $email = trim($email);
+        if (!in_array($brand, self::VOUCHERS, true)) throw new InvalidArgumentException('Choose a voucher.');
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) throw new InvalidArgumentException('Enter a valid email address.');
-        $this->q("UPDATE contest_winners SET email = ? WHERE id = ? AND member_id = ? AND prize_type = 'voucher' AND status = 'ready'", [$email, $id, $memberId]);
+        $this->q("UPDATE contest_winners SET voucher_brand = ?, email = ?, status = 'ready' WHERE id = ? AND member_id = ? AND prize_type = 'voucher' AND status IN ('awaiting_details','ready')",
+            [$brand, $email, $id, $memberId]);
+    }
+
+    /** "name@bank" as "na***@bank": enough to match a bank statement, not enough to pay into. */
+    public static function maskUpi(string $upi): string
+    {
+        [$name, $bank] = array_pad(explode('@', $upi, 2), 2, '');
+        return substr($name, 0, strlen($name) > 2 ? 2 : 1) . '***' . ($bank !== '' ? '@' . $bank : '');
+    }
+
+    /** Paid prizes, newest first; with $id, just that one. Each has a receipt. */
+    public function paid(?int $id = null): array
+    {
+        return $this->q("SELECT w.*, c.name AS contest,
+                    COALESCE((SELECT full_name FROM members m WHERE m.member_id = w.member_id LIMIT 1), w.username) AS full_name
+              FROM contest_winners w JOIN contests c ON c.id = w.contest_id
+             WHERE w.status = 'paid'" . ($id === null ? '' : ' AND w.id = ?') . ' ORDER BY w.paid_at DESC, w.id DESC', $id === null ? [] : [$id])->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function financeQueue(): array
     {
         return $this->q("SELECT w.*, c.name AS contest, c.slug AS contest_slug,
                     COALESCE(w.email, (SELECT email FROM members m WHERE m.member_id = w.member_id LIMIT 1)) AS email,
+                    (SELECT email FROM members m WHERE m.member_id = w.member_id LIMIT 1) AS member_email,
                     COALESCE((SELECT full_name FROM members m WHERE m.member_id = w.member_id LIMIT 1), w.username) AS full_name
               FROM contest_winners w JOIN contests c ON c.id = w.contest_id
              WHERE w.status IN ('ready','awaiting_details') ORDER BY w.status = 'ready' DESC, c.ends_at, w.position")->fetchAll(PDO::FETCH_ASSOC);
@@ -132,9 +152,13 @@ class ContestRewardModel
     public function markPaid(int $id, string $ref, string $by): bool
     {
         if (trim($ref) === '') throw new InvalidArgumentException('Enter the UTR or voucher order reference. Never the voucher code.');
-        // The UPI ID is deleted as soon as the prize is paid.
-        $ok = $this->q("UPDATE contest_winners SET status = 'paid', reference = ?, upi_id = NULL, email = NULL, paid_by = ?, paid_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'ready'",
-            [mb_substr(trim($ref), 0, 255), $by, $id])->rowCount() > 0;
+        $w = $this->q("SELECT prize_type, upi_id, voucher_brand, email FROM contest_winners WHERE id = ? AND status = 'ready'", [$id])->fetch(PDO::FETCH_ASSOC);
+        if (!$w) return false;
+        $voucher = $w['prize_type'] === 'voucher';
+        if ($voucher && (!$w['voucher_brand'] || !$w['email'])) throw new InvalidArgumentException('The winner has not chosen a voucher yet.');
+        // The full UPI ID is deleted as soon as the prize is paid. The masked one, and a voucher's email, stay for audit.
+        $ok = $this->q("UPDATE contest_winners SET status = 'paid', reference = ?, upi_masked = ?, upi_id = NULL, paid_by = ?, paid_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'ready'",
+            [mb_substr(trim($ref), 0, 255), $voucher || !$w['upi_id'] ? null : self::maskUpi($w['upi_id']), $by, $id])->rowCount() > 0;
         if ($ok) {
             require_once __DIR__ . '/ContestClaim.php';
             (new ContestClaim())->forget($id);

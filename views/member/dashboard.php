@@ -403,10 +403,12 @@ try {
     foreach ((new ContestRewardModel())->financeQueue() as $w) {
         if ($w['member_id'] !== $member['member_id']) continue;
         $cash = $w['prize_type'] === 'cash';
-        if (!($cash && $w['status'] === 'awaiting_details') && !(!$cash && $w['status'] === 'ready')) continue;
+        if ($cash && $w['status'] !== 'awaiting_details') continue;
+        $choose = !$cash && empty($w['voucher_brand']);
         $alerts[] = ['who' => 'Contest', 'href' => '/contests?c=' . rawurlencode((string) $w['contest_slug']),
-                     'text' => 'Congratulations, you won a prize in ' . $w['contest'] . '. ' . ($cash ? 'Add your UPI ID.' : 'Your voucher will be emailed to you.'),
-                     'cta' => $cash ? 'Add UPI ID' : 'See results'];
+                     'text' => 'Congratulations, you won a prize in ' . $w['contest'] . '. '
+                         . ($cash ? 'Add your UPI ID.' : ($choose ? 'Choose your voucher.' : 'Your ' . $w['voucher_brand'] . ' voucher is on its way.')),
+                     'cta' => $cash ? 'Add UPI ID' : ($choose ? 'Choose voucher' : 'See details')];
     }
 } catch (Throwable $e) { app_log_ignored('dashboard.php:contest', $e); }
 

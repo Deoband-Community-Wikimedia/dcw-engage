@@ -104,6 +104,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Jurors accept or reject entries.
 - Organizers publish winners with cash, voucher and/or points rewards. Finance handles prizes at `/finance/contest-prizes`.
 - Publishing emails each winner. Where prize details are needed, the email has a private 30-day link, so no sign-in is needed. For a winner with no email address, an organizer can make the link and send it themselves. Needs `migrations/2026_12_25_contest_claims.sql`.
+- Voucher winners choose Amazon or Flipkart. Finance can download a PDF receipt for each paid prize; it keeps the masked UPI ID or the voucher email, and the full payment reference. Needs `migrations/2026_12_25_contest_voucher_receipts.sql`.
 
 ### Events, community records and support
 

@@ -19,7 +19,7 @@ function contest_prize_save(ContestRewardModel $rm, array $winners, ?array $clai
         $key = contest_prize_owner($w, $claim, $u, $member);
         if ($key === null) break;
         if (($_POST['action'] ?? '') === 'upi') $rm->saveUpi((int) $w['id'], $key, (string) ($_POST['upi'] ?? ''));
-        else $rm->saveEmail((int) $w['id'], $key, (string) ($_POST['email'] ?? ''));
+        else $rm->saveVoucher((int) $w['id'], $key, (string) ($_POST['brand'] ?? ''), (string) ($_POST['email'] ?? ''));
         $_SESSION['cflash'] = 'Your prize details are saved.';
         return;
     }
@@ -34,19 +34,23 @@ function contest_prize_banners(array $winners, ?array $claim, ?array $u, ?array 
         $key = contest_prize_owner($w, $claim, $u, $member);
         if ($key === null || $w['status'] === 'no_payment') continue;
         $cash = $w['prize_type'] === 'cash';
-        $asksEmail = !$cash && strncmp($key, 'wm-', 3) === 0;
         echo '<div class="action-banner prize-claim"><strong>' . $h($w['label'] . ': ' . $prize($w)) . '</strong>';
         if ($w['status'] === 'paid') echo '<span>Sent.</span>';
-        elseif ($cash || $asksEmail) {
+        else {
+            $id = (int) $w['id'];
             $name = $cash ? 'upi' : 'email';
-            $label = $cash ? 'Your UPI ID' : 'Email for your voucher';
-            $value = $cash ? $w['upi_id'] : ($w['email'] ?: ($claim ? (new ContestClaim())->emailFor($w) : ($u['email'] ?? '')));
+            $value = $cash ? $w['upi_id'] : ($w['email'] ?: ($claim && (int) $claim['id'] === $id ? (new ContestClaim())->emailFor($w) : ($member['email'] ?? $u['email'] ?? '')));
             echo '<form method="POST" class="qform">' . CSRF::getInputField()
-                . '<input type="hidden" name="action" value="' . $name . '"><input type="hidden" name="winner_id" value="' . (int) $w['id'] . '">'
-                . '<label for="prize-' . (int) $w['id'] . '">' . $label . '</label>'
-                . '<input type="text" id="prize-' . (int) $w['id'] . '" name="' . $name . '" required value="' . $h($value) . '">'
+                . '<input type="hidden" name="action" value="' . $name . '"><input type="hidden" name="winner_id" value="' . $id . '">';
+            if (!$cash) {
+                echo '<label for="brand-' . $id . '">Voucher</label><select id="brand-' . $id . '" name="brand" required><option value="">Choose one</option>';
+                foreach (ContestRewardModel::VOUCHERS as $brand) echo '<option' . ($w['voucher_brand'] === $brand ? ' selected' : '') . '>' . $h($brand) . '</option>';
+                echo '</select>';
+            }
+            echo '<label for="prize-' . $id . '">' . ($cash ? 'Your UPI ID' : 'Email for your voucher') . '</label>'
+                . '<input type="' . ($cash ? 'text' : 'email') . '" id="prize-' . $id . '" name="' . $name . '" required value="' . $h($value) . '">'
                 . '<button class="btn-ok">Save</button></form>';
-        } else echo '<span>Your voucher will be emailed to your member email.</span>';
+        }
         echo '</div>';
     }
 }
