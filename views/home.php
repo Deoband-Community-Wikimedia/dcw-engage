@@ -407,23 +407,6 @@ $onBand = false; // headings no longer sit on the blue band
             </div>
         <?php endif; ?>
 
-        <?php /* Contests: running and upcoming, plus recent results. Left out when there are none. */ ?>
-        <?php if (!empty($contests)): ?>
-            <section id="contests" aria-label="Contests">
-                <h2 class="section-title">Contests<span class="st-sub">Write, photograph and win</span></h2>
-                <div class="grid<?= $fewCardsClass(count($contests)) ?>">
-                    <?php foreach ($contests as $x): ?>
-                        <a class="prog" href="<?= $h($x['url']) ?>" data-css="--tone: var(--accent);">
-                            <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['trophy'] ?></svg></span>
-                            <h3 dir="auto"><?= $h(home_title($x['name'])) ?></h3>
-                            <p><?= $h($x['kind']) ?><br><?= $h($x['dates']) ?><br><strong><?= $h($x['when']) ?></strong></p>
-                            <span class="go"><?= $x['state'] === 'results' ? 'See results' : 'View contest' ?> <span aria-hidden="true">→</span></span>
-                        </a>
-                    <?php endforeach; ?>
-                </div>
-            </section>
-        <?php endif; ?>
-
         <?php if (!empty($cards)): ?>
             <div class="grid">
                 <?php foreach ($cards as $c): ?>
@@ -493,12 +476,30 @@ $onBand = false; // headings no longer sit on the blue band
                     <?php foreach ($events as $ev) echo $eventCard($ev); ?>
                 </div>
             </section>
-            <?php if ($reflectionRow): ?>
-                <section class="community" id="community" aria-label="From our community">
-                    <h2 class="section-title">In their own words<span class="st-sub">Reflections from the DCW community</span></h2>
-                    <div class="grid"><?= $reflectionCard ?></div>
-                </section>
-            <?php endif; ?>
+        <?php endif; ?>
+
+        <?php /* Contests: running and upcoming, plus recent results. Left out when there are none. */ ?>
+        <?php if (!empty($contests)): ?>
+            <section id="contests" aria-label="Contests">
+                <h2 class="section-title">Contests<span class="st-sub">Write, photograph and win</span></h2>
+                <div class="grid<?= $fewCardsClass(count($contests)) ?>">
+                    <?php foreach ($contests as $x): ?>
+                        <a class="prog" href="<?= $h($x['url']) ?>" data-css="--tone: var(--accent);">
+                            <span class="tick"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons['trophy'] ?></svg></span>
+                            <h3 dir="auto"><?= $h(home_title($x['name'])) ?></h3>
+                            <p><?= $h($x['kind']) ?><br><?= $h($x['dates']) ?><br><strong><?= $h($x['when']) ?></strong></p>
+                            <span class="go"><?= $x['state'] === 'results' ? 'See results' : 'View contest' ?> <span aria-hidden="true">→</span></span>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
+            </section>
+        <?php endif; ?>
+
+        <?php if ($reflectionRow): ?>
+            <section class="community" id="community" aria-label="From our community">
+                <h2 class="section-title">In their own words<span class="st-sub">Reflections from the DCW community</span></h2>
+                <div class="grid"><?= $reflectionCard ?></div>
+            </section>
         <?php endif; ?>
 
         <?php /* Latest videos: newest one large, two smaller. Shown to everyone; left out if YouTube gave fewer than three. */ ?>
