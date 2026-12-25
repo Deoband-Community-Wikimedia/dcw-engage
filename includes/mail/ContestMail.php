@@ -8,17 +8,17 @@ class ContestMail {
     public static function winner($email, $name, $contest, $place, $link) {
         $e = fn($s) => CoreMail::e($s);
         $days = 30;
-        $inner = '<p>Hello ' . $e($name) . ',</p><p>Congratulations! You won <strong>' . $e($place) . '</strong> in <strong>' . $e($contest) . '</strong>.</p>';
-        $alt = "Hello $name,\n\nCongratulations! You won $place in $contest.\n\n";
+        $inner = '<p>Dear ' . $e($name) . ',</p><p>Warm congratulations! You have secured <strong>' . $e($place) . '</strong> in <strong>' . $e($contest) . '</strong>.</p>';
+        $alt = "Dear $name,\n\nWarm congratulations! You have secured $place in $contest.\n\n";
         if ($link !== '') {
-            $inner .= "<p>Send us your prize details with this private link. You do not need to sign in.</p>"
-                . "<div class='btn-wrapper'><a href='" . $e($link) . "' class='btn'>Send prize details</a></div>"
-                . "<p>The link works for $days days. Do not forward or post it.</p>";
-            $alt .= "Send us your prize details with this private link (no sign-in needed):\n$link\n\nIt works for $days days. Do not forward or post it.\n\n";
+            $inner .= "<p>Please share your prize details using the private link below. Signing in is not required.</p>"
+                . "<div class='btn-wrapper'><a href='" . $e($link) . "' class='btn'>Submit prize details</a></div>"
+                . "<p>This link will remain valid for $days days. Please do not forward or share it publicly.</p>";
+            $alt .= "Please share your prize details using the private link below (no sign-in required):\n$link\n\nThis link will remain valid for $days days. Please do not forward or share it publicly.\n\n";
         }
         $alt .= 'Deoband Community Wikimedia';
         return CoreMail::send([
-            'to' => $email, 'subject' => 'You won a prize in ' . $contest,
+            'to' => $email, 'subject' => 'Congratulations: You have won a prize in ' . $contest,
             'html' => $inner, 'alt' => $alt,
             'dev_result' => false, 'dev_log' => "Contest winner email for $email",
         ]);
