@@ -29,12 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($c && $a === 'decide') $m->decide($id, (int) ($_POST['photo_id'] ?? 0), (string) ($_POST['decision'] ?? ''), $by);
         elseif ($c && $a === 'remove_all') $m->removeAllFlagged($id, $by);
         elseif ($c && $a === 'status') $cm->setStatus($id, (string) ($_POST['status'] ?? ''), $by);
-        elseif ($c && $a === 'jurors') {
-            $jurors = implode("\n", ContestModel::jurorList((string) ($_POST['jurors'] ?? '')));
-            if (mb_strlen($jurors) > 1000) throw new InvalidArgumentException('The jury list is too long.');
-            DB::getInstance()->getConnection()->prepare('UPDATE contests SET jurors = ?, rules = ? WHERE id = ?')->execute([$jurors, trim((string) ($_POST['rules'] ?? '')), $id]);
-            AuditLog::activity('contest.updated', $c['slug'], 'jury and rules', $by);
-        }
+        elseif ($c && $a === 'jurors') $m->saveJuryAndRules($c, (string) ($_POST['jurors'] ?? ''), (string) ($_POST['rules'] ?? ''), $by);
         elseif ($c && $a === 'rewards') $rm->save($id, 'both', (array) ($_POST['r'] ?? []));
         elseif ($c && $a === 'start') $m->startRound($c, (string) ($_POST['type'] ?? ''), (int) ($_POST['advance'] ?? 0), $by);
         elseif ($c && $a === 'close') $m->closeRound($c, $by);
@@ -105,12 +100,15 @@ if (!$c): ?>
     <div><span>Going to jury</span><strong class="big"><?= $count['in'] ?></strong></div><div><span>Rounds</span><strong class="big"><?= count($rounds) ?></strong></div></div>
 <div class="mstrip"><strong>Next step</strong><span><?= $next ?></span><a class="btn-solid sm" href="<?= $h($to($where)) ?>">Go</a></div>
 <?php if ($c['status'] !== 'draft'): ?><div class="mstrip"><strong>Public page</strong><span dir="ltr"><?= $h($public) ?></span><a class="btn-ghost" href="<?= $h($public) ?>" target="_blank" rel="noopener">View</a></div><?php endif; ?>
+<?php if ($results): ?><div class="empty-note">Results are published, so the jury and rules are locked.</div>
+<?php else: ?>
 <?= $post ?><input type="hidden" name="action" value="jurors">
     <h2>Jury and rules</h2>
     <div class="field"><label>Jury Wikimedia usernames, one per line <textarea name="jurors" rows="4"><?= $h($c['jurors']) ?></textarea></label></div>
     <div class="field"><label>Rules <textarea name="rules" rows="5" dir="auto"><?= $h($c['rules']) ?></textarea></label><span class="hint">Wikitext: '''bold''', == heading ==, * list, [https://… link text]</span></div>
     <button class="btn-solid sm">Save</button>
 </form>
+<?php endif; ?>
 <?php elseif ($tab === 'rewards'): ?>
 <?php if (!$results): ?>
 <?= $post ?><input type="hidden" name="action" value="rewards">
