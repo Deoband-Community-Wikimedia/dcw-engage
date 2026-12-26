@@ -611,13 +611,15 @@ class ContestModel
 
     /**
      * Accept or reject one entry. Used by staff (organiser, owner) and by the jury.
+     * Staff can also put an entry back to pending, to undo a decision.
      * $selfKey: the reviewer's own contest key when it is a juror. Only an Engage owner may review their own entry.
      * A jury decision is final: once an entry is accepted or rejected, only staff can change it.
      * Staff are checked by email instead, as before. Review stops once the results are published.
      */
     public function review(array $c, int $pageId, string $decision, string $comment, string $by, ?string $selfKey = null): void
     {
-        if (!in_array($decision, ['accepted', 'rejected'], true)) return;
+        $allowed = $selfKey === null ? ['accepted', 'rejected', 'pending'] : ['accepted', 'rejected'];
+        if (!in_array($decision, $allowed, true)) throw new InvalidArgumentException('Choose Accept or Reject.');
         if ($c['status'] === 'draft') throw new InvalidArgumentException('The contest has not opened yet.');
         if ($this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$c['id']])->fetchColumn()) {
             throw new InvalidArgumentException('Results are published, so entries can no longer be reviewed.');
@@ -637,7 +639,7 @@ class ContestModel
         }
         if ($own && !self::isOwner()) throw new InvalidArgumentException('You cannot review your own entry.');
         $this->q('UPDATE contest_pages SET decision = ?, comment = ?, reviewed_by = ? WHERE id = ? AND contest_id = ?',
-            [$decision, mb_substr(trim($comment), 0, 500) ?: null, $by, $pageId, $c['id']]);
+            [$decision, mb_substr(trim($comment), 0, 500) ?: null, $decision === 'pending' ? null : $by, $pageId, $c['id']]);
         AuditLog::activity('contest.review', (string) $pageId, $decision . ($own ? ' (own entry, as owner)' : ''), $by);
     }
 }

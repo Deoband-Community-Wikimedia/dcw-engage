@@ -45,4 +45,28 @@ final class ContestScoreTest extends DatabaseTestCase
         }
         $this->assertNull($m->find('bad-levels'));
     }
+
+    public function testOnlyStaffCanPutAnEntryBackToPending(): void
+    {
+        $m = new ContestModel(self::$db);
+        $m->create(['slug' => 'undo-test'] + $this->input([]), 'x');
+        $c = $m->find('undo-test');
+        $id = (int) $c['id'];
+        self::$db->exec("UPDATE contests SET status = 'open' WHERE id = $id");
+        self::$db->exec("INSERT INTO contest_participants (contest_id,member_id,username) VALUES ($id,'A1','Asha')");
+        self::$db->exec("INSERT INTO contest_pages (contest_id,member_id,wiki,page_id,title,is_new,words,refs,decision,reviewed_by)
+            VALUES ($id,'A1','ur.wikipedia.org',1,'a',1,400,1,'accepted','jury:J')");
+        $page = (int) self::$db->lastInsertId();
+        $c = $m->find('undo-test');
+
+        try {
+            $m->review($c, $page, 'pending', '', 'jury:J', 'wm-9');
+            $this->fail('A juror undid a decision.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('accepted', $this->value("SELECT decision FROM contest_pages WHERE id = $page"));
+        }
+        $m->review($c, $page, 'pending', '', 'org@example.org');
+        $this->assertSame('pending', $this->value("SELECT decision FROM contest_pages WHERE id = $page"));
+        $this->assertNull($this->value("SELECT reviewed_by FROM contest_pages WHERE id = $page"));
+    }
 }

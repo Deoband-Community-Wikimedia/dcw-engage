@@ -105,6 +105,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Every entry needs at least one reference added by the participant: a `<ref>` tag (new or reused by name) or an `{{sfn}}`-style footnote.
 - Scoring is per article. Organizers set the minimum words and score for new and for expanded pages, and up to five higher levels for each. Needs `migrations/2026_12_27_contest_score_tiers.sql`.
 - Jurors accept or reject entries. An entry whose count changes goes back to pending.
+- The review queue lists one collapsible row per entry, with search, filters and sorting. Decisions save without a reload and the next pending entry opens. Organizers can undo a decision.
 - Organizers publish winners with cash, voucher and/or points rewards. Finance handles prizes at `/finance/contest-prizes`.
 - Publishing emails each winner. Where prize details are needed, the email has a private 30-day link, so no sign-in is needed. For a winner with no email address, an organizer can make the link and send it themselves. Needs `migrations/2026_12_25_contest_claims.sql`.
 - Voucher winners choose Amazon or Flipkart. Finance can download a PDF receipt for each paid prize; it keeps the masked UPI ID or the voucher email, and the full payment reference. Needs `migrations/2026_12_25_contest_voucher_receipts.sql`.
