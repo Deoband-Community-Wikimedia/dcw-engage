@@ -52,7 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($a === 'review') {
                 $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), $by);
-                header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending'))) . '#e' . (int) ($_POST['next'] ?? 0)); exit;
+                if (contest_review_is_fetch()) contest_review_reply(['ok' => true, 'counts' => $m->counts($id)]);
+                $next = (int) ($_POST['next'] ?? 0);
+                header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')) . '&open=' . $next) . '#e' . $next); exit;
             }
             if ($a === 'publish') {
                 $rm->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
@@ -75,7 +77,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         header('Location: /admin/contests' . ($c ? '?c=' . rawurlencode($c['slug']) : '')); exit;
-    } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
+    } catch (InvalidArgumentException $e) {
+        if (contest_review_is_fetch()) contest_review_reply(['ok' => false, 'error' => $e->getMessage()], 422);
+        $error = $e->getMessage();
+    }
 }
 $h = fn($v) => htmlspecialchars((string) $v);
 
@@ -238,7 +243,7 @@ if (!$c):
     <span><?= ist_datetime($c['starts_at']) ?> to <?= ist_datetime($c['ends_at']) ?> IST</span>
     <div><?php foreach ($moves as $k => $l): ?><button class="<?= $k === 'closed' ? 'btn-danger-ghost caution' : 'btn-ghost' ?>" name="status" value="<?= $k ?>"<?= $k === 'closed' ? ' data-confirm="Close this contest? Nobody can add entries after this."' : '' ?>><?= $h($l) ?></button> <?php endforeach; ?></div></form>
 <nav class="tabs"><?php foreach (['overview' => 'Overview', 'entries' => 'Entries', 'rewards' => 'Rewards', 'results' => 'Results'] as $k => $l): ?>
-    <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="<?= $h($url($slug, $k)) ?>"><?= $l ?><?php if ($k === 'entries' && $counts['pending']): ?> <span class="count"><?= $counts['pending'] ?></span><?php endif; ?></a><?php endforeach; ?></nav>
+    <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="<?= $h($url($slug, $k)) ?>"><?= $l ?><?php if ($k === 'entries'): ?> <span class="count" data-j-badge<?= $counts['pending'] ? '' : ' hidden' ?>><?= $counts['pending'] ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 
 <?php if ($tab === 'overview'): ?>
     <div class="kv">
@@ -313,7 +318,7 @@ if (!$c):
         <?php endforeach; ?></table></div>
         <?php endif;
     else:
-        contest_review_cards($queue($f), $f, ['locked' => (bool) $winners, 'redecide' => true]);
+        contest_review_cards($queue($f), $f, ['locked' => (bool) $winners, 'redecide' => true, 'open' => (int) ($_GET['open'] ?? 0)]);
     endif; ?>
 
 <?php elseif ($tab === 'rewards'): ?>

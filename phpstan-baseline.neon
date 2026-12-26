@@ -1045,18 +1045,6 @@ parameters:
 			path: views/admin/security.php
 
 		-
-			message: '#^Variable \$all might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: views/contests.php
-
-		-
-			message: '#^Variable \$blocked might not be defined\.$#'
-			identifier: variable.undefined
-			count: 2
-			path: views/contests.php
-
-		-
 			message: '#^Variable \$cnt might not be defined\.$#'
 			identifier: variable.undefined
 			count: 3

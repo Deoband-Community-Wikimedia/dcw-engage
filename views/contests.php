@@ -66,8 +66,10 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($a === 'review') {
             if (!$isJuror) throw new InvalidArgumentException('Only jury members can review entries.');
             $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), 'jury:' . $u['username'], $u['key']);
+            if (contest_review_is_fetch()) contest_review_reply(['ok' => true, 'counts' => $m->counts((int) $c['id'])]);
             $_SESSION['cflash'] = 'Saved.';
-            header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')) . '#e' . (int) ($_POST['next'] ?? 0));
+            $next = (int) ($_POST['next'] ?? 0);
+            header('Location: ' . $self . '&tab=review&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')) . '&open=' . $next . '#e' . $next);
             exit;
         }
         if ($a === 'join') { $m->join($c, $u['key'], $u['username']); $_SESSION['cflash'] = 'You have joined the contest.'; }
@@ -76,8 +78,14 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($a === 'withdraw') { $m->withdraw($c, $u, (int) $_POST['page_id']); $_SESSION['cflash'] = 'Entry removed.'; }
         header('Location: ' . $self);
         exit;
-    } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
-    catch (Throwable $e) { app_log('Contest: ' . $e->getMessage()); $error = 'Could not reach Wikimedia. Please try again.'; }
+    } catch (InvalidArgumentException $e) {
+        if (contest_review_is_fetch()) contest_review_reply(['ok' => false, 'error' => $e->getMessage()], 422);
+        $error = $e->getMessage();
+    } catch (Throwable $e) {
+        app_log('Contest: ' . $e->getMessage());
+        if (contest_review_is_fetch()) contest_review_reply(['ok' => false, 'error' => 'Could not save. Please try again.'], 500);
+        $error = 'Could not reach Wikimedia. Please try again.';
+    }
 }
 $h = fn($v) => htmlspecialchars((string) $v);
 $date = fn($v) => ist_datetime($v);
@@ -116,13 +124,16 @@ usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['s
     $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'board';
     $joined = $u && $m->participant((int) $c['id'], (string) $u['key']);
     $people = $m->participation((int) $c['id']);
-    $pending = 0;
+    // Empty unless this is a juror, who is the only one to get the review tab and its badge.
+    $pending = 0; $ownPending = 0; $all = []; $blocked = fn(array $e): bool => false;
     if ($isJuror) {
         $cnt = $m->counts((int) $c['id']);
         $owner = ContestModel::isOwner();
         $blocked = fn($e) => !$owner && $m->isOwnEntry($e, $u);
         $all = array_values(array_filter($m->entries((int) $c['id']), fn($e) => $e['eligible']));
-        $pending = count(array_filter($all, fn($e) => $e['decision'] === 'pending' && !$blocked($e)));
+        $waiting = array_filter($all, fn($e) => $e['decision'] === 'pending');
+        $ownPending = count(array_filter($waiting, $blocked));
+        $pending = count($waiting) - $ownPending;
     } ?>
 <div class="mstrip">
     <div><span class="pill"><?= $winners ? 'Results published' : ($running ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Not running') ?></span>
@@ -139,7 +150,7 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
     <?php foreach ($show as $r): ?><div><span><?= $h($r['label']) ?></span><strong><?= $h($prize($r)) ?></strong></div><?php endforeach; ?>
 </div><?php endif; } ?>
 <nav class="tabs"><?php foreach ($tabs as $k => $l): ?>
-    <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?><?php if ($k === 'review' && $pending): ?> <span class="count"><?= (int) $pending ?></span><?php endif; ?></a><?php endforeach; ?></nav>
+    <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?><?php if ($k === 'review'): ?> <span class="count" data-j-badge="<?= $ownPending ?>"<?= $pending ? '' : ' hidden' ?>><?= (int) $pending ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 <?php if ($tab === 'rules'): ?><div class="fcard wide" dir="auto"><?= MiniWikiText::render($c['rules']) ?>
     <h3>Scoring</h3>
     <?php contest_score_table($c, $m->tiers((int) $c['id'])); ?>
@@ -150,8 +161,8 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
 <?php endif; elseif ($tab === 'review'):
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
     contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected'],
-        'own' => count(array_filter($all, fn($e) => $e['decision'] === 'pending' && $blocked($e)))]);
-    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked]);
+        'own' => $ownPending]);
+    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked, 'open' => (int) ($_GET['open'] ?? 0)]);
 else: ?>
     <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a><?php if ($wmLogin): ?>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a><?php endif; ?> to join and add entries.<?php endif; ?></div>
     <?php else: ?>

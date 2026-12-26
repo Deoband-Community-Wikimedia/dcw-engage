@@ -8,15 +8,31 @@ function contest_review_nav(string $base, string $f, array $count, array $extra 
     $a = (int) ($count['accepted'] ?? 0); $r = (int) ($count['rejected'] ?? 0); $p = (int) ($count['pending'] ?? 0);
     $all = $a + $r + $p;
     if ($all) {
-        echo '<div class="jprog"><strong>' . ($a + $r) . ' of ' . $all . ' reviewed</strong><span>' . $p . ' waiting' . (!empty($count['own']) ? ', ' . (int) $count['own'] . ' of them yours' : '') . '</span>'
-           . '<div class="jbar" aria-hidden="true"><i class="ok" data-css="flex:' . $a . '"></i><i class="no" data-css="flex:' . $r . '"></i><i data-css="flex:' . $p . '"></i></div></div>';
+        echo '<div class="jprog"><strong><span data-j-done>' . ($a + $r) . '</span> of ' . $all . ' reviewed</strong><span><span data-j-count="pending">' . $p . '</span> waiting' . (!empty($count['own']) ? ', ' . (int) $count['own'] . ' of them yours' : '') . '</span>'
+           . '<div class="jbar" aria-hidden="true"><i class="ok" data-j-bar="accepted" data-css="flex:' . $a . '"></i><i class="no" data-j-bar="rejected" data-css="flex:' . $r . '"></i><i data-j-bar="pending" data-css="flex:' . $p . '"></i></div></div>';
     }
     echo '<nav class="jfilter">';
     foreach (['pending' => 'Pending', 'accepted' => 'Accepted', 'rejected' => 'Rejected'] + $extra as $k => $label) {
         echo '<a class="' . ($k === $f ? 'on' : '') . '" href="' . $h($base . '&f=' . $k) . '">' . $h($label)
-           . ' <b>' . (int) ($count[$k] ?? 0) . '</b></a>';
+           . ' <b data-j-count="' . $h($k) . '">' . (int) ($count[$k] ?? 0) . '</b></a>';
     }
     echo '</nav>';
+}
+
+/** Was this decision sent by assets/js/review.js, which wants JSON back and not a new page? */
+function contest_review_is_fetch(): bool
+{
+    return ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch' && ($_POST['action'] ?? '') === 'review';
+}
+
+/** Answers that script and stops. */
+function contest_review_reply(array $data, int $status = 200): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    echo json_encode($data);
+    exit;
 }
 
 /** Who is at the top of a leaderboard (ContestModel::leaderboard()), ties included. */
@@ -43,10 +59,12 @@ function contest_score_table(array $c, array $tiers): void
 }
 
 /**
- * One card per entry. $rows must already be filtered to the queue being shown.
+ * One collapsible row per entry. $rows must already be filtered to the queue being shown.
+ * Without JavaScript it still works: rows are <details> and each decision is an ordinary form post.
  * Options: locked   results are published, no buttons
- *          redecide organisers: keep Accept / Reject on decided entries
+ *          redecide organisers: keep Accept / Reject on decided entries, and offer Undo
  *          blocked  callable($row), true when this viewer may not review it (their own)
+ *          open     id of the row to show expanded; on the Pending tab the first reviewable one otherwise
  */
 function contest_review_cards(array $rows, string $f, array $opt = []): void
 {
@@ -56,10 +74,27 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
         return;
     }
     $locked = !empty($opt['locked']); $redecide = !empty($opt['redecide']); $blocked = $opt['blocked'] ?? null;
-    echo '<div class="jlist">';
     $rows = array_values($rows);
+    $open = (int) ($opt['open'] ?? 0);
+    if (!in_array($open, array_map(fn($p) => (int) $p['id'], $rows), true)) {
+        $open = 0;
+        if ($f === 'pending' && !$locked) {
+            foreach ($rows as $p) if (!$blocked || !$blocked($p)) { $open = (int) $p['id']; break; }
+        }
+    }
+    $names = array_unique(array_column($rows, 'username'));
+    natcasesort($names);
+    ?>
+    <div class="jtools" hidden>
+        <input type="search" data-j-search aria-label="Search by article or participant" placeholder="Search article or participant">
+        <select data-j-user aria-label="Participant"><option value="">All participants</option><?php foreach ($names as $n): ?><option value="<?= $h($n) ?>"><?= $h($n) ?></option><?php endforeach; ?></select>
+        <select data-j-type aria-label="Page type"><option value="">New and expanded</option><option value="new">New</option><option value="expand">Expanded</option></select>
+        <select data-j-sort aria-label="Sort by"><option value="">Sort: participant</option><option value="words">Sort: most words</option><option value="score">Sort: highest score</option></select>
+    </div>
+    <div class="jlist" data-tab="<?= $h($f) ?>"<?= $redecide ? ' data-undo' : '' ?>>
+<?php
     foreach ($rows as $i => $p) {
-        // Where to land after deciding: the next card, or the previous one for the last.
+        // Without JavaScript, where to land after deciding: the next row, or the previous one for the last.
         $next = (int) ($rows[$i + 1]['id'] ?? $rows[$i - 1]['id'] ?? 0);
         $title = rawurlencode(str_replace(' ', '_', $p['title']));
         $page  = 'https://' . $h($p['wiki']) . '/wiki/' . $title;
@@ -68,23 +103,32 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
         $act   = !$locked && ($redecide || $d === 'pending');
         $own   = $act && $blocked && $blocked($p);
         ?>
-    <form method="POST" id="e<?= (int) $p['id'] ?>" class="jcard is-<?= $d ?>"><input type="hidden" name="next" value="<?= $next ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
-        <header>
-            <div><h3><a dir="auto" target="_blank" rel="noopener" href="<?= $page ?>"><?= $h($p['title']) ?></a></h3>
-                <p>by <strong><?= $h($p['username']) ?></strong> on <?= $h($p['wiki']) ?></p></div>
-            <div class="jwords"><b><?= number_format((int) $p['words']) ?></b> words</div>
-        </header>
-        <div class="jmeta"><span><?= $p['is_new'] ? 'New page' : 'Expanded' ?></span><span><?= $p['refs'] === null ? 'References not checked' : 'References added: ' . (int) $p['refs'] ?></span><span>Score <?= (int) $p['score'] ?></span><span class="st"><?= ucfirst($d) ?></span>
-            <a target="_blank" rel="noopener" href="<?= $hist ?>">Edit history</a></div>
+    <details id="e<?= (int) $p['id'] ?>" class="jcard is-<?= $d ?>" data-status="<?= $d ?>" data-user="<?= $h($p['username']) ?>" data-title="<?= $h($p['title']) ?>" data-type="<?= $p['is_new'] ? 'new' : 'expand' ?>" data-words="<?= (int) $p['words'] ?>" data-score="<?= (int) $p['score'] ?>"<?= $own ? ' data-own' : '' ?><?= (int) $p['id'] === $open ? ' open' : '' ?>>
+        <summary>
+            <span class="jname"><b dir="auto"><?= $h($p['title']) ?></b><small><?= $h($p['username']) ?></small></span>
+            <span class="jfacts"><?= $p['is_new'] ? 'New' : 'Expanded' ?> &middot; <?= number_format((int) $p['words']) ?> words &middot; <?= $p['refs'] === null ? 'refs not checked' : 'refs: ' . (int) $p['refs'] ?> &middot; score <?= (int) $p['score'] ?></span>
+            <span class="jstatus"><?= ucfirst($d) ?></span>
+        </summary>
+        <div class="jbody">
+            <p class="jlinks"><a target="_blank" rel="noopener" href="<?= $page ?>">Open article</a> <a target="_blank" rel="noopener" href="<?= $hist ?>">Edit history</a> <span><?= $h($p['wiki']) ?></span></p>
         <?php if ($own): ?><p class="jnote">This is your entry, so someone else has to review it.</p>
         <?php elseif ($act): ?>
-        <div class="jact"><textarea name="comment" rows="2" maxlength="500" aria-label="Comment" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea>
-            <?php foreach (['accepted' => ['yes', 'Accept'], 'rejected' => ['no', 'Reject']] as $v => [$cls, $label]): ?>
-            <button class="<?= $cls . ($d === $v ? ' cur' : '') ?>" name="decision" value="<?= $v ?>" aria-pressed="<?= $d === $v ? 'true' : 'false' ?>"<?php if ($d !== 'pending' && $d !== $v): ?> data-confirm="This entry is <?= $d ?>. Change it to <?= $v ?>?"<?php endif; ?>><?= $d === $v ? ucfirst($v) : $label ?></button>
-            <?php endforeach; ?></div>
+            <form method="POST" data-review><input type="hidden" name="next" value="<?= $next ?>"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="review"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="f" value="<?= $h($f) ?>">
+                <details class="jcomment"<?= (string) $p['comment'] !== '' ? ' open' : '' ?>><summary>Add comment</summary>
+                    <textarea name="comment" rows="2" maxlength="500" aria-label="Comment" placeholder="Comment (the participant sees it)"><?= $h($p['comment']) ?></textarea></details>
+                <div class="jact">
+                <?php foreach (['accepted' => ['yes', 'Accept'], 'rejected' => ['no', 'Reject']] as $v => [$cls, $label]):
+                    $ask = !$redecide ? ($v === 'rejected' ? 'Reject this entry? A jury decision cannot be changed.' : '')
+                        : ($d !== 'pending' && $d !== $v ? "This entry is $d. Change it to $v?" : ''); ?>
+                    <button class="<?= $cls . ($d === $v ? ' cur' : '') ?>" name="decision" value="<?= $v ?>" aria-pressed="<?= $d === $v ? 'true' : 'false' ?>"<?= $ask !== '' ? ' data-confirm="' . $h($ask) . '"' : '' ?>><?= $d === $v ? ucfirst($v) : $label ?></button>
+                <?php endforeach; ?></div>
+                <p class="jerror" role="alert" hidden></p>
+            </form>
         <?php elseif ($p['comment']): ?><p class="jnote">Comment: <?= $h($p['comment']) ?></p><?php endif; ?>
-    </form>
+        </div>
+    </details>
 <?php
     }
-    echo '</div>';
+    echo '</div><div class="empty-note" data-j-none hidden></div><div class="jtoast" role="status" hidden><span></span> <button type="button" class="btn-ghost sm">Undo</button></div>';
+    echo '<script src="' . $h(engage_asset('/assets/js/review.js')) . '" defer></script>';
 }
