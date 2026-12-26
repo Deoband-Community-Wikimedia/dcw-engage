@@ -88,3 +88,50 @@ function wiki_words_uncommon(array $a, array $b): array
     }
     return [array_values($a), array_values($b)];
 }
+
+/** Every reference written in the wikitext: <ref> tags (including reuse by name) and short footnotes. */
+function wiki_refs(string $t): array
+{
+    // Markup that is shown as text, or not shown at all, cites nothing.
+    $t = preg_replace(['/<!--.*?-->/su', '/<(nowiki|pre|math|source|syntaxhighlight)\b[^>]*>.*?<\/\1\s*>/isu'], ' ', mb_strtolower($t)) ?? $t;
+    $found = [];
+    $t = preg_replace_callback('/<ref(?=[\s\/>])[^>]*?(?:\/>|>(.*?)<\/ref\s*>)/su', function ($m) use (&$found) {
+        $full = isset($m[1]);
+        // An empty <ref></ref>, or <ref /> with no name, points at no source.
+        if ($full ? trim($m[1]) !== '' : str_contains($m[0], 'name')) $found[] = $m[0];
+        return ' ';
+    }, $t) ?? $t;
+    preg_match_all('/\{\{\s*(?:sfn|sfnp|sfnm)\s*\|(?:[^{}]++|\{\{[^{}]*\}\})*\}\}/u', $t, $short);
+    return array_map(fn($r) => trim(preg_replace('/\s+/u', ' ', $r)), array_merge($found, $short[0]));
+}
+
+/** Is $new just an edited copy of the reference $old? Same name or same link, or nearly the same text. */
+function wiki_ref_edited(string $old, string $new): bool
+{
+    $name = fn($r) => preg_match('/^<ref\b[^>]*?\bname\s*=\s*["\']?([^"\'\/>]+)/u', $r, $m) ? trim($m[1]) : '';
+    $url  = fn($r) => preg_match('#https?://[^\s|<>\]}]+#u', $r, $m) ? $m[0] : '';
+    if ($name($new) !== '' && $name($new) === $name($old)) return true;
+    if ($url($new) !== '' && $url($old) !== '') return $url($new) === $url($old);
+    similar_text($old, $new, $percent);
+    return $percent >= 85;
+}
+
+/** References added between two versions. Ones already there, moved or touched up do not count. */
+function wiki_refs_added(string $old, string $new): int
+{
+    $gone = wiki_refs($old);
+    $fresh = [];
+    foreach (wiki_refs($new) as $r) {
+        $i = array_search($r, $gone, true);
+        if ($i === false) $fresh[] = $r;
+        else unset($gone[$i]);
+    }
+    $added = 0;
+    foreach ($fresh as $r) {
+        foreach ($gone as $i => $o) {
+            if (wiki_ref_edited($o, $r)) { unset($gone[$i]); continue 2; }
+        }
+        $added++;
+    }
+    return $added;
+}

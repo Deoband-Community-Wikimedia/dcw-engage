@@ -19,6 +19,29 @@ function contest_review_nav(string $base, string $f, array $count, array $extra 
     echo '</nav>';
 }
 
+/** Who is at the top of a leaderboard (ContestModel::leaderboard()), ties included. */
+function contest_leader_line(array $board): void
+{
+    if (!$board || !(int) $board[0]['points']) return;
+    $top = (int) $board[0]['points'];
+    $names = array_map(fn($r) => '<strong>' . htmlspecialchars((string) $r['username']) . '</strong>',
+        array_values(array_filter($board, fn($r) => (int) $r['points'] === $top)));
+    $last = array_pop($names);
+    echo '<p>' . ($names ? implode(', ', $names) . ' and ' . $last . ' are joint top' : $last . ' is at the top') . ' with a score of ' . $top . '.</p>';
+}
+
+/** Every score level of a contest, the first one included, for new and for expanded pages. $tiers = ContestModel::tiers(). */
+function contest_score_table(array $c, array $tiers): void
+{
+    echo '<div class="tbl-wrap"><table class="tbl"><tr><th>Page type</th><th class="num">Words added (at least)</th><th class="num">Score</th></tr>';
+    foreach ([1 => ['New', 'new'], 0 => ['Expanded', 'expand']] as $isNew => [$label, $k]) {
+        foreach ([(int) $c['min_' . $k . '_words'] => (int) $c['points_' . $k]] + $tiers[$isNew] as $words => $score) {
+            echo '<tr><td>' . $label . '</td><td class="num">' . number_format($words) . '</td><td class="num">' . (int) $score . '</td></tr>';
+        }
+    }
+    echo '</table></div>';
+}
+
 /**
  * One card per entry. $rows must already be filtered to the queue being shown.
  * Options: locked   results are published, no buttons
@@ -51,7 +74,7 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
                 <p>by <strong><?= $h($p['username']) ?></strong> on <?= $h($p['wiki']) ?></p></div>
             <div class="jwords"><b><?= number_format((int) $p['words']) ?></b> words</div>
         </header>
-        <div class="jmeta"><span><?= $p['is_new'] ? 'New page' : 'Expanded' ?></span><span class="st"><?= ucfirst($d) ?></span>
+        <div class="jmeta"><span><?= $p['is_new'] ? 'New page' : 'Expanded' ?></span><span><?= $p['refs'] === null ? 'References not checked' : 'References added: ' . (int) $p['refs'] ?></span><span>Score <?= (int) $p['score'] ?></span><span class="st"><?= ucfirst($d) ?></span>
             <a target="_blank" rel="noopener" href="<?= $hist ?>">Edit history</a></div>
         <?php if ($own): ?><p class="jnote">This is your entry, so someone else has to review it.</p>
         <?php elseif ($act): ?>

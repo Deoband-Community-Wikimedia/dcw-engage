@@ -36,4 +36,23 @@ final class WikiWordsTest extends TestCase
         $this->assertSame(4, wiki_words_added('', 'One two three four.'));
         $this->assertSame(4, wiki_words_added('یہ پرانا متن ہے۔', 'دیوبند ایک مشہور شہر۔'));
     }
+
+    public function testCountsOnlyReferencesThatWereAdded(): void
+    {
+        $old = 'Text.<ref name="a">Old book, page 4</ref>';
+        $this->assertSame(0, wiki_refs_added($old, $old . ' More words.'));
+        $this->assertSame(0, wiki_refs_added($old, 'Text.<ref name="a">Old book, page 4, 2nd ed.</ref>'));   // touched up
+        $this->assertSame(1, wiki_refs_added($old, $old . ' More.<ref name="a" />'));                        // reused
+        $this->assertSame(1, wiki_refs_added($old, $old . ' More.<REF>Another source</REF>'));
+        $this->assertSame(1, wiki_refs_added('', 'Text.{{sfn|Khan|1990|p=4}}'));
+        $this->assertSame(1, wiki_refs_added('<ref>{{cite web|url=http://a.example/x}}</ref>', '<ref>{{cite web|url=http://b.example/x}}</ref>'));
+    }
+
+    public function testIgnoresThingsThatCiteNothing(): void
+    {
+        foreach (['<ref></ref>', '<ref />', '<!-- <ref>x</ref> -->', '<nowiki><ref>x</ref></nowiki>',
+                  '<references />', '{{reflist}}', 'See http://example.org/page'] as $text) {
+            $this->assertSame(0, wiki_refs_added('', $text), $text);
+        }
+    }
 }
