@@ -6,8 +6,19 @@ require_once __DIR__ . '/../includes/dates.php';
 
 class ContestModel
 {
-    /** A page counts when it meets the contest's size rule. */
-    private const ELIGIBLE = '((p.is_new = 1 AND p.words >= c.min_new_words) OR (p.is_new = 0 AND p.words >= c.min_expand_words))';
+    /**
+     * A page counts when it meets the contest's size rule and the participant added a reference.
+     * refs IS NULL: saved before references were required and not checked since, so left as it was.
+     */
+    public const ELIGIBLE = '(((p.is_new = 1 AND p.words >= c.min_new_words) OR (p.is_new = 0 AND p.words >= c.min_expand_words))
+        AND (p.refs IS NULL OR p.refs > 0))';
+
+    /** What one page earns: the highest level its words reach, else the first level. */
+    public const SCORE = 'COALESCE((SELECT t.score FROM contest_score_tiers t WHERE t.contest_id = p.contest_id AND t.is_new = p.is_new
+        AND t.min_words <= p.words ORDER BY t.min_words DESC LIMIT 1), IF(p.is_new = 1, c.points_new, c.points_expand))';
+
+    /** Rows offered in the form for higher levels, for new and for expanded pages. */
+    public const TIER_ROWS = 5;
 
     /** Wikis offered in the dropdown. "Other" still accepts any supported Wikimedia host (see parseWiki). */
     public const WIKIS = [
@@ -59,6 +70,49 @@ class ContestModel
             if ($line !== '') $out[self::userKey($line)] = $line;
         }
         return array_values($out);
+    }
+
+    /** Higher score levels as [is_new => [min words => score]], lowest first. */
+    public function tiers(int $id): array
+    {
+        $out = [1 => [], 0 => []];
+        foreach ($this->q('SELECT is_new, min_words, score FROM contest_score_tiers WHERE contest_id = ? ORDER BY min_words', [$id])->fetchAll(PDO::FETCH_ASSOC) as $t) {
+            $out[(int) $t['is_new']][(int) $t['min_words']] = (int) $t['score'];
+        }
+        return $out;
+    }
+
+    /** The typed rows of one page type, checked against its first level. */
+    private static function cleanTiers(array $rows, int $min, int $score, string $label): array
+    {
+        $out = [];
+        foreach ($rows as $r) {
+            $words = trim((string) ($r['words'] ?? ''));
+            $points = trim((string) ($r['score'] ?? ''));
+            if ($words === '' && $points === '') continue;
+            if (!ctype_digit($words) || !ctype_digit($points) || (int) $words > 60000 || (int) $points > 60000) {
+                throw new InvalidArgumentException($label . ': each level needs words and a score (whole numbers up to 60000).');
+            }
+            if (isset($out[(int) $words])) throw new InvalidArgumentException($label . ': two levels have the same word count.');
+            $out[(int) $words] = (int) $points;
+        }
+        ksort($out);
+        foreach ($out as $words => $points) {
+            if ($words <= $min) throw new InvalidArgumentException($label . ': higher levels must need more words than the minimum (' . $min . ').');
+            if ($points <= $score) throw new InvalidArgumentException($label . ': each level must score more than the one below it.');
+            $score = $points;
+        }
+        return $out;
+    }
+
+    private function saveTiers(int $id, array $tiers): void
+    {
+        $this->q('DELETE FROM contest_score_tiers WHERE contest_id = ?', [$id]);
+        foreach ($tiers as $isNew => $levels) {
+            foreach ($levels as $words => $score) {
+                $this->q('INSERT INTO contest_score_tiers (contest_id, is_new, min_words, score) VALUES (?,?,?,?)', [$id, $isNew, $words, $score]);
+            }
+        }
     }
 
     /** Is this signed-in person on the jury of this contest? */
@@ -147,7 +201,16 @@ class ContestModel
         if (mb_strlen($jurors) > 1000) throw new InvalidArgumentException('The jury list is too long.');
 
         $num = fn($k) => max(0, min(60000, (int) ($in[$k] ?? 0)));
+        // Levels not sent at all (not the form): keep the saved ones.
+        $saved = $c ? $this->tiers((int) $c['id']) : [1 => [], 0 => []];
+        $tiers = [];
+        foreach ([1 => ['new', 'min_new_words', 'points_new', 'New pages'], 0 => ['expand', 'min_expand_words', 'points_expand', 'Expanded pages']] as $isNew => [$k, $min, $pts, $label]) {
+            $rows = isset($in['tiers']) ? (array) ($in['tiers'][$k] ?? [])
+                : array_map(fn($w, $s) => ['words' => $w, 'score' => $s], array_keys($saved[$isNew]), $saved[$isNew]);
+            $tiers[$isNew] = self::cleanTiers($rows, $num($min), $num($pts), $label);
+        }
         return [
+            'tiers' => $tiers,
             'slug' => $slug, 'name' => $name, 'rules' => trim((string) ($in['rules'] ?? '')), 'wikis' => $wiki, 'jurors' => $jurors,
             'starts_at' => $start->format('Y-m-d H:i:s'), 'ends_at' => $end->format('Y-m-d H:i:s'),
             'min_new_words' => $num('min_new_words'), 'min_expand_words' => $num('min_expand_words'),
@@ -164,6 +227,7 @@ class ContestModel
                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [$v['slug'], $v['name'], $v['rules'], $v['wikis'], $v['jurors'], $v['starts_at'], $v['ends_at'],
              $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $by, $v['wiki_page']]);
+        $this->saveTiers((int) $this->db->lastInsertId(), $v['tiers']);
         AuditLog::activity('contest.created', $v['slug'], $v['name'], $by);
         return $v['slug'];
     }
@@ -183,11 +247,13 @@ class ContestModel
         foreach (['name', 'slug', 'rules', 'wikis', 'jurors', 'starts_at', 'ends_at', 'min_new_words', 'min_expand_words', 'points_new', 'points_expand', 'wiki_page'] as $k) {
             if ((string) ($c[$k] ?? '') !== (string) $v[$k]) $changed[] = $k;
         }
+        if ($this->tiers((int) $c['id']) !== $v['tiers']) $changed[] = 'score levels';
         if (!$changed) return;
         $this->q('UPDATE contests SET slug = ?, name = ?, rules = ?, wikis = ?, jurors = ?, starts_at = ?, ends_at = ?,
                   min_new_words = ?, min_expand_words = ?, points_new = ?, points_expand = ?, wiki_page = ? WHERE id = ?',
             [$v['slug'], $v['name'], $v['rules'], $v['wikis'], $v['jurors'], $v['starts_at'], $v['ends_at'],
              $v['min_new_words'], $v['min_expand_words'], $v['points_new'], $v['points_expand'], $v['wiki_page'], $c['id']]);
+        $this->saveTiers((int) $c['id'], $v['tiers']);
         $detail = implode(', ', $changed);
         foreach (['starts_at', 'ends_at'] as $k) {
             if (in_array($k, $changed, true)) $detail .= ' (' . $k . ' ' . ist_datetime($c[$k]) . ' -> ' . ist_datetime($v[$k]) . ')';
@@ -233,6 +299,7 @@ class ContestModel
         $new = $this->find($slug);
         $this->q('INSERT INTO contest_rewards (contest_id, position, label, amount_paise, prize_type, points)
                   SELECT ?, position, label, amount_paise, prize_type, points FROM contest_rewards WHERE contest_id = ?', [$new['id'], $c['id']]);
+        $this->saveTiers((int) $new['id'], $this->tiers((int) $c['id']));
         AuditLog::activity('contest.duplicated', $slug, 'from ' . $c['slug'], $by);
         return $slug;
     }
@@ -342,7 +409,7 @@ class ContestModel
     /** Every saved entry, eligible or not (eligible = 1 or 0), for the Entries tab and the jury. */
     public function entries(int $id): array
     {
-        return $this->q('SELECT p.*, cp.username, (' . self::ELIGIBLE . ') AS eligible
+        return $this->q('SELECT p.*, cp.username, (' . self::ELIGIBLE . ') AS eligible, ' . self::SCORE . ' AS score
               FROM contest_pages p JOIN contests c ON c.id = p.contest_id
               JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
              WHERE p.contest_id = ? ORDER BY cp.username, p.title', [$id])->fetchAll(PDO::FETCH_ASSOC);
@@ -383,7 +450,7 @@ class ContestModel
     /**
      * Check one page against the rules and save it. Entries can only be added while the contest runs.
      * A page that is not eligible yet is not saved (unless it is already an entry, which is updated).
-     * @return array{title:string, words:int, new:bool, eligible:bool, min:int}
+     * @return array{title:string, words:int, refs:int, new:bool, eligible:bool, min:int}
      */
     public function submit(array $c, array $u, string $input): array
     {
@@ -433,28 +500,33 @@ class ContestModel
             else $runs[] = ['from' => (int) ($e['parentid'] ?? 0), 'to' => $e['revid']];
         }
         $texts = $this->textsFor($api, $wiki, array_merge(array_column($runs, 'from'), array_column($runs, 'to')));
-        $total = 0; $new = false; $measured = 0;
+        $total = 0; $refs = 0; $new = false; $measured = 0;
         foreach ($runs as $r) {
             $isNew = !$r['from'];
             // A hidden or deleted revision cannot be measured, so that run of edits is skipped.
             if (!isset($texts[$r['to']]) || (!$isNew && !isset($texts[$r['from']]))) continue;
-            $total += wiki_words_added($isNew ? '' : $texts[$r['from']], $texts[$r['to']]);
+            $old = $isNew ? '' : $texts[$r['from']];
+            $total += wiki_words_added($old, $texts[$r['to']]);
+            $refs += wiki_refs_added($old, $texts[$r['to']]);
             $new = $new || $isNew;
             $measured++;
         }
         if (!$measured) throw new InvalidArgumentException('Those edits cannot be measured (hidden or deleted text).');
         $min = $new ? (int) $c['min_new_words'] : (int) $c['min_expand_words'];
         $exists = $this->q('SELECT 1 FROM contest_pages WHERE contest_id = ? AND member_id = ? AND wiki = ? AND page_id = ?', [$c['id'], $u['key'], $wiki, $page['pageid']])->fetchColumn();
-        if ($total < $min && !$exists) {
+        if (!$exists && $total < $min) {
             throw new InvalidArgumentException('Not eligible yet: you added ' . max(0, $total) . ' words to "' . $page['title'] . '", and ' . $min . ' are needed.');
+        }
+        if (!$exists && !$refs) {
+            throw new InvalidArgumentException('Not eligible yet: add at least one reference to "' . $page['title'] . '" using <ref>...</ref>.');
         }
         $this->q('INSERT INTO contest_participants (contest_id, member_id, username) VALUES (?,?,?) ON DUPLICATE KEY UPDATE username = VALUES(username)', [$c['id'], $u['key'], $u['username']]);
         // A page that changed after review goes back to pending. Order matters: words is updated last.
-        $this->q("INSERT INTO contest_pages (contest_id, member_id, wiki, page_id, title, is_new, words) VALUES (?,?,?,?,?,?,?)
-                  ON DUPLICATE KEY UPDATE decision = IF(words = VALUES(words), decision, 'pending'),
-                  title = VALUES(title), is_new = VALUES(is_new), words = VALUES(words)",
-            [$c['id'], $u['key'], $wiki, $page['pageid'], $page['title'], (int) $new, $total]);
-        return ['title' => $page['title'], 'words' => $total, 'new' => $new, 'eligible' => $total >= $min, 'min' => $min];
+        $this->q("INSERT INTO contest_pages (contest_id, member_id, wiki, page_id, title, is_new, words, refs) VALUES (?,?,?,?,?,?,?,?)
+                  ON DUPLICATE KEY UPDATE decision = IF(words = VALUES(words) AND (refs IS NULL OR refs = VALUES(refs)), decision, 'pending'),
+                  title = VALUES(title), is_new = VALUES(is_new), words = VALUES(words), refs = VALUES(refs)",
+            [$c['id'], $u['key'], $wiki, $page['pageid'], $page['title'], (int) $new, $total, $refs]);
+        return ['title' => $page['title'], 'words' => $total, 'refs' => $refs, 'new' => $new, 'eligible' => $total >= $min && $refs > 0, 'min' => $min];
     }
 
     /** Check an existing entry again, after more edits. */
@@ -529,11 +601,12 @@ class ContestModel
 
     public function leaderboard(int $contestId): array
     {
-        return $this->q("SELECT cp.username, COUNT(*) AS pages, SUM(IF(p.is_new = 1, c.points_new, c.points_expand)) AS points
+        // Same order as ContestRewardModel::standings(), so the top of the board is the suggested winner.
+        return $this->q('SELECT cp.username, COUNT(*) AS pages, SUM(' . self::SCORE . ") AS points, SUM(p.is_new) AS new_pages
               FROM contest_pages p JOIN contests c ON c.id = p.contest_id
               JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
              WHERE p.contest_id = ? AND p.decision = 'accepted' AND " . self::ELIGIBLE . '
-             GROUP BY cp.member_id, cp.username ORDER BY points DESC, pages DESC', [$contestId])->fetchAll(PDO::FETCH_ASSOC);
+             GROUP BY cp.member_id, cp.username ORDER BY points DESC, new_pages DESC, cp.username', [$contestId])->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /**

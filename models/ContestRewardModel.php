@@ -41,12 +41,11 @@ class ContestRewardModel
 
     public function standings(int $c): array
     {
-        return $this->q("SELECT cp.member_id, cp.username, SUM(IF(p.is_new=1, c.points_new, c.points_expand)) AS score, SUM(p.is_new) AS new_pages
+        return $this->q('SELECT cp.member_id, cp.username, SUM(' . ContestModel::SCORE . ") AS score, SUM(p.is_new) AS new_pages
               FROM contest_pages p JOIN contests c ON c.id = p.contest_id
               JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
-             WHERE p.contest_id = ? AND p.decision = 'accepted'
-               AND ((p.is_new=1 AND p.words >= c.min_new_words) OR (p.is_new=0 AND p.words >= c.min_expand_words))
-             GROUP BY cp.member_id, cp.username ORDER BY score DESC, new_pages DESC, cp.username", [$c])->fetchAll(PDO::FETCH_ASSOC);
+             WHERE p.contest_id = ? AND p.decision = 'accepted' AND " . ContestModel::ELIGIBLE . '
+             GROUP BY cp.member_id, cp.username ORDER BY score DESC, new_pages DESC, cp.username', [$c])->fetchAll(PDO::FETCH_ASSOC);
     }
 
     /** $picks: [position => member_id], as confirmed by the organiser. */

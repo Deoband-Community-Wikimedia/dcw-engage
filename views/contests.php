@@ -60,8 +60,8 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!RateLimiter::allow('contest_check', 'acct:' . $u['key'], 200, 3600)) throw new InvalidArgumentException('You have checked many entries in the last hour. Please try again later.');
         }
         $say = function (array $r) {
-            return $r['eligible'] ? $r['title'] . ': ' . $r['words'] . ' words (' . ($r['new'] ? 'new page' : 'expanded') . '). The jury will review it.'
-                                  : $r['title'] . ' is saved, but it is below the minimum: ' . $r['words'] . ' of ' . $r['min'] . ' words.';
+            if ($r['eligible']) return $r['title'] . ': ' . $r['words'] . ' words (' . ($r['new'] ? 'new page' : 'expanded') . '), references added: ' . $r['refs'] . '. The jury will review it.';
+            return $r['title'] . ' is saved, but it is not eligible: ' . ($r['words'] < $r['min'] ? $r['words'] . ' of ' . $r['min'] . ' words.' : 'it has no reference added by you.');
         };
         if ($a === 'review') {
             if (!$isJuror) throw new InvalidArgumentException('Only jury members can review entries.');
@@ -141,8 +141,10 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
 <nav class="tabs"><?php foreach ($tabs as $k => $l): ?>
     <a class="tab<?= $k === $tab ? ' on' : '' ?>" href="?c=<?= $h($c['slug']) ?>&amp;tab=<?= $k ?>"><?= $l ?><?php if ($k === 'review' && $pending): ?> <span class="count"><?= (int) $pending ?></span><?php endif; ?></a><?php endforeach; ?></nav>
 <?php if ($tab === 'rules'): ?><div class="fcard wide" dir="auto"><?= MiniWikiText::render($c['rules']) ?>
-    <p class="hint">Entries need at least <?= (int) $c['min_new_words'] ?> words added for a new page, or <?= (int) $c['min_expand_words'] ?> for an expanded one, from your own edits made during the contest. Removing poor text does not reduce your count.</p></div>
-<?php elseif ($tab === 'board'): $board = $m->leaderboard((int) $c['id']); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: ?>
+    <h3>Scoring</h3>
+    <?php contest_score_table($c, $m->tiers((int) $c['id'])); ?>
+    <p class="hint">Only your own edits made during the contest count. Each entry must include at least one reference you added, as &lt;ref&gt;…&lt;/ref&gt; or a short footnote such as {{sfn}}. Removing poor text does not reduce your word count.</p></div>
+<?php elseif ($tab === 'board'): $board = $m->leaderboard((int) $c['id']); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: contest_leader_line($board); ?>
     <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
 <?php endif; elseif ($tab === 'review'):
@@ -158,10 +160,13 @@ else: ?>
             <div class="field"><label for="contests-entry">Page title</label>
                 <input id="contests-entry" type="text" name="entry" required placeholder="Page title or address"><span class="hint">Wiki: <?= $h($c['wikis']) ?> (set for this contest). We check it straight away against the contest rules.</span></div>
             <button type="submit">Add entry</button></form><?php endif; ?>
-        <?php $mine = $m->pages((int) $c['id'], $u['key']); if (!$mine): ?><div class="empty-note">No entries yet.</div><?php else: ?>
-        <div class="tbl-wrap"><table class="tbl"><tr><th>Page</th><th>Type</th><th class="num">Words</th><th>Status</th><th></th></tr>
+        <?php // Ineligible entries are listed too, so the participant can see what is missing.
+        $mine = array_values(array_filter($m->entries((int) $c['id']), fn($e) => (string) $e['member_id'] === (string) $u['key'])); if (!$mine): ?><div class="empty-note">No entries yet.</div><?php else: ?>
+        <div class="tbl-wrap"><table class="tbl"><tr><th>Page</th><th>Type</th><th class="num">Words</th><th class="num">References</th><th class="num">Score</th><th>Status</th><th></th></tr>
         <?php foreach ($mine as $p): ?><tr><td><a dir="auto" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a><span class="sub"><?= $h($p['comment']) ?></span></td>
-            <td><?= $p['is_new'] ? 'New' : 'Expanded' ?></td><td class="num"><?= number_format((int) $p['words']) ?></td><td><?= $h(ucfirst($p['decision'])) ?></td>
+            <td><?= $p['is_new'] ? 'New' : 'Expanded' ?></td><td class="num"><?= number_format((int) $p['words']) ?></td><td class="num"><?= $p['refs'] === null ? '–' : (int) $p['refs'] ?></td>
+            <td class="num"><?= $p['eligible'] ? (int) $p['score'] : '–' ?></td>
+            <td><?= $p['eligible'] ? $h(ucfirst($p['decision'])) : ($p['refs'] !== null && !(int) $p['refs'] ? 'Needs a reference' : 'Below minimum words') ?></td>
             <td class="act"><?php if ($running): foreach (['recheck' => 'Re-check', 'withdraw' => 'Remove'] as $a => $l): if ($a === 'withdraw' && $p['decision'] === 'accepted') continue; ?>
                 <form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="<?= $a ?>"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><button class="btn-ghost sm"><?= $l ?></button></form>
             <?php endforeach; endif; ?></td></tr><?php endforeach; ?></table></div>

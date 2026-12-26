@@ -94,7 +94,21 @@ function contest_form_values(?array $c, string $error): array
         'wiki_page' => $p('wiki_page', $c['wiki_page'] ?? ''),
         'min_new_words' => $p('min_new_words', $c['min_new_words'] ?? 300), 'points_new' => $p('points_new', $c['points_new'] ?? 3),
         'min_expand_words' => $p('min_expand_words', $c['min_expand_words'] ?? 150), 'points_expand' => $p('points_expand', $c['points_expand'] ?? 1),
+        'tiers' => contest_tier_rows($c, $error),
     ];
+}
+
+/** The higher-level rows of the form: [new|expand => list of ['words' => , 'score' => ]]. */
+function contest_tier_rows(?array $c, string $error): array
+{
+    $saved = $c ? (new ContestModel())->tiers((int) $c['id']) : [1 => [], 0 => []];
+    $out = [];
+    foreach (['new' => 1, 'expand' => 0] as $k => $isNew) {
+        if ($error !== '' && isset($_POST['tiers'][$k])) $rows = array_values((array) $_POST['tiers'][$k]);
+        else $rows = array_map(fn($w, $s) => ['words' => $w, 'score' => $s], array_keys($saved[$isNew]), $saved[$isNew]);
+        $out[$k] = array_slice(array_pad($rows, ContestModel::TIER_ROWS, ['words' => '', 'score' => '']), 0, ContestModel::TIER_ROWS);
+    }
+    return $out;
 }
 
 /** The create / edit form. In an open contest the wiki, slug and start date are shown but locked. */
@@ -138,6 +152,18 @@ function contest_form(array $v, ?array $c, string $action): void
         <div class="field"><label for="contests-min-expand-words">Minimum words, expanded</label><input id="contests-min-expand-words" name="min_expand_words" type="number" min="0" value="<?= $h($v['min_expand_words']) ?>" required></div>
         <div class="field"><label for="contests-points-expand">Score, expanded</label><input id="contests-points-expand" name="points_expand" type="number" min="0" value="<?= $h($v['points_expand']) ?>" required></div>
     </div>
+    <p class="hint">Every entry also needs at least one reference added by the participant.</p>
+    <?php foreach (['new' => 'new pages', 'expand' => 'expanded pages'] as $k => $label): ?>
+    <details<?= $v['tiers'][$k][0]['words'] !== '' ? ' open' : '' ?>><summary>Higher levels for <?= $label ?> (optional)</summary>
+        <p class="hint">A page earns the score of the highest level it reaches. Leave unused rows blank.</p>
+        <?php foreach ($v['tiers'][$k] as $i => $t): ?>
+        <div class="row">
+            <div class="field"><label for="tier-<?= $k ?>-<?= $i ?>-words">Words added (at least)</label><input id="tier-<?= $k ?>-<?= $i ?>-words" name="tiers[<?= $k ?>][<?= $i ?>][words]" type="number" min="1" max="60000" value="<?= $h($t['words'] ?? '') ?>"></div>
+            <div class="field"><label for="tier-<?= $k ?>-<?= $i ?>-score">Score</label><input id="tier-<?= $k ?>-<?= $i ?>-score" name="tiers[<?= $k ?>][<?= $i ?>][score]" type="number" min="1" max="60000" value="<?= $h($t['score'] ?? '') ?>"></div>
+        </div>
+        <?php endforeach; ?>
+    </details>
+    <?php endforeach; ?>
     <?php if ($lock): ?><p class="hint">Changing the scoring while the contest is open applies to every entry, including ones already reviewed.</p><?php endif; ?>
     <button type="submit"><?= $c ? 'Save changes' : 'Save as draft' ?></button>
 </form>
@@ -251,10 +277,10 @@ if (!$c):
             <div><span>Starts</span><strong><?= ist_datetime($c['starts_at']) ?> IST</strong></div>
             <div><span>Ends</span><strong><?= ist_datetime($c['ends_at']) ?> IST</strong></div>
             <div><span>Jury</span><strong><?= $jur ? $h(implode(', ', $jur)) : 'None yet' ?></strong></div>
-            <div><span>New page</span><strong><?= (int) $c['min_new_words'] ?> words &middot; score <?= (int) $c['points_new'] ?></strong></div>
-            <div><span>Expanded page</span><strong><?= (int) $c['min_expand_words'] ?> words &middot; score <?= (int) $c['points_expand'] ?></strong></div>
             <div><span>Created by</span><strong><?= $h($c['created_by']) ?></strong></div>
         </div>
+        <p><strong>Scoring</strong> (each entry also needs an added reference)</p>
+        <?php contest_score_table($c, $m->tiers($id)); ?>
         <p><strong>Rules</strong></p>
         <p><?= trim($c['rules']) !== '' ? MiniWikiText::render($c['rules']) : '<em>No rules yet.</em>' ?></p>
         <div class="actrow">
@@ -280,10 +306,10 @@ if (!$c):
             <tr><td><?= $h($p['username']) ?>
                 <?php if ($mine): ?><details class="ppl"><summary>Show entries</summary><ul>
                     <?php foreach ($mine as $e): ?><li><a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($e['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $e['title'])) ?>"><?= $h($e['title']) ?></a>
-                        &middot; <?= number_format((int) $e['words']) ?> words &middot; <?= $e['is_new'] ? 'new' : 'expanded' ?> &middot; <?= $e['eligible'] ? $h($e['decision']) : '<strong>below minimum</strong>' ?></li><?php endforeach; ?>
+                        &middot; <?= number_format((int) $e['words']) ?> words &middot; <?= $e['is_new'] ? 'new' : 'expanded' ?> &middot; <?= $e['eligible'] ? $h($e['decision']) : '<strong>not eligible</strong>' ?></li><?php endforeach; ?>
                 </ul></details><?php endif; ?></td>
                 <td class="num"><?= (int) $p['entries'] ?></td><td class="num"><?= number_format((int) $p['words']) ?></td>
-                <td><?= !$p['entries'] ? 'Joined, no entries' : ($below ? $below . ' below minimum' : 'All entries eligible') ?></td></tr>
+                <td><?= !$p['entries'] ? 'Joined, no entries' : ($below ? $below . ' not eligible' : 'All entries eligible') ?></td></tr>
         <?php endforeach; ?></table></div>
         <?php endif;
     else:
@@ -302,7 +328,7 @@ if (!$c):
 <?php else: /* results */ ?>
     <?php if ($winners): ?><h2 class="sec-title">Winners</h2><?php contest_winners_admin($winners); endif; ?>
     <h2 class="sec-title"><?= $c['status'] === 'closed' ? 'Final standings' : 'Standing so far' ?></h2>
-    <?php $board = $m->leaderboard($id); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: ?>
+    <?php $board = $m->leaderboard($id); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: contest_leader_line($board); ?>
         <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
         <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
     <?php endif; ?>

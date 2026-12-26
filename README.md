@@ -102,6 +102,8 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Organizers create contests for supported Wikimedia wikis, with size rules, scoring and a jury (`/admin/contests`).
 - Anyone can read `/contests`. Participants join as verified members or through Wikimedia sign-in, add pages, and follow the results.
 - Entries are measured by the readable words a participant added during the contest. Removing text does not lower the count, moved sentences do not count, and in an edited sentence only the new words count. References, templates and tables are left out.
+- Every entry needs at least one reference added by the participant: a `<ref>` tag (new or reused by name) or an `{{sfn}}`-style footnote.
+- Scoring is per article. Organizers set the minimum words and score for new and for expanded pages, and up to five higher levels for each. Needs `migrations/2026_12_27_contest_score_tiers.sql`.
 - Jurors accept or reject entries. An entry whose count changes goes back to pending.
 - Organizers publish winners with cash, voucher and/or points rewards. Finance handles prizes at `/finance/contest-prizes`.
 - Publishing emails each winner. Where prize details are needed, the email has a private 30-day link, so no sign-in is needed. For a winner with no email address, an organizer can make the link and send it themselves. Needs `migrations/2026_12_25_contest_claims.sql`.
