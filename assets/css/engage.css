@@ -3387,3 +3387,12 @@ body.pg-member-support .li-kept-hint { display: block; color: var(--muted); }
 .fold > summary { display: inline-block; list-style: none; cursor: pointer; margin-bottom: 12px; }
 .fold > summary::-webkit-details-marker { display: none; }
 .field input[type=url], .tbl input[name^="budget["] { width: 100%; box-sizing: border-box; padding: 12px 14px; background: #fff; color: var(--ink); border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: 15px; }
+
+/* Team confidentiality agreement (views/admin/agreement.php, and inside the invitation page) */
+body.pg-admin-agreement.f2-auth main.wrap { max-width: 724px; }   /* 680px card + the 22px column padding on each side */
+body.pg-admin-agreement .auth-card { max-width: 680px; }
+.agree-doc ol { margin: 0 0 22px; padding-left: 24px; line-height: 1.6; }
+.agree-doc li { margin: 0 0 12px; padding-left: 4px; }
+.auth-card label.agree-check { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 16px; line-height: 1.45; }
+.auth-card label.agree-check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.auth-card summary { margin-bottom: 10px; cursor: pointer; font-weight: 700; font-size: 14px; }
