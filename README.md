@@ -116,8 +116,9 @@ Finance and owners track each funded project at `/finance/projects`.
 
 - **Project:** total approved, dates with extension history, references and a Google Drive folder link.
 - **Budget:** an amount per category before TDS (1% project, 10% staff), with the after-TDS amount, spent and remaining, and reallocations between categories.
-- **Money in:** releases entered as the amount received after TDS, and bank interest, which can be spent but is not part of the grant.
+- **Money in:** releases entered as the amount received after TDS, and bank interest, which can be used on project-related activities and is not part of the grant.
 - **Expenses:** serial number, category, amounts in INR and USD, and receipt status (Pending, Uploaded to Drive or Not available). Entries are voided, never deleted. A CSV sheet can be imported.
+- **Balance:** "Available now" is money received after TDS, plus bank interest (usable on project-related activities), less spending.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
 
 Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/2026_12_28_project_ledger.sql`, `2026_12_29_project_approved_total.sql`, `2026_12_30_project_interest.sql` and `2026_12_31_project_drive_folder.sql`, in that order.

@@ -135,7 +135,7 @@ $t = $l->totals($id); ?>
 
 if ($tab === 'overview'): ?>
 <div class="kv">
-    <?php foreach (['gross' => 'Released (before TDS)', 'tds' => 'TDS deducted', 'to_receive' => 'Approved, not yet released', 'unused' => 'Unused budget'] as $k => $label): ?>
+    <?php foreach (['gross' => 'Released (before TDS)', 'tds' => 'TDS deducted', 'to_receive' => 'Approved, not yet released'] as $k => $label): ?>
     <div><span><?= $label ?></span><strong><?= $inr($t[$k]) ?></strong></div>
     <?php endforeach; ?>
     <div><span>Receipts pending</span><strong><?= (int) $t['missing_receipts'] ?></strong></div>

@@ -61,8 +61,9 @@ Project ledger (#434):
 
 - ✅ Money received is entered after TDS; the available balance shows on every tab and the dashboard.
 - ✅ One Budget tab: a pre-TDS amount for every category, with after TDS, spent and remaining.
-- ✅ Bank interest can be recorded and spent, apart from the grant.
+- ✅ Bank interest can be recorded and used on project-related activities, apart from the grant.
 - ✅ Files are kept in a Google Drive folder per project instead of being uploaded; expenses have a receipt status and serial number; project details moved to a Settings tab.
+- ✅ Removed "Unused budget" from the Overview, as it counted TDS money that never arrives.
 - Needs the `migrations/2026_12_28` to `2026_12_31` project files, in date order.
 
 Contest word counting:
@@ -172,7 +173,6 @@ Audit follow-up (#314) and one shared layout (#255):
 - Check every tab in a browser, on desktop and phone.
 - Add each project's Drive folder link and limit folder access to finance and owners.
 - Confirm that entries marked "Uploaded to Drive" have their file there.
-- Ask the CA or WMF how bank interest is reported.
 
 **Server and email**
 
