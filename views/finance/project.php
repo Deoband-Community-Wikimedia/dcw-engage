@@ -44,17 +44,12 @@ if (($_GET['export'] ?? '') === 'ca') {
     exit;
 }
 
-$tabs = ['overview' => 'Overview', 'expenses' => 'Expenses', 'releases' => 'Money in', 'budget' => 'Budget', 'import' => 'Import'];
+$tabs = ['overview' => 'Overview', 'expenses' => 'Expenses', 'releases' => 'Money in', 'budget' => 'Budget', 'import' => 'Import', 'settings' => 'Settings'];
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'overview';
 $self = '/finance/projects/view?id=' . $id . '&tab=';
 $error = ''; $preview = null;
 
 // Stores the file sent in $field and returns its name, or '' when none was chosen.
-$upload = function (string $field) use ($fileDir): string {
-    if (empty($_FILES[$field]['name'])) return '';
-    try { return basename((string) (new FileUploader($fileDir))->handleUpload($_FILES[$field], 'finance')); }
-    catch (Exception $e) { throw new InvalidArgumentException($e->getMessage()); }
-};
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
@@ -67,18 +62,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $done = 'Saved.';
         switch ($action) {
             case 'details': $l->updateProject($id, $_POST, $by); break;
-            case 'end_date': $l->changeEndDate($id, $_POST['new_end'] ?? '', $_POST['reason'] ?? '', $upload('attachment'), $by); break;
+            case 'end_date': $l->changeEndDate($id, $_POST['new_end'] ?? '', $_POST['reason'] ?? '', '', $by); break;
             case 'budgets': $l->saveBudgets($id, (array) ($_POST['budget'] ?? []), $by); break;
             case 'move':
-                if ($once()) $l->move($id, (int) ($_POST['from_line'] ?? 0), (int) ($_POST['to_line'] ?? 0), $_POST['amount'] ?? '', $_POST['moved_on'] ?? '', $_POST['reason'] ?? '', $upload('attachment'), $by);
+                if ($once()) $l->move($id, (int) ($_POST['from_line'] ?? 0), (int) ($_POST['to_line'] ?? 0), $_POST['amount'] ?? '', $_POST['moved_on'] ?? '', $_POST['reason'] ?? '', '', $by);
                 break;
-            case 'release': if ($once()) $l->addRelease($id, $_POST, $upload('attachment'), $by); break;
-            case 'interest': if ($once()) $l->addInterest($id, $_POST, $upload('attachment'), $by); break;
+            case 'release': if ($once()) $l->addRelease($id, $_POST, '', $by); break;
+            case 'interest': if ($once()) $l->addInterest($id, $_POST, '', $by); break;
             case 'expense':
-                if ($once()) $l->addExpense($id, $_POST, $upload('receipt'), $by);
+                if ($once()) $l->addExpense($id, $_POST, '', $by);
                 $done = 'Expense added. Available now: ₹' . number_format($l->totals($id)['in_hand'] / 100, 2) . '.';
                 break;
-            case 'receipt': $l->attachReceipt($id, (int) ($_POST['expense_id'] ?? 0), $upload('receipt'), $_POST['receipt_no'] ?? '', $by); break;
+            case 'receipt': $l->setReceiptStatus($id, (int) ($_POST['expense_id'] ?? 0), $_POST['status'] ?? '', $by); break;
             case 'void': $l->void((string) ($_POST['kind'] ?? ''), $id, (int) ($_POST['entry_id'] ?? 0), $_POST['reason'] ?? '', $by); break;
             case 'preview':
                 $file = $_FILES['csv'] ?? null;
@@ -135,19 +130,22 @@ $t = $l->totals($id); ?>
     <div><span>Spent</span><strong><?= $inr($t['spent']) ?></strong></div>
     <div><span><?= $t['in_hand'] < 0 ? 'Spent more than received' : 'Available now' ?></span><strong><?= $inr(abs($t['in_hand'])) ?></strong></div>
 </div>
+<?php if (!empty($project['drive_url'])): ?><p><a href="<?= $h($project['drive_url']) ?>" target="_blank" rel="noopener noreferrer">Open Drive folder</a></p><?php else: ?><p class="hint">Add the Google Drive folder link under Settings.</p><?php endif; ?>
 <?php
 
 if ($tab === 'overview'): ?>
 <div class="kv">
-    <?php foreach (['requested' => 'Requested', 'gross' => 'Released (before TDS)', 'tds' => 'TDS deducted', 'to_receive' => 'Approved, not yet released', 'unused' => 'Unused budget'] as $k => $label): ?>
+    <?php foreach (['gross' => 'Released (before TDS)', 'tds' => 'TDS deducted', 'to_receive' => 'Approved, not yet released', 'unused' => 'Unused budget'] as $k => $label): ?>
     <div><span><?= $label ?></span><strong><?= $inr($t[$k]) ?></strong></div>
     <?php endforeach; ?>
-    <div><span>Entries without a receipt file</span><strong><?= (int) $t['missing_receipts'] ?></strong></div>
+    <div><span>Receipts pending</span><strong><?= (int) $t['missing_receipts'] ?></strong></div>
 </div>
 <p><a class="btn-ok" href="<?= $h($self . 'overview&export=ca') ?>">Download CA pack (ZIP)</a> <a class="btn-ghost" href="<?= $h($self . 'overview&export=wmf') ?>">WMF expense CSV</a></p>
 
+<?php elseif ($tab === 'settings'): ?>
 <h2 class="sec-title">Project details</h2>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="details">
+    <div class="field"><label for="drive_url">Google Drive folder link</label><input type="url" id="drive_url" name="drive_url" required value="<?= $h($project['drive_url'] ?? '') ?>"></div>
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name', $p['name']) ?>"></div>
     <div class="field"><label for="approved_total">Total approved by WMF (₹)</label><input type="text" id="approved_total" name="approved_total" inputmode="decimal" value="<?= $old('approved_total', $p['approved_total_paise'] === null ? '' : FinanceLedger::money((int) $p['approved_total_paise'])) ?>"></div>
     <div class="row">
@@ -165,7 +163,6 @@ if ($tab === 'overview'): ?>
     <div class="row">
         <div class="field"><label for="new_end">New end date</label><input id="new_end" type="date" name="new_end" required></div>
         <div class="field"><label for="reason">Reason</label><input type="text" id="reason" name="reason" required maxlength="500"></div>
-        <div class="field"><label for="attachment">Approval (optional)</label><input id="attachment" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.docx"></div>
     </div>
     <div class="qactions"><button class="btn-ghost">Change end date</button></div>
 </form>
@@ -199,20 +196,20 @@ if ($tab === 'overview'): ?>
         <div class="field"><label for="receipt_no">Receipt number</label><input type="text" id="receipt_no" name="receipt_no" maxlength="100" value="<?= $old('receipt_no') ?>"></div>
         <div class="field"><label for="receipt_status">Receipt status</label><select id="receipt_status" name="receipt_status"><?= $pick(array_combine(FinanceLedger::RECEIPT_STATUSES, FinanceLedger::RECEIPT_STATUSES), $_POST['receipt_status'] ?? '') ?></select></div>
     </div>
-    <div class="field"><label for="receipt">Receipt file</label><input id="receipt" type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.docx"></div>
     <div class="qactions"><button class="btn-ok">Add expense</button></div>
 </form>
 <h2 class="sec-title">Ledger</h2>
 <?php if (!$all): ?><div class="empty-note">No expenses yet.</div><?php else: ?>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Voucher</th><th>Date</th><th>Category</th><th>Description</th><th class="num">Total</th><th class="num">Available after</th><th class="num">USD</th><th>Receipt</th><th></th></tr>
+<details open><summary><strong>Expenses (<?= count($all) ?>)</strong></summary>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Serial no.</th><th>Date</th><th>Category</th><th>Description</th><th class="num">Total</th><th class="num">Available after</th><th class="num">USD</th><th>Receipt</th><th></th></tr>
 <?php foreach (array_reverse($all) as $e): ?>
 <tr><td><?= $h(FinanceLedger::voucher($e)) ?></td><td><?= $h($e['spent_on']) ?></td><td><?= $h($e['category']) ?><br><small><?= $h($comp[$e['component']]) ?></small></td>
     <td><bdi><?= $h($e['description']) ?></bdi><br><small><?= $h(trim($e['vendor'] . ' ' . $e['receipt_no'])) ?></small></td>
     <td class="num"><?= $inr($e['total_paise']) ?></td><td class="num"><?= isset($left[(int) $e['id']]) ? $inr($left[(int) $e['id']]) : '' ?></td><td class="num">$<?= number_format($e['total_paise'] / 100 / (float) $e['inr_per_usd'], 2) ?></td>
-    <td><?php if ($e['receipt_file'] !== ''): ?><?= $fileLink($e['receipt_file'], 'Download') ?>
-        <?php elseif (!$e['voided_at']): ?><details><summary>Attach</summary><form method="POST" enctype="multipart/form-data"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="receipt"><input type="hidden" name="expense_id" value="<?= (int) $e['id'] ?>"><input type="file" name="receipt" required accept=".pdf,.jpg,.jpeg,.png,.docx" aria-label="Receipt file"><button class="btn-ghost sm">Upload</button></form></details><?php endif; ?></td>
+    <td><?= $fileLink($e['receipt_file'], 'File') ?>
+        <?php if ($e['voided_at']): ?><?= $h($e['receipt_status']) ?><?php else: ?><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="receipt"><input type="hidden" name="expense_id" value="<?= (int) $e['id'] ?>"><select name="status" aria-label="Receipt status"><?= $pick(array_combine(FinanceLedger::RECEIPT_STATUSES, FinanceLedger::RECEIPT_STATUSES), $e['receipt_status']) ?></select> <button class="btn-ghost sm">Save</button></form><?php endif; ?></td>
     <td><?= $e['voided_at'] ? '<strong>Voided</strong><br><small>' . $h($e['void_reason']) . '</small>' : $voidForm('expense', (int) $e['id']) ?></td></tr>
-<?php endforeach; ?></table></div>
+<?php endforeach; ?></table></div></details>
 <?php endif; ?>
 
 <?php elseif ($tab === 'releases'): ?>
@@ -226,7 +223,6 @@ if ($tab === 'overview'): ?>
     <div class="row">
         <div class="field"><label for="net">Amount received, after TDS (₹)</label><input type="text" id="net" name="net" inputmode="decimal" required value="<?= $old('net') ?>"></div>
         <div class="field"><label for="tds">TDS (₹)</label><input type="text" id="tds" name="tds" inputmode="decimal" value="<?= $old('tds') ?>"><p class="hint">Leave empty to work it out at 1% (project) or 10% (staff).</p></div>
-        <div class="field"><label for="attachment">Advice or statement</label><input id="attachment" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.docx"></div>
     </div>
     <div class="qactions"><button class="btn-ok">Add release</button></div>
 </form>
@@ -236,7 +232,6 @@ if ($tab === 'overview'): ?>
         <div class="field"><label for="received_on">Date credited</label><input id="received_on" type="date" name="received_on" required value="<?= $old('received_on') ?>"></div>
         <div class="field"><label for="interest_amount">Amount credited (₹)</label><input type="text" id="interest_amount" name="amount" inputmode="decimal" required value="<?= $old('amount') ?>"></div>
         <div class="field"><label for="interest_ref">Bank reference</label><input type="text" id="interest_ref" name="bank_ref" maxlength="100"></div>
-        <div class="field"><label for="interest_file">Bank statement</label><input id="interest_file" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.docx"></div>
     </div>
     <div class="qactions"><button class="btn-ok">Add interest</button></div>
 </form>
@@ -254,7 +249,8 @@ if ($tab === 'overview'): ?>
     $sum = ['pre' => 0, 'post' => 0, 'spent' => 0];
     $signed = fn($v) => ($v < 0 ? '−' : '') . $inr(abs($v)); ?>
 <?php if ($t['interest']) echo '<p class="hint">' . $h($inr($t['interest'])) . ' of bank interest can also be spent. It is not part of these budgets.</p>'; ?>
-<p class="hint">Type each category’s budget before TDS, then press Save. TDS (1% project, 10% staff) is taken off for you.</p>
+<?php $editing = isset($_GET['edit']) || isset($_POST['budget']); ?>
+<p class="hint">Budgets are entered before TDS. TDS (1% project, 10% staff) is taken off for you.</p>
 <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="budgets">
 <div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th class="num">Budget before TDS (₹)</th><th class="num">After TDS</th><th class="num">Spent</th><th class="num">Remaining</th></tr>
 <?php foreach ($l->budgetSheet($id) as $key => $b):
@@ -262,12 +258,12 @@ if ($tab === 'overview'): ?>
     $left = (int) $post - $b['spent'];
     $sum['pre'] += (int) $b['value']; $sum['post'] += (int) $post; $sum['spent'] += $b['spent']; ?>
 <tr><td><?= $h($b['category']) ?><br><small><?= $h($comp[$b['component']]) ?></small></td>
-    <td class="num"><input type="text" inputmode="decimal" name="budget[<?= $h($key) ?>]" aria-label="<?= $h('Budget for ' . $b['category']) ?>" value="<?= $h($_POST['budget'][$key] ?? ($b['value'] === null ? '' : FinanceLedger::money($b['value']))) ?>"></td>
+    <td class="num"><?php if ($editing): ?><input type="text" inputmode="decimal" name="budget[<?= $h($key) ?>]" aria-label="<?= $h('Budget for ' . $b['category']) ?>" value="<?= $h($_POST['budget'][$key] ?? ($b['value'] === null ? '' : FinanceLedger::money($b['value']))) ?>"><?php else: ?><?= $b['value'] === null ? '' : $inr($b['value']) ?><?php endif; ?></td>
     <td class="num"><?= $post === null ? '' : $inr($post) ?></td><td class="num"><?= $inr($b['spent']) ?></td>
     <td class="num"><?= $left < 0 ? '<strong>Over by ' . $inr(-$left) . '</strong>' : $inr($left) ?></td></tr>
 <?php endforeach; ?>
 <tr><th>Total</th><th class="num"><?= $inr($sum['pre']) ?></th><th class="num"><?= $inr($sum['post']) ?></th><th class="num"><?= $inr($sum['spent']) ?></th><th class="num"><?= $signed($sum['post'] - $sum['spent']) ?></th></tr></table></div>
-<div class="qactions"><button class="btn-ok">Save budgets</button></div>
+<div class="qactions"><?php if ($editing): ?><button class="btn-ok">Save budgets</button> <a class="btn-ghost" href="<?= $h($self . 'budget') ?>">Cancel</a><?php else: ?><a class="btn-ghost" href="<?= $h($self . 'budget&edit=1') ?>">Edit budgets</a><?php endif; ?></div>
 </form>
 <?php if ($t['approved'] !== $sum['pre']) echo '<p class="hint">Category budgets are ' . $h($inr(abs($t['approved'] - $sum['pre']))) . ($t['approved'] > $sum['pre'] ? ' less' : ' more') . ' than the approved total.</p>'; ?>
 
@@ -282,7 +278,6 @@ if ($tab === 'overview'): ?>
     <div class="row">
         <div class="field"><label for="moved_on">Date</label><input id="moved_on" type="date" name="moved_on" required value="<?= $old('moved_on') ?>"></div>
         <div class="field"><label for="reason">Reason</label><input type="text" id="reason" name="reason" required maxlength="500" value="<?= $old('reason') ?>"></div>
-        <div class="field"><label for="attachment">Approval (optional)</label><input id="attachment" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.docx"></div>
     </div>
     <div class="qactions"><button class="btn-ok">Move amount</button></div>
 </form>

@@ -10,7 +10,7 @@ final class FinanceLedgerTest extends DatabaseTestCase
     {
         parent::setUp();
         $this->l = new FinanceLedger(self::$db);
-        $this->id = $this->l->createProject(['name' => 'P', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31'], 'f@x');
+        $this->id = $this->l->createProject(['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31'], 'f@x');
     }
 
     private function cat(string $name): int { return (int) array_column($this->l->categories(), 'id', 'name')[$name]; }
@@ -38,7 +38,7 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $t = $this->l->totals($this->id);
         $this->assertSame([15000000, 600000, 14400000, 100000, 14300000], [$t['gross'], $t['tds'], $t['net'], $t['spent'], $t['in_hand']]);
         $this->assertCount(2, $this->l->expenses($this->id));
-        $this->assertSame(['P' . $this->id . '-0001', 'P' . $this->id . '-0002'], array_map([FinanceLedger::class, 'voucher'], $this->l->expenses($this->id)));
+        $this->assertSame(['1', '2'], array_map([FinanceLedger::class, 'voucher'], $this->l->expenses($this->id)));
         $this->refused(fn() => $this->l->addExpense($this->id, $this->expense(['inr_per_usd' => '']), '', 'f@x'));
         $this->refused(fn() => $this->l->addExpense($this->id, $this->expense(['spent_on' => '2027-01-05']), '', 'f@x'));
     }
@@ -67,20 +67,20 @@ final class FinanceLedgerTest extends DatabaseTestCase
 
     public function testAmountsEnteredWithTheProjectStartTheBalance(): void
     {
-        $id = $this->l->createProject(['name' => 'Q', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'approved_total' => '2,00,000',
+        $id = $this->l->createProject(['drive_url' => 'https://drive.google.com/x', 'name' => 'Q', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'approved_total' => '2,00,000',
             'received_project' => '99000', 'received_staff' => '45000', 'received_on' => '2026-07-02'], 'f@x');
         $t = $this->l->totals($id);
         $this->assertSame([20000000, 14400000, 600000, 15000000, 5000000], [$t['approved'], $t['net'], $t['tds'], $t['gross'], $t['to_receive']]);
 
         $this->l->addExpense($id, $this->expense(), '', 'f@x');
         $this->assertSame(14300000, $this->l->totals($id)['in_hand']);
-        $this->refused(fn() => $this->l->createProject(['name' => 'R', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'received_staff' => 'abc'], 'f@x'));
+        $this->refused(fn() => $this->l->createProject(['drive_url' => 'https://drive.google.com/x', 'name' => 'R', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'received_staff' => 'abc'], 'f@x'));
         $this->assertNotContains('R', array_column($this->l->projects(), 'name'));
     }
 
     public function testBudgetsAreSavedTogether(): void
     {
-        $id = $this->l->createProject(['name' => 'E', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31'], 'f@x');
+        $id = $this->l->createProject(['drive_url' => 'https://drive.google.com/x', 'name' => 'E', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31'], 'f@x');
         $key = array_key_first($this->l->budgetSheet($id));
         $this->l->saveBudgets($id, [$key => '1,15,000'], 'f@x');
         $this->assertSame(11500000, $this->l->budgetSheet($id)[$key]['value']);
@@ -91,7 +91,7 @@ final class FinanceLedgerTest extends DatabaseTestCase
 
     public function testBankInterestAddsToTheBalanceButNotTheGrant(): void
     {
-        $id = $this->l->createProject(['name' => 'I', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'approved_total' => '1000'], 'f@x');
+        $id = $this->l->createProject(['drive_url' => 'https://drive.google.com/x', 'name' => 'I', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'approved_total' => '1000'], 'f@x');
         $this->l->addInterest($id, ['received_on' => '2026-09-30', 'amount' => '250.50'], '', 'f@x');
         $t = $this->l->totals($id);
         $this->assertSame([25050, 25050, 0, 100000], [$t['interest'], $t['in_hand'], $t['net'], $t['to_receive']]);
