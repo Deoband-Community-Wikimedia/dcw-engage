@@ -81,17 +81,33 @@ class FinanceLedger
         return $p;
     }
 
+    /**
+     * Optional with a new project: the approved total, and what has already arrived after TDS for each component
+     * (received_project, received_staff, on received_on), which become the first releases.
+     */
     public function createProject(array $in, string $by): int
     {
         $name = self::text($in['name'] ?? '', 200, 'A project name');
         $start = self::date($in['starts_on'] ?? '', 'Start date');
         $end = self::date($in['ends_on'] ?? '', 'End date');
         if ($end < $start) throw new InvalidArgumentException('The end date is before the start date.');
-        $this->q('INSERT INTO finance_projects (name, wmf_ref, iiith_ref, starts_on, ends_on, original_ends_on, created_by) VALUES (?,?,?,?,?,?,?)',
-            [$name, self::text($in['wmf_ref'] ?? '', 100), self::text($in['iiith_ref'] ?? '', 100), $start, $end, $end, $by]);
-        $id = (int) $this->db->lastInsertId();
-        $this->log('project_created', $id, "$name, $start to $end", $by);
-        return $id;
+        $approved = self::optionalAmount($in['approved_total'] ?? '', 'Total approved');
+        return $this->atomically(function () use ($in, $name, $start, $end, $approved, $by) {
+            $this->q('INSERT INTO finance_projects (name, wmf_ref, iiith_ref, starts_on, ends_on, original_ends_on, approved_total_paise, created_by) VALUES (?,?,?,?,?,?,?,?)',
+                [$name, self::text($in['wmf_ref'] ?? '', 100), self::text($in['iiith_ref'] ?? '', 100), $start, $end, $end, $approved, $by]);
+            $id = (int) $this->db->lastInsertId();
+            $this->log('project_created', $id, "$name, $start to $end" . ($approved === null ? '' : ', approved ' . self::money($approved)), $by);
+            foreach (array_keys(self::COMPONENTS) as $comp) {
+                $net = trim((string) ($in["received_$comp"] ?? ''));
+                if ($net !== '') $this->addRelease($id, ['released_on' => ($in['received_on'] ?? '') ?: date('Y-m-d'), 'component' => $comp, 'net' => $net], '', $by);
+            }
+            return $id;
+        });
+    }
+
+    private static function optionalAmount($text, string $label): ?int
+    {
+        return trim((string) $text) === '' ? null : self::amount($text, $label, true);
     }
 
     /** Everything but the end date, which changes through changeEndDate() so that its history is kept. */
@@ -103,8 +119,15 @@ class FinanceLedger
         if ($new['starts_on'] > $p['ends_on']) throw new InvalidArgumentException('The start date is after the end date.');
         $changes = [];
         foreach ($new as $k => $v) if ($v !== $p[$k]) $changes[] = "$k: {$p[$k]} -> $v";
+        $approved = $p['approved_total_paise'] === null ? null : (int) $p['approved_total_paise'];
+        if (isset($in['approved_total'])) {
+            $next = self::optionalAmount($in['approved_total'], 'Total approved');
+            $show = fn($v) => $v === null ? 'not set' : self::money($v);
+            if ($next !== $approved) $changes[] = 'approved total: ' . $show($approved) . ' -> ' . $show($next);
+            $approved = $next;
+        }
         if (!$changes) return;
-        $this->q('UPDATE finance_projects SET name = ?, wmf_ref = ?, iiith_ref = ?, starts_on = ? WHERE id = ?', [...array_values($new), $id]);
+        $this->q('UPDATE finance_projects SET name = ?, wmf_ref = ?, iiith_ref = ?, starts_on = ?, approved_total_paise = ? WHERE id = ?', [...array_values($new), $approved, $id]);
         $this->log('project_updated', $id, implode('; ', $changes), $by);
     }
 
@@ -228,13 +251,24 @@ class FinanceLedger
 
     // ---- money in -----------------------------------------------------------------------------------
 
-    /** $tds left empty takes the usual rate for the component. */
+    /**
+     * Either the amount received after TDS ('net', what the bank shows) or the 'gross' amount. TDS left empty is
+     * worked out from the usual rate for the component.
+     */
     public function addRelease(int $project, array $in, string $attachment, string $by): int
     {
         $this->need($project);
         $comp = self::component($in['component'] ?? '');
-        $gross = self::amount($in['gross'] ?? '', 'Gross amount');
-        $tds = trim((string) ($in['tds'] ?? '')) === '' ? (int) round($gross * self::TDS_PERCENT[$comp] / 100) : self::amount($in['tds'], 'TDS', true);
+        $rate = self::TDS_PERCENT[$comp];
+        $tds = self::optionalAmount($in['tds'] ?? '', 'TDS');
+        if (trim((string) ($in['net'] ?? '')) !== '') {
+            $net = self::amount($in['net'], 'Amount received');
+            $tds = $tds ?? (int) round($net * $rate / (100 - $rate));
+            $gross = $net + $tds;
+        } else {
+            $gross = self::amount($in['gross'] ?? '', 'Amount received');
+            $tds = $tds ?? (int) round($gross * $rate / 100);
+        }
         if ($tds > $gross) throw new InvalidArgumentException('TDS cannot be more than the gross amount.');
         $this->q('INSERT INTO finance_releases (project_id, released_on, component, gross_paise, tds_paise, net_paise, bank_ref, attachment, created_by) VALUES (?,?,?,?,?,?,?,?,?)',
             [$project, self::date($in['released_on'] ?? '', 'Date'), $comp, $gross, $tds, $gross - $tds, self::text($in['bank_ref'] ?? '', 100), $attachment, $by]);
@@ -338,12 +372,14 @@ class FinanceLedger
 
     public function totals(int $project): array
     {
-        $t = ['requested' => 0, 'approved' => 0, 'spent' => 0, 'gross' => 0, 'tds' => 0, 'net' => 0, 'missing_receipts' => 0];
+        $t = ['requested' => 0, 'approved' => 0, 'allocated' => 0, 'spent' => 0, 'gross' => 0, 'tds' => 0, 'net' => 0, 'missing_receipts' => 0];
         foreach ($this->budget($project) as $l) {
             $t['requested'] += (int) $l['requested_paise'];
-            $t['approved'] += (int) $l['approved_paise'];
+            $t['allocated'] += (int) $l['approved_paise'];
             $t['spent'] += $l['spent'];
         }
+        $total = $this->project($project)['approved_total_paise'] ?? null;
+        $t['approved'] = $total === null ? $t['allocated'] : (int) $total;
         foreach ($this->releases($project) as $r) {
             if ($r['voided_at']) continue;
             foreach (['gross', 'tds', 'net'] as $k) $t[$k] += (int) $r[$k . '_paise'];
@@ -351,6 +387,7 @@ class FinanceLedger
         $t['missing_receipts'] = (int) $this->q("SELECT COUNT(*) FROM finance_expenses WHERE project_id = ? AND voided_at IS NULL AND receipt_file = ''", [$project])->fetchColumn();
         $t['in_hand'] = $t['net'] - $t['spent'];
         $t['unused'] = $t['approved'] - $t['spent'];
+        $t['to_receive'] = $t['approved'] - $t['gross'];
         return $t;
     }
 

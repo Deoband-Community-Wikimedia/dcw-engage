@@ -15,6 +15,7 @@ require_once __DIR__ . '/../../models/MemberTicketModel.php';
 require_once __DIR__ . '/../../models/AssetModel.php';
 require_once __DIR__ . '/../../models/WikiActivityModel.php';
 require_once __DIR__ . '/../../models/ContestRewardModel.php';
+require_once __DIR__ . '/../../models/FinanceLedger.php';
 
 Auth::requireLogin();
 
@@ -512,6 +513,28 @@ engage_header([
     'back'    => null,
 ]);
 ?>
+
+        <?php if ($canProcessFinance):
+            // Project money at a glance. Left out quietly if the ledger tables are not there yet.
+            $ledger = null;
+            try {
+                $fin = new FinanceLedger();
+                $ledger = array_map(fn($p) => $p + $fin->totals((int) $p['id']), $fin->projects());
+            } catch (Throwable $e) { app_log_ignored('dashboard:ledger', $e); }
+            if ($ledger !== null): ?>
+            <section aria-labelledby="ledger-h">
+                <h2 class="sec-title" id="ledger-h">Project ledger</h2>
+                <?php if (!$ledger): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p><?php endif; ?>
+                <?php foreach ($ledger as $p): $url = '/finance/projects/view?id=' . (int) $p['id']; ?>
+                <div class="qcard">
+                    <div class="qhead"><h3><a href="<?= $url ?>"><?= htmlspecialchars($p['name']) ?></a></h3><span class="qamount"><?= ($p['in_hand'] < 0 ? '−' : '') . '₹' . number_format(abs($p['in_hand']) / 100, 2) ?> available</span></div>
+                    <div class="kv"><?php foreach (['approved' => 'Total approved', 'net' => 'Received after TDS', 'spent' => 'Spent'] as $k => $label): ?>
+                        <div><span><?= $label ?></span><strong>₹<?= number_format($p[$k] / 100, 2) ?></strong></div><?php endforeach; ?></div>
+                    <p><a class="btn-ok" href="<?= $url ?>&amp;tab=expenses">Add expense</a> <a class="btn-ghost" href="<?= $url ?>&amp;tab=releases">Add money received</a></p>
+                </div>
+                <?php endforeach; ?>
+            </section>
+        <?php endif; endif; ?>
 
         <?php if ($attention): ?>
             <section class="needs"><h2>Needs action</h2><ul>

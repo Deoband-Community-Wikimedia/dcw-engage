@@ -73,7 +73,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($once()) $l->move($id, (int) ($_POST['from_line'] ?? 0), (int) ($_POST['to_line'] ?? 0), $_POST['amount'] ?? '', $_POST['moved_on'] ?? '', $_POST['reason'] ?? '', $upload('attachment'), $by);
                 break;
             case 'release': if ($once()) $l->addRelease($id, $_POST, $upload('attachment'), $by); break;
-            case 'expense': if ($once()) $l->addExpense($id, $_POST, $upload('receipt'), $by); break;
+            case 'expense':
+                if ($once()) $l->addExpense($id, $_POST, $upload('receipt'), $by);
+                $done = 'Expense added. Available now: ₹' . number_format($l->totals($id)['in_hand'] / 100, 2) . '.';
+                break;
             case 'receipt': $l->attachReceipt($id, (int) ($_POST['expense_id'] ?? 0), $upload('receipt'), $_POST['receipt_no'] ?? '', $by); break;
             case 'void': $l->void((string) ($_POST['kind'] ?? ''), $id, (int) ($_POST['entry_id'] ?? 0), $_POST['reason'] ?? '', $by); break;
             case 'preview':
@@ -122,10 +125,19 @@ echo '<nav class="jfilter">';
 foreach ($tabs as $k => $label) echo '<a class="' . ($k === $tab ? 'on' : '') . '" href="' . $h($self . $k) . '">' . $h($label) . '</a>';
 echo '</nav>';
 
-if ($tab === 'overview'):
-    $t = $l->totals($id); ?>
+// The balance, on every tab.
+$t = $l->totals($id); ?>
 <div class="kv">
-    <?php foreach (['requested' => 'Requested', 'approved' => 'Approved', 'gross' => 'Released (gross)', 'tds' => 'TDS deducted', 'net' => 'Net received', 'spent' => 'Spent', 'in_hand' => 'Balance in hand', 'unused' => 'Unused budget'] as $k => $label): ?>
+    <div><span>Total approved</span><strong><?= $inr($t['approved']) ?></strong></div>
+    <div><span>Received after TDS</span><strong><?= $inr($t['net']) ?></strong></div>
+    <div><span>Spent</span><strong><?= $inr($t['spent']) ?></strong></div>
+    <div><span><?= $t['in_hand'] < 0 ? 'Spent more than received' : 'Available now' ?></span><strong><?= $inr(abs($t['in_hand'])) ?></strong></div>
+</div>
+<?php
+
+if ($tab === 'overview'): ?>
+<div class="kv">
+    <?php foreach (['requested' => 'Requested', 'gross' => 'Released (before TDS)', 'tds' => 'TDS deducted', 'to_receive' => 'Approved, not yet released', 'unused' => 'Unused budget'] as $k => $label): ?>
     <div><span><?= $label ?></span><strong><?= $inr($t[$k]) ?></strong></div>
     <?php endforeach; ?>
     <div><span>Entries without a receipt file</span><strong><?= (int) $t['missing_receipts'] ?></strong></div>
@@ -135,6 +147,7 @@ if ($tab === 'overview'):
 <h2 class="sec-title">Project details</h2>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="details">
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name', $p['name']) ?>"></div>
+    <div class="field"><label for="approved_total">Total approved by WMF (₹)</label><input type="text" id="approved_total" name="approved_total" inputmode="decimal" value="<?= $old('approved_total', $p['approved_total_paise'] === null ? '' : FinanceLedger::money((int) $p['approved_total_paise'])) ?>"></div>
     <div class="row">
         <div class="field"><label for="wmf_ref">WMF project ID</label><input type="text" id="wmf_ref" name="wmf_ref" maxlength="100" value="<?= $old('wmf_ref', $p['wmf_ref']) ?>"></div>
         <div class="field"><label for="iiith_ref">IIIT-H reference</label><input type="text" id="iiith_ref" name="iiith_ref" maxlength="100" value="<?= $old('iiith_ref', $p['iiith_ref']) ?>"></div>
@@ -157,6 +170,9 @@ if ($tab === 'overview'):
 
 <?php elseif ($tab === 'expenses'):
     $all = $l->expenses($id);
+    // What was left of the money received after each expense, oldest first.
+    $left = []; $balance = $t['net'];
+    foreach ($all as $e) if (!$e['voided_at']) $left[(int) $e['id']] = $balance -= (int) $e['total_paise'];
     $last = $all ? (float) end($all)['inr_per_usd'] : ''; ?>
 <h2 class="sec-title">Add an expense</h2>
 <form method="POST" enctype="multipart/form-data" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="action" value="expense">
@@ -186,11 +202,11 @@ if ($tab === 'overview'):
 </form>
 <h2 class="sec-title">Ledger</h2>
 <?php if (!$all): ?><div class="empty-note">No expenses yet.</div><?php else: ?>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Voucher</th><th>Date</th><th>Category</th><th>Description</th><th class="num">Total</th><th class="num">USD</th><th>Receipt</th><th></th></tr>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Voucher</th><th>Date</th><th>Category</th><th>Description</th><th class="num">Total</th><th class="num">Available after</th><th class="num">USD</th><th>Receipt</th><th></th></tr>
 <?php foreach (array_reverse($all) as $e): ?>
 <tr><td><?= $h(FinanceLedger::voucher($e)) ?></td><td><?= $h($e['spent_on']) ?></td><td><?= $h($e['category']) ?><br><small><?= $h($comp[$e['component']]) ?></small></td>
     <td><bdi><?= $h($e['description']) ?></bdi><br><small><?= $h(trim($e['vendor'] . ' ' . $e['receipt_no'])) ?></small></td>
-    <td class="num"><?= $inr($e['total_paise']) ?></td><td class="num">$<?= number_format($e['total_paise'] / 100 / (float) $e['inr_per_usd'], 2) ?></td>
+    <td class="num"><?= $inr($e['total_paise']) ?></td><td class="num"><?= isset($left[(int) $e['id']]) ? $inr($left[(int) $e['id']]) : '' ?></td><td class="num">$<?= number_format($e['total_paise'] / 100 / (float) $e['inr_per_usd'], 2) ?></td>
     <td><?php if ($e['receipt_file'] !== ''): ?><?= $fileLink($e['receipt_file'], 'Download') ?>
         <?php elseif (!$e['voided_at']): ?><details><summary>Attach</summary><form method="POST" enctype="multipart/form-data"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="receipt"><input type="hidden" name="expense_id" value="<?= (int) $e['id'] ?>"><input type="file" name="receipt" required accept=".pdf,.jpg,.jpeg,.png,.docx" aria-label="Receipt file"><button class="btn-ghost sm">Upload</button></form></details><?php endif; ?></td>
     <td><?= $e['voided_at'] ? '<strong>Voided</strong><br><small>' . $h($e['void_reason']) . '</small>' : $voidForm('expense', (int) $e['id']) ?></td></tr>
@@ -206,8 +222,8 @@ if ($tab === 'overview'):
         <div class="field"><label for="bank_ref">Bank reference</label><input type="text" id="bank_ref" name="bank_ref" maxlength="100" value="<?= $old('bank_ref') ?>"></div>
     </div>
     <div class="row">
-        <div class="field"><label for="gross">Gross amount (₹)</label><input type="text" id="gross" name="gross" inputmode="decimal" required value="<?= $old('gross') ?>"></div>
-        <div class="field"><label for="tds">TDS (₹)</label><input type="text" id="tds" name="tds" inputmode="decimal" value="<?= $old('tds') ?>"><p class="hint">Leave empty for 1% (project) or 10% (staff).</p></div>
+        <div class="field"><label for="net">Amount received, after TDS (₹)</label><input type="text" id="net" name="net" inputmode="decimal" required value="<?= $old('net') ?>"></div>
+        <div class="field"><label for="tds">TDS (₹)</label><input type="text" id="tds" name="tds" inputmode="decimal" value="<?= $old('tds') ?>"><p class="hint">Leave empty to work it out at 1% (project) or 10% (staff).</p></div>
         <div class="field"><label for="attachment">Advice or statement</label><input id="attachment" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.docx"></div>
     </div>
     <div class="qactions"><button class="btn-ok">Add release</button></div>
@@ -220,6 +236,7 @@ if ($tab === 'overview'):
 <?php endforeach; ?></table></div>
 
 <?php elseif ($tab === 'budget'):
+    if ($t['approved'] !== $t['allocated']) echo '<p class="hint">' . $h($inr(abs($t['approved'] - $t['allocated']))) . ($t['approved'] > $t['allocated'] ? ' of the approved total is not yet split into categories.' : ' more is split into categories than the approved total.') . '</p>';
     $lines = $l->budget($id);
     $options = [];
     foreach ($lines as $b) if ($b['id']) $options[(int) $b['id']] = $b['category'] . ' (' . $comp[$b['component']] . ')'; ?>

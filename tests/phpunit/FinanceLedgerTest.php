@@ -65,6 +65,19 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->assertStringContainsString('Budget reallocated', finance_ca_sheets($this->l, $this->id)['budget-and-date-history.csv']);
     }
 
+    public function testAmountsEnteredWithTheProjectStartTheBalance(): void
+    {
+        $id = $this->l->createProject(['name' => 'Q', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'approved_total' => '2,00,000',
+            'received_project' => '99000', 'received_staff' => '45000', 'received_on' => '2026-07-02'], 'f@x');
+        $t = $this->l->totals($id);
+        $this->assertSame([20000000, 14400000, 600000, 15000000, 5000000], [$t['approved'], $t['net'], $t['tds'], $t['gross'], $t['to_receive']]);
+
+        $this->l->addExpense($id, $this->expense(), '', 'f@x');
+        $this->assertSame(14300000, $this->l->totals($id)['in_hand']);
+        $this->refused(fn() => $this->l->createProject(['name' => 'R', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'received_staff' => 'abc'], 'f@x'));
+        $this->assertNotContains('R', array_column($this->l->projects(), 'name'));
+    }
+
     public function testImportSkipsBlankRowsAndDoesNotDuplicate(): void
     {
         $csv = "Rapid Fund Expense Template,,,,INR\n"
