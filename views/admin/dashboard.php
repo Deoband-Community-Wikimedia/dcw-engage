@@ -16,6 +16,7 @@ require_once __DIR__ . '/../../models/AssetModel.php';
 require_once __DIR__ . '/../../models/WikiActivityModel.php';
 require_once __DIR__ . '/../../models/ContestRewardModel.php';
 require_once __DIR__ . '/../../models/FinanceLedger.php';
+require_once __DIR__ . '/../../includes/finance_view.php';
 
 Auth::requireLogin();
 
@@ -524,15 +525,14 @@ engage_header([
             if ($ledger !== null): ?>
             <section aria-labelledby="ledger-h">
                 <h2 class="sec-title" id="ledger-h">Project ledger</h2>
-                <?php if (!$ledger): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p><?php endif; ?>
-                <?php foreach ($ledger as $p): $url = '/finance/projects/view?id=' . (int) $p['id']; ?>
-                <div class="qcard">
-                    <div class="qhead"><h3><a href="<?= $url ?>"><?= htmlspecialchars($p['name']) ?></a></h3><span class="qamount"><?= ($p['in_hand'] < 0 ? '−' : '') . '₹' . number_format(abs($p['in_hand']) / 100, 2) ?> available</span></div>
-                    <div class="kv"><?php foreach (['approved' => 'Total approved', 'net' => 'Received after TDS', 'spent' => 'Spent'] as $k => $label): ?>
-                        <div><span><?= $label ?></span><strong>₹<?= number_format($p[$k] / 100, 2) ?></strong></div><?php endforeach; ?></div>
-                    <p><a class="btn-ok" href="<?= $url ?>&amp;tab=expenses">Add expense</a> <a class="btn-ghost" href="<?= $url ?>&amp;tab=releases">Add money received</a></p>
-                </div>
-                <?php endforeach; ?>
+                <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
+                <?php if (!$ledger): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p><?php endif;
+                foreach ($ledger as $p) {
+                    $url = '/finance/projects/view?id=' . (int) $p['id'];
+                    $actions = '<a class="btn-ok" href="' . $url . '&amp;tab=expenses">Add expense</a><a class="btn-ghost" href="' . $url . '&amp;tab=releases">Add money received</a><a class="btn-ghost" href="' . $url . '">Open ledger</a>'
+                        . ($p['missing_receipts'] ? '<span class="lg-flag">' . (int) $p['missing_receipts'] . ($p['missing_receipts'] === 1 ? ' receipt' : ' receipts') . ' pending</span>' : '');
+                    finance_panel($p, $p, $actions, $p['name'], $url);
+                } ?>
             </section>
         <?php endif; endif; ?>
 

@@ -42,6 +42,12 @@ def run():
     T('edit form is prefilled with the link', f'name="drive_url" required value="{DRIVE}"' in html)
     T('form is closed until Edit', '<details class="editbox"><summary' in html)
 
+    # The pages are unreadable without their stylesheet, so check that it is linked and has the rules they use.
+    css = re.search(r'href="(/assets/css/ledger\.css[^"]*)"', html)
+    rules = s.get(B + css.group(1)).text if css else ''
+    T('ledger styles load', all(c in rules for c in ('.lg-panel', '.lg-facts', '.editbox', '.rbadge')))
+    T('balance panel shown', 'class="lg-panel"' in html)
+
     post = {'csrf_token': token(html), 'action': 'receipt', 'expense_id': '901', 'status': 'Uploaded to Drive'}
     r = s.post(page + 'expenses', data=post, headers={'X-Requested-With': 'fetch'})
     T('status saved for the script', r.status_code == 200 and r.json()['ok'], r.text[:200])

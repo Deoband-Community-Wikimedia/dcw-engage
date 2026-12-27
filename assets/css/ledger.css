@@ -1,0 +1,54 @@
+/* Project ledger: the balance panel, project details and receipt status. Used by views/finance/ and the workspace. */
+.lg-panel { margin: 0 0 18px; border: 1px solid #D5E0E9; border-radius: 16px; overflow: hidden; background: #fff; font-variant-numeric: tabular-nums; }
+.lg-top { padding: 22px 26px 18px; background: #0F2A43; color: #fff; }
+.lg-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; }
+.lg-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.lg-head h3 a { color: #fff; text-decoration: none; } .lg-head h3 a:hover { text-decoration: underline; }
+.lg-head p { margin: 0; font-size: 13.5px; color: #B9CBDC; }
+.lg-days { margin-left: 8px; padding: 2px 10px; border-radius: 99px; background: rgba(255,255,255,.13); color: #fff; white-space: nowrap; }
+.lg-balance { margin: 18px 0 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.lg-balance strong { font-size: clamp(30px, 6vw, 46px); line-height: 1.1; letter-spacing: -.02em; }
+.lg-balance span { font-size: 15px; color: #B9CBDC; }
+.lg-balance.is-over strong { color: #FFB4A8; }
+.lg-bar { display: block; width: 100%; height: 12px; border-radius: 99px; background: rgba(255,255,255,.14); }
+.lg-bar .lg-spent { fill: #E9B44C; } .lg-bar .lg-bank { fill: #4CC38A; } .lg-bar .lg-tds { fill: #8FA9C4; } .lg-bar .lg-due { fill: #3D5A77; }
+.lg-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 16px; margin: 16px 0 0; }
+.lg-legend div { --dot: #8FA9C4; }
+.lg-legend .lg-spent { --dot: #E9B44C; } .lg-legend .lg-bank { --dot: #4CC38A; } .lg-legend .lg-due { --dot: #3D5A77; }
+.lg-legend dt { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #B9CBDC; }
+.lg-legend dt::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--dot); border: 1px solid rgba(255,255,255,.45); }
+.lg-legend dd { margin: 2px 0 0 19px; font-size: 17px; font-weight: 600; }
+.lg-note { margin: 14px 0 0; font-size: 13px; color: #B9CBDC; }
+.lg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 26px; }
+.lg-actions a { margin: 0; text-decoration: none; }
+.lg-actions .lg-flag { margin-left: auto; font-size: 13.5px; font-weight: 600; color: #8A5A00; }
+
+/* Project details and end date: text first, the form behind a button in the card's corner */
+.editwrap { position: relative; margin: 0 0 18px; }
+.lg-card { padding: 20px 24px 22px; border: 1px solid #D5E0E9; border-radius: 16px; background: #fff; }
+.lg-card h2 { margin: 0 0 18px; padding-right: 110px; font-size: 18px; }
+.lg-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; margin: 0; }
+.lg-facts .wide { grid-column: 1 / -1; }
+.lg-facts dt { font-size: 13px; color: #5B6F82; }
+.lg-facts dd { margin: 3px 0 0; font-size: 16px; font-weight: 600; color: #132A41; overflow-wrap: anywhere; }
+.lg-facts dd a { color: #0D6D9E; font-weight: 500; font-size: 14.5px; }
+.lg-facts .unset { color: #7C8D9D; font-weight: 400; }
+.editbox > summary { position: absolute; top: 16px; right: 18px; list-style: none; cursor: pointer; padding: 7px 16px; border: 1.5px solid #BCCFDD; border-radius: 99px; background: #fff; color: #0D5F8A; font-size: 14px; font-weight: 700; }
+.editbox > summary:hover { border-color: #0D6D9E; background: #F3F8FB; }
+.editbox > summary::-webkit-details-marker, .editbox[open] > summary { display: none; }
+.editwrap:has(> .editbox[open]) > .lg-card { display: none; }
+
+/* Receipt status */
+.rbadge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: #E8EEF3; color: #33475B; white-space: nowrap; }
+.rcpt[data-status="Uploaded to Drive"] .rbadge { background: #E3F2EA; color: #1C5C3D; }
+.rcpt[data-status="Pending"] .rbadge, .rcpt[data-status="Pending"] summary { display: none; }
+.rcpt summary { cursor: pointer; font-size: 12.5px; color: #0D6D9E; }
+.rcpt select { max-width: 100%; }
+.rerror { display: block; color: #9B0202; font-weight: 700; }
+.rerror[hidden], .rcpt button[hidden] { display: none; }
+
+@media (max-width: 560px) {
+    .lg-top { padding: 18px 16px 16px; } .lg-actions { padding: 12px 16px; }
+    .lg-actions .lg-flag { margin-left: 0; width: 100%; }
+    .lg-card { padding: 16px; }
+}
