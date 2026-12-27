@@ -440,7 +440,10 @@ class FinanceLedger
     {
         if (!in_array($status, self::RECEIPT_STATUSES, true)) throw new InvalidArgumentException('Choose a receipt status.');
         $st = $this->q('UPDATE finance_expenses SET receipt_status = ? WHERE id = ? AND project_id = ? AND voided_at IS NULL', [$status, $expense, $project]);
-        if ($st->rowCount()) $this->log('receipt_status', $project, "expense #$expense: $status", $by);
+        if ($st->rowCount()) { $this->log('receipt_status', $project, "expense #$expense: $status", $by); return; }
+        // Nothing changed: fine if it already says so, but not if the entry is voided or gone.
+        $now = $this->q('SELECT receipt_status FROM finance_expenses WHERE id = ? AND project_id = ? AND voided_at IS NULL', [$expense, $project])->fetchColumn();
+        if ($now !== $status) throw new InvalidArgumentException('That expense cannot be changed.');
     }
 
     /** $kind is 'expense' or 'release'. */
