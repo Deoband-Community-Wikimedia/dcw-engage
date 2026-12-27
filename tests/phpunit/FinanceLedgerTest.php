@@ -1,0 +1,86 @@
+<?php
+require_once dirname(__DIR__, 2) . '/includes/finance_export.php';
+
+final class FinanceLedgerTest extends DatabaseTestCase
+{
+    private FinanceLedger $l;
+    private int $id;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->l = new FinanceLedger(self::$db);
+        $this->id = $this->l->createProject(['name' => 'P', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31'], 'f@x');
+    }
+
+    private function cat(string $name): int { return (int) array_column($this->l->categories(), 'id', 'name')[$name]; }
+
+    private function expense(array $over = []): array
+    {
+        return $over + ['spent_on' => '2026-07-08', 'category_id' => $this->cat('Food and beverages'), 'component' => 'project', 'description' => 'Lunch',
+            'units' => '2', 'unit_price' => '500', 'inr_per_usd' => '95'];
+    }
+
+    private function refused(callable $work): void
+    {
+        try { $work(); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); return; }
+        $this->fail('Should have been refused.');
+    }
+
+    public function testReleasesExpensesAndVoidsAddUp(): void
+    {
+        $this->l->addRelease($this->id, ['released_on' => '2026-07-01', 'component' => 'project', 'gross' => '1,00,000'], '', 'f@x');
+        $this->l->addRelease($this->id, ['released_on' => '2026-07-01', 'component' => 'staff', 'gross' => '50000'], '', 'f@x');
+        $first = $this->l->addExpense($this->id, $this->expense(), '', 'f@x');
+        $this->l->addExpense($this->id, $this->expense(['description' => 'Tea']), '', 'f@x');
+        $this->l->void('expense', $this->id, $first, 'entered twice', 'f@x');
+
+        $t = $this->l->totals($this->id);
+        $this->assertSame([15000000, 600000, 14400000, 100000, 14300000], [$t['gross'], $t['tds'], $t['net'], $t['spent'], $t['in_hand']]);
+        $this->assertCount(2, $this->l->expenses($this->id));
+        $this->assertSame(['P' . $this->id . '-0001', 'P' . $this->id . '-0002'], array_map([FinanceLedger::class, 'voucher'], $this->l->expenses($this->id)));
+        $this->refused(fn() => $this->l->addExpense($this->id, $this->expense(['inr_per_usd' => '']), '', 'f@x'));
+        $this->refused(fn() => $this->l->addExpense($this->id, $this->expense(['spent_on' => '2027-01-05']), '', 'f@x'));
+    }
+
+    public function testBudgetReallocationAndExtensionKeepHistory(): void
+    {
+        $food = $this->cat('Food and beverages'); $other = $this->cat('Other');
+        $this->l->setBudgetLine($this->id, $food, 'project', '10000', '8000', 'f@x');
+        $this->l->setBudgetLine($this->id, $other, 'project', '1000', '2000', 'f@x');
+        $this->l->addExpense($this->id, $this->expense(), '', 'f@x');   // 1,000 on food
+        [$a, $b] = array_column($this->l->budget($this->id), 'id');
+
+        $this->refused(fn() => $this->l->move($this->id, $a, $b, '7001', '2026-08-01', 'why', '', 'f@x'));
+        $this->l->move($this->id, $a, $b, '3000', '2026-08-01', 'why', '', 'f@x');
+        $lines = $this->l->budget($this->id);
+        $this->assertSame([500000, 500000], array_column($lines, 'revised'));
+        $this->assertSame(1000000, $this->l->totals($this->id)['approved']);   // unchanged by the move
+        $this->refused(fn() => $this->l->setBudgetLine($this->id, $food, 'project', '10000', '3500', 'f@x'));
+
+        $this->refused(fn() => $this->l->changeEndDate($this->id, '2026-07-01', 'too early', '', 'f@x'));
+        $this->l->changeEndDate($this->id, '2027-02-28', 'extension', '', 'f@x');
+        $p = $this->l->project($this->id);
+        $this->assertSame(['2026-12-31', '2027-02-28'], [$p['original_ends_on'], $p['ends_on']]);
+        $this->assertStringContainsString('Budget reallocated', finance_ca_sheets($this->l, $this->id)['budget-and-date-history.csv']);
+    }
+
+    public function testImportSkipsBlankRowsAndDoesNotDuplicate(): void
+    {
+        $csv = "Rapid Fund Expense Template,,,,INR\n"
+            . "Date,Expense type,Description,Location of purchase,Number of Units,Unit Price (Local),Unit Price (USD),Expense Total (Local),Expense Total (USD),Vendor,Receipt number,Receipt status\n"
+            . "Please state the date,Please select,,,,,,,,,,\n"
+            . "7/8/2026,Logistics and space,Venue,Nehru Place,1,4720,\$49.58,4720,\$49.58,91SpringBoard,RI-1,Receipt provided\n"
+            . "7/21/2026,Merchendize,=Stickers,Online,2,500,,900,,Shop,,\n"
+            . "7/22/2026,Unknown thing,x,,1,5,,,,,,\n"
+            . ",Food and beverages,,,,,,,,,,\n";
+
+        $rows = $this->l->readCsv($this->id, $csv, '95', 'project')['rows'];
+        $this->assertCount(3, $rows);
+        $this->assertNotSame('', $rows[2]['error']);
+        $this->assertCount(2, $rows[1]['warnings']);   // no USD price, and the sheet's total is off
+        $this->assertSame(2, $this->l->import($this->id, $csv, '95', 'project', 'f@x'));
+        $this->assertSame(0, $this->l->import($this->id, $csv, '95', 'project', 'f@x'));
+        $this->assertStringContainsString("'=Stickers", finance_wmf_csv($this->l, $this->id));
+    }
+}

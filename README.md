@@ -1,5 +1,9 @@
 # DCW Engage
 
+## Project ledger
+
+Finance and owners track each project at `/finance/projects`. Needs `migrations/2026_12_28_project_ledger.sql` and the PHP zip extension. Back up `uploads/finance/`: it holds the receipts.
+
 DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It brings together public program forms, membership, member services and rewards, and staff workflows for reviewing and administering them.
 
 - **Live portal:** <https://engage.dcwwiki.org/>

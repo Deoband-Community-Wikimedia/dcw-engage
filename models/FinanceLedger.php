@@ -1,0 +1,457 @@
+<?php
+require_once __DIR__ . '/../includes/db.php';
+require_once __DIR__ . '/../includes/audit.php';
+
+/**
+ * The project ledger: budgets (asked and approved), money released by IIIT-H (TDS already deducted) and expenses.
+ * Money is integer paise. Nothing is deleted: a wrong release or expense is voided, and stays on record.
+ * Who may use it is decided by the pages (finance and owner).
+ */
+class FinanceLedger
+{
+    public const COMPONENTS = ['project' => 'Project', 'staff' => 'Staff'];
+    public const TDS_PERCENT = ['project' => 1, 'staff' => 10];
+    public const PAYMENT_MODES = ['', 'UPI', 'Bank transfer', 'Card', 'Cash', 'Other'];
+    public const RECEIPT_STATUSES = ['Receipt provided', 'Receipt pending', 'No receipt'];
+
+    private PDO $db;
+
+    public function __construct(?PDO $db = null) { $this->db = $db ?? DB::getInstance()->getConnection(); }
+
+    private function q(string $sql, array $args = []): PDOStatement
+    {
+        $st = $this->db->prepare($sql);
+        $st->execute($args);
+        return $st;
+    }
+
+    private function rows(string $sql, array $args = []): array { return $this->q($sql, $args)->fetchAll(PDO::FETCH_ASSOC); }
+
+    private function log(string $action, int $project, string $detail, string $by): void
+    {
+        AuditLog::activity('finance.' . $action, 'Project #' . $project, $detail, $by);
+    }
+
+    /** "₹4,720.50" or "4720.5" to paise; null when it is not a plain positive amount. */
+    public static function paise($text): ?int
+    {
+        $t = str_replace([',', ' ', '₹', '$'], '', trim((string) $text));
+        return preg_match('/^\d{1,11}(\.\d+)?$/', $t) ? (int) round((float) $t * 100) : null;
+    }
+
+    public static function money(int $paise): string { return number_format($paise / 100, 2, '.', ''); }
+
+    private static function amount($text, string $label, bool $zeroOk = false): int
+    {
+        $p = self::paise($text);
+        if ($p === null || (!$zeroOk && $p === 0)) throw new InvalidArgumentException($label . ': enter an amount.');
+        return $p;
+    }
+
+    private static function date($text, string $label): string
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $text);
+        if (!$d || $d->format('Y-m-d') !== (string) $text) throw new InvalidArgumentException($label . ': choose a date.');
+        return (string) $text;
+    }
+
+    private static function text($value, int $max, string $required = ''): string
+    {
+        $v = mb_substr(trim((string) $value), 0, $max);
+        if ($v === '' && $required !== '') throw new InvalidArgumentException($required . ' is needed.');
+        return $v;
+    }
+
+    private static function component($value): string
+    {
+        if (!isset(self::COMPONENTS[(string) $value])) throw new InvalidArgumentException('Choose project or staff.');
+        return (string) $value;
+    }
+
+    // ---- projects and categories --------------------------------------------------------------------
+
+    public function projects(): array { return $this->rows('SELECT * FROM finance_projects ORDER BY starts_on DESC, id DESC'); }
+
+    public function project(int $id): ?array { return $this->rows('SELECT * FROM finance_projects WHERE id = ?', [$id])[0] ?? null; }
+
+    private function need(int $id): array
+    {
+        $p = $this->project($id);
+        if (!$p) throw new InvalidArgumentException('That project does not exist.');
+        return $p;
+    }
+
+    public function createProject(array $in, string $by): int
+    {
+        $name = self::text($in['name'] ?? '', 200, 'A project name');
+        $start = self::date($in['starts_on'] ?? '', 'Start date');
+        $end = self::date($in['ends_on'] ?? '', 'End date');
+        if ($end < $start) throw new InvalidArgumentException('The end date is before the start date.');
+        $this->q('INSERT INTO finance_projects (name, wmf_ref, iiith_ref, starts_on, ends_on, original_ends_on, created_by) VALUES (?,?,?,?,?,?,?)',
+            [$name, self::text($in['wmf_ref'] ?? '', 100), self::text($in['iiith_ref'] ?? '', 100), $start, $end, $end, $by]);
+        $id = (int) $this->db->lastInsertId();
+        $this->log('project_created', $id, "$name, $start to $end", $by);
+        return $id;
+    }
+
+    /** Everything but the end date, which changes through changeEndDate() so that its history is kept. */
+    public function updateProject(int $id, array $in, string $by): void
+    {
+        $p = $this->need($id);
+        $new = ['name' => self::text($in['name'] ?? '', 200, 'A project name'), 'wmf_ref' => self::text($in['wmf_ref'] ?? '', 100),
+            'iiith_ref' => self::text($in['iiith_ref'] ?? '', 100), 'starts_on' => self::date($in['starts_on'] ?? '', 'Start date')];
+        if ($new['starts_on'] > $p['ends_on']) throw new InvalidArgumentException('The start date is after the end date.');
+        $changes = [];
+        foreach ($new as $k => $v) if ($v !== $p[$k]) $changes[] = "$k: {$p[$k]} -> $v";
+        if (!$changes) return;
+        $this->q('UPDATE finance_projects SET name = ?, wmf_ref = ?, iiith_ref = ?, starts_on = ? WHERE id = ?', [...array_values($new), $id]);
+        $this->log('project_updated', $id, implode('; ', $changes), $by);
+    }
+
+    public function changeEndDate(int $id, $newEnd, $reason, string $attachment, string $by): void
+    {
+        $p = $this->need($id);
+        $end = self::date($newEnd, 'New end date');
+        $why = self::text($reason, 500, 'A reason');
+        if ($end === $p['ends_on']) throw new InvalidArgumentException('That is already the end date.');
+        if ($end < $p['starts_on']) throw new InvalidArgumentException('The end date is before the start date.');
+        $last = $this->q('SELECT MAX(spent_on) FROM finance_expenses WHERE project_id = ? AND voided_at IS NULL', [$id])->fetchColumn();
+        if ($last && $end < $last) throw new InvalidArgumentException("There is an expense dated $last, so the project cannot end before that.");
+        $this->q('INSERT INTO finance_date_changes (project_id, old_end, new_end, reason, attachment, created_by) VALUES (?,?,?,?,?,?)',
+            [$id, $p['ends_on'], $end, $why, $attachment, $by]);
+        $this->q('UPDATE finance_projects SET ends_on = ? WHERE id = ?', [$end, $id]);
+        $this->log('end_date_changed', $id, "{$p['ends_on']} -> $end: $why", $by);
+    }
+
+    public function dateChanges(int $id): array { return $this->rows('SELECT * FROM finance_date_changes WHERE project_id = ? ORDER BY id', [$id]); }
+
+    public function categories(bool $activeOnly = false): array
+    {
+        return $this->rows('SELECT * FROM finance_categories' . ($activeOnly ? ' WHERE active = 1' : '') . ' ORDER BY id');
+    }
+
+    public function addCategory($name, string $by): void
+    {
+        $name = self::text($name, 100, 'A category name');
+        foreach ($this->categories() as $c) {
+            if (mb_strtolower($c['name']) === mb_strtolower($name)) throw new InvalidArgumentException('That category already exists.');
+        }
+        $this->q('INSERT INTO finance_categories (name) VALUES (?)', [$name]);
+        AuditLog::activity('finance.category_added', $name, null, $by);
+    }
+
+    /** Hidden categories keep their past entries; they are just not offered for new ones. */
+    public function setCategoryActive(int $id, bool $active, string $by): void
+    {
+        $this->q('UPDATE finance_categories SET active = ? WHERE id = ?', [(int) $active, $id]);
+        AuditLog::activity($active ? 'finance.category_shown' : 'finance.category_hidden', 'Category #' . $id, null, $by);
+    }
+
+    private function categoryId($id): int
+    {
+        $found = $this->q('SELECT id FROM finance_categories WHERE id = ?', [(int) $id])->fetchColumn();
+        if (!$found) throw new InvalidArgumentException('Choose a category.');
+        return (int) $found;
+    }
+
+    // ---- budget -------------------------------------------------------------------------------------
+
+    /** Add or correct a line. An empty approved amount means WMF has not decided yet. */
+    public function setBudgetLine(int $project, $category, $component, $requested, $approved, string $by): void
+    {
+        $this->need($project);
+        $cat = $this->categoryId($category);
+        $comp = self::component($component);
+        $ask = self::amount($requested === '' ? '0' : $requested, 'Requested', true);
+        $ok = trim((string) $approved) === '' ? null : self::amount($approved, 'Approved', true);
+        $old = null;
+        foreach ($this->budget($project) as $l) if ((int) $l['category_id'] === $cat && $l['component'] === $comp) $old = $l;
+        if ($old && ($ok ?? 0) + $old['moved'] < max(0, min($old['spent'], $old['revised']))) {
+            throw new InvalidArgumentException('That approved amount would be less than what has already been spent or moved out.');
+        }
+        $this->q('INSERT INTO finance_budget_lines (project_id, category_id, component, requested_paise, approved_paise) VALUES (?,?,?,?,?)
+                  ON DUPLICATE KEY UPDATE requested_paise = VALUES(requested_paise), approved_paise = VALUES(approved_paise)', [$project, $cat, $comp, $ask, $ok]);
+        $show = fn($v) => $v === null ? 'not decided' : self::money((int) $v);
+        $this->log('budget_line', $project, "category #$cat $comp: requested " . $show($old['requested_paise'] ?? null) . ' -> ' . self::money($ask)
+            . ', approved ' . $show($old['approved_paise'] ?? null) . ' -> ' . $show($ok), $by);
+    }
+
+    /**
+     * One row per category and component that has a budget or an expense: requested, approved, moved,
+     * revised (approved + moved), spent and remaining. Voided expenses do not count.
+     */
+    public function budget(int $project): array
+    {
+        $out = [];
+        $blank = fn($cat, $comp, $name) => ['id' => 0, 'category_id' => (int) $cat, 'component' => $comp, 'category' => $name,
+            'requested_paise' => 0, 'approved_paise' => null, 'moved' => 0, 'spent' => 0];
+        foreach ($this->rows('SELECT l.*, c.name AS category FROM finance_budget_lines l JOIN finance_categories c ON c.id = l.category_id
+                              WHERE l.project_id = ? ORDER BY l.component, c.id', [$project]) as $l) {
+            $out[$l['category_id'] . '/' . $l['component']] = $l + ['moved' => 0, 'spent' => 0];
+        }
+        foreach ($this->rows('SELECT e.category_id, e.component, c.name AS category, SUM(e.total_paise) AS spent FROM finance_expenses e
+                              JOIN finance_categories c ON c.id = e.category_id WHERE e.project_id = ? AND e.voided_at IS NULL
+                              GROUP BY e.category_id, e.component, c.name', [$project]) as $s) {
+            $k = $s['category_id'] . '/' . $s['component'];
+            $out[$k] = $out[$k] ?? $blank($s['category_id'], $s['component'], $s['category']);
+            $out[$k]['spent'] = (int) $s['spent'];
+        }
+        $moves = $this->moves($project);
+        foreach ($out as &$l) {
+            foreach ($moves as $m) {
+                if ((int) $m['to_line'] === (int) $l['id']) $l['moved'] += (int) $m['amount_paise'];
+                if ((int) $m['from_line'] === (int) $l['id']) $l['moved'] -= (int) $m['amount_paise'];
+            }
+            $l['revised'] = (int) $l['approved_paise'] + $l['moved'];
+            $l['remaining'] = $l['revised'] - $l['spent'];
+        }
+        unset($l);
+        return array_values($out);
+    }
+
+    public function moves(int $project): array { return $this->rows('SELECT * FROM finance_budget_moves WHERE project_id = ? ORDER BY id', [$project]); }
+
+    /** Reallocate approved money between two lines. The project total does not change. */
+    public function move(int $project, int $from, int $to, $amount, $on, $reason, string $attachment, string $by): void
+    {
+        $sum = self::amount($amount, 'Amount');
+        $date = self::date($on, 'Date');
+        $why = self::text($reason, 500, 'A reason');
+        $lines = array_column($this->budget($project), null, 'id');
+        if ($from === $to || !$from || !$to || !isset($lines[$from], $lines[$to])) throw new InvalidArgumentException('Choose two different budget lines.');
+        $free = $lines[$from]['revised'] - $lines[$from]['spent'];
+        if ($sum > $free) throw new InvalidArgumentException('Only ₹' . self::money(max(0, $free)) . ' is unspent in that line.');
+        $this->q('INSERT INTO finance_budget_moves (project_id, from_line, to_line, amount_paise, moved_on, reason, attachment, created_by) VALUES (?,?,?,?,?,?,?,?)',
+            [$project, $from, $to, $sum, $date, $why, $attachment, $by]);
+        $this->log('budget_moved', $project, '₹' . self::money($sum) . " from line #$from to line #$to: $why", $by);
+    }
+
+    // ---- money in -----------------------------------------------------------------------------------
+
+    /** $tds left empty takes the usual rate for the component. */
+    public function addRelease(int $project, array $in, string $attachment, string $by): int
+    {
+        $this->need($project);
+        $comp = self::component($in['component'] ?? '');
+        $gross = self::amount($in['gross'] ?? '', 'Gross amount');
+        $tds = trim((string) ($in['tds'] ?? '')) === '' ? (int) round($gross * self::TDS_PERCENT[$comp] / 100) : self::amount($in['tds'], 'TDS', true);
+        if ($tds > $gross) throw new InvalidArgumentException('TDS cannot be more than the gross amount.');
+        $this->q('INSERT INTO finance_releases (project_id, released_on, component, gross_paise, tds_paise, net_paise, bank_ref, attachment, created_by) VALUES (?,?,?,?,?,?,?,?,?)',
+            [$project, self::date($in['released_on'] ?? '', 'Date'), $comp, $gross, $tds, $gross - $tds, self::text($in['bank_ref'] ?? '', 100), $attachment, $by]);
+        $id = (int) $this->db->lastInsertId();
+        $this->log('release_added', $project, "release #$id: gross " . self::money($gross) . ', TDS ' . self::money($tds), $by);
+        return $id;
+    }
+
+    public function releases(int $project): array { return $this->rows('SELECT * FROM finance_releases WHERE project_id = ? ORDER BY released_on, id', [$project]); }
+
+    // ---- expenses -----------------------------------------------------------------------------------
+
+    public static function voucher(array $e): string { return sprintf('P%d-%04d', $e['project_id'], $e['seq']); }
+
+    private static function fingerprint(array $e): string
+    {
+        return hash('sha256', implode('|', [$e['spent_on'], $e['category_id'], mb_strtolower($e['description']), mb_strtolower($e['vendor']),
+            number_format((float) $e['units'], 2, '.', ''), $e['unit_paise'], mb_strtolower($e['receipt_no'])]));
+    }
+
+    /** Checks one expense and returns it ready to store. */
+    private function cleanExpense(array $p, array $in): array
+    {
+        $on = self::date($in['spent_on'] ?? '', 'Date');
+        if ($on < $p['starts_on'] || $on > $p['ends_on']) throw new InvalidArgumentException("The date must be between {$p['starts_on']} and {$p['ends_on']}.");
+        $units = trim((string) ($in['units'] ?? ''));
+        if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $units) || (float) $units <= 0) throw new InvalidArgumentException('Number of units: enter a number above zero.');
+        $unit = self::amount($in['unit_price'] ?? '', 'Unit price');
+        $rate = trim((string) ($in['inr_per_usd'] ?? ''));
+        if (!is_numeric($rate) || (float) $rate <= 0 || (float) $rate > 100000) throw new InvalidArgumentException('Enter the exchange rate (rupees per US dollar).');
+        $mode = (string) ($in['payment_mode'] ?? '');
+        return [
+            'spent_on' => $on, 'category_id' => $this->categoryId($in['category_id'] ?? 0), 'component' => self::component($in['component'] ?? ''),
+            'description' => self::text($in['description'] ?? '', 500, 'A description'), 'location' => self::text($in['location'] ?? '', 200),
+            'units' => $units, 'unit_paise' => $unit, 'total_paise' => (int) round((float) $units * $unit), 'inr_per_usd' => number_format((float) $rate, 4, '.', ''),
+            'vendor' => self::text($in['vendor'] ?? '', 200), 'payment_mode' => in_array($mode, self::PAYMENT_MODES, true) ? $mode : 'Other',
+            'txn_ref' => self::text($in['txn_ref'] ?? '', 100), 'receipt_no' => self::text($in['receipt_no'] ?? '', 100),
+            'receipt_status' => self::text($in['receipt_status'] ?? '', 50),
+        ];
+    }
+
+    private function insertExpense(int $project, array $e, string $file, string $by): int
+    {
+        // Lock the project so two entries cannot take the same voucher number.
+        $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
+        $seq = (int) $this->q('SELECT COALESCE(MAX(seq), 0) + 1 FROM finance_expenses WHERE project_id = ?', [$project])->fetchColumn();
+        $row = ['project_id' => $project, 'seq' => $seq] + $e + ['receipt_file' => $file, 'fingerprint' => self::fingerprint($e), 'created_by' => $by];
+        $this->q('INSERT INTO finance_expenses (' . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
+        return (int) $this->db->lastInsertId();
+    }
+
+    private function atomically(callable $work)
+    {
+        if ($this->db->inTransaction()) return $work();
+        $this->db->beginTransaction();
+        try {
+            $result = $work();
+            $this->db->commit();
+            return $result;
+        } catch (Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    public function addExpense(int $project, array $in, string $file, string $by): int
+    {
+        $e = $this->cleanExpense($this->need($project), $in);
+        $id = $this->atomically(fn() => $this->insertExpense($project, $e, $file, $by));
+        $this->log('expense_added', $project, "expense #$id: " . self::money($e['total_paise']) . ', ' . $e['description'], $by);
+        return $id;
+    }
+
+    public function expenses(int $project): array
+    {
+        return $this->rows('SELECT e.*, c.name AS category FROM finance_expenses e JOIN finance_categories c ON c.id = e.category_id
+                            WHERE e.project_id = ? ORDER BY e.spent_on, e.seq', [$project]);
+    }
+
+    /** Add a receipt later (imported rows have none). A replaced file stays on disk and is named in the log. */
+    public function attachReceipt(int $project, int $expense, string $file, $receiptNo, string $by): void
+    {
+        $old = $this->rows('SELECT * FROM finance_expenses WHERE id = ? AND project_id = ? AND voided_at IS NULL', [$expense, $project])[0] ?? null;
+        if (!$old) throw new InvalidArgumentException('That expense cannot be changed.');
+        if ($file === '') throw new InvalidArgumentException('Choose a receipt file.');
+        $no = self::text($receiptNo, 100) ?: $old['receipt_no'];
+        $this->q("UPDATE finance_expenses SET receipt_file = ?, receipt_no = ?, receipt_status = 'Receipt provided' WHERE id = ?", [$file, $no, $expense]);
+        $this->log('receipt_attached', $project, "expense #$expense" . ($old['receipt_file'] !== '' ? ", replaces {$old['receipt_file']}" : ''), $by);
+    }
+
+    /** $kind is 'expense' or 'release'. */
+    public function void(string $kind, int $project, int $id, $reason, string $by): void
+    {
+        $table = ['expense' => 'finance_expenses', 'release' => 'finance_releases'][$kind] ?? null;
+        if (!$table) throw new InvalidArgumentException('Nothing to void.');
+        $why = self::text($reason, 500, 'A reason');
+        $done = $this->q("UPDATE $table SET voided_at = NOW(), voided_by = ?, void_reason = ? WHERE id = ? AND project_id = ? AND voided_at IS NULL", [$by, $why, $id, $project])->rowCount();
+        if (!$done) throw new InvalidArgumentException('That entry is already voided or does not exist.');
+        $this->log($kind . '_voided', $project, "$kind #$id: $why", $by);
+    }
+
+    public function totals(int $project): array
+    {
+        $t = ['requested' => 0, 'approved' => 0, 'spent' => 0, 'gross' => 0, 'tds' => 0, 'net' => 0, 'missing_receipts' => 0];
+        foreach ($this->budget($project) as $l) {
+            $t['requested'] += (int) $l['requested_paise'];
+            $t['approved'] += (int) $l['approved_paise'];
+            $t['spent'] += $l['spent'];
+        }
+        foreach ($this->releases($project) as $r) {
+            if ($r['voided_at']) continue;
+            foreach (['gross', 'tds', 'net'] as $k) $t[$k] += (int) $r[$k . '_paise'];
+        }
+        $t['missing_receipts'] = (int) $this->q("SELECT COUNT(*) FROM finance_expenses WHERE project_id = ? AND voided_at IS NULL AND receipt_file = ''", [$project])->fetchColumn();
+        $t['in_hand'] = $t['net'] - $t['spent'];
+        $t['unused'] = $t['approved'] - $t['spent'];
+        return $t;
+    }
+
+    // ---- import of the old spreadsheet (CSV) --------------------------------------------------------
+
+    /**
+     * Reads the WMF expense sheet saved as CSV. Nothing is stored. Returns ['rows' => [...]], each row with
+     * 'line', 'data' (ready to store, or null), 'error', 'warnings' and 'duplicate'.
+     */
+    public function readCsv(int $project, string $csv, $fallbackRate, string $defaultComponent): array
+    {
+        $p = $this->need($project);
+        $h = fopen('php://temp', 'r+');
+        fwrite($h, preg_replace('/^\xEF\xBB\xBF/', '', $csv));
+        rewind($h);
+        $cats = [];
+        foreach ($this->categories() as $c) $cats[mb_strtolower($c['name'])] = (int) $c['id'];
+        if (isset($cats['merchandise'])) $cats['merchendize'] = $cats['merchandise'];   // as spelled in the old dropdown
+
+        $have = [];
+        foreach ($this->rows('SELECT fingerprint, COUNT(*) AS n FROM finance_expenses WHERE project_id = ? GROUP BY fingerprint', [$project]) as $r) {
+            $have[$r['fingerprint']] = (int) $r['n'];
+        }
+        $cols = null; $line = 0; $rows = []; $seen = [];
+        while (($cells = fgetcsv($h, 0, ',', '"', '')) !== false) {
+            $line++;
+            $norm = array_map(fn($c) => trim(preg_replace('/\s+/u', ' ', mb_strtolower((string) $c))), $cells);
+            if ($cols === null) {
+                if (in_array('date', $norm, true) && in_array('expense type', $norm, true)) $cols = array_flip(array_filter($norm, 'strlen'));
+                continue;
+            }
+            $get = fn(string $name) => isset($cols[$name]) ? trim((string) ($cells[$cols[$name]] ?? '')) : '';
+            $date = $get('date'); $desc = $get('description'); $price = $get('unit price (local)');
+            // Blank template rows (some have only a category picked) and the instructions under the header.
+            if (($date === '' && $desc === '' && $price === '') || stripos($date, 'please') === 0) continue;
+
+            $row = ['line' => $line, 'data' => null, 'error' => '', 'warnings' => [], 'duplicate' => false, 'label' => trim("$date $desc")];
+            try {
+                $type = mb_strtolower($get('expense type'));
+                if (!isset($cats[$type])) throw new InvalidArgumentException('Unknown category "' . $get('expense type') . '". Add it first.');
+                $day = DateTimeImmutable::createFromFormat('!n/j/Y', $date) ?: DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+                if (!$day) throw new InvalidArgumentException('Date not understood: use month/day/year.');
+                $unit = self::paise($price);
+                $usd = self::paise($get('unit price (usd)'));
+                if ($unit && $usd) {
+                    $rate = $unit / $usd;
+                } else {
+                    $rate = trim((string) $fallbackRate);
+                    if (!is_numeric($rate) || (float) $rate <= 0) throw new InvalidArgumentException('No USD price on this row. Enter an exchange rate for such rows.');
+                    $row['warnings'][] = 'No USD price; used your rate.';
+                }
+                $comp = $get('expense type') === 'Staff related expenses' ? 'staff' : $defaultComponent;
+                $data = $this->cleanExpense($p, ['spent_on' => $day->format('Y-m-d'), 'category_id' => $cats[$type], 'component' => $comp,
+                    'description' => $desc, 'location' => $get('location of purchase'), 'units' => str_replace(',', '', $get('number of units')),
+                    'unit_price' => $price, 'inr_per_usd' => $rate, 'vendor' => $get('vendor'),
+                    'receipt_no' => $get('receipt number'), 'receipt_status' => $get('receipt status')]);
+                $stated = self::paise($get('expense total (local)'));
+                if ($stated !== null && abs($stated - $data['total_paise']) > 100) {
+                    $row['warnings'][] = 'The sheet says ' . self::money($stated) . ' but units × price is ' . self::money($data['total_paise']) . '.';
+                }
+                // Two identical lines in one file are two purchases; the same line already stored is not.
+                $key = self::fingerprint($data);
+                $seen[$key] = ($seen[$key] ?? 0) + 1;
+                $row['duplicate'] = $seen[$key] <= ($have[$key] ?? 0);
+                $row['data'] = $data;
+            } catch (InvalidArgumentException $e) {
+                $row['error'] = $e->getMessage();
+            }
+            $rows[] = $row;
+        }
+        fclose($h);
+        if ($cols === null) throw new InvalidArgumentException('No header row with "Date" and "Expense type" was found. Save the expense sheet itself as CSV.');
+
+        // A rate far from the others usually means a mistyped price.
+        $rates = [];
+        foreach ($rows as $r) if ($r['data']) $rates[] = (float) $r['data']['inr_per_usd'];
+        sort($rates);
+        $mid = $rates ? $rates[intdiv(count($rates), 2)] : 0;
+        foreach ($rows as &$r) {
+            if ($r['data'] && abs((float) $r['data']['inr_per_usd'] - $mid) > $mid * 0.05) {
+                $r['warnings'][] = 'Unusual exchange rate: ' . (float) $r['data']['inr_per_usd'] . ' against a typical ' . $mid . '.';
+            }
+        }
+        unset($r);
+        return ['rows' => $rows];
+    }
+
+    /** Stores every readable row that is not already there. Returns how many were added. */
+    public function import(int $project, string $csv, $fallbackRate, string $defaultComponent, string $by): int
+    {
+        $count = $this->atomically(function () use ($project, $csv, $fallbackRate, $defaultComponent, $by) {
+            $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
+            $n = 0;
+            foreach ($this->readCsv($project, $csv, $fallbackRate, $defaultComponent)['rows'] as $r) {
+                if (!$r['data'] || $r['duplicate']) continue;
+                $this->insertExpense($project, $r['data'], '', $by);
+                $n++;
+            }
+            return $n;
+        });
+        if ($count) $this->log('imported', $project, "$count expense(s) from CSV", $by);
+        return $count;
+    }
+}
