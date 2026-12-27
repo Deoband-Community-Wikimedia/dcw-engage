@@ -63,6 +63,7 @@ Project ledger (#434):
 - ✅ One Budget tab: a pre-TDS amount for every category, with after TDS, spent and remaining.
 - ✅ Bank interest can be recorded and used on project-related activities, apart from the grant.
 - ✅ Files are kept in a Google Drive folder per project instead of being uploaded; expenses have a receipt status and serial number; project details moved to a Settings tab.
+- ✅ New project and Manage categories open from buttons on the ledger list; the Drive link box matches the other fields.
 - ✅ Removed "Unused budget" from the Overview, as it counted TDS money that never arrives.
 - Needs the `migrations/2026_12_28` to `2026_12_31` project files, in date order.
 

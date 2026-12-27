@@ -118,6 +118,7 @@ Finance and owners track each funded project at `/finance/projects`.
 - **Budget:** an amount per category before TDS (1% project, 10% staff), with the after-TDS amount, spent and remaining, and reallocations between categories.
 - **Money in:** releases entered as the amount received after TDS, and bank interest, which can be used on project-related activities and is not part of the grant.
 - **Expenses:** serial number, category, amounts in INR and USD, and receipt status (Pending, Uploaded to Drive or Not available). Entries are voided, never deleted. A CSV sheet can be imported.
+- **Tidy list page:** the new project form and the category list open from their own buttons.
 - **Balance:** "Available now" is money received after TDS, plus bank interest (usable on project-related activities), less spending.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
 
