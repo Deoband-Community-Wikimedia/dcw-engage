@@ -9,6 +9,7 @@
  */
 if (PHP_SAPI !== 'cli') exit;
 $root = dirname(__DIR__, 2);
+require $root . '/includes/team_agreement.php';
 $cfgFile = $root . '/includes/config.php';
 if (file_exists($cfgFile)) {
     fwrite(STDERR, "includes/config.php already exists: not touching it.\n");
@@ -37,6 +38,9 @@ foreach ([[1, 'owner@example.org', 'OwnerPass123', 'owner'], [2, 'fin@example.or
           [3, 'org@example.org', 'OrganizerPass1', 'organizer']] as [$id, $email, $password, $role]) {
     $admin->execute([$id, $email, password_hash($password, PASSWORD_DEFAULT), $role]);
     $roles->execute([$id, $role]);
+    // These accounts have accepted the confidentiality agreement, so the scripts reach the pages behind it.
+    $db->prepare('INSERT INTO admin_agreements (admin_id, version, email, accepted_at) VALUES (?, ?, ?, UTC_TIMESTAMP())')
+        ->execute([$id, TEAM_AGREEMENT_VERSION, $email]);
 }
 $db->prepare("INSERT INTO members (member_id, email, full_name, chapter, status, expires_at, password_hash)
     VALUES ('A00000001', 'asha@example.org', 'Asha Verma', 'generic', 'active', DATE_ADD(NOW(), INTERVAL 1 YEAR), ?)")

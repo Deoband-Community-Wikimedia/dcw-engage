@@ -7,6 +7,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/InviteModel.php';
 require_once __DIR__ . '/../../models/MemberModel.php';
 require_once __DIR__ . '/../../models/TwoFactorModel.php';
+require_once __DIR__ . '/../../models/TeamAgreementModel.php';
 
 // Authenticated *and* an owner. Everything below can grant or remove access.
 Auth::requireOwner();
@@ -214,6 +215,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             team_flash('error', 'That account no longer exists.');
         }
+    } elseif ($action === 'send_agreement') {
+        $sent = 0;
+        $failed = [];
+        foreach ((new TeamAgreementModel())->pendingEmails() as $to) {
+            if (Mailer::sendTeamAgreement($to, team_agreement_html())) $sent++; else $failed[] = $to;
+        }
+        AuditLog::record('agreement.requested', Auth::id(), Auth::email(), 'team', "Sent $sent, failed " . count($failed));
+        if ($failed) team_flash('error', "Emailed $sent. Could not email: " . implode(', ', $failed));
+        else team_flash('success', "Agreement emailed to $sent team member(s).");
     } elseif ($action === 'revoke') {
         $inviteId = (int) ($_POST['invite_id'] ?? 0);
         $ok = $invites->revoke($inviteId);
@@ -267,6 +277,14 @@ unset($_SESSION['team_flash']);
 
 $pending    = $invites->listPending();
 $organizers = $invites->listOrganizers();
+
+// Null when the list cannot be read (the migration has not been run): the column and button are left out.
+$agreed = null;
+try {
+    $agreed = (new TeamAgreementModel())->acceptedDates();
+} catch (Throwable $e) {
+    app_log_ignored('team.php:agreement', $e);
+}
 
 // Who has two-factor on (the Two-factor column). Empty, and shown as "Not available yet", until the migration is run.
 $tfActive = TwoFactorModel::active();
@@ -400,6 +418,15 @@ engage_header([
 <section class="fcard wide">
     <h2 class="ctitle">Organizers</h2>
     <p class="intro">Accounts that can currently sign in to this workspace.</p>
+<?php if ($agreed !== null && array_diff(array_map('intval', array_column($organizers, 'id')), array_keys($agreed))): ?>
+    <form method="POST">
+        <?= CSRF::getInputField() ?>
+        <?= CSRF::getSubmitField() ?>
+        <input type="hidden" name="action" value="send_agreement">
+        <button type="submit" class="btn-solid">Email those who have not accepted the agreement</button>
+        <p></p>
+    </form>
+<?php endif; ?>
 
     <div class="tbl-wrap">
         <table class="tbl">
@@ -408,6 +435,7 @@ engage_header([
                     <th>Email</th>
                     <th>Roles</th>
                     <th>Two-factor</th>
+                    <?php if ($agreed !== null): ?><th>Agreement</th><?php endif; ?>
                     <th>Last signed in</th>
                     <th class="r">Action</th>
                 </tr>
@@ -470,6 +498,15 @@ engage_header([
                             <span class="sub">Off</span>
                         <?php endif; ?>
                     </td>
+                    <?php if ($agreed !== null): ?>
+                    <td>
+                        <?php if (isset($agreed[(int) $person['id']])): ?>
+                            <?= htmlspecialchars(ist_format($agreed[(int) $person['id']])) ?>
+                        <?php else: ?>
+                            <span class="sub warn-text">Not accepted</span>
+                        <?php endif; ?>
+                    </td>
+                    <?php endif; ?>
                     <td>
                         <?php if ($person['last_login']): ?>
                             <?= htmlspecialchars(date('j M Y', strtotime($person['last_login']))) ?>

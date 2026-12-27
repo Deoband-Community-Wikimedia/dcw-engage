@@ -25,6 +25,10 @@
  * Remember-me for those roles lasts 30 days at most, and a remembered or restored session counts as NOT recently
  * confirmed: role changes always ask again, payments and bulk email only if the device was not confirmed lately.
  *
+ * CONFIDENTIALITY AGREEMENT (models/TeamAgreementModel.php, views/admin/agreement.php)
+ * A signed-in account that has not accepted the current version has no access: check() is false and requireLogin()
+ * sends it to /admin/agreement. signedIn() is check() without that rule, for the pages that must work before it.
+ *
  * RE-CONFIRMING FOR SENSITIVE ACTIONS
  * Auth::requireRecentAuth() on a POST handler (role changes; payments and bulk email use requireSensitiveAuth()) asks for the password (and the
  * two-factor code) when the last sign-in or confirmation was more than REAUTH_SECONDS ago. It shows the person's
@@ -34,6 +38,7 @@
 require_once __DIR__ . '/remember.php';
 require_once __DIR__ . '/rate_limiter.php';
 require_once __DIR__ . '/../models/TwoFactorModel.php';
+require_once __DIR__ . '/../models/TeamAgreementModel.php';
 
 class Auth {
     /**
@@ -547,7 +552,7 @@ class Auth {
     }
 
     /**
-     * Is there an authenticated admin on this session?
+     * Is there an authenticated admin on this session, who may use the workspace?
      *
      * With no live session, a valid "keep me signed in" cookie is tried first (restoreFromCookie()). Whatever
      * way the session came about, the checks below run on it.
@@ -563,6 +568,11 @@ class Auth {
      * very next page load rather than at their next sign-in.
      */
     public static function check() {
+        return self::signedIn() && !(new TeamAgreementModel())->needsAcceptance((int) $_SESSION['admin_id']);
+    }
+
+    /** A valid session, whether or not the agreement has been accepted. Use check() to grant access. */
+    public static function signedIn() {
         if (empty($_SESSION['admin_id']) && !self::restoreFromCookie()) {
             return false;
         }
@@ -657,7 +667,8 @@ class Auth {
         }
 
         $next = $_SERVER['REQUEST_URI'] ?? '';
-        header('Location: /admin/login' . (self::isSafeNext($next) ? '?next=' . urlencode($next) : ''));
+        $page = self::signedIn() ? '/admin/agreement' : '/admin/login';
+        header('Location: ' . $page . (self::isSafeNext($next) ? '?next=' . urlencode($next) : ''));
         exit;
     }
 

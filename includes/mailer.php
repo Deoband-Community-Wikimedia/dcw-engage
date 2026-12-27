@@ -92,6 +92,7 @@ class Mailer {
     // --- Organizer accounts -------------------------------------------------
     public static function sendOrganizerInvite(...$a)     { return OrganizerAccountMail::invite(...$a); }
     public static function sendPasswordReset(...$a)       { return OrganizerAccountMail::passwordReset(...$a); }
+    public static function sendTeamAgreement(...$a)       { return OrganizerAccountMail::agreement(...$a); }
 
     // --- Contest winners ----------------------------------------------------
     // ($email, $name, $contest, $place, $link)

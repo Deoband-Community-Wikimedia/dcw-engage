@@ -65,4 +65,18 @@ class OrganizerAccountMail {
             'dev_result' => false, 'dev_log' => "Password reset for $email: $resetUrl",
         ]);
     }
+
+    /** Asks an existing team member to accept the confidentiality agreement. $agreement is team_agreement_html(). */
+    public static function agreement($email, $agreement) {
+        $url = CoreMail::appUrl() . '/admin/agreement';
+        $intro = 'Please accept the DCW Engage confidentiality agreement. Until you do, you cannot use the team workspace.';
+        $text = trim(html_entity_decode(strip_tags($agreement), ENT_QUOTES, 'UTF-8'));
+
+        return CoreMail::send([
+            'to' => $email, 'subject' => 'Please accept the DCW Engage confidentiality agreement',
+            'html' => '<p>Hello,</p><p>' . CoreMail::e($intro) . '</p>' . CoreMail::button($url, 'Review and Accept') . $agreement,
+            'alt' => "Hello,\n\n$intro\n$url\n\n$text\n\nDeoband Community Wikimedia",
+            'dev_result' => true, 'dev_log' => "Confidentiality agreement request to $email",
+        ]);
+    }
 }

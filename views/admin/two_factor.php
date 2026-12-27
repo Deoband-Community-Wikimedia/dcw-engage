@@ -27,7 +27,7 @@ if (!Auth::isSafeNext($next)) {
 $pending = Auth::pending();
 if (!$pending) {
     // Nothing waiting: either already signed in, or the sign-in timed out.
-    header('Location: ' . (Auth::check() ? $next : '/admin/login' . ($next !== '/admin/dashboard' ? '?next=' . urlencode($next) : '')));
+    header('Location: ' . (Auth::signedIn() ? $next : '/admin/login' . ($next !== '/admin/dashboard' ? '?next=' . urlencode($next) : '')));
     exit;
 }
 
