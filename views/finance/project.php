@@ -44,7 +44,7 @@ if (($_GET['export'] ?? '') === 'ca') {
     exit;
 }
 
-$tabs = ['overview' => 'Overview', 'expenses' => 'Expenses', 'releases' => 'Money in', 'budget' => 'Budget', 'summary' => 'Summary', 'import' => 'Import'];
+$tabs = ['overview' => 'Overview', 'expenses' => 'Expenses', 'releases' => 'Money in', 'budget' => 'Budget', 'import' => 'Import'];
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'overview';
 $self = '/finance/projects/view?id=' . $id . '&tab=';
 $error = ''; $preview = null;
@@ -68,8 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         switch ($action) {
             case 'details': $l->updateProject($id, $_POST, $by); break;
             case 'end_date': $l->changeEndDate($id, $_POST['new_end'] ?? '', $_POST['reason'] ?? '', $upload('attachment'), $by); break;
-            case 'budget_line': $l->setBudgetLine($id, $_POST['category_id'] ?? 0, $_POST['component'] ?? '', $_POST['requested'] ?? '', $_POST['approved'] ?? '', $by); break;
-            case 'edit_line': $l->editBudgetLine($id, (int) ($_POST['line_id'] ?? 0), $_POST, isset($_POST['remove']), $by); break;
+            case 'budgets': $l->saveBudgets($id, (array) ($_POST['budget'] ?? []), $by); break;
             case 'move':
                 if ($once()) $l->move($id, (int) ($_POST['from_line'] ?? 0), (int) ($_POST['to_line'] ?? 0), $_POST['amount'] ?? '', $_POST['moved_on'] ?? '', $_POST['reason'] ?? '', $upload('attachment'), $by);
                 break;
@@ -236,53 +235,28 @@ if ($tab === 'overview'): ?>
     <td><?= $r['voided_at'] ? '<strong>Voided</strong><br><small>' . $h($r['void_reason']) . '</small>' : $voidForm('release', (int) $r['id']) ?></td></tr>
 <?php endforeach; ?></table></div>
 
-<?php elseif ($tab === 'summary'):
-    $sum = ['total' => 0, 'tds' => 0, 'used' => 0, 'left' => 0]; ?>
-<p class="hint">Total is the budget after reallocations. TDS (1% project, 10% staff) counts as spent. Categories not decided are left out of the totals.</p>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th class="num">Total</th><th class="num">TDS</th><th class="num">Spent (incl. TDS)</th><th class="num">Remaining</th><th></th></tr>
-<?php foreach ($l->budget($id) as $b):
-    $decided = $b['approved_paise'] !== null || $b['moved'] !== 0;
-    $tds = $decided ? FinanceLedger::budgetTds($b['revised'], $b['component']) : 0;
-    $used = $b['spent'] + $tds;
-    $left = $b['revised'] - $used;
-    if ($decided) foreach (['total' => $b['revised'], 'tds' => $tds, 'used' => $used, 'left' => $left] as $k => $v) $sum[$k] += $v; ?>
-<tr><td><?= $h($b['category']) ?><br><small><?= $h($comp[$b['component']]) ?></small></td>
-    <td class="num"><?= $decided ? $inr($b['revised']) : 'Not decided' ?></td><td class="num"><?= $decided ? $inr($tds) : '' ?></td><td class="num"><?= $inr($used) ?></td>
-    <td class="num"><?= !$decided ? '' : ($left < 0 ? '<strong>Over by ' . $inr(-$left) . '</strong>' : $inr($left)) ?></td>
-    <td><?php if ($b['id']): ?><details><summary>Edit</summary><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="edit_line"><input type="hidden" name="line_id" value="<?= (int) $b['id'] ?>">
-        <div class="field"><label>Category <select name="category_id"><?= $pick($categories + [(int) $b['category_id'] => $b['category']], $b['category_id']) ?></select></label></div>
-        <div class="field"><label>Component <select name="component"><?= $pick($comp, $b['component']) ?></select></label></div>
-        <div class="field"><label>Approved (₹) <input type="text" name="approved" inputmode="decimal" value="<?= $h($b['approved_paise'] === null ? '' : FinanceLedger::money((int) $b['approved_paise'])) ?>"></label></div>
-        <button class="btn-ok">Save</button> <button class="btn-ghost sm" name="remove" value="1">Remove line</button>
-    </form></details><?php endif; ?></td></tr>
-<?php endforeach; ?>
-<tr><th>Total</th><?php foreach ($sum as $v): ?><th class="num"><?= ($v < 0 ? '−' : '') . $inr(abs($v)) ?></th><?php endforeach; ?><th></th></tr></table></div>
-<p><a class="btn-ghost" href="<?= $h($self . 'budget') ?>">Add a category or reallocate</a></p>
-
 <?php elseif ($tab === 'budget'):
-    if ($t['approved'] !== $t['allocated']) echo '<p class="hint">' . $h($inr(abs($t['approved'] - $t['allocated']))) . ($t['approved'] > $t['allocated'] ? ' of the approved total is not yet split into categories.' : ' more is split into categories than the approved total.') . '</p>';
     $lines = $l->budget($id);
     $options = [];
-    foreach ($lines as $b) if ($b['id']) $options[(int) $b['id']] = $b['category'] . ' (' . $comp[$b['component']] . ')'; ?>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th class="num">Requested</th><th class="num">Approved</th><th class="num">Reallocated</th><th class="num">Revised</th><th class="num">Spent</th><th class="num">Remaining</th></tr>
-<?php foreach ($lines as $b): ?>
-<tr><td><?= $h($b['category']) ?><br><small><?= $h($comp[$b['component']]) ?></small></td><td class="num"><?= $inr($b['requested_paise']) ?></td>
-    <td class="num"><?= $b['approved_paise'] === null ? 'Not decided' : $inr($b['approved_paise']) ?></td><td class="num"><?= $inr($b['moved']) ?></td>
-    <td class="num"><?= $inr($b['revised']) ?></td><td class="num"><?= $inr($b['spent']) ?></td>
-    <td class="num"><?= $b['remaining'] < 0 ? '<strong>Over by ' . $inr(-$b['remaining']) . '</strong>' : $inr($b['remaining']) ?></td></tr>
-<?php endforeach; ?></table></div>
-
-<h2 class="sec-title">Set a budget line</h2>
-<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="budget_line">
-    <div class="row">
-        <div class="field"><label for="category_id">Category</label><select id="category_id" name="category_id"><?= $pick($categories, $_POST['category_id'] ?? '') ?></select></div>
-        <div class="field"><label for="component">Component</label><select id="component" name="component"><?= $pick($comp, $_POST['component'] ?? 'project') ?></select></div>
-        <div class="field"><label for="requested">Requested by DCW (₹)</label><input type="text" id="requested" name="requested" inputmode="decimal" value="<?= $old('requested') ?>"></div>
-        <div class="field"><label for="approved">Approved by WMF (₹)</label><input type="text" id="approved" name="approved" inputmode="decimal" value="<?= $old('approved') ?>"></div>
-    </div>
-    <p class="hint">Saving an existing category and component replaces both amounts. Leave “Approved” empty until WMF decides.</p>
-    <div class="qactions"><button class="btn-ok">Save line</button></div>
+    foreach ($lines as $b) if ($b['id']) $options[(int) $b['id']] = $b['category'] . ' (' . $comp[$b['component']] . ')';
+    $sum = ['pre' => 0, 'post' => 0, 'spent' => 0];
+    $signed = fn($v) => ($v < 0 ? '−' : '') . $inr(abs($v)); ?>
+<p class="hint">Type each category’s budget before TDS, then press Save. TDS (1% project, 10% staff) is taken off for you.</p>
+<form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="budgets">
+<div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th class="num">Budget before TDS (₹)</th><th class="num">After TDS</th><th class="num">Spent</th><th class="num">Remaining</th></tr>
+<?php foreach ($l->budgetSheet($id) as $key => $b):
+    $post = $b['value'] === null ? null : $b['value'] - FinanceLedger::budgetTds($b['value'], $b['component']);
+    $left = (int) $post - $b['spent'];
+    $sum['pre'] += (int) $b['value']; $sum['post'] += (int) $post; $sum['spent'] += $b['spent']; ?>
+<tr><td><?= $h($b['category']) ?><br><small><?= $h($comp[$b['component']]) ?></small></td>
+    <td class="num"><input type="text" inputmode="decimal" name="budget[<?= $h($key) ?>]" aria-label="<?= $h('Budget for ' . $b['category']) ?>" value="<?= $h($_POST['budget'][$key] ?? ($b['value'] === null ? '' : FinanceLedger::money($b['value']))) ?>"></td>
+    <td class="num"><?= $post === null ? '' : $inr($post) ?></td><td class="num"><?= $inr($b['spent']) ?></td>
+    <td class="num"><?= $left < 0 ? '<strong>Over by ' . $inr(-$left) . '</strong>' : $inr($left) ?></td></tr>
+<?php endforeach; ?>
+<tr><th>Total</th><th class="num"><?= $inr($sum['pre']) ?></th><th class="num"><?= $inr($sum['post']) ?></th><th class="num"><?= $inr($sum['spent']) ?></th><th class="num"><?= $signed($sum['post'] - $sum['spent']) ?></th></tr></table></div>
+<div class="qactions"><button class="btn-ok">Save budgets</button></div>
 </form>
+<?php if ($t['approved'] !== $sum['pre']) echo '<p class="hint">Category budgets are ' . $h($inr(abs($t['approved'] - $sum['pre']))) . ($t['approved'] > $sum['pre'] ? ' less' : ' more') . ' than the approved total.</p>'; ?>
 
 <?php if (count($options) > 1): ?>
 <h2 class="sec-title">Reallocate</h2>
