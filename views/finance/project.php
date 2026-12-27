@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/finance_export.php';
+require_once __DIR__ . '/../../includes/finance_view.php';
 require_once __DIR__ . '/../../models/FileUploader.php';
 requireRole(['finance', 'owner']);
 
@@ -129,7 +130,7 @@ $voidForm = fn(string $kind, int $entry) => '<details><summary>Void</summary><fo
     . '<input type="hidden" name="action" value="void"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="entry_id" value="' . $entry . '">'
     . '<input type="text" name="reason" required maxlength="500" placeholder="Reason" aria-label="Reason for voiding"><button class="btn-ghost sm">Void entry</button></form></details>';
 
-engage_header(['page' => 'project-ledger', 'title' => $p['name'], 'lead' => $p['starts_on'] . ' to ' . $p['ends_on'], 'wide' => true, 'back' => ['All projects', '/finance/projects']]);
+engage_header(['page' => 'project-ledger', 'title' => $p['name'], 'wide' => true, 'back' => ['All projects', '/finance/projects']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['finflash'])) { echo '<div class="alert success">' . $h($_SESSION['finflash']) . '</div>'; unset($_SESSION['finflash']); }
 echo '<nav class="jfilter">';
@@ -137,16 +138,14 @@ foreach ($tabs as $k => $label) echo '<a class="' . ($k === $tab ? 'on' : '') . 
 echo '</nav>';
 
 // The balance, on every tab.
-$t = $l->totals($id); ?>
-<div class="kv">
-    <div><span>Total approved</span><strong><?= $inr($t['approved']) ?></strong></div>
-    <div><span>Received after TDS</span><strong><?= $inr($t['net']) ?></strong></div>
-    <?php if ($t['interest']): ?><div><span>Bank interest</span><strong><?= $inr($t['interest']) ?></strong></div><?php endif; ?>
-    <div><span>Spent</span><strong><?= $inr($t['spent']) ?></strong></div>
-    <div><span><?= $t['in_hand'] < 0 ? 'Spent more than received' : 'Available now' ?></span><strong><?= $inr(abs($t['in_hand'])) ?></strong></div>
-</div>
-<?php if (!empty($p['drive_url'])): ?><p><a href="<?= $h($p['drive_url']) ?>" target="_blank" rel="noopener noreferrer">Open Drive folder</a></p><?php else: ?><p class="hint">Add the Google Drive folder link under Settings.</p><?php endif; ?>
-<?php
+$t = $l->totals($id);
+$actions = '<a class="btn-ok" href="' . $h($self . 'expenses') . '">Add expense</a><a class="btn-ghost" href="' . $h($self . 'releases') . '">Add money received</a>'
+    . (!empty($p['drive_url']) ? '<a class="btn-ghost" href="' . $h($p['drive_url']) . '" target="_blank" rel="noopener noreferrer">Open Drive folder</a>'
+                               : '<a href="' . $h($self . 'settings') . '">Add the Google Drive folder link</a>')
+    . ($t['missing_receipts'] ? '<span class="lg-flag">' . (int) $t['missing_receipts'] . ($t['missing_receipts'] === 1 ? ' receipt' : ' receipts') . ' pending</span>' : '');
+?>
+<link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
+<?php finance_panel($p, $t, $actions);
 
 if ($tab === 'overview'): ?>
 <div class="kv">
@@ -159,19 +158,19 @@ if ($tab === 'overview'): ?>
 
 <?php elseif ($tab === 'settings'): ?>
 <?php $editing = fn(string $form) => $error !== '' && ($_POST['action'] ?? '') === $form; ?>
-<h2 class="sec-title">Project details</h2>
+<?php $text = fn(string $v) => $v === '' ? '<span class="unset">Not set</span>' : $h($v); ?>
 <div class="editwrap">
-<div class="readview qcard">
-    <dl class="facts">
-        <dt>Project name</dt><dd><?= $h($p['name']) ?></dd>
-        <dt>Google Drive folder</dt><dd><?php if ($p['drive_url'] !== ''): ?><a href="<?= $h($p['drive_url']) ?>" target="_blank" rel="noopener noreferrer"><?= $h($p['drive_url']) ?></a><?php else: ?>Not set<?php endif; ?></dd>
-        <dt>Total approved by WMF</dt><dd><?= $p['approved_total_paise'] === null ? 'Not set' : $inr($p['approved_total_paise']) ?></dd>
-        <dt>WMF project ID</dt><dd><?= $p['wmf_ref'] !== '' ? $h($p['wmf_ref']) : 'Not set' ?></dd>
-        <dt>IIIT-H reference</dt><dd><?= $p['iiith_ref'] !== '' ? $h($p['iiith_ref']) : 'Not set' ?></dd>
-        <dt>Start date</dt><dd><?= $h(date('j M Y', strtotime($p['starts_on']))) ?></dd>
+<div class="lg-card">
+    <h2>Project details</h2>
+    <dl class="lg-facts">
+        <div class="wide"><dt>Project name</dt><dd><?= $h($p['name']) ?></dd></div>
+        <div><dt>Total approved by WMF</dt><dd><?= $p['approved_total_paise'] === null ? $text('') : $inr($p['approved_total_paise']) ?></dd></div>
+        <div><dt>WMF project ID</dt><dd><?= $text($p['wmf_ref']) ?></dd></div>
+        <div><dt>IIIT-H reference</dt><dd><?= $text($p['iiith_ref']) ?></dd></div>
+        <div class="wide"><dt>Google Drive folder</dt><dd><?php if ($p['drive_url'] !== ''): ?><a href="<?= $h($p['drive_url']) ?>" target="_blank" rel="noopener noreferrer"><?= $h($p['drive_url']) ?></a><?php else: echo $text(''); endif; ?></dd></div>
     </dl>
 </div>
-<details class="editbox"<?= $editing('details') ? ' open' : '' ?>><summary class="btn-ghost">&#9998; Edit details</summary>
+<details class="editbox"<?= $editing('details') ? ' open' : '' ?>><summary class="btn-ghost">Edit</summary>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="details">
     <div class="field"><label for="drive_url">Google Drive folder link</label><input type="url" id="drive_url" name="drive_url" required value="<?= $old('drive_url', $p['drive_url']) ?>"></div>
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name', $p['name']) ?>"></div>
@@ -186,10 +185,17 @@ if ($tab === 'overview'): ?>
 </details>
 </div>
 
-<h2 class="sec-title">End date</h2>
-<p class="hint">Originally <?= $h($p['original_ends_on']) ?>, now <?= $h($p['ends_on']) ?>.</p>
-<?php foreach ($l->dateChanges($id) as $d): ?><p><?= $h($d['old_end'] . ' → ' . $d['new_end'] . ': ' . $d['reason'] . ' (' . $d['created_by'] . ')') ?> <?= $fileLink($d['attachment'], 'Approval') ?></p><?php endforeach; ?>
-<details class="editbox"<?= $editing('end_date') ? ' open' : '' ?>><summary class="btn-ghost">&#9998; Change end date</summary>
+<div class="editwrap">
+<div class="lg-card">
+    <h2>Project dates</h2>
+    <dl class="lg-facts">
+        <div><dt>Starts</dt><dd><?= $h(finance_day($p['starts_on'])) ?></dd></div>
+        <div><dt>Ends</dt><dd><?= $h(finance_day($p['ends_on'])) ?></dd></div>
+        <?php if ($p['ends_on'] !== $p['original_ends_on']): ?><div><dt>Originally ended</dt><dd><?= $h(finance_day($p['original_ends_on'])) ?></dd></div><?php endif; ?>
+        <?php foreach ($l->dateChanges($id) as $d): ?><div class="wide"><dt>Changed by <?= $h($d['created_by']) ?></dt><dd><?= $h(finance_day($d['old_end']) . ' to ' . finance_day($d['new_end']) . ': ' . $d['reason']) ?> <?= $fileLink($d['attachment'], 'Approval') ?></dd></div><?php endforeach; ?>
+    </dl>
+</div>
+<details class="editbox"<?= $editing('end_date') ? ' open' : '' ?>><summary class="btn-ghost">Change end date</summary>
 <form method="POST" enctype="multipart/form-data" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="end_date">
     <div class="row">
         <div class="field"><label for="new_end">New end date</label><input id="new_end" type="date" name="new_end" required></div>
@@ -198,6 +204,7 @@ if ($tab === 'overview'): ?>
     <div class="qactions"><button class="btn-ok">Save</button> <a class="btn-ghost" href="<?= $h($self . 'settings') ?>">Cancel</a></div>
 </form>
 </details>
+</div>
 
 <?php elseif ($tab === 'expenses'):
     $all = $l->expenses($id);
