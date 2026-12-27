@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/staff_name.php';
 /**
  * DCW Engage - Reimbursement payment confirmation (PDF content)
  *
@@ -197,13 +198,13 @@ function reimbursement_receipt_html(array $data): string {
             <tr><td class='label'>Method</td><td>" . htmlspecialchars($method) . "</td></tr>
             $paymentDetailsHtml
             <tr><td class='label'>Transaction Reference</td><td>" . htmlspecialchars($data['payment_reference'] ?: '—') . "</td></tr>
-            <tr><td class='label'>Paid By</td><td>" . htmlspecialchars($data['paid_by']) . "</td></tr>
+            <tr><td class='label'>Paid By</td><td>" . htmlspecialchars(staff_name($data['paid_by'])) . "</td></tr>
             <tr><td class='label'>Paid On</td><td>" . htmlspecialchars($paidAt) . "</td></tr>
         </table>
 
         <h2>Review</h2>
         <table class='details'>
-            <tr><td class='label'>Approved By</td><td>" . htmlspecialchars($data['decided_by']) . "</td></tr>
+            <tr><td class='label'>Approved By</td><td>" . htmlspecialchars(staff_name($data['decided_by'])) . "</td></tr>
             <tr><td class='label'>Approved On</td><td>" . htmlspecialchars($decidedAt) . "</td></tr>
         </table>
 

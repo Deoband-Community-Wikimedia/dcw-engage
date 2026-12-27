@@ -68,7 +68,7 @@ engage_header([
                     ?>
                     <tr>
                         <td class="when"><?= htmlspecialchars(date('j M Y, H:i', strtotime($entry['created_at']))) ?></td>
-                        <td class="actor"><?= htmlspecialchars($entry['actor_email']) ?></td>
+                        <td class="actor" title="<?= htmlspecialchars($entry['actor_email']) ?>"><?= htmlspecialchars(staff_name($entry['actor_email'])) ?></td>
                         <td><span class="pill <?= $tone ?>"><?= htmlspecialchars($label) ?></span></td>
                         <td><?= $entry['target'] !== null && $entry['target'] !== '' ? htmlspecialchars($entry['target']) : '<span class="dash">&mdash;</span>' ?></td>
                         <td class="detail"><?= $entry['detail'] !== null ? htmlspecialchars($entry['detail']) : '' ?></td>

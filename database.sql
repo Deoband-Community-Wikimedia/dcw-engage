@@ -114,6 +114,7 @@ SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS `admin_users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `email` varchar(255) NOT NULL,
+  `name` varchar(100) NOT NULL DEFAULT '',
   `password_hash` varchar(255) NOT NULL,
   `role` varchar(50) NOT NULL DEFAULT 'organizer',
   `password_changed_at` datetime DEFAULT NULL,
@@ -144,6 +145,7 @@ CREATE TABLE IF NOT EXISTS `admin_review_filters` (
 CREATE TABLE IF NOT EXISTS `admin_invites` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `email` varchar(255) NOT NULL,
+  `name` varchar(100) NOT NULL DEFAULT '',
   `token_hash` char(64) NOT NULL,
   `role` varchar(50) NOT NULL DEFAULT 'organizer',
   `roles` varchar(255) NOT NULL DEFAULT '',

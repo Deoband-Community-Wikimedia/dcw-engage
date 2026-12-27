@@ -299,7 +299,7 @@ function reimbursement_card(array $req, string $mode, callable $h, InternalNoteM
                 <span class="lbl">Conversation with the applicant (the applicant sees reviewers as "DCW reviewer")</span>
                 <?php foreach ($messages as $m): ?>
                     <p class="note u-margin-p25rem-0">
-                        <strong><?= $m['sender'] === 'reviewer' ? 'Reviewer' . (!empty($m['author']) ? ' (' . $h($m['author']) . ')' : '') : 'Applicant' ?></strong>
+                        <strong><?= $m['sender'] === 'reviewer' ? 'Reviewer' . (!empty($m['author']) ? ' (' . $h(staff_name($m['author'])) . ')' : '') : 'Applicant' ?></strong>
                         &middot; <?= $h(date('j M Y, g:i a', strtotime($m['created_at']))) ?><br>
                         <?= nl2br($h($m['body'])) ?>
                     </p>

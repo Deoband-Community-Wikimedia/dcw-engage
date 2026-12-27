@@ -282,7 +282,7 @@ if (!$c):
             <div><span>Starts</span><strong><?= ist_datetime($c['starts_at']) ?> IST</strong></div>
             <div><span>Ends</span><strong><?= ist_datetime($c['ends_at']) ?> IST</strong></div>
             <div><span>Jury</span><strong><?= $jur ? $h(implode(', ', $jur)) : 'None yet' ?></strong></div>
-            <div><span>Created by</span><strong><?= $h($c['created_by']) ?></strong></div>
+            <div><span>Created by</span><strong><?= $h(staff_name($c['created_by'])) ?></strong></div>
         </div>
         <p><strong>Scoring</strong> (each entry also needs an added reference)</p>
         <?php contest_score_table($c, $m->tiers($id)); ?>

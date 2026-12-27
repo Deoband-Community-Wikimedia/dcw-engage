@@ -57,7 +57,7 @@
         <?= $h($app['tracking_id']) ?>
     </p>
     <?php if ($struck): ?>
-        <div class="idbad"><strong>Struck off</strong> by <?= $h($struck['struck_by']) ?> on
+        <div class="idbad"><strong>Struck off</strong> by <?= $h(staff_name($struck['struck_by'])) ?> on
             <?= $h(ist_label((string) $struck['struck_at'], 'j M Y')) ?>. This applies to every chapter they hold.
             <br><em><?= nl2br($h($struck['reason'])) ?></em></div>
     <?php endif; ?>
@@ -156,7 +156,7 @@
                             <?php if ($profVerified): ?><span class="pill u-tone-357a4c">Verified</span>
                             <?php else: ?><span class="pill u-tone-b45309">Not verified</span><?php endif; ?></p>
                         <?php if ($profVerified): ?>
-                            <p class="wm-sub">By <?= $h($prof['username_verified_by']) ?> on <?= $h(ist_label((string) $prof['username_verified_at'], 'j M Y')) ?></p>
+                            <p class="wm-sub">By <?= $h(staff_name($prof['username_verified_by'])) ?> on <?= $h(ist_label((string) $prof['username_verified_at'], 'j M Y')) ?></p>
                         <?php endif; ?>
                         <p class="wm-links"><?= $wmLinks($profName) ?></p>
                     <?php else: ?>
@@ -256,7 +256,7 @@
                     <p class="idline u-margin-top-0">Current Member ID for this club: <code><?= $h($memberRow['member_id']) ?></code>.
                         To put this member on their DCW Generic Community ID instead, enter it below.</p>
                 <?php elseif ($linkRow): ?>
-                    <p class="idline u-margin-top-0">Linked to <code><?= $h($linkRow['member_id']) ?></code> by <?= $h($linkRow['linked_by']) ?>.
+                    <p class="idline u-margin-top-0">Linked to <code><?= $h($linkRow['member_id']) ?></code> by <?= $h(staff_name($linkRow['linked_by'])) ?>.
                         On approval this member keeps that ID and no new one is made.</p>
                 <?php else: ?>
                     <p class="idline u-margin-top-0">If this person already holds a membership under this email, that ID is reused automatically.
@@ -319,7 +319,7 @@
             <?php foreach ($hist as $e): ?>
                 <li data-css="--c: <?= $h($histTone[$e['decision']] ?? '#1F7A74') ?>">
                     <b><?= $h($histName[$e['decision']] ?? ucfirst(str_replace('_', ' ', $e['decision']))) ?></b>
-                    <span class="who"><?= $h($e['decided_by']) ?> &middot; <?= $h(ist_label((string) $e['decided_at'], 'j M Y, g:i a')) ?></span>
+                    <span class="who"><?= $h(staff_name($e['decided_by'])) ?> &middot; <?= $h(ist_label((string) $e['decided_at'], 'j M Y, g:i a')) ?></span>
                     <?php if ($e['reason']): ?><div class="why"><?= nl2br($h($e['reason'])) ?></div><?php endif; ?>
                 </li>
             <?php endforeach; ?>

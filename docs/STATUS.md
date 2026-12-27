@@ -57,6 +57,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+- ✅ Team members have names: asked on invitations, editable on the Team page and Account security, used in team emails and shown where an address was. Needs `migrations/2027_01_02_staff_names.sql`.
 - ✅ Team confidentiality agreement: no workspace access until accepted; asked on the invitation page or at next sign-in; owners email pending members from the Team page. Needs `migrations/2027_01_01_team_agreement.sql`.
 
 Project ledger (#434):

@@ -192,7 +192,7 @@ if ($tab === 'overview'): ?>
         <div><dt>Starts</dt><dd><?= $h(finance_day($p['starts_on'])) ?></dd></div>
         <div><dt>Ends</dt><dd><?= $h(finance_day($p['ends_on'])) ?></dd></div>
         <?php if ($p['ends_on'] !== $p['original_ends_on']): ?><div><dt>Originally ended</dt><dd><?= $h(finance_day($p['original_ends_on'])) ?></dd></div><?php endif; ?>
-        <?php foreach ($l->dateChanges($id) as $d): ?><div class="wide"><dt>Changed by <?= $h($d['created_by']) ?></dt><dd><?= $h(finance_day($d['old_end']) . ' to ' . finance_day($d['new_end']) . ': ' . $d['reason']) ?> <?= $fileLink($d['attachment'], 'Approval') ?></dd></div><?php endforeach; ?>
+        <?php foreach ($l->dateChanges($id) as $d): ?><div class="wide"><dt>Changed by <?= $h(staff_name($d['created_by'])) ?></dt><dd><?= $h(finance_day($d['old_end']) . ' to ' . finance_day($d['new_end']) . ': ' . $d['reason']) ?> <?= $fileLink($d['attachment'], 'Approval') ?></dd></div><?php endforeach; ?>
     </dl>
 </div>
 <details class="editbox"<?= $editing('end_date') ? ' open' : '' ?>><summary class="btn-ghost">Change end date</summary>
@@ -340,7 +340,7 @@ if ($tab === 'overview'): ?>
         <div>
             <p class="lg-route"><span><?= $h($options[(int) $m['from_line']] ?? '') ?></span> <b aria-label="to">&rarr;</b> <span><?= $h($options[(int) $m['to_line']] ?? '') ?></span></p>
             <p class="lg-why"><?= $h($m['reason']) ?> <?= $fileLink($m['attachment'], 'Approval') ?></p>
-            <p class="lg-who"><?= $h(finance_day($m['moved_on'])) ?>, by <?= $h($m['created_by']) ?></p>
+            <p class="lg-who"><?= $h(finance_day($m['moved_on'])) ?>, by <?= $h(staff_name($m['created_by'])) ?></p>
         </div>
     </li>
 <?php endforeach; ?>
