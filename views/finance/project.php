@@ -57,6 +57,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $by = currentAdminIdentifier();
     // Changing what is already on record asks for the password unless recently confirmed.
     if (in_array($action, ['void', 'move', 'end_date'], true)) Auth::requireSensitiveAuth();
+    // assets/js/ledger.js saves a receipt status without reloading, and wants JSON back.
+    $script = $action === 'receipt' && ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
+    $reply = function (int $code, array $data): void {
+        http_response_code($code);
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        echo json_encode($data);
+        exit;
+    };
     try {
         $once = fn() => CSRF::consumeSubmitToken($_POST['submit_token'] ?? '');
         $done = 'Saved.';
@@ -73,7 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($once()) $l->addExpense($id, $_POST, '', $by);
                 $done = 'Expense added. Available now: ₹' . number_format($l->totals($id)['in_hand'] / 100, 2) . '.';
                 break;
-            case 'receipt': $l->setReceiptStatus($id, (int) ($_POST['expense_id'] ?? 0), $_POST['status'] ?? '', $by); break;
+            case 'receipt':
+                $l->setReceiptStatus($id, (int) ($_POST['expense_id'] ?? 0), $_POST['status'] ?? '', $by);
+                if ($script) $reply(200, ['ok' => true]);
+                break;
             case 'void': $l->void((string) ($_POST['kind'] ?? ''), $id, (int) ($_POST['entry_id'] ?? 0), $_POST['reason'] ?? '', $by); break;
             case 'preview':
                 $file = $_FILES['csv'] ?? null;
@@ -95,7 +107,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . $self . $tab);
             exit;
         }
-    } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
+    } catch (InvalidArgumentException $e) {
+        if ($script) $reply(422, ['ok' => false, 'error' => $e->getMessage()]);
+        $error = $e->getMessage();
+    }
 }
 
 $h = fn($v) => htmlspecialchars((string) $v);
@@ -130,7 +145,7 @@ $t = $l->totals($id); ?>
     <div><span>Spent</span><strong><?= $inr($t['spent']) ?></strong></div>
     <div><span><?= $t['in_hand'] < 0 ? 'Spent more than received' : 'Available now' ?></span><strong><?= $inr(abs($t['in_hand'])) ?></strong></div>
 </div>
-<?php if (!empty($project['drive_url'])): ?><p><a href="<?= $h($project['drive_url']) ?>" target="_blank" rel="noopener noreferrer">Open Drive folder</a></p><?php else: ?><p class="hint">Add the Google Drive folder link under Settings.</p><?php endif; ?>
+<?php if (!empty($p['drive_url'])): ?><p><a href="<?= $h($p['drive_url']) ?>" target="_blank" rel="noopener noreferrer">Open Drive folder</a></p><?php else: ?><p class="hint">Add the Google Drive folder link under Settings.</p><?php endif; ?>
 <?php
 
 if ($tab === 'overview'): ?>
@@ -143,9 +158,22 @@ if ($tab === 'overview'): ?>
 <p><a class="btn-ok" href="<?= $h($self . 'overview&export=ca') ?>">Download CA pack (ZIP)</a> <a class="btn-ghost" href="<?= $h($self . 'overview&export=wmf') ?>">WMF expense CSV</a></p>
 
 <?php elseif ($tab === 'settings'): ?>
+<?php $editing = fn(string $form) => $error !== '' && ($_POST['action'] ?? '') === $form; ?>
 <h2 class="sec-title">Project details</h2>
+<div class="editwrap">
+<div class="readview qcard">
+    <dl class="facts">
+        <dt>Project name</dt><dd><?= $h($p['name']) ?></dd>
+        <dt>Google Drive folder</dt><dd><?php if ($p['drive_url'] !== ''): ?><a href="<?= $h($p['drive_url']) ?>" target="_blank" rel="noopener noreferrer"><?= $h($p['drive_url']) ?></a><?php else: ?>Not set<?php endif; ?></dd>
+        <dt>Total approved by WMF</dt><dd><?= $p['approved_total_paise'] === null ? 'Not set' : $inr($p['approved_total_paise']) ?></dd>
+        <dt>WMF project ID</dt><dd><?= $p['wmf_ref'] !== '' ? $h($p['wmf_ref']) : 'Not set' ?></dd>
+        <dt>IIIT-H reference</dt><dd><?= $p['iiith_ref'] !== '' ? $h($p['iiith_ref']) : 'Not set' ?></dd>
+        <dt>Start date</dt><dd><?= $h(date('j M Y', strtotime($p['starts_on']))) ?></dd>
+    </dl>
+</div>
+<details class="editbox"<?= $editing('details') ? ' open' : '' ?>><summary class="btn-ghost">&#9998; Edit details</summary>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="details">
-    <div class="field"><label for="drive_url">Google Drive folder link</label><input type="url" id="drive_url" name="drive_url" required value="<?= $h($project['drive_url'] ?? '') ?>"></div>
+    <div class="field"><label for="drive_url">Google Drive folder link</label><input type="url" id="drive_url" name="drive_url" required value="<?= $old('drive_url', $p['drive_url']) ?>"></div>
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name', $p['name']) ?>"></div>
     <div class="field"><label for="approved_total">Total approved by WMF (₹)</label><input type="text" id="approved_total" name="approved_total" inputmode="decimal" value="<?= $old('approved_total', $p['approved_total_paise'] === null ? '' : FinanceLedger::money((int) $p['approved_total_paise'])) ?>"></div>
     <div class="row">
@@ -153,19 +181,23 @@ if ($tab === 'overview'): ?>
         <div class="field"><label for="iiith_ref">IIIT-H reference</label><input type="text" id="iiith_ref" name="iiith_ref" maxlength="100" value="<?= $old('iiith_ref', $p['iiith_ref']) ?>"></div>
         <div class="field"><label for="starts_on">Start date</label><input id="starts_on" type="date" name="starts_on" required value="<?= $old('starts_on', $p['starts_on']) ?>"></div>
     </div>
-    <div class="qactions"><button class="btn-ok">Save details</button></div>
+    <div class="qactions"><button class="btn-ok">Save</button> <a class="btn-ghost" href="<?= $h($self . 'settings') ?>">Cancel</a></div>
 </form>
+</details>
+</div>
 
 <h2 class="sec-title">End date</h2>
 <p class="hint">Originally <?= $h($p['original_ends_on']) ?>, now <?= $h($p['ends_on']) ?>.</p>
 <?php foreach ($l->dateChanges($id) as $d): ?><p><?= $h($d['old_end'] . ' → ' . $d['new_end'] . ': ' . $d['reason'] . ' (' . $d['created_by'] . ')') ?> <?= $fileLink($d['attachment'], 'Approval') ?></p><?php endforeach; ?>
+<details class="editbox"<?= $editing('end_date') ? ' open' : '' ?>><summary class="btn-ghost">&#9998; Change end date</summary>
 <form method="POST" enctype="multipart/form-data" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="end_date">
     <div class="row">
         <div class="field"><label for="new_end">New end date</label><input id="new_end" type="date" name="new_end" required></div>
         <div class="field"><label for="reason">Reason</label><input type="text" id="reason" name="reason" required maxlength="500"></div>
     </div>
-    <div class="qactions"><button class="btn-ghost">Change end date</button></div>
+    <div class="qactions"><button class="btn-ok">Save</button> <a class="btn-ghost" href="<?= $h($self . 'settings') ?>">Cancel</a></div>
 </form>
+</details>
 
 <?php elseif ($tab === 'expenses'):
     $all = $l->expenses($id);
@@ -207,9 +239,18 @@ if ($tab === 'overview'): ?>
     <td><bdi><?= $h($e['description']) ?></bdi><br><small><?= $h(trim($e['vendor'] . ' ' . $e['receipt_no'])) ?></small></td>
     <td class="num"><?= $inr($e['total_paise']) ?></td><td class="num"><?= isset($left[(int) $e['id']]) ? $inr($left[(int) $e['id']]) : '' ?></td><td class="num">$<?= number_format($e['total_paise'] / 100 / (float) $e['inr_per_usd'], 2) ?></td>
     <td><?= $fileLink($e['receipt_file'], 'File') ?>
-        <?php if ($e['voided_at']): ?><?= $h($e['receipt_status']) ?><?php else: ?><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="receipt"><input type="hidden" name="expense_id" value="<?= (int) $e['id'] ?>"><select name="status" aria-label="Receipt status"><?= $pick(array_combine(FinanceLedger::RECEIPT_STATUSES, FinanceLedger::RECEIPT_STATUSES), $e['receipt_status']) ?></select> <button class="btn-ghost sm">Save</button></form><?php endif; ?></td>
+        <?php if ($e['voided_at']): ?><?= $h($e['receipt_status']) ?><?php else: $pending = $e['receipt_status'] === 'Pending'; ?>
+        <div class="rcpt" data-status="<?= $h($e['receipt_status']) ?>">
+            <span class="rbadge"><?= $h($e['receipt_status']) ?></span>
+            <details<?= $pending ? ' open' : '' ?>><summary>Change</summary>
+                <form method="POST" data-receipt><?= CSRF::getInputField() ?><input type="hidden" name="action" value="receipt"><input type="hidden" name="expense_id" value="<?= (int) $e['id'] ?>">
+                    <select name="status" aria-label="Receipt status, <?= $h(FinanceLedger::voucher($e)) ?>"><?= $pick(array_combine(FinanceLedger::RECEIPT_STATUSES, FinanceLedger::RECEIPT_STATUSES), $e['receipt_status']) ?></select> <button class="btn-ghost sm">Save</button></form>
+            </details>
+            <small class="rerror" role="alert" hidden></small>
+        </div><?php endif; ?></td>
     <td><?= $e['voided_at'] ? '<strong>Voided</strong><br><small>' . $h($e['void_reason']) . '</small>' : $voidForm('expense', (int) $e['id']) ?></td></tr>
 <?php endforeach; ?></table></div></details>
+<script src="<?= $h(engage_asset('/assets/js/ledger.js')) ?>" defer></script>
 <?php endif; ?>
 
 <?php elseif ($tab === 'releases'): ?>
