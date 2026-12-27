@@ -131,7 +131,9 @@ function engage_header(array $o) {
 <?php foreach (engage_nav_items($aud) as $i):
         $href = (string) ($i['href'] ?? '');
         if (!preg_match('~^/(admin|finance|member)(?!/logout)(/|$)~', $href) || $href === '/members') continue;
-        $on = $here === $href || strpos($here, $href . '/') === 0; ?>
+        $on = $here === $href || strpos($here, $href . '/') === 0;
+        if ($href === '/finance' && strpos($here, '/finance/projects') === 0) $on = false;   // has its own entry
+    ?>
     <a href="<?= $e($href) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= $e($i['label']) ?></a>
 <?php endforeach; ?>
 </nav>
@@ -230,6 +232,7 @@ function engage_nav_items(string $aud, array $c = []): array {
             ['Workspace',        '/admin/dashboard',      null],
             ['Application stats', '/admin/stats',         ['organizer', 'owner']],
             ['Finance',          '/finance',              ['finance', 'owner']],
+            ['Project ledger',   '/finance/projects',     ['finance', 'owner']],
             ['Team',             '/admin/team',           ['owner']],
             ['Audit log',        '/admin/audit',          ['owner']],
             ['Chapter themes',   '/admin/chapter-themes', ['owner']],

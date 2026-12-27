@@ -91,6 +91,8 @@ class Router
         '/finance'                         => 'finance/queue.php',
         '/finance/closed'                  => 'finance/closed.php',
         '/finance/contest-prizes'          => 'finance/contest_prizes.php',
+        '/finance/projects'                => 'finance/projects.php',
+        '/finance/projects/view'           => 'finance/project.php',
         // Old addresses: stubs that open the matching tab of queue.php / closed.php.
         '/finance/reimbursements'          => 'finance/reimbursement_queue.php',
         '/finance/reimbursements/paid'     => 'finance/reimbursement_paid.php',
