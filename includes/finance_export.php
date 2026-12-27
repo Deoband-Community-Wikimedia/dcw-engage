@@ -90,7 +90,7 @@ function finance_ca_sheets(FinanceLedger $l, int $project): array
     }
 
     $about = [['Project', $p['name']], ['WMF project ID', $p['wmf_ref']], ['IIIT-H reference', $p['iiith_ref']], ['Start', $p['starts_on']],
-        ['Original end', $p['original_ends_on']], ['Current end', $p['ends_on']]];
+        ['Original end', $p['original_ends_on']], ['Current end', $p['ends_on']], ['Total approved', $m($l->totals($project)['approved'])]];
 
     return ['project.csv' => finance_csv($about), 'expense-ledger.csv' => finance_csv($ledger), 'category-summary.csv' => finance_csv($summary),
         'tds-register.csv' => finance_csv($tds), 'fund-statement.csv' => finance_csv($statement), 'budget-and-date-history.csv' => finance_csv($history),

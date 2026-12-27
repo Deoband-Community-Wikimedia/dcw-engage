@@ -28,7 +28,7 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 $projects = $l->projects();
 if (!$projects) echo '<div class="empty-note">No projects yet. Add one below.</div>';
 else { ?>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Project</th><th>Dates</th><th class="num">Approved</th><th class="num">Received</th><th class="num">Spent</th><th class="num">In hand</th></tr>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Project</th><th>Dates</th><th class="num">Approved</th><th class="num">Received after TDS</th><th class="num">Spent</th><th class="num">Available</th></tr>
 <?php foreach ($projects as $p): $t = $l->totals((int) $p['id']); ?>
     <tr><td><a href="/finance/projects/view?id=<?= (int) $p['id'] ?>"><?= $h($p['name']) ?></a></td><td><?= $h($p['starts_on'] . ' to ' . $p['ends_on']) ?></td>
         <?php foreach (['approved', 'net', 'spent', 'in_hand'] as $k): ?><td class="num">₹<?= number_format($t[$k] / 100, 2) ?></td><?php endforeach; ?></tr>
@@ -45,6 +45,13 @@ else { ?>
     <div class="row">
         <div class="field"><label for="start">Start date</label><input id="start" type="date" name="starts_on" required value="<?= $old('starts_on') ?>"></div>
         <div class="field"><label for="end">End date</label><input id="end" type="date" name="ends_on" required value="<?= $old('ends_on') ?>"></div>
+    </div>
+    <div class="field"><label for="approved_total">Total approved by WMF (₹)</label><input type="text" id="approved_total" name="approved_total" inputmode="decimal" value="<?= $old('approved_total') ?>"></div>
+    <p class="hint">Already received any money? Enter what reached the account, after TDS. You can add later releases under “Money in”.</p>
+    <div class="row">
+        <div class="field"><label for="received_project">Project: received after TDS (₹)</label><input type="text" id="received_project" name="received_project" inputmode="decimal" value="<?= $old('received_project') ?>"></div>
+        <div class="field"><label for="received_staff">Staff: received after TDS (₹)</label><input type="text" id="received_staff" name="received_staff" inputmode="decimal" value="<?= $old('received_staff') ?>"></div>
+        <div class="field"><label for="received_on">Date received</label><input id="received_on" type="date" name="received_on" value="<?= $old('received_on') ?>"></div>
     </div>
     <div class="qactions"><button class="btn-ok">Create project</button></div>
 </form>

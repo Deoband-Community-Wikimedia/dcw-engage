@@ -1718,6 +1718,7 @@ CREATE TABLE IF NOT EXISTS `finance_projects` (
   `starts_on` date NOT NULL,
   `ends_on` date NOT NULL,
   `original_ends_on` date NOT NULL,
+  `approved_total_paise` bigint(20) DEFAULT NULL,  -- NULL: the approved budget lines are added up instead
   `created_by` varchar(255) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
