@@ -89,6 +89,15 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->assertNull($this->l->budgetSheet($id)[$key]['value']);
     }
 
+    public function testBankInterestAddsToTheBalanceButNotTheGrant(): void
+    {
+        $id = $this->l->createProject(['name' => 'I', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'approved_total' => '1000'], 'f@x');
+        $this->l->addInterest($id, ['received_on' => '2026-09-30', 'amount' => '250.50'], '', 'f@x');
+        $t = $this->l->totals($id);
+        $this->assertSame([25050, 25050, 0, 100000], [$t['interest'], $t['in_hand'], $t['net'], $t['to_receive']]);
+        $this->assertStringContainsString('Bank interest', finance_ca_sheets($this->l, $id)['fund-statement.csv']);
+    }
+
     public function testImportSkipsBlankRowsAndDoesNotDuplicate(): void
     {
         $csv = "Rapid Fund Expense Template,,,,INR\n"

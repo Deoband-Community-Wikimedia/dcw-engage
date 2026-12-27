@@ -73,6 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($once()) $l->move($id, (int) ($_POST['from_line'] ?? 0), (int) ($_POST['to_line'] ?? 0), $_POST['amount'] ?? '', $_POST['moved_on'] ?? '', $_POST['reason'] ?? '', $upload('attachment'), $by);
                 break;
             case 'release': if ($once()) $l->addRelease($id, $_POST, $upload('attachment'), $by); break;
+            case 'interest': if ($once()) $l->addInterest($id, $_POST, $upload('attachment'), $by); break;
             case 'expense':
                 if ($once()) $l->addExpense($id, $_POST, $upload('receipt'), $by);
                 $done = 'Expense added. Available now: ₹' . number_format($l->totals($id)['in_hand'] / 100, 2) . '.';
@@ -130,6 +131,7 @@ $t = $l->totals($id); ?>
 <div class="kv">
     <div><span>Total approved</span><strong><?= $inr($t['approved']) ?></strong></div>
     <div><span>Received after TDS</span><strong><?= $inr($t['net']) ?></strong></div>
+    <?php if ($t['interest']): ?><div><span>Bank interest</span><strong><?= $inr($t['interest']) ?></strong></div><?php endif; ?>
     <div><span>Spent</span><strong><?= $inr($t['spent']) ?></strong></div>
     <div><span><?= $t['in_hand'] < 0 ? 'Spent more than received' : 'Available now' ?></span><strong><?= $inr(abs($t['in_hand'])) ?></strong></div>
 </div>
@@ -171,7 +173,7 @@ if ($tab === 'overview'): ?>
 <?php elseif ($tab === 'expenses'):
     $all = $l->expenses($id);
     // What was left of the money received after each expense, oldest first.
-    $left = []; $balance = $t['net'];
+    $left = []; $balance = $t['net'] + $t['interest'];
     foreach ($all as $e) if (!$e['voided_at']) $left[(int) $e['id']] = $balance -= (int) $e['total_paise'];
     $last = $all ? (float) end($all)['inr_per_usd'] : ''; ?>
 <h2 class="sec-title">Add an expense</h2>
@@ -228,9 +230,19 @@ if ($tab === 'overview'): ?>
     </div>
     <div class="qactions"><button class="btn-ok">Add release</button></div>
 </form>
+<h2 class="sec-title">Record bank interest</h2>
+<form method="POST" enctype="multipart/form-data" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="action" value="interest">
+    <div class="row">
+        <div class="field"><label for="received_on">Date credited</label><input id="received_on" type="date" name="received_on" required value="<?= $old('received_on') ?>"></div>
+        <div class="field"><label for="interest_amount">Amount credited (₹)</label><input type="text" id="interest_amount" name="amount" inputmode="decimal" required value="<?= $old('amount') ?>"></div>
+        <div class="field"><label for="interest_ref">Bank reference</label><input type="text" id="interest_ref" name="bank_ref" maxlength="100"></div>
+        <div class="field"><label for="interest_file">Bank statement</label><input id="interest_file" type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.docx"></div>
+    </div>
+    <div class="qactions"><button class="btn-ok">Add interest</button></div>
+</form>
 <div class="tbl-wrap"><table class="tbl"><tr><th>Date</th><th>Component</th><th class="num">Gross</th><th class="num">TDS</th><th class="num">Net</th><th>Reference</th><th></th></tr>
 <?php foreach ($l->releases($id) as $r): ?>
-<tr><td><?= $h($r['released_on']) ?></td><td><?= $h($comp[$r['component']]) ?></td><td class="num"><?= $inr($r['gross_paise']) ?></td><td class="num"><?= $inr($r['tds_paise']) ?></td><td class="num"><?= $inr($r['net_paise']) ?></td>
+<tr><td><?= $h($r['released_on']) ?></td><td><?= $h($comp[$r['component']] ?? 'Bank interest') ?></td><td class="num"><?= $inr($r['gross_paise']) ?></td><td class="num"><?= $inr($r['tds_paise']) ?></td><td class="num"><?= $inr($r['net_paise']) ?></td>
     <td><?= $h($r['bank_ref']) ?> <?= $fileLink($r['attachment'], 'File') ?></td>
     <td><?= $r['voided_at'] ? '<strong>Voided</strong><br><small>' . $h($r['void_reason']) . '</small>' : $voidForm('release', (int) $r['id']) ?></td></tr>
 <?php endforeach; ?></table></div>
@@ -241,6 +253,7 @@ if ($tab === 'overview'): ?>
     foreach ($lines as $b) if ($b['id']) $options[(int) $b['id']] = $b['category'] . ' (' . $comp[$b['component']] . ')';
     $sum = ['pre' => 0, 'post' => 0, 'spent' => 0];
     $signed = fn($v) => ($v < 0 ? '−' : '') . $inr(abs($v)); ?>
+<?php if ($t['interest']) echo '<p class="hint">' . $h($inr($t['interest'])) . ' of bank interest can also be spent. It is not part of these budgets.</p>'; ?>
 <p class="hint">Type each category’s budget before TDS, then press Save. TDS (1% project, 10% staff) is taken off for you.</p>
 <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="budgets">
 <div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th class="num">Budget before TDS (₹)</th><th class="num">After TDS</th><th class="num">Spent</th><th class="num">Remaining</th></tr>

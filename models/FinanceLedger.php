@@ -334,6 +334,18 @@ class FinanceLedger
         return $id;
     }
 
+    /** Interest the bank paid on project money. It can be spent, but is not part of the grant: no TDS is worked out. */
+    public function addInterest(int $project, array $in, string $attachment, string $by): int
+    {
+        $this->need($project);
+        $sum = self::amount($in['amount'] ?? '', 'Interest amount');
+        $this->q("INSERT INTO finance_releases (project_id, released_on, component, gross_paise, tds_paise, net_paise, bank_ref, attachment, created_by) VALUES (?,?,'interest',?,0,?,?,?,?)",
+            [$project, self::date($in['received_on'] ?? '', 'Date'), $sum, $sum, self::text($in['bank_ref'] ?? '', 100), $attachment, $by]);
+        $id = (int) $this->db->lastInsertId();
+        $this->log('interest_added', $project, "release #$id: " . self::money($sum), $by);
+        return $id;
+    }
+
     public function releases(int $project): array { return $this->rows('SELECT * FROM finance_releases WHERE project_id = ? ORDER BY released_on, id', [$project]); }
 
     // ---- expenses -----------------------------------------------------------------------------------
@@ -429,7 +441,7 @@ class FinanceLedger
 
     public function totals(int $project): array
     {
-        $t = ['requested' => 0, 'approved' => 0, 'allocated' => 0, 'spent' => 0, 'gross' => 0, 'tds' => 0, 'net' => 0, 'missing_receipts' => 0];
+        $t = ['requested' => 0, 'approved' => 0, 'allocated' => 0, 'spent' => 0, 'gross' => 0, 'tds' => 0, 'net' => 0, 'interest' => 0, 'missing_receipts' => 0];
         foreach ($this->budget($project) as $l) {
             $t['requested'] += (int) $l['requested_paise'];
             $t['allocated'] += (int) $l['approved_paise'];
@@ -439,10 +451,11 @@ class FinanceLedger
         $t['approved'] = $total === null ? $t['allocated'] : (int) $total;
         foreach ($this->releases($project) as $r) {
             if ($r['voided_at']) continue;
+            if ($r['component'] === 'interest') { $t['interest'] += (int) $r['net_paise']; continue; }
             foreach (['gross', 'tds', 'net'] as $k) $t[$k] += (int) $r[$k . '_paise'];
         }
         $t['missing_receipts'] = (int) $this->q("SELECT COUNT(*) FROM finance_expenses WHERE project_id = ? AND voided_at IS NULL AND receipt_file = ''", [$project])->fetchColumn();
-        $t['in_hand'] = $t['net'] - $t['spent'];
+        $t['in_hand'] = $t['net'] + $t['interest'] - $t['spent'];
         $t['unused'] = $t['approved'] - $t['spent'];
         $t['to_receive'] = $t['approved'] - $t['gross'];
         return $t;
