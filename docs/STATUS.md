@@ -34,6 +34,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
 | Staff sign-in security | ✅ | Two-factor (required for owners and finance), recovery codes, password confirmation before sensitive actions, database-backed rate limits |
 | Automated checks | ✅ | On pull requests: PHP lint and tests, PHPStan (level 0), composer audit, browser checks, end-to-end scripts |
+| Project ledger | ✅ | Budget by category, reallocations, money received, expenses, category summary with TDS, CA pack. Finance and owners only |
 | Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
 ### More detail
@@ -55,6 +56,11 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
 
 ## Recent changes
+
+Project ledger (#434):
+
+- ✅ Approved total and money received after TDS can be entered with a project; the available balance shows on every tab and the dashboard. Needs `migrations/2026_12_29_project_approved_total.sql`.
+- ✅ Summary tab: total, TDS, spent including TDS and remaining for each category, with editing and removal of budget lines.
 
 Contest word counting:
 

@@ -2,7 +2,7 @@
 
 ## Project ledger
 
-Finance and owners track each project at `/finance/projects`. Needs `migrations/2026_12_28_project_ledger.sql` and `2026_12_29_project_approved_total.sql` and the PHP zip extension. Back up `uploads/finance/`: it holds the receipts.
+Finance and owners track each project at `/finance/projects`. The Summary tab shows each category's budget, TDS (1% project, 10% staff, counted as spent), spent and remaining, and budget lines can be edited or removed there. Needs `migrations/2026_12_28_project_ledger.sql` and `2026_12_29_project_approved_total.sql` and the PHP zip extension. Back up `uploads/finance/`: it holds the receipts.
 
 DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It brings together public program forms, membership, member services and rewards, and staff workflows for reviewing and administering them.
 

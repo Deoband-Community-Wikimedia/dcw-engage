@@ -78,6 +78,21 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->assertNotContains('R', array_column($this->l->projects(), 'name'));
     }
 
+    public function testBudgetLinesCanBeEditedAndRemoved(): void
+    {
+        $id = $this->l->createProject(['name' => 'E', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31'], 'f@x');
+        $cat = (int) $this->l->categories()[0]['id'];
+        $this->l->setBudgetLine($id, $cat, 'staff', '', '1000', 'f@x');
+        $line = (int) $this->l->budget($id)[0]['id'];
+        $this->l->editBudgetLine($id, $line, ['category_id' => $cat, 'component' => 'project', 'approved' => '2000'], false, 'f@x');
+        $b = $this->l->budget($id)[0];
+        $this->assertSame(['project', 200000], [$b['component'], (int) $b['approved_paise']]);
+        $this->assertSame(2000, FinanceLedger::budgetTds(200000, 'project'));
+        $this->refused(fn() => $this->l->editBudgetLine($this->id, $line, [], true, 'f@x'));
+        $this->l->editBudgetLine($id, $line, [], true, 'f@x');
+        $this->assertSame([], $this->l->budget($id));
+    }
+
     public function testImportSkipsBlankRowsAndDoesNotDuplicate(): void
     {
         $csv = "Rapid Fund Expense Template,,,,INR\n"

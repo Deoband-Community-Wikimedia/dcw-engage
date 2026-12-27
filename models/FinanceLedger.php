@@ -189,14 +189,65 @@ class FinanceLedger
         $ok = trim((string) $approved) === '' ? null : self::amount($approved, 'Approved', true);
         $old = null;
         foreach ($this->budget($project) as $l) if ((int) $l['category_id'] === $cat && $l['component'] === $comp) $old = $l;
-        if ($old && ($ok ?? 0) + $old['moved'] < max(0, min($old['spent'], $old['revised']))) {
-            throw new InvalidArgumentException('That approved amount would be less than what has already been spent or moved out.');
+        $new = (int) $ok + ($old['moved'] ?? 0);
+        if ($old && ($old['spent'] > 0 || $old['moved']) && $new < $old['revised'] && !self::covers($new, $old['spent'], $comp)) {
+            throw new InvalidArgumentException('That approved amount would be less than what has already been spent (plus TDS) or moved out.');
         }
         $this->q('INSERT INTO finance_budget_lines (project_id, category_id, component, requested_paise, approved_paise) VALUES (?,?,?,?,?)
                   ON DUPLICATE KEY UPDATE requested_paise = VALUES(requested_paise), approved_paise = VALUES(approved_paise)', [$project, $cat, $comp, $ask, $ok]);
         $show = fn($v) => $v === null ? 'not decided' : self::money((int) $v);
         $this->log('budget_line', $project, "category #$cat $comp: requested " . $show($old['requested_paise'] ?? null) . ' -> ' . self::money($ask)
             . ', approved ' . $show($old['approved_paise'] ?? null) . ' -> ' . $show($ok), $by);
+    }
+
+    /** TDS taken out of a category's budget, at the usual rate for its component. */
+    public static function budgetTds(int $paise, string $component): int
+    {
+        return (int) round(max(0, $paise) * self::TDS_PERCENT[$component] / 100);
+    }
+
+    /** Whether a budget still covers what is spent, once TDS is taken out. */
+    private static function covers(int $budget, int $spent, string $component): bool
+    {
+        return $budget >= 0 && $budget - self::budgetTds($budget, $component) >= $spent;
+    }
+
+    /**
+     * Changes one budget line. Category and component can change, and the line can be removed, only while nothing
+     * is spent from it and no reallocation names it. An empty amount means "not decided".
+     */
+    public function editBudgetLine(int $project, int $line, array $in, bool $remove, string $by): void
+    {
+        $this->need($project);
+        $old = null;
+        foreach ($this->budget($project) as $l) if ($line && (int) $l['id'] === $line) $old = $l;
+        if (!$old) throw new InvalidArgumentException('That budget line was not found.');
+        $moved = false;
+        foreach ($this->moves($project) as $m) if ((int) $m['from_line'] === $line || (int) $m['to_line'] === $line) $moved = true;
+        $used = $moved || $old['spent'] > 0;
+        $was = "line #$line category #{$old['category_id']} {$old['component']}, approved " . ($old['approved_paise'] === null ? 'not decided' : self::money((int) $old['approved_paise']));
+        if ($remove) {
+            if ($used) throw new InvalidArgumentException('This line has spending or reallocations, so it cannot be removed.');
+            $this->q('DELETE FROM finance_budget_lines WHERE id = ? AND project_id = ?', [$line, $project]);
+            $this->log('budget_line_removed', $project, $was, $by);
+            return;
+        }
+        $cat = $this->categoryId($in['category_id'] ?? 0);
+        $comp = self::component($in['component'] ?? '');
+        $same = $cat === (int) $old['category_id'] && $comp === $old['component'];
+        if (!$same) {
+            if ($used) throw new InvalidArgumentException('This line has spending or reallocations, so only its amount can change.');
+            foreach ($this->budget($project) as $l) {
+                if ((int) $l['category_id'] === $cat && $l['component'] === $comp) throw new InvalidArgumentException('That category already has a line.');
+            }
+        }
+        $ok = self::optionalAmount($in['approved'] ?? '', 'Approved');
+        $new = (int) $ok + $old['moved'];
+        if ($used && $new < $old['revised'] && !self::covers($new, $old['spent'], $comp)) {
+            throw new InvalidArgumentException('That amount would not cover what is already spent plus TDS.');
+        }
+        $this->q('UPDATE finance_budget_lines SET category_id = ?, component = ?, approved_paise = ? WHERE id = ? AND project_id = ?', [$cat, $comp, $ok, $line, $project]);
+        $this->log('budget_line', $project, "$was -> category #$cat $comp, approved " . ($ok === null ? 'not decided' : self::money($ok)), $by);
     }
 
     /**
@@ -242,8 +293,11 @@ class FinanceLedger
         $why = self::text($reason, 500, 'A reason');
         $lines = array_column($this->budget($project), null, 'id');
         if ($from === $to || !$from || !$to || !isset($lines[$from], $lines[$to])) throw new InvalidArgumentException('Choose two different budget lines.');
-        $free = $lines[$from]['revised'] - $lines[$from]['spent'];
-        if ($sum > $free) throw new InvalidArgumentException('Only ₹' . self::money(max(0, $free)) . ' is unspent in that line.');
+        $line = $lines[$from];
+        if (!self::covers($line['revised'] - $sum, $line['spent'], $line['component'])) {
+            $keep = (int) ceil($line['spent'] * 100 / (100 - self::TDS_PERCENT[$line['component']]));
+            throw new InvalidArgumentException('Only ₹' . self::money(max(0, $line['revised'] - $keep)) . ' can be moved out of that line after spending and TDS.');
+        }
         $this->q('INSERT INTO finance_budget_moves (project_id, from_line, to_line, amount_paise, moved_on, reason, attachment, created_by) VALUES (?,?,?,?,?,?,?,?)',
             [$project, $from, $to, $sum, $date, $why, $attachment, $by]);
         $this->log('budget_moved', $project, '₹' . self::money($sum) . " from line #$from to line #$to: $why", $by);
