@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/staff_name.php';
 // includes/internal_notes_ui.php
 // The "Internal notes" box shown under a request card on the staff pages
 // (finance queue, internet review, reimbursement review).
@@ -21,7 +22,7 @@ function internal_notes_block(string $queue, int $id, array $notes, string $butt
         <summary>Internal notes (<?= count($notes) ?>): staff only, never shown to the applicant</summary>
         <?php foreach ($notes as $n): ?>
             <div class="inote">
-                <div class="inote-meta"><?= $h($n['author_email']) ?> &middot; <?= $h($n['created_at']) ?> UTC</div>
+                <div class="inote-meta"><?= $h(staff_name($n['author_email'])) ?> &middot; <?= $h($n['created_at']) ?> UTC</div>
                 <?= nl2br($h($n['body'])) ?>
             </div>
         <?php endforeach; ?>

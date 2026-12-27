@@ -218,7 +218,7 @@
                 <td><?= $h($s['full_name'] ?: ($s['email'] ?: '—')) ?><span class="sub"><?= $h($s['email']) ?></span></td>
                 <td><code><?= $h($s['member_id']) ?></code></td>
                 <td class="u-white-space-pre-wrap"><?= $h($s['reason']) ?></td>
-                <td><?= $h($s['struck_by']) ?></td>
+                <td><?= $h(staff_name($s['struck_by'])) ?></td>
                 <td><?= $h(ist_label((string) $s['struck_at'], 'j M Y')) ?></td>
                 <td>
                     <form method="POST" class="idform u-margin-0"><?= CSRF::getInputField() ?>

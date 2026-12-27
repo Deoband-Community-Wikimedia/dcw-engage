@@ -148,6 +148,8 @@ An account can hold several roles. Owners can reach every staff area (some self-
 | `membership_coordinator` | Membership review and forms for assigned chapters |
 | `technical_manager` | Technical issues and diagnostics |
 
+Each team member has a name, set on the invitation, the Team page or Account security. Team emails greet them by it and workspace pages show it in place of the email address. Records and logs still store the address. Needs `migrations/2027_01_02_staff_names.sql`.
+
 Staff join by emailed invitation. Owners manage roles and chapter assignments at `/admin/team`.
 
 ### Staff sign-in security

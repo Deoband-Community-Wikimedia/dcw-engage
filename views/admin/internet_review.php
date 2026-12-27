@@ -232,7 +232,7 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
                 <strong>Checked by the system when this was submitted</strong>
                 <span class="u-color-var-muted">(<?= htmlspecialchars(ist_datetime($snap['checked_at'])) ?> IST)</span><br>
                 <?php if (($snap['route'] ?? '') === 'technical' && !empty($snap['tech'])): ?>
-                    On the technical contributors list. Added by <?= htmlspecialchars((string) $snap['tech']['added_by']) ?>
+                    On the technical contributors list. Added by <?= htmlspecialchars(staff_name($snap['tech']['added_by'])) ?>
                     on <?= htmlspecialchars(date('j M Y', strtotime((string) $snap['tech']['added_at']))) ?>:
                     &ldquo;<?= htmlspecialchars((string) $snap['tech']['reason']) ?>&rdquo;<?= !empty($snap['tech']['confirmed_until'])
                         ? ', confirmed until ' . htmlspecialchars(date('j M Y', strtotime((string) $snap['tech']['confirmed_until']))) : '' ?>.
@@ -303,7 +303,7 @@ function internet_review_card(array $req, InternetSupportModel $model, InternalN
                     <div class="msg">
                         <div class="msg-meta">
                             <?php if ($m['sender'] === 'reviewer'): ?>
-                                Reviewer (<?= htmlspecialchars((string) $m['author']) ?>) — the applicant sees "DCW reviewer"
+                                Reviewer (<?= htmlspecialchars(staff_name($m['author'])) ?>) — the applicant sees "DCW reviewer"
                             <?php else: ?>
                                 Applicant
                             <?php endif; ?>

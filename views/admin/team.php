@@ -136,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // is helpful here rather than an account-enumeration risk.
             team_flash('error', $email . ' already has an account.');
         } else {
-            $invite = $invites->create($email, $roles, Auth::id(), Auth::email(), $chapters);
+            $invite = $invites->create($email, $roles, Auth::id(), Auth::email(), $chapters, $_POST['name'] ?? '');
             AuditLog::record(
                 'invite.created', Auth::id(), Auth::email(), $email,
                 'Roles: ' . implode(', ', $roles) . ($chapters ? '; Chapters: ' . implode(', ', $chapters) : '')
@@ -149,7 +149,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $email,
                 $invite['token'],
                 Auth::email(),
-                $invite['expires_at']
+                $invite['expires_at'],
+                staff_clean_name($_POST['name'] ?? '')
             );
 
             if ($sent) {
@@ -215,6 +216,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             team_flash('error', 'That account no longer exists.');
         }
+    } elseif ($action === 'set_name') {
+        staff_set_name((int) ($_POST['admin_id'] ?? 0), (string) ($_POST['name'] ?? ''));
+        team_flash('success', 'Name saved.');
     } elseif ($action === 'send_agreement') {
         $sent = 0;
         $failed = [];
@@ -332,6 +336,11 @@ engage_header([
         <input type="hidden" name="action" value="invite">
 
         <div class="field">
+            <label for="name">Name</label>
+            <input type="text" name="name" id="name" required maxlength="100">
+        </div>
+
+        <div class="field">
             <label for="email">Email address</label>
             <input type="email" name="email" id="email" required placeholder="name@dcwwiki.org">
         </div>
@@ -390,7 +399,7 @@ engage_header([
                                 <span class="sub">Chapters: <?= htmlspecialchars(team_chapter_names($invite['chapter_list'])) ?></span>
                             <?php endif; ?>
                         </td>
-                        <td><?= htmlspecialchars($invite['invited_by_email']) ?></td>
+                        <td><?= htmlspecialchars(staff_name($invite['invited_by_email'])) ?></td>
                         <td>
                             <?php if ($invite['is_expired']): ?>
                                 <span class="pill pill-expired">Expired</span>
@@ -458,7 +467,11 @@ engage_header([
                 ?>
                 <tr>
                     <td>
-                        <?= htmlspecialchars($person['email']) ?>
+                        <?php if ($person['name'] !== ''): ?><strong><?= htmlspecialchars($person['name']) ?></strong><span class="sub"><?= htmlspecialchars($person['email']) ?></span><?php else: ?><?= htmlspecialchars($person['email']) ?><?php endif; ?>
+                        <details><summary><?= $person['name'] === '' ? 'Add name' : 'Edit name' ?></summary>
+                            <form method="POST"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="action" value="set_name"><input type="hidden" name="admin_id" value="<?= (int) $person['id'] ?>">
+                                <input type="text" name="name" maxlength="100" aria-label="Name for <?= htmlspecialchars($person['email']) ?>" value="<?= htmlspecialchars($person['name']) ?>"> <button class="btn-ghost sm">Save</button></form>
+                        </details>
                         <?php if ($isSelf): ?>
                             <span class="sub">(you)</span>
                         <?php endif; ?>

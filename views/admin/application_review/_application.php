@@ -237,7 +237,7 @@
         <?php foreach ($hist as $item): ?>
             <li data-css="--c: <?= $h($histTone[$item['decision']] ?? '#1F7A74') ?>">
                 <b><?= $h($histName[$item['decision']] ?? ucfirst(str_replace('_', ' ', $item['decision']))) ?></b>
-                <span class="who"><?= $h($item['decided_by']) ?> &middot; <?= $h(ist_label((string) $item['decided_at'])) ?></span>
+                <span class="who"><?= $h(staff_name($item['decided_by'])) ?> &middot; <?= $h(ist_label((string) $item['decided_at'])) ?></span>
                 <?php if ($item['reason']): ?><div class="why"><?= nl2br($h($item['reason'])) ?></div><?php endif; ?>
             </li>
         <?php endforeach; ?>

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../includes/staff_name.php';
 /**
  * DCW Engage - Organizer Invitations
  *
@@ -142,7 +143,7 @@ class InviteModel {
      * method does not enforce that itself, so the check belongs in the view
      * that collects the invite form (team.php).
      */
-    public function create($email, $roles, $invitedById, $invitedByEmail, $chapters = []) {
+    public function create($email, $roles, $invitedById, $invitedByEmail, $chapters = [], $name = '') {
         $roles = self::normalizeRoles($roles);
         if (!$roles) {
             throw new InvalidArgumentException('At least one valid role is required.');
@@ -172,10 +173,11 @@ class InviteModel {
 
             $this->db->prepare(
                 "INSERT INTO admin_invites
-                    (email, token_hash, role, roles, chapters, invited_by, invited_by_email, expires_at)
-                 VALUES (:email, :hash, :role, :roles, :chapters, :by_id, :by_email, NOW() + INTERVAL :seconds SECOND)"
+                    (email, name, token_hash, role, roles, chapters, invited_by, invited_by_email, expires_at)
+                 VALUES (:email, :name, :hash, :role, :roles, :chapters, :by_id, :by_email, NOW() + INTERVAL :seconds SECOND)"
             )->execute([
                 'email'    => $email,
+                'name'     => staff_clean_name($name),
                 'hash'     => $this->hashToken($token),
                 'role'     => $primary,
                 'roles'    => implode(',', $roles),
@@ -265,10 +267,11 @@ class InviteModel {
             }
 
             $this->db->prepare(
-                "INSERT INTO admin_users (email, password_hash, role)
-                 VALUES (:email, :hash, :role)"
+                "INSERT INTO admin_users (email, name, password_hash, role)
+                 VALUES (:email, :name, :hash, :role)"
             )->execute([
                 'email' => $invite['email'],
+                'name'  => (string) ($invite['name'] ?? ''),
                 'hash'  => password_hash($password, PASSWORD_DEFAULT),
                 'role'  => $roles[0],
             ]);
@@ -330,7 +333,7 @@ class InviteModel {
     /** Everyone who can currently sign in, with their full role list. */
     public function listOrganizers() {
         $rows = $this->db->query(
-            "SELECT u.id, u.email, u.role, u.created_at, u.last_login,
+            "SELECT u.id, u.email, u.name, u.role, u.created_at, u.last_login,
                     GROUP_CONCAT(r.role) AS roles_csv
              FROM admin_users u
              LEFT JOIN admin_user_roles r ON r.admin_id = u.id

@@ -326,7 +326,7 @@
                     The award letter must contain <code>[{confirm_link} Confirm your place]</code> where the link should appear; confirmation can only be turned on once it does, and letters are on.
                     Answers are stored encrypted. Declining only flags the place as free: nothing is released automatically, and you accept whoever you choose.
                     If someone declines by email or phone, use &ldquo;Mark declined&rdquo; on their row to record it.
-                    <?php if (!empty($CS['saved_at'])): ?>Last saved <?= $h($CS['saved_at']) ?> by <?= $h($CS['saved_by']) ?>.<?php endif; ?></p>
+                    <?php if (!empty($CS['saved_at'])): ?>Last saved <?= $h($CS['saved_at']) ?> by <?= $h(staff_name($CS['saved_by'])) ?>.<?php endif; ?></p>
                 <?php if (!$srcReady): ?><p class="hint u-color-var-accent">Add <code>mail.src_reply_to</code> to config.php before turning confirmation on.</p><?php endif; ?>
 
                 <div class="actrow">
@@ -366,7 +366,7 @@
                 <p class="hint">Each email starts with &ldquo;Dear &lt;applicant name&gt;,&rdquo; and ends with &ldquo;Scholarship Review Committee, Deoband Community Wikimedia&rdquo;; write only what goes between.
                     Replies go to the committee address. Use <code>{event}</code> for the event name.
                     Formatting: <code>'''bold'''</code> <code>''italic''</code> <code>[https://example.org link text]</code> <code>* bullet</code> <code># numbered</code> <code>== heading ==</code>.
-                    <?php if (!empty($L['saved_at'])): ?>Last saved <?= $h($L['saved_at']) ?> by <?= $h($L['saved_by']) ?> (version <?= (int) $L['version'] ?>).<?php endif; ?></p>
+                    <?php if (!empty($L['saved_at'])): ?>Last saved <?= $h($L['saved_at']) ?> by <?= $h(staff_name($L['saved_by'])) ?> (version <?= (int) $L['version'] ?>).<?php endif; ?></p>
                 <?php if (!$srcReady): ?><p class="hint u-color-var-accent">Add <code>mail.src_reply_to</code> to config.php before turning letters on.</p><?php endif; ?>
 
                 <div class="actrow">

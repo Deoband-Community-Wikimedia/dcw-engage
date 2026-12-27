@@ -41,6 +41,12 @@ unset($_SESSION['security_notice']);
 $pwError = '';
 $action  = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string) ($_POST['action'] ?? '') : '';
 
+if ($action === 'save_name') {
+    if (CSRF::validate($_POST['csrf_token'] ?? '')) staff_set_name((int) Auth::id(), (string) ($_POST['name'] ?? ''));
+    header('Location: /admin/security');
+    exit;
+}
+
 // The password section works whether or not two-factor is available on this server.
 if ($action === 'change_password' || $action === 'email_reset') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
@@ -249,6 +255,13 @@ engage_header([
 <?php endif; ?>
 
 <?php if (!is_array($codesOnce)): ?>
+    <h2>Your name</h2>
+    <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="save_name">
+        <label for="name">Shown in team emails and records</label>
+        <input type="text" id="name" name="name" maxlength="100" value="<?= htmlspecialchars(staff_name($email) === $email ? '' : staff_name($email)) ?>">
+        <button type="submit">Save name</button>
+    </form>
+
     <h2 id="password">Change password</h2>
     <?php if ($notice === 'password'): ?>
         <div class="alert ok" role="status">Password changed. Your other sessions and remembered devices are signed out.</div>
