@@ -44,13 +44,13 @@ engage_header([
         <div class="alert error" role="alert"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
-    <?= team_agreement_html() ?>
+    <div class="agree-doc"><?= team_agreement_html() ?></div>
 
 <?php if ($pending): ?>
     <form method="POST">
         <?= CSRF::getInputField() ?>
         <input type="hidden" name="next" value="<?= htmlspecialchars($next, ENT_QUOTES) ?>">
-        <label><input type="checkbox" name="agree" value="1" required class="u-width-auto-margin-0"> I have read and accept this agreement.</label>
+        <label class="agree-check"><input type="checkbox" name="agree" value="1" required> I have read and accept this agreement.</label>
         <button type="submit" class="btn-primary">Accept and continue</button>
     </form>
 <?php else: ?>

@@ -120,9 +120,9 @@ engage_header([
 
         <details>
             <summary>Read the confidentiality agreement</summary>
-            <?= team_agreement_html() ?>
+            <div class="ga-agree-box agree-doc"><?= team_agreement_html() ?></div>
         </details>
-        <label><input type="checkbox" name="agree" value="1" required class="u-width-auto-margin-0"> I have read and accept the confidentiality agreement.</label>
+        <label class="agree-check"><input type="checkbox" name="agree" value="1" required> I have read and accept the confidentiality agreement.</label>
 
         <button type="submit" class="btn-primary">Activate account</button>
     </form>
