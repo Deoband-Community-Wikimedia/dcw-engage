@@ -1,9 +1,5 @@
 # DCW Engage
 
-## Project ledger
-
-Finance and owners track each project at `/finance/projects`. On the Budget tab, type each category's budget before TDS (1% project, 10% staff) and save them together; it shows the after-TDS amount, spent and remaining. Bank interest is recorded under Money in: it adds to the available balance but not to the grant. Receipts, bank statements and approvals are kept in the project's Google Drive folder; each expense records its receipt status and has a serial number. Needs `migrations/2026_12_28_project_ledger.sql` and `2026_12_29_project_approved_total.sql` , `2026_12_30_project_interest.sql` and `2026_12_31_project_drive_folder.sql` and the PHP zip extension. Back up `uploads/finance/`: it holds the receipts.
-
 DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It brings together public program forms, membership, member services and rewards, and staff workflows for reviewing and administering them.
 
 - **Live portal:** <https://engage.dcwwiki.org/>
@@ -114,6 +110,18 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Publishing emails each winner. Where prize details are needed, the email has a private 30-day link, so no sign-in is needed. For a winner with no email address, an organizer can make the link and send it themselves. Needs `migrations/2026_12_25_contest_claims.sql`.
 - Voucher winners choose Amazon or Flipkart. Finance can download a PDF receipt for each paid prize; it keeps the masked UPI ID or the voucher email, and the full payment reference. Needs `migrations/2026_12_25_contest_voucher_receipts.sql`.
 
+### Project ledger
+
+Finance and owners track each funded project at `/finance/projects`.
+
+- **Project:** total approved, dates with extension history, references and a Google Drive folder link.
+- **Budget:** an amount per category before TDS (1% project, 10% staff), with the after-TDS amount, spent and remaining, and reallocations between categories.
+- **Money in:** releases entered as the amount received after TDS, and bank interest, which can be spent but is not part of the grant.
+- **Expenses:** serial number, category, amounts in INR and USD, and receipt status (Pending, Uploaded to Drive or Not available). Entries are voided, never deleted. A CSV sheet can be imported.
+- **Exports:** CA pack (ZIP) and WMF expense CSV.
+
+Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/2026_12_28_project_ledger.sql`, `2026_12_29_project_approved_total.sql`, `2026_12_30_project_interest.sql` and `2026_12_31_project_drive_folder.sql`, in that order.
+
 ### Events, community records and support
 
 - **Event cards:** create events, add or import participants with roles, preview cards and download a print file.
@@ -131,7 +139,7 @@ An account can hold several roles. Owners can reach every staff area (some self-
 | --- | --- |
 | `owner` | Everything, plus team management, audit log, chapter theme preview and bulk email |
 | `organizer` | Forms, application and feedback review, contests, event cards, member activity |
-| `finance` | Payment queue, closed requests, receipts, contest prizes |
+| `finance` | Payment queue, closed requests, receipts, contest prizes, project ledger |
 | `support_reviewer` | Reimbursement and Internet Support review, goodies, gadgets, email a member |
 | `member_support` ("DCW Support") | Member support conversations |
 | `membership_reviewer` | Membership review, cards, forms, public directory, community records, member activity |
@@ -246,6 +254,7 @@ Then visit `http://localhost:8000/`. Useful routes include:
 | `/admin/reimbursements/review`, `/admin/internet-review` | Support request review |
 | `/admin/goodies`, `/admin/assets`, `/admin/contests`, `/admin/event-cards` | Program administration |
 | `/finance` | Combined payment queue |
+| `/finance/projects` | Project ledger |
 
 The full route list is in `includes/router.php`.
 
