@@ -59,12 +59,12 @@ function contest_score_table(array $c, array $tiers): void
 }
 
 /**
- * One collapsible row per entry. $rows must already be filtered to the queue being shown.
+ * One collapsed group per submitter, holding one collapsible row per entry. $rows must already be filtered to the queue being shown.
  * Without JavaScript it still works: rows are <details> and each decision is an ordinary form post.
  * Options: locked   results are published, no buttons
  *          redecide organisers: keep Accept / Reject on decided entries, and offer Undo
  *          blocked  callable($row), true when this viewer may not review it (their own)
- *          open     id of the row to show expanded; on the Pending tab the first reviewable one otherwise
+ *          open     id of a row to show expanded, along with its group (where a no-JavaScript decision lands)
  */
 function contest_review_cards(array $rows, string $f, array $opt = []): void
 {
@@ -76,12 +76,9 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
     $locked = !empty($opt['locked']); $redecide = !empty($opt['redecide']); $blocked = $opt['blocked'] ?? null;
     $rows = array_values($rows);
     $open = (int) ($opt['open'] ?? 0);
-    if (!in_array($open, array_map(fn($p) => (int) $p['id'], $rows), true)) {
-        $open = 0;
-        if ($f === 'pending' && !$locked) {
-            foreach ($rows as $p) if (!$blocked || !$blocked($p)) { $open = (int) $p['id']; break; }
-        }
-    }
+    $groups = [];
+    foreach ($rows as $p) $groups[(string) $p['member_id']][] = $p;
+    $rows = array_merge(...array_values($groups));   // "next" below must follow the order shown
     $names = array_unique(array_column($rows, 'username'));
     natcasesort($names);
     ?>
@@ -93,9 +90,29 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
     </div>
     <div class="jlist" data-tab="<?= $h($f) ?>"<?= $redecide ? ' data-undo' : '' ?>>
 <?php
-    foreach ($rows as $i => $p) {
+    $i = 0;
+    foreach ($groups as $group):
+        $words = array_sum(array_column($group, 'words'));
+        $score = array_sum(array_column($group, 'score'));
+        $here  = in_array($open, array_map(fn($p) => (int) $p['id'], $group), true);
+        // On the Pending tab, opening a group shows its first reviewable entry straight away.
+        $first = 0;
+        if ($f === 'pending' && !$locked && !$here) {
+            foreach ($group as $p) if (!$blocked || !$blocked($p)) { $first = (int) $p['id']; break; }
+        }
+        ?>
+    <details class="jgroup" data-user="<?= $h($group[0]['username']) ?>"<?= $here ? ' open' : '' ?>>
+        <summary>
+            <b><bdi><?= $h($group[0]['username']) ?></bdi></b>
+            <span class="jfacts"><?= count($group) ?> <?= count($group) === 1 ? 'entry' : 'entries' ?> &middot; <?= number_format($words) ?> words &middot; score <?= (int) $score ?></span>
+            <span class="jleft is-<?= $h($f) ?>"><?= count($group) . ' ' . $h($f) ?></span>
+        </summary>
+        <div class="jrows">
+<?php
+    foreach ($group as $p) {
         // Without JavaScript, where to land after deciding: the next row, or the previous one for the last.
         $next = (int) ($rows[$i + 1]['id'] ?? $rows[$i - 1]['id'] ?? 0);
+        $i++;
         $title = rawurlencode(str_replace(' ', '_', $p['title']));
         $page  = 'https://' . $h($p['wiki']) . '/wiki/' . $title;
         $hist  = 'https://' . $h($p['wiki']) . '/w/index.php?title=' . $title . '&amp;action=history';
@@ -103,9 +120,9 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
         $act   = !$locked && ($redecide || $d === 'pending');
         $own   = $act && $blocked && $blocked($p);
         ?>
-    <details id="e<?= (int) $p['id'] ?>" class="jcard is-<?= $d ?>" data-status="<?= $d ?>" data-user="<?= $h($p['username']) ?>" data-title="<?= $h($p['title']) ?>" data-type="<?= $p['is_new'] ? 'new' : 'expand' ?>" data-words="<?= (int) $p['words'] ?>" data-score="<?= (int) $p['score'] ?>"<?= $own ? ' data-own' : '' ?><?= (int) $p['id'] === $open ? ' open' : '' ?>>
+    <details id="e<?= (int) $p['id'] ?>" class="jcard is-<?= $d ?>" data-status="<?= $d ?>" data-user="<?= $h($p['username']) ?>" data-title="<?= $h($p['title']) ?>" data-type="<?= $p['is_new'] ? 'new' : 'expand' ?>" data-words="<?= (int) $p['words'] ?>" data-score="<?= (int) $p['score'] ?>"<?= $own ? ' data-own' : '' ?><?= in_array((int) $p['id'], [$open, $first], true) ? ' open' : '' ?>>
         <summary>
-            <span class="jname"><b dir="auto"><?= $h($p['title']) ?></b><small><?= $h($p['username']) ?></small></span>
+            <span class="jname"><b><bdi><?= $h($p['title']) ?></bdi></b></span>
             <span class="jfacts"><?= $p['is_new'] ? 'New' : 'Expanded' ?> &middot; <?= number_format((int) $p['words']) ?> words &middot; <?= $p['refs'] === null ? 'refs not checked' : 'refs: ' . (int) $p['refs'] ?> &middot; score <?= (int) $p['score'] ?></span>
             <span class="jstatus"><?= ucfirst($d) ?></span>
         </summary>
@@ -129,6 +146,10 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
     </details>
 <?php
     }
+        ?>
+        </div>
+    </details>
+<?php endforeach;
     echo '</div><div class="empty-note" data-j-none hidden></div><div class="jtoast" role="status" hidden><span></span> <button type="button" class="btn-ghost sm">Undo</button></div>';
     echo '<script src="' . $h(engage_asset('/assets/js/review.js')) . '" defer></script>';
 }
