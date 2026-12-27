@@ -60,7 +60,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 Project ledger (#434):
 
 - ✅ Approved total and money received after TDS can be entered with a project; the available balance shows on every tab and the dashboard. Needs `migrations/2026_12_29_project_approved_total.sql`.
-- ✅ Summary tab: total, TDS, spent including TDS and remaining for each category, with editing and removal of budget lines.
+- ✅ Budget tab: one editable table with a pre-TDS budget for every category, plus after TDS, spent and remaining.
 
 Contest word counting:
 
