@@ -65,7 +65,7 @@
     <?php endif; ?>
 
     <?php if ($tab === 'apps'):
-        // One page of the queue, filtered and counted in SQL. Accepted people live in the Members tab.
+        // One page of the queue, filtered and counted in SQL. Accepted people live in the Members tab, rejected ones under the Rejected filter.
         $res = $model->applicationsPage($fSlug, $fStatus, $scope, $search, $page, true);
         $queue = $res['rows'];
         $page = $res['page'];
