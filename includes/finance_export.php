@@ -40,7 +40,7 @@ function finance_ca_sheets(FinanceLedger $l, int $project): array
     $comp = FinanceLedger::COMPONENTS;
     $categories = array_column($l->categories(), 'name', 'id');
 
-    $ledger = [['Voucher', 'Date', 'Category', 'Component', 'Description', 'Location', 'Units', 'Unit price INR', 'Total INR', 'INR per USD', 'Total USD',
+    $ledger = [['Serial number', 'Date', 'Category', 'Component', 'Description', 'Location', 'Units', 'Unit price INR', 'Total INR', 'INR per USD', 'Total USD',
         'Vendor', 'Payment mode', 'Transaction ref', 'Receipt number', 'Receipt status', 'Receipt file', 'Entered by', 'Entered at', 'Voided at', 'Voided by', 'Void reason']];
     foreach ($l->expenses($project) as $e) {
         $ledger[] = [FinanceLedger::voucher($e), $e['spent_on'], $e['category'], $comp[$e['component']], $e['description'], $e['location'], (float) $e['units'],
@@ -50,11 +50,11 @@ function finance_ca_sheets(FinanceLedger $l, int $project): array
             $e['created_by'], $e['created_at'], $e['voided_at'], $e['voided_by'], $e['void_reason']];
     }
 
-    $summary = [['Category', 'Component', 'Requested', 'Approved', 'Reallocated', 'Revised budget', 'Spent', 'Remaining']];
+    $summary = [['Category', 'Component', 'Approved', 'Reallocated', 'Revised budget', 'Spent', 'Remaining']];
     $sum = [0, 0, 0, 0, 0, 0];
     $names = [];
     foreach ($l->budget($project) as $b) {
-        $values = [(int) $b['requested_paise'], (int) $b['approved_paise'], $b['moved'], $b['revised'], $b['spent'], $b['remaining']];
+        $values = [(int) $b['approved_paise'], $b['moved'], $b['revised'], $b['spent'], $b['remaining']];
         $summary[] = [$b['category'], $comp[$b['component']], ...array_map($m, $values)];
         foreach ($values as $i => $v) $sum[$i] += $v;
         $names[(int) $b['id']] = $b['category'] . ' (' . $comp[$b['component']] . ')';
@@ -91,7 +91,7 @@ function finance_ca_sheets(FinanceLedger $l, int $project): array
     }
 
     $about = [['Project', $p['name']], ['WMF project ID', $p['wmf_ref']], ['IIIT-H reference', $p['iiith_ref']], ['Start', $p['starts_on']],
-        ['Original end', $p['original_ends_on']], ['Current end', $p['ends_on']], ['Total approved', $m($l->totals($project)['approved'])], ['Bank interest', $m($l->totals($project)['interest'])]];
+        ['Original end', $p['original_ends_on']], ['Current end', $p['ends_on']], ['Drive folder', $l->project($project)['drive_url']], ['Total approved', $m($l->totals($project)['approved'])], ['Bank interest', $m($l->totals($project)['interest'])]];
 
     return ['project.csv' => finance_csv($about), 'expense-ledger.csv' => finance_csv($ledger), 'category-summary.csv' => finance_csv($summary),
         'tds-register.csv' => finance_csv($tds), 'fund-statement.csv' => finance_csv($statement), 'budget-and-date-history.csv' => finance_csv($history),

@@ -12,7 +12,23 @@ class FinanceLedger
     public const COMPONENTS = ['project' => 'Project', 'staff' => 'Staff'];
     public const TDS_PERCENT = ['project' => 1, 'staff' => 10];
     public const PAYMENT_MODES = ['', 'UPI', 'Bank transfer', 'Card', 'Cash', 'Other'];
-    public const RECEIPT_STATUSES = ['Receipt provided', 'Receipt pending', 'No receipt'];
+    public const RECEIPT_STATUSES = ['Pending', 'Uploaded to Drive', 'Not available'];
+
+    /** Accepts the statuses used before receipts moved to Google Drive, as older sheets still carry them. */
+    private static function receiptStatus($text): string
+    {
+        $old = ['receipt provided' => 'Uploaded to Drive', 'no receipt' => 'Not available'];
+        $text = mb_strtolower(trim((string) $text));
+        foreach (self::RECEIPT_STATUSES as $s) if (mb_strtolower($s) === $text) return $s;
+        return $old[$text] ?? 'Pending';
+    }
+
+    private static function driveUrl($text): string
+    {
+        $url = self::text($text, 500, 'A Google Drive folder link');
+        if (!preg_match('~^https://drive\.google\.com/\S+$~', $url)) throw new InvalidArgumentException('Enter a link starting with https://drive.google.com/');
+        return $url;
+    }
 
     private PDO $db;
 
@@ -92,9 +108,10 @@ class FinanceLedger
         $end = self::date($in['ends_on'] ?? '', 'End date');
         if ($end < $start) throw new InvalidArgumentException('The end date is before the start date.');
         $approved = self::optionalAmount($in['approved_total'] ?? '', 'Total approved');
-        return $this->atomically(function () use ($in, $name, $start, $end, $approved, $by) {
-            $this->q('INSERT INTO finance_projects (name, wmf_ref, iiith_ref, starts_on, ends_on, original_ends_on, approved_total_paise, created_by) VALUES (?,?,?,?,?,?,?,?)',
-                [$name, self::text($in['wmf_ref'] ?? '', 100), self::text($in['iiith_ref'] ?? '', 100), $start, $end, $end, $approved, $by]);
+        $drive = self::driveUrl($in['drive_url'] ?? '');
+        return $this->atomically(function () use ($in, $name, $start, $end, $approved, $drive, $by) {
+            $this->q('INSERT INTO finance_projects (name, wmf_ref, iiith_ref, starts_on, ends_on, original_ends_on, approved_total_paise, created_by, drive_url) VALUES (?,?,?,?,?,?,?,?,?)',
+                [$name, self::text($in['wmf_ref'] ?? '', 100), self::text($in['iiith_ref'] ?? '', 100), $start, $end, $end, $approved, $by, $drive]);
             $id = (int) $this->db->lastInsertId();
             $this->log('project_created', $id, "$name, $start to $end" . ($approved === null ? '' : ', approved ' . self::money($approved)), $by);
             foreach (array_keys(self::COMPONENTS) as $comp) {
@@ -115,7 +132,8 @@ class FinanceLedger
     {
         $p = $this->need($id);
         $new = ['name' => self::text($in['name'] ?? '', 200, 'A project name'), 'wmf_ref' => self::text($in['wmf_ref'] ?? '', 100),
-            'iiith_ref' => self::text($in['iiith_ref'] ?? '', 100), 'starts_on' => self::date($in['starts_on'] ?? '', 'Start date')];
+            'iiith_ref' => self::text($in['iiith_ref'] ?? '', 100), 'starts_on' => self::date($in['starts_on'] ?? '', 'Start date'),
+            'drive_url' => isset($in['drive_url']) ? self::driveUrl($in['drive_url']) : $p['drive_url']];
         if ($new['starts_on'] > $p['ends_on']) throw new InvalidArgumentException('The start date is after the end date.');
         $changes = [];
         foreach ($new as $k => $v) if ($v !== $p[$k]) $changes[] = "$k: {$p[$k]} -> $v";
@@ -127,7 +145,7 @@ class FinanceLedger
             $approved = $next;
         }
         if (!$changes) return;
-        $this->q('UPDATE finance_projects SET name = ?, wmf_ref = ?, iiith_ref = ?, starts_on = ?, approved_total_paise = ? WHERE id = ?', [...array_values($new), $approved, $id]);
+        $this->q('UPDATE finance_projects SET name = ?, wmf_ref = ?, iiith_ref = ?, starts_on = ?, drive_url = ?, approved_total_paise = ? WHERE id = ?', [...array_values($new), $approved, $id]);
         $this->log('project_updated', $id, implode('; ', $changes), $by);
     }
 
@@ -350,7 +368,7 @@ class FinanceLedger
 
     // ---- expenses -----------------------------------------------------------------------------------
 
-    public static function voucher(array $e): string { return sprintf('P%d-%04d', $e['project_id'], $e['seq']); }
+    public static function voucher(array $e): string { return (string) $e['seq']; }
 
     private static function fingerprint(array $e): string
     {
@@ -375,7 +393,7 @@ class FinanceLedger
             'units' => $units, 'unit_paise' => $unit, 'total_paise' => (int) round((float) $units * $unit), 'inr_per_usd' => number_format((float) $rate, 4, '.', ''),
             'vendor' => self::text($in['vendor'] ?? '', 200), 'payment_mode' => in_array($mode, self::PAYMENT_MODES, true) ? $mode : 'Other',
             'txn_ref' => self::text($in['txn_ref'] ?? '', 100), 'receipt_no' => self::text($in['receipt_no'] ?? '', 100),
-            'receipt_status' => self::text($in['receipt_status'] ?? '', 50),
+            'receipt_status' => self::receiptStatus($in['receipt_status'] ?? ''),
         ];
     }
 
@@ -417,15 +435,12 @@ class FinanceLedger
                             WHERE e.project_id = ? ORDER BY e.spent_on, e.seq', [$project]);
     }
 
-    /** Add a receipt later (imported rows have none). A replaced file stays on disk and is named in the log. */
-    public function attachReceipt(int $project, int $expense, string $file, $receiptNo, string $by): void
+    /** Marks whether an expense's receipt is in the Drive folder. */
+    public function setReceiptStatus(int $project, int $expense, $status, string $by): void
     {
-        $old = $this->rows('SELECT * FROM finance_expenses WHERE id = ? AND project_id = ? AND voided_at IS NULL', [$expense, $project])[0] ?? null;
-        if (!$old) throw new InvalidArgumentException('That expense cannot be changed.');
-        if ($file === '') throw new InvalidArgumentException('Choose a receipt file.');
-        $no = self::text($receiptNo, 100) ?: $old['receipt_no'];
-        $this->q("UPDATE finance_expenses SET receipt_file = ?, receipt_no = ?, receipt_status = 'Receipt provided' WHERE id = ?", [$file, $no, $expense]);
-        $this->log('receipt_attached', $project, "expense #$expense" . ($old['receipt_file'] !== '' ? ", replaces {$old['receipt_file']}" : ''), $by);
+        if (!in_array($status, self::RECEIPT_STATUSES, true)) throw new InvalidArgumentException('Choose a receipt status.');
+        $st = $this->q('UPDATE finance_expenses SET receipt_status = ? WHERE id = ? AND project_id = ? AND voided_at IS NULL', [$status, $expense, $project]);
+        if ($st->rowCount()) $this->log('receipt_status', $project, "expense #$expense: $status", $by);
     }
 
     /** $kind is 'expense' or 'release'. */
@@ -454,7 +469,7 @@ class FinanceLedger
             if ($r['component'] === 'interest') { $t['interest'] += (int) $r['net_paise']; continue; }
             foreach (['gross', 'tds', 'net'] as $k) $t[$k] += (int) $r[$k . '_paise'];
         }
-        $t['missing_receipts'] = (int) $this->q("SELECT COUNT(*) FROM finance_expenses WHERE project_id = ? AND voided_at IS NULL AND receipt_file = ''", [$project])->fetchColumn();
+        $t['missing_receipts'] = (int) $this->q("SELECT COUNT(*) FROM finance_expenses WHERE project_id = ? AND voided_at IS NULL AND receipt_status = 'Pending'", [$project])->fetchColumn();
         $t['in_hand'] = $t['net'] + $t['interest'] - $t['spent'];
         $t['unused'] = $t['approved'] - $t['spent'];
         $t['to_receive'] = $t['approved'] - $t['gross'];

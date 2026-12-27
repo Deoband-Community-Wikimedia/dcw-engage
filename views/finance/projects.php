@@ -40,6 +40,7 @@ else { ?>
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name') ?>"></div>
     <div class="row">
         <div class="field"><label for="wmf">WMF project ID</label><input type="text" id="wmf" name="wmf_ref" maxlength="100" value="<?= $old('wmf_ref') ?>"></div>
+        <div class="field"><label for="drive_url">Google Drive folder link</label><input type="url" id="drive_url" name="drive_url" required value="<?= $old('drive_url') ?>"></div>
         <div class="field"><label for="iiith">IIIT-H reference</label><input type="text" id="iiith" name="iiith_ref" maxlength="100" value="<?= $old('iiith_ref') ?>"></div>
     </div>
     <div class="row">

@@ -60,6 +60,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 Project ledger (#434):
 
 - ✅ Approved total and money received after TDS can be entered with a project; the available balance shows on every tab and the dashboard. Needs `migrations/2026_12_29_project_approved_total.sql`.
+- ✅ Drive folder link per project replaces uploads; receipt status and serial numbers on expenses; Settings tab; budgets edited on demand. Needs `migrations/2026_12_31_project_drive_folder.sql`.
 - ✅ Bank interest can be recorded under Money in and spent; the CA pack lists it. Needs `migrations/2026_12_30_project_interest.sql`.
 - ✅ Budget tab: one editable table with a pre-TDS budget for every category, plus after TDS, spent and remaining.
 

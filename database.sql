@@ -1715,6 +1715,7 @@ CREATE TABLE IF NOT EXISTS `finance_projects` (
   `name` varchar(200) NOT NULL,
   `wmf_ref` varchar(100) NOT NULL DEFAULT '',
   `iiith_ref` varchar(100) NOT NULL DEFAULT '',
+  `drive_url` varchar(500) NOT NULL DEFAULT '',
   `starts_on` date NOT NULL,
   `ends_on` date NOT NULL,
   `original_ends_on` date NOT NULL,

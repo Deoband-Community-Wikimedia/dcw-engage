@@ -2,7 +2,7 @@
 
 ## Project ledger
 
-Finance and owners track each project at `/finance/projects`. On the Budget tab, type each category's budget before TDS (1% project, 10% staff) and save them together; it shows the after-TDS amount, spent and remaining. Bank interest is recorded under Money in: it adds to the available balance but not to the grant. Needs `migrations/2026_12_28_project_ledger.sql` and `2026_12_29_project_approved_total.sql` and `2026_12_30_project_interest.sql` and the PHP zip extension. Back up `uploads/finance/`: it holds the receipts.
+Finance and owners track each project at `/finance/projects`. On the Budget tab, type each category's budget before TDS (1% project, 10% staff) and save them together; it shows the after-TDS amount, spent and remaining. Bank interest is recorded under Money in: it adds to the available balance but not to the grant. Receipts, bank statements and approvals are kept in the project's Google Drive folder; each expense records its receipt status and has a serial number. Needs `migrations/2026_12_28_project_ledger.sql` and `2026_12_29_project_approved_total.sql` , `2026_12_30_project_interest.sql` and `2026_12_31_project_drive_folder.sql` and the PHP zip extension. Back up `uploads/finance/`: it holds the receipts.
 
 DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It brings together public program forms, membership, member services and rewards, and staff workflows for reviewing and administering them.
 
