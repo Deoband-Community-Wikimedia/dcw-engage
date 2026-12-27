@@ -13,9 +13,18 @@ class Migrator {
         $this->dir = rtrim($dir, '/');
         $db->exec('CREATE TABLE IF NOT EXISTS schema_migrations (
             filename VARCHAR(190) NOT NULL PRIMARY KEY, applied_at DATETIME NOT NULL)');
+        $this->carryOverRenamed();
     }
 
-    /** Every .sql file name, sorted. New migrations must be named YYYY_MM_DD_name.sql so they run in order. */
+    /** Records made under a file's old name move to its new one, so a renamed file is not run again. */
+    private function carryOverRenamed(): void {
+        $map = is_file($this->dir . '/renamed.php') ? require $this->dir . '/renamed.php' : [];
+        if (!$map) return;
+        $rename = $this->db->prepare('UPDATE schema_migrations SET filename = ? WHERE filename = ?');
+        foreach (array_intersect($this->applied(), array_keys($map)) as $old) $rename->execute([$map[$old], $old]);
+    }
+
+    /** Every .sql file name, sorted. New migrations take the next number, as in 050_name.sql, so they run in order. */
     public function files(): array {
         $files = array_map('basename', glob($this->dir . '/*.sql') ?: []);
         sort($files, SORT_STRING);
@@ -52,8 +61,8 @@ class Migrator {
             throw new RuntimeException('Nothing is recorded yet. Run "baseline" first, or every old migration would run again.');
         }
         foreach ($this->pending() as $file) {
-            if (!preg_match('/^\d{4}_\d{2}_\d{2}_[A-Za-z0-9_]+\.sql$/', $file)) {
-                throw new RuntimeException("$file: name new migrations YYYY_MM_DD_name.sql.");
+            if (!preg_match('/^\d{3}_[A-Za-z0-9_]+\.sql$/', $file)) {
+                throw new RuntimeException("$file: name new migrations like 050_name.sql, with the next number. Delete old-named copies from the server.");
             }
             $sql = (string) file_get_contents($this->dir . '/' . $file);
             foreach (self::split($sql) as $i => $statement) {

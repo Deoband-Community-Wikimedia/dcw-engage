@@ -202,7 +202,7 @@ class MemberBulkMailModel
 
     // ---- unsubscribe ---------------------------------------------------------------------------------------
 
-    /** Is the opt-out table there (has migrations/2026_12_22_member_bulk_optout.sql been run)? */
+    /** Is the opt-out table there (has migrations/033_member_bulk_optout.sql been run)? */
     public function optoutReady(): bool {
         try {
             $this->db->query('SELECT 1 FROM member_bulk_optout LIMIT 1');

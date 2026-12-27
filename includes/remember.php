@@ -7,7 +7,7 @@
  *
  *   cookie  engage_ra (organizers) / engage_rm (members) = <selector>.<validator>
  *           24 + 64 hex characters, HttpOnly, SameSite=Lax, Secure on HTTPS, expires in about 6 months.
- *   table   remember_tokens (migrations/2026_12_06_remember_tokens.sql): one row per signed-in device. Only the
+ *   table   remember_tokens (migrations/029_remember_tokens.sql): one row per signed-in device. Only the
  *           SHA-256 of the validator is stored, never the cookie value itself.
  *
  * Auth::check() and MemberSession::check() call lookup() when there is no live session, and rebuild the session

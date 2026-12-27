@@ -103,12 +103,12 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Anyone can read `/contests`. Participants join as verified members or through Wikimedia sign-in, add pages, and follow the results.
 - Entries are measured by the readable words a participant added during the contest. Removing text does not lower the count, moved sentences do not count, and in an edited sentence only the new words count. References, templates and tables are left out.
 - Every entry needs at least one reference added by the participant: a `<ref>` tag (new or reused by name) or an `{{sfn}}`-style footnote.
-- Scoring is per article. Organizers set the minimum words and score for new and for expanded pages, and up to five higher levels for each. Needs `migrations/2026_12_27_contest_score_tiers.sql`.
+- Scoring is per article. Organizers set the minimum words and score for new and for expanded pages, and up to five higher levels for each. Needs `migrations/040_contest_score_tiers.sql`.
 - Jurors accept or reject entries. An entry whose count changes goes back to pending.
 - The review queue groups entries by submitter, collapsed, with one row per entry, with search, filters and sorting. Decisions save without a reload and the next pending entry opens. Organizers can undo a decision.
 - Organizers publish winners with cash, voucher and/or points rewards. Finance handles prizes at `/finance/contest-prizes`.
-- Publishing emails each winner. Where prize details are needed, the email has a private 30-day link, so no sign-in is needed. For a winner with no email address, an organizer can make the link and send it themselves. Needs `migrations/2026_12_25_contest_claims.sql`.
-- Voucher winners choose Amazon or Flipkart. Finance can download a PDF receipt for each paid prize; it keeps the masked UPI ID or the voucher email, and the full payment reference. Needs `migrations/2026_12_25_contest_voucher_receipts.sql`.
+- Publishing emails each winner. Where prize details are needed, the email has a private 30-day link, so no sign-in is needed. For a winner with no email address, an organizer can make the link and send it themselves. Needs `migrations/036_contest_claims.sql`.
+- Voucher winners choose Amazon or Flipkart. Finance can download a PDF receipt for each paid prize; it keeps the masked UPI ID or the voucher email, and the full payment reference. Needs `migrations/037_contest_voucher_receipts.sql`.
 
 ### Project ledger
 
@@ -122,7 +122,7 @@ Finance and owners track each funded project at `/finance/projects`.
 - **Balance:** "Available now" is money received after TDS, plus bank interest (usable on project-related activities), less spending.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
 
-Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/2026_12_28_project_ledger.sql`, `2026_12_29_project_approved_total.sql`, `2026_12_30_project_interest.sql` and `2026_12_31_project_drive_folder.sql`, in that order.
+Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/041_project_ledger.sql`, `042_project_approved_total.sql`, `043_project_interest.sql` and `044_project_drive_folder.sql`, in that order.
 
 ### Events, community records and support
 
@@ -148,7 +148,7 @@ An account can hold several roles. Owners can reach every staff area (some self-
 | `membership_coordinator` | Membership review and forms for assigned chapters |
 | `technical_manager` | Technical issues and diagnostics |
 
-Each team member has a name, set on the invitation, the Team page or Account security. Team emails greet them by it and workspace pages show it in place of the email address. Records and logs still store the address. Needs `migrations/2027_01_02_staff_names.sql`.
+Each team member has a name, set on the invitation, the Team page or Account security. Team emails greet them by it and workspace pages show it in place of the email address. Records and logs still store the address. Needs `migrations/048_staff_names.sql`.
 
 Staff join by emailed invitation. Owners manage roles and chapter assignments at `/admin/team`.
 
@@ -156,7 +156,7 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 
 - Two-factor sign-in (authenticator app plus 10 single-use recovery codes) is required for owners and finance, and optional for others at `/admin/security`.
 - Owners and finance stay signed in on a remembered device for 30 days at most. A remembered device skips the code step.
-- Team changes and two-factor resets ask for the password (and code) again after 15 minutes. So do payments, contest prizes and bulk email, except on a remembered device, where they ask after 15 days without one of these actions. Needs `migrations/2026_12_25_remember_confirmed_at.sql`.
+- Team changes and two-factor resets ask for the password (and code) again after 15 minutes. So do payments, contest prizes and bulk email, except on a remembered device, where they ask after 15 days without one of these actions. Needs `migrations/039_remember_confirmed_at.sql`.
 - Admin sign-in, application tracking and Member ID recovery are rate-limited by account and IP.
 
 ## Technology
@@ -301,18 +301,20 @@ First time only: run by hand any migration below that you have not run yet, then
 
 Before the baseline, run any of these you have not run yet, once each, in this order (apply older files in `migrations/` first if your installation predates them):
 
-- `migrations/2026-11-26_reimbursement_info_requested_status.sql` ("Info Requested" reimbursement status)
-- `migrations/2026_12_02_application_history.sql` (application decision history)
-- `migrations/2026_12_06_remember_tokens.sql` ("Keep me signed in")
-- `migrations/2026_12_18_rate_limits.sql` (database-backed rate limits)
-- `migrations/2026_12_reimbursement_payment_fix.sql` (payout correction after a failed payment)
-- `migrations/2026_12_member_bulk_email.sql` (bulk email queue), then schedule `cron/send_member_bulk.php`
-- `migrations/2026_12_20_member_bulk_attachment.sql` (PDF on bulk email; adds columns to the table above)
-- `migrations/2026_12_22_member_bulk_optout.sql` (members who unsubscribed from announcements). Run `php bin/migrate.php up`. Until it is run, bulk email is not sent and cannot be queued, because every announcement carries an unsubscribe link (which also needs a valid `security.field_encryption_key`)
-- `migrations/2026_12_21_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
-- `migrations/2026_12_23_application_files.sql` (index of uploaded files per application). Run `php bin/migrate.php up`, then `php bin/backfill_application_files.php` straight away: until the backfill finishes, older application files return "File not found". Before the migration, `/file` works as it did
-- `migrations/2026_12_24_review_filters.sql` (saved review filters).
-- `migrations/2026_12_25_remember_confirmed_at.sql` (longer trusted sign-in for payments and bulk email). Until it is run, they ask for the password after 15 minutes
+Migration files are numbered in the order they run; give a new one the next number. Delete old-named copies from a server that still has them.
+
+- `migrations/001_reimbursement_info_requested_status.sql` ("Info Requested" reimbursement status)
+- `migrations/028_application_history.sql` (application decision history)
+- `migrations/029_remember_tokens.sql` ("Keep me signed in")
+- `migrations/030_rate_limits.sql` (database-backed rate limits)
+- `migrations/046_reimbursement_payment_fix.sql` (payout correction after a failed payment)
+- `migrations/045_member_bulk_email.sql` (bulk email queue), then schedule `cron/send_member_bulk.php`
+- `migrations/031_member_bulk_attachment.sql` (PDF on bulk email; adds columns to the table above)
+- `migrations/033_member_bulk_optout.sql` (members who unsubscribed from announcements). Run `php bin/migrate.php up`. Until it is run, bulk email is not sent and cannot be queued, because every announcement carries an unsubscribe link (which also needs a valid `security.field_encryption_key`)
+- `migrations/032_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
+- `migrations/034_application_files.sql` (index of uploaded files per application). Run `php bin/migrate.php up`, then `php bin/backfill_application_files.php` straight away: until the backfill finishes, older application files return "File not found". Before the migration, `/file` works as it did
+- `migrations/035_review_filters.sql` (saved review filters).
+- `migrations/039_remember_confirmed_at.sql` (longer trusted sign-in for payments and bulk email). Until it is run, they ask for the password after 15 minutes
 
 Do not run migration or data-maintenance scripts blindly against production.
 

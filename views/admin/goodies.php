@@ -236,7 +236,7 @@ if ($tab === 'award') {
         }
     } catch (Throwable $e) {
         app_log_ignored('goodies.php:ch', $e);
-        $chError = 'Conversation Hour awards need the migration 2026_10_27_goodies_ch_awards.sql.';
+        $chError = 'Conversation Hour awards need the migration 017_goodies_ch_awards.sql.';
     }
 }
 // The activity "Add other attendees" awards: the Conversation Hour attend activity, when it is switched on.

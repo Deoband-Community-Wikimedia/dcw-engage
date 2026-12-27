@@ -77,7 +77,7 @@ function goodies_claims_render(PointClaimModel $claims, string $status, array $o
     <p class="gd-note">Members claim points for activities you have switched on under <a href="/admin/goodies?tab=activities">Activities and points</a> (“Members can claim it”). Approving a claim awards the activity’s points. Members can only claim activity from the last <?= (int) PointClaimModel::WINDOW_DAYS ?> days; for anything older, a reviewer can still award the points on the <a href="/admin/goodies?tab=award">Award tab</a>. You cannot decide a claim from your own Member ID<?= $isOwner ? ', even as an owner' : '' ?>. Members see you only as “DCW reviewer”: keep your name out of your messages and reasons.</p>
 
     <?php if ($failed): ?>
-        <div class="gd-empty gd-card">Claims are not set up yet. Run migrations/2026_11_goodies_claims.sql first.</div>
+        <div class="gd-empty gd-card">Claims are not set up yet. Run migrations/026_goodies_claims.sql first.</div>
     <?php elseif (!$rows): ?>
         <div class="gd-empty gd-card"><?= $status === 'open' ? 'No claims are waiting. 🎉' : 'No claims here.' ?></div>
     <?php else: ?>

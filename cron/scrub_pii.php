@@ -80,7 +80,7 @@ $newRules  = ($enabled || $dryRun) && $retention->ready();
 if (!$enabled) {
     echo "[*] New retention rules are OFF (privacy.retention_rules)" . ($dryRun ? ": previewed below only.\n" : ".\n");
 } elseif (!$newRules) {
-    echo "[-] New retention rules skipped: run migrations/2026_12_02_application_history.sql first.\n";
+    echo "[-] New retention rules skipped: run migrations/028_application_history.sql first.\n";
 }
 
 // ---------------------------------------------------------------------------

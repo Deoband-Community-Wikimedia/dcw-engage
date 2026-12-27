@@ -45,20 +45,21 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Nested dropdowns (Club → Active Call) | ✅ | Conditional sections can depend on a dropdown inside another conditional section. Each club has its own call dropdown in its own section |
 | Alert emails by answer | ✅ | Per option on dropdown, radio and multiple-choice questions, added to the form's addresses. Not on feedback forms |
 | Review queue filters by answer | ✅ | One program at a time; the address can be bookmarked |
-| Saved filters inside Engage | ✅ | Per staff account, up to 20. Needs `migrations/2026_12_24_review_filters.sql` |
+| Saved filters inside Engage | ✅ | Per staff account, up to 20. Needs `migrations/035_review_filters.sql` |
 | "File or link" either/or required rule | ✅ | Upload a file or share a link |
 | Upload file names | ✅ | Older files keep their names |
 | Rate limiting on public actions | ✅ | Admin sign-in, tracking and Member ID recovery are limited by account and IP; email codes (per address and IP), member emails and the live preview are capped. Member sign-in uses its own per-account lock. Contest entry checks, resume-link uploads and award receipts are capped |
-| Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/2026_12_22_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
+| Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/033_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
 | Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
 | PHPUnit | ✅ | All PHP tests run under PHPUnit: `tests/phpunit/unit/` (no database server) and `tests/phpunit/` (MariaDB) |
 | Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |
-| `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/2026_12_23_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
+| `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/034_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
 
 ## Recent changes
 
-- ✅ Team members have names: asked on invitations, editable on the Team page and Account security, used in team emails and shown where an address was. Needs `migrations/2027_01_02_staff_names.sql`.
-- ✅ Team confidentiality agreement: no workspace access until accepted; asked on the invitation page or at next sign-in; owners email pending members from the Team page. Needs `migrations/2027_01_01_team_agreement.sql`.
+- ✅ Migration files are numbered in run order (`001_` onwards); the migration tool carries over what has already run.
+- ✅ Team members have names: asked on invitations, editable on the Team page and Account security, used in team emails and shown where an address was. Needs `migrations/048_staff_names.sql`.
+- ✅ Team confidentiality agreement: no workspace access until accepted; asked on the invitation page or at next sign-in; owners email pending members from the Team page. Needs `migrations/047_team_agreement.sql`.
 
 Project ledger (#434):
 
@@ -68,7 +69,7 @@ Project ledger (#434):
 - ✅ Files are kept in a Google Drive folder per project instead of being uploaded; expenses have a receipt status and serial number; project details moved to a Settings tab.
 - ✅ New project and Manage categories open from buttons on the ledger list; the Drive link box matches the other fields.
 - ✅ Removed "Unused budget" from the Overview, as it counted TDS money that never arrives.
-- Needs the `migrations/2026_12_28` to `2026_12_31` project files, in date order.
+- Needs the project ledger files in `migrations/`, in number order.
 
 Contest word counting:
 

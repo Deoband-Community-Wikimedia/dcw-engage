@@ -12,7 +12,7 @@
 -- "ADD COLUMN IF NOT EXISTS", a MariaDB-only feature).
 --
 -- Take a backup first. Run the earlier migrations (including
--- 2026_09_27_reimbursements.sql) before this one.
+-- 002_reimbursements.sql) before this one.
 --
 -- WHAT IT BRINGS UP TO DATE
 --   forms                    deadline_at

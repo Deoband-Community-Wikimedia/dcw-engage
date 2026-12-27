@@ -4,7 +4,7 @@
  *
  *   php bin/backfill_application_files.php
  *
- * Run once after migrations/2026_12_23_application_files.sql. Safe to run again: it rebuilds each
+ * Run once after migrations/034_application_files.sql. Safe to run again: it rebuilds each
  * application's rows from its answers. Applications are never changed.
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }

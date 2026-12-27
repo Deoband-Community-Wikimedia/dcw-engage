@@ -564,7 +564,7 @@ CREATE TABLE IF NOT EXISTS `membership_id_links` (
 --                            Shown in "Listed before Engage" until the same username is on Engage; opt-outs
 --                            and strikes always win. chapter '' = club not known. The username is
 --                            utf8mb4_bin (case-sensitive) because Wikimedia usernames are.
---                            The data itself is in migrations/legacy_members_import.sql, not here.
+--                            The data itself is in migrations/061_legacy_members_import.sql, not here.
 CREATE TABLE IF NOT EXISTS `member_directory_optout` (
   `member_id` varchar(32) NOT NULL,
   `hidden_at` datetime NOT NULL,
@@ -1424,7 +1424,7 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
   CONSTRAINT `fk_asset_loans_request` FOREIGN KEY (`request_id`) REFERENCES `asset_requests` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Gadgets: recalls, pickups and the recall chat (one shared thread per recall; see migrations/assets_chat.sql).
+-- Gadgets: recalls, pickups and the recall chat (one shared thread per recall; see migrations/050_assets_chat.sql).
 
 -- One row per recall. Cancel a recall and start another and you get two rows, so a chat never leaks across them.
 --   status     Open -> Completed (the gadget was received) or Cancelled.
@@ -1526,7 +1526,7 @@ CREATE TABLE IF NOT EXISTS `asset_message_reads` (
 --   'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final',
 --   'pickup_unanswered', 'holder_unanswered', 'pickup_uncollected'   (staff escalations, one per recall)
 
--- Overdue recalls and "default" (see migrations/assets_default.sql). One row per loan at most.
+-- Overdue recalls and "default" (see migrations/051_assets_default.sql). One row per loan at most.
 --   Flagged   the daily job found the recalled gadget still with its holder 3 days after the due date (agreement v3+ only)
 --   Defaulted a staff member confirmed it: blocks new loans, approvals and pickups; noted on the member's profile
 --   Dismissed staff decided it was not a default

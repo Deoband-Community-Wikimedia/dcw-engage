@@ -7,7 +7,7 @@
  * field_encryption_key (the authenticator secret is stored encrypted with it) and the tables. With no usable key
  * nobody could enrol, so enforcing would lock every owner out; /admin/tech-diagnostics reports it instead.
  *
- * Tables (migrations/2026_12_21_admin_2fa.sql):
+ * Tables (migrations/032_admin_2fa.sql):
  *   admin_2fa              one row per enrolled account: encrypted secret, last accepted 30-second step
  *   admin_recovery_codes   ten single-use codes per account, stored only as a keyed hash
  *
