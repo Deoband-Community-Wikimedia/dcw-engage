@@ -10,6 +10,7 @@
     var tools = document.querySelector('.jtools'), none = document.querySelector('[data-j-none]');
     var toast = document.querySelector('.jtoast'), undoButton = toast.querySelector('button');
     var cards = Array.prototype.slice.call(list.querySelectorAll('.jcard'));   // the server's order: participant, title
+    var groups = Array.prototype.slice.call(list.querySelectorAll('.jgroup'));   // one per submitter
     var search = tools.querySelector('[data-j-search]'), user = tools.querySelector('[data-j-user]');
     var type = tools.querySelector('[data-j-type]'), sort = tools.querySelector('[data-j-sort]');
     var controls = { q: search, user: user, type: type, sort: sort };
@@ -18,20 +19,39 @@
 
     function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
+    function total(group, field) {
+        return Array.prototype.reduce.call(group.querySelectorAll('.jcard'), function (n, c) { return n + Number(c.dataset[field]); }, 0);
+    }
+
     function apply() {
         var q = search.value.trim().toLowerCase(), shown = 0;
         var by = sort.value;
+        // Groups go by their totals, and the entries inside each by their own figure.
+        groups.slice().sort(function (a, b) { return by ? total(b, by) - total(a, by) : 0; })
+            .forEach(function (g) { list.appendChild(g); });
         cards.slice().sort(function (a, b) {
             return by ? Number(b.dataset[by]) - Number(a.dataset[by]) : 0;
         }).forEach(function (c) {
-            list.appendChild(c);
+            c.parentNode.appendChild(c);
             c.hidden = (q !== '' && (c.dataset.title + ' ' + c.dataset.user).toLowerCase().indexOf(q) < 0)
                 || (user.value !== '' && c.dataset.user !== user.value)
                 || (type.value !== '' && c.dataset.type !== type.value);
             if (!c.hidden) shown++;
         });
+        groups.forEach(function (g) {
+            g.hidden = !g.querySelector('.jcard:not([hidden])');
+            if (!g.hidden && (q !== '' || user.value !== '')) g.open = true;   // show what was asked for
+        });
         none.textContent = 'No entries match.';
         none.hidden = shown > 0;
+    }
+
+    // What each submitter still has waiting (or, on the other tabs, has in this tab).
+    function tally(group) {
+        var tab = list.dataset.tab, label = group.querySelector('.jleft');
+        var n = group.querySelectorAll('.jcard[data-status="' + tab + '"]').length;
+        label.textContent = n ? n + ' ' + tab : (tab === 'pending' ? 'Done' : '0 ' + tab);
+        label.className = 'jleft is-' + (n ? tab : 'done');
     }
 
     // Kept for this browser tab, so switching between Pending and Accepted does not lose them.
@@ -72,6 +92,7 @@
         card.classList.remove('is-pending', 'is-accepted', 'is-rejected');
         card.classList.add('is-' + status);
         card.querySelector('.jstatus').textContent = cap(status);
+        tally(card.closest('.jgroup'));
         var form = card.querySelector('form'), box = form.querySelector('textarea');
         box.value = box.defaultValue = comment;
         form.querySelector('.jcomment').open = comment !== '';
@@ -93,6 +114,7 @@
     }
 
     function show(card) {
+        card.closest('.jgroup').open = true;
         card.open = true;
         card.querySelector('summary').focus();
         if (card.scrollIntoView) card.scrollIntoView({ block: 'center' });
@@ -104,7 +126,12 @@
         var next = order.slice(i + 1).concat(order.slice(0, i)).filter(function (c) {
             return !c.hidden && c.dataset.status === 'pending' && !c.hasAttribute('data-own');
         })[0];
-        if (next) return show(next);
+        if (next) {
+            var group = card.closest('.jgroup');
+            // Finished with this submitter: fold them away before opening the next.
+            if (next.closest('.jgroup') !== group && !group.querySelector('.jcard[data-status="pending"]:not([data-own])')) group.open = false;
+            return show(next);
+        }
         card.querySelector('summary').focus();
         if (list.dataset.tab === 'pending') {
             none.textContent = search.value || user.value || type.value ? 'No more pending entries match.' : 'All caught up. No entries are waiting.';
@@ -169,5 +196,5 @@
     });
 
     var target = location.hash && document.getElementById(location.hash.slice(1));
-    if (target && target.classList.contains('jcard')) target.open = true;
+    if (target && target.classList.contains('jcard')) show(target);
 })();

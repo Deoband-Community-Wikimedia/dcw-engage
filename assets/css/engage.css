@@ -3227,12 +3227,22 @@ body.pg-contests .qcard .qmeta a { font-weight: 600; }
 .jtools input, .jtools select { width: auto; margin: 0; padding: 8px 10px; border: 1px solid #BCCFDD; border-radius: 9px; font: inherit; font-size: 14px; }
 .jtools input { flex: 1 1 220px; }
 .jlist { display: grid; gap: 6px; }
+.jgroup { background: #fff; border: 1px solid #D5E0E9; border-radius: 12px; }
+.jgroup > summary { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 12px 14px; cursor: pointer; }
+.jgroup > summary::before { content: "\25B8"; color: #4F6477; }
+.jgroup[open] > summary::before { content: "\25BE"; }
+.jgroup > summary b { font-size: 16px; overflow-wrap: anywhere; }
+.jgroup > summary .jfacts { flex: 1 1 200px; }
+.jrows { display: grid; gap: 6px; padding: 0 10px 10px; }
+.jleft { --s: #C98A12; padding: 2px 10px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: color-mix(in srgb, var(--s) 13%, #fff); color: color-mix(in srgb, var(--s) 75%, #000); }
+.jleft.is-accepted, .jleft.is-done { --s: #23744C; } .jleft.is-rejected { --s: #9B0202; }
+.jgroup[hidden] { display: none; }
 .jcard { --s: #C98A12; background: #fff; border: 1px solid #D5E0E9; border-left: 4px solid var(--s); border-radius: 10px; }
 .jcard.is-accepted { --s: #23744C; } .jcard.is-rejected { --s: #9B0202; }
 .jtools[hidden], .jcard[hidden], .jtoast[hidden], [data-j-badge][hidden] { display: none; }
 .jcard > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 16px; align-items: center; padding: 10px 14px; cursor: pointer; }
 .jname b { display: block; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
-.jname small, .jfacts { color: #4F6477; font-size: 13px; }
+.jfacts { color: #4F6477; font-size: 13px; }
 .jstatus { min-width: 84px; padding: 2px 10px; border-radius: 99px; text-align: center; font-size: 12.5px; font-weight: 700; background: color-mix(in srgb, var(--s) 13%, #fff); color: color-mix(in srgb, var(--s) 75%, #000); }
 .jbody { padding: 4px 14px 14px; border-top: 1px solid #E3EAF1; }
 .jlinks { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0; font-size: 14px; }
