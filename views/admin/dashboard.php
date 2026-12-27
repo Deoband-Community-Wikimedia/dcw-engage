@@ -633,6 +633,17 @@ engage_header([
                     <div class="panel-head"><h2>Members and records</h2><p>Community records, the public list and member activity.</p></div>
                     <div class="lrows">
                         <?php
+                        if ($canReviewMembership) {   // same roles as membership_review.php
+                            $membersDesc = 'Everyone accepted through membership review.';
+                            try {
+                                $peopleModel = new MemberModel();
+                                $n = $peopleModel->peopleCount('', $peopleModel->scopeFor(Auth::roles(), (string) Auth::email()));
+                                $membersDesc = $n . ($n === 1 ? ' member' : ' members') . ', accepted through membership review.';
+                            } catch (Throwable $e) {
+                                app_log_ignored('dashboard.php:members', $e);
+                            }
+                            lrow($icons, 'var(--leaf-dark)', 'people', 'Members', $membersDesc, '/admin/membership-review?tab=members');
+                        }
                         if ($canManageRecords) {
                             lrow($icons, 'var(--leaf-dark)', 'check', 'Community records',
                                 'Log Conversation Hour attendance and keep the technical contributors list. Internet support reads from these.',

@@ -87,7 +87,8 @@ trait MemberLists
         } elseif ($status !== '') {
             $w[] = 'a.status = ' . $this->bind($p, $status);
         }
-        if ($excludeAccepted) $w[] = "a.status <> 'Accepted'";
+        // Decided applications leave the queue. Rejected ones are still listed under their own filter.
+        if ($excludeAccepted) $w[] = $status === '' ? "a.status NOT IN ('Accepted','Rejected','Discarded')" : "a.status <> 'Accepted'";
         return implode(' AND ', $w);
     }
 

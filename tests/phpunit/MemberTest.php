@@ -56,6 +56,10 @@ final class MemberTest extends DatabaseTestCase
         $this->assertSame(2, $this->members->countAwaiting(null));
         $this->assertSame(['membership-amu', 'membership-jamia'], $this->members->formSlugs());
         $this->members->approve($jamia, self::STAFF);
+        $amina = $this->members->applicationsPage('', '', null, 'amina', 1)['rows'][0];
+        $this->members->reject($this->members->getApplication((int) $amina['id'], null), 'Not eligible', self::STAFF);
+        $this->assertSame(0, $this->members->applicationsPage('', '', null, '', 1)['total']);
+        $this->assertSame(1, $this->members->applicationsPage('', 'Rejected', null, '', 1)['total']);
         $this->assertSame(1, $this->members->membersPage('', null, '', 1)['total']);
         $this->assertSame(1, $this->members->peopleCount('', null));
         $this->assertNotEmpty($this->members->membershipsForEmails(['c@example.org']));
