@@ -54,7 +54,7 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->refused(fn() => $this->l->move($this->id, $a, $b, '7001', '2026-08-01', 'why', '', 'f@x'));
         $this->l->move($this->id, $a, $b, '3000', '2026-08-01', 'why', '', 'f@x');
         $lines = $this->l->budget($this->id);
-        $this->assertSame([500000, 500000], array_column($lines, 'revised'));
+        $this->assertSame([492000, 498000], array_column($lines, 'revised'));   // 8,000 and 2,000 less 1%, then 3,000 moved
         $this->assertSame(1000000, $this->l->totals($this->id)['approved']);   // unchanged by the move
         $this->refused(fn() => $this->l->setBudgetLine($this->id, $food, 'project', '10000', '3500', 'f@x'));
 
@@ -76,6 +76,21 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->assertSame(14300000, $this->l->totals($id)['in_hand']);
         $this->refused(fn() => $this->l->createProject(['drive_url' => 'https://drive.google.com/x', 'name' => 'R', 'starts_on' => '2026-07-01', 'ends_on' => '2026-12-31', 'received_staff' => 'abc'], 'f@x'));
         $this->assertNotContains('R', array_column($this->l->projects(), 'name'));
+    }
+
+    public function testAReallocationIsAnAmountAfterTds(): void
+    {
+        $admin = $this->cat('Administration and fees'); $ca = $this->cat('CA fees');
+        $this->l->setBudgetLine($this->id, $admin, 'project', '', '5000', 'f@x');
+        $this->l->setBudgetLine($this->id, $ca, 'project', '', '8000', 'f@x');
+        $line = fn(int $cat) => array_column($this->l->budget($this->id), null, 'category_id')[$cat];
+        $this->l->move($this->id, $line($admin)['id'], $line($ca)['id'], '80', '2026-12-01', 'CA fee is 8,000', '', 'f@x');
+
+        $this->assertSame([800000, 800000, 8000], [$line($ca)['value'], $line($ca)['revised'], $line($ca)['moved']]);
+        $this->assertSame([500000, 487000], [$line($admin)['value'], $line($admin)['revised']]);
+        // Saving the budget table again must not fold the move into the approved amount.
+        $this->l->saveBudgets($this->id, ["$ca/project" => '8000'], 'f@x');
+        $this->assertSame(800000, $line($ca)['revised']);
     }
 
     public function testBudgetsAreSavedTogether(): void

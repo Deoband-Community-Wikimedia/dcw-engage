@@ -298,16 +298,16 @@ if ($tab === 'overview'): ?>
     $signed = fn($v) => ($v < 0 ? '−' : '') . $inr(abs($v)); ?>
 <?php if ($t['interest']) echo '<p class="hint">' . $h($inr($t['interest'])) . ' of bank interest can also be spent. It is not part of these budgets.</p>'; ?>
 <?php $editing = isset($_GET['edit']) || isset($_POST['budget']); ?>
-<p class="hint">Budgets are entered before TDS. TDS (1% project, 10% staff) is taken off for you.</p>
+<p class="hint">Budgets are entered before TDS. TDS (1% project, 10% staff) is taken off for you. Reallocations move money after TDS.</p>
 <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="budgets">
 <div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th class="num">Budget before TDS (₹)</th><th class="num">After TDS</th><th class="num">Spent</th><th class="num">Remaining</th></tr>
 <?php foreach ($l->budgetSheet($id) as $key => $b):
-    $post = $b['value'] === null ? null : $b['value'] - FinanceLedger::budgetTds($b['value'], $b['component']);
+    $post = $b['value'] === null && !$b['moved'] ? null : $b['revised'];
     $left = (int) $post - $b['spent'];
     $sum['pre'] += (int) $b['value']; $sum['post'] += (int) $post; $sum['spent'] += $b['spent']; ?>
 <tr><td><?= $h($b['category']) ?><br><small><?= $h($comp[$b['component']]) ?></small></td>
     <td class="num"><?php if ($editing): ?><input type="text" inputmode="decimal" name="budget[<?= $h($key) ?>]" aria-label="<?= $h('Budget for ' . $b['category']) ?>" value="<?= $h($_POST['budget'][$key] ?? ($b['value'] === null ? '' : FinanceLedger::money($b['value']))) ?>"><?php else: ?><?= $b['value'] === null ? '' : $inr($b['value']) ?><?php endif; ?></td>
-    <td class="num"><?= $post === null ? '' : $inr($post) ?></td><td class="num"><?= $inr($b['spent']) ?></td>
+    <td class="num"><?= $post === null ? '' : $inr($post) ?><?php if ($b['moved']): ?><br><span class="lg-moved<?= $b['moved'] < 0 ? ' out' : '' ?>"><?= $inr(abs($b['moved'])) . ($b['moved'] > 0 ? ' moved in' : ' moved out') ?></span><?php endif; ?></td><td class="num"><?= $inr($b['spent']) ?></td>
     <td class="num"><?= $left < 0 ? '<strong>Over by ' . $inr(-$left) . '</strong>' : $inr($left) ?></td></tr>
 <?php endforeach; ?>
 <tr><th>Total</th><th class="num"><?= $inr($sum['pre']) ?></th><th class="num"><?= $inr($sum['post']) ?></th><th class="num"><?= $inr($sum['spent']) ?></th><th class="num"><?= $signed($sum['post'] - $sum['spent']) ?></th></tr></table></div>
@@ -321,7 +321,7 @@ if ($tab === 'overview'): ?>
     <div class="row">
         <div class="field"><label for="from_line">From</label><select id="from_line" name="from_line"><?= $pick($options, $_POST['from_line'] ?? '') ?></select></div>
         <div class="field"><label for="to_line">To</label><select id="to_line" name="to_line"><?= $pick($options, $_POST['to_line'] ?? '') ?></select></div>
-        <div class="field"><label for="amount">Amount (₹)</label><input type="text" id="amount" name="amount" inputmode="decimal" required value="<?= $old('amount') ?>"></div>
+        <div class="field"><label for="amount">Amount after TDS (₹)</label><input type="text" id="amount" name="amount" inputmode="decimal" required value="<?= $old('amount') ?>"></div>
     </div>
     <div class="row">
         <div class="field"><label for="moved_on">Date</label><input id="moved_on" type="date" name="moved_on" required value="<?= $old('moved_on') ?>"></div>
@@ -330,7 +330,22 @@ if ($tab === 'overview'): ?>
     <div class="qactions"><button class="btn-ok">Move amount</button></div>
 </form>
 <?php endif;
-    foreach ($l->moves($id) as $m): ?><p><?= $h($m['moved_on'] . ': ') . $inr($m['amount_paise']) . $h(' from ' . ($options[(int) $m['from_line']] ?? '') . ' to ' . ($options[(int) $m['to_line']] ?? '') . '. ' . $m['reason']) ?> <?= $fileLink($m['attachment'], 'Approval') ?></p><?php endforeach; ?>
+    $moves = $l->moves($id);
+    if ($moves): ?>
+<h2 class="sec-title">Reallocation history</h2>
+<ul class="lg-moves">
+<?php foreach (array_reverse($moves) as $m): ?>
+    <li>
+        <strong><?= $inr($m['amount_paise']) ?></strong>
+        <div>
+            <p class="lg-route"><span><?= $h($options[(int) $m['from_line']] ?? '') ?></span> <b aria-label="to">&rarr;</b> <span><?= $h($options[(int) $m['to_line']] ?? '') ?></span></p>
+            <p class="lg-why"><?= $h($m['reason']) ?> <?= $fileLink($m['attachment'], 'Approval') ?></p>
+            <p class="lg-who"><?= $h(finance_day($m['moved_on'])) ?>, by <?= $h($m['created_by']) ?></p>
+        </div>
+    </li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
 
 <?php else: ?>
 <h2 class="sec-title">Import the expense sheet</h2>

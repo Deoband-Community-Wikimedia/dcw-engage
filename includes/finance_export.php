@@ -50,11 +50,11 @@ function finance_ca_sheets(FinanceLedger $l, int $project): array
             $e['created_by'], $e['created_at'], $e['voided_at'], $e['voided_by'], $e['void_reason']];
     }
 
-    $summary = [['Category', 'Component', 'Approved', 'Reallocated', 'Revised budget', 'Spent', 'Remaining']];
+    $summary = [['Category', 'Component', 'Approved before TDS', 'TDS', 'Reallocated', 'Budget after TDS', 'Spent', 'Remaining']];
     $sum = [0, 0, 0, 0, 0, 0];
     $names = [];
     foreach ($l->budget($project) as $b) {
-        $values = [(int) $b['approved_paise'], $b['moved'], $b['revised'], $b['spent'], $b['remaining']];
+        $values = [(int) $b['value'], FinanceLedger::budgetTds((int) $b['value'], $b['component']), $b['moved'], $b['revised'], $b['spent'], $b['remaining']];
         $summary[] = [$b['category'], $comp[$b['component']], ...array_map($m, $values)];
         foreach ($values as $i => $v) $sum[$i] += $v;
         $names[(int) $b['id']] = $b['category'] . ' (' . $comp[$b['component']] . ')';

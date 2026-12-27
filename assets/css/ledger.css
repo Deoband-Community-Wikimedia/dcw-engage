@@ -52,3 +52,18 @@
     .lg-actions .lg-flag { margin-left: 0; width: 100%; }
     .lg-card { padding: 16px; }
 }
+
+/* Budget reallocations */
+.lg-moved { display: inline-block; margin-top: 3px; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #E3F2EA; color: #1C5C3D; white-space: nowrap; }
+.lg-moved.out { background: #FBF0DA; color: #7A5200; }
+.lg-moves { margin: 0 0 18px; padding: 0; list-style: none; border: 1px solid #D5E0E9; border-radius: 16px; background: #fff; }
+.lg-moves li { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 8px 18px; padding: 16px 22px; border-top: 1px solid #E3EAF1; }
+.lg-moves li:first-child { border-top: 0; }
+.lg-moves strong { font-size: 19px; color: #0F2A43; font-variant-numeric: tabular-nums; }
+.lg-moves p { margin: 0; }
+.lg-route { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.lg-route span { padding: 3px 11px; border-radius: 8px; background: #EDF2F7; font-size: 14px; }
+.lg-route b { color: #0D6D9E; }
+.lg-moves .lg-why { margin-top: 8px; }
+.lg-moves .lg-who { margin-top: 3px; font-size: 13px; color: #5B6F82; }
+@media (max-width: 560px) { .lg-moves li { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; } }
