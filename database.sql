@@ -1766,7 +1766,7 @@ CREATE TABLE IF NOT EXISTS `finance_releases` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `project_id` int(10) UNSIGNED NOT NULL,
   `released_on` date NOT NULL,
-  `component` enum('project','staff') NOT NULL,
+  `component` enum('project','staff','interest') NOT NULL,
   `gross_paise` bigint(20) NOT NULL,
   `tds_paise` bigint(20) NOT NULL,
   `net_paise` bigint(20) NOT NULL,

@@ -65,8 +65,9 @@ function finance_ca_sheets(FinanceLedger $l, int $project): array
     $moves = [];
     foreach ($l->releases($project) as $r) {
         $file = $r['attachment'] === '' ? '' : 'attachments/release-' . $r['id'] . '.' . pathinfo($r['attachment'], PATHINFO_EXTENSION);
-        $tds[] = [$r['released_on'], $comp[$r['component']], $m($r['gross_paise']), $m($r['tds_paise']), $m($r['net_paise']), $r['bank_ref'], $file, $r['voided_at'], $r['void_reason']];
-        if (!$r['voided_at']) $moves[] = [$r['released_on'], 0, 'Release ' . $r['bank_ref'], (int) $r['net_paise']];
+        $interest = $r['component'] === 'interest';
+        if (!$interest) $tds[] = [$r['released_on'], $comp[$r['component']], $m($r['gross_paise']), $m($r['tds_paise']), $m($r['net_paise']), $r['bank_ref'], $file, $r['voided_at'], $r['void_reason']];
+        if (!$r['voided_at']) $moves[] = [$r['released_on'], 0, ($interest ? 'Bank interest ' : 'Release ') . $r['bank_ref'], (int) $r['net_paise']];
     }
     foreach ($l->expenses($project) as $e) {
         if (!$e['voided_at']) $moves[] = [$e['spent_on'], 1, FinanceLedger::voucher($e) . ' ' . $e['description'], -(int) $e['total_paise']];
@@ -90,7 +91,7 @@ function finance_ca_sheets(FinanceLedger $l, int $project): array
     }
 
     $about = [['Project', $p['name']], ['WMF project ID', $p['wmf_ref']], ['IIIT-H reference', $p['iiith_ref']], ['Start', $p['starts_on']],
-        ['Original end', $p['original_ends_on']], ['Current end', $p['ends_on']], ['Total approved', $m($l->totals($project)['approved'])]];
+        ['Original end', $p['original_ends_on']], ['Current end', $p['ends_on']], ['Total approved', $m($l->totals($project)['approved'])], ['Bank interest', $m($l->totals($project)['interest'])]];
 
     return ['project.csv' => finance_csv($about), 'expense-ledger.csv' => finance_csv($ledger), 'category-summary.csv' => finance_csv($summary),
         'tds-register.csv' => finance_csv($tds), 'fund-statement.csv' => finance_csv($statement), 'budget-and-date-history.csv' => finance_csv($history),
