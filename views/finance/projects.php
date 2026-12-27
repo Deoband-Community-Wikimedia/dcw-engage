@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($action === 'add_category') $l->addCategory($_POST['name'] ?? '', currentAdminIdentifier());
         if ($action === 'toggle_category') $l->setCategoryActive((int) ($_POST['category_id'] ?? 0), !empty($_POST['active']), currentAdminIdentifier());
-        header('Location: /finance/projects');
+        header('Location: /finance/projects' . (str_ends_with($action, '_category') ? '?categories=1' : ''));
         exit;
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
 }
@@ -26,7 +26,7 @@ engage_header(['page' => 'project-ledger', 'title' => 'Project ledger', 'lead' =
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 
 $projects = $l->projects();
-if (!$projects) echo '<div class="empty-note">No projects yet. Add one below.</div>';
+if (!$projects) echo '<div class="empty-note">No projects yet. Use “New project” to add one.</div>';
 else { ?>
 <div class="tbl-wrap"><table class="tbl"><tr><th>Project</th><th>Dates</th><th class="num">Approved</th><th class="num">Received after TDS</th><th class="num">Spent</th><th class="num">Available</th></tr>
 <?php foreach ($projects as $p): $t = $l->totals((int) $p['id']); ?>
@@ -35,7 +35,7 @@ else { ?>
 <?php endforeach; ?></table></div>
 <?php } ?>
 
-<h2 class="sec-title">New project</h2>
+<details class="fold"<?= $error !== '' && ($_POST['action'] ?? '') === 'create' ? ' open' : '' ?>><summary class="btn-ok">New project</summary>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="action" value="create">
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name') ?>"></div>
     <div class="row">
@@ -56,8 +56,9 @@ else { ?>
     </div>
     <div class="qactions"><button class="btn-ok">Create project</button></div>
 </form>
+</details>
 
-<h2 class="sec-title">Categories</h2>
+<details class="fold"<?= isset($_GET['categories']) || str_ends_with((string) ($_POST['action'] ?? ''), '_category') ? ' open' : '' ?>><summary class="btn-ghost">Manage categories</summary>
 <div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th>Offered for new entries</th><th></th></tr>
 <?php foreach ($l->categories() as $c): ?>
     <tr><td><?= $h($c['name']) ?></td><td><?= $c['active'] ? 'Yes' : 'Hidden' ?></td>
@@ -67,4 +68,5 @@ else { ?>
     <div class="field"><label for="cat">New category</label><input type="text" id="cat" name="name" required maxlength="100"></div>
     <div class="qactions"><button class="btn-ghost">Add category</button></div>
 </form>
+</details>
 <?php engage_footer(); ?>

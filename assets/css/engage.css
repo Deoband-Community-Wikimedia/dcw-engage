@@ -3381,3 +3381,9 @@ body.pg-member-support .li-kept-hint { display: block; color: var(--muted); }
 .prize-claim .qform input[type=text] { flex: 1 1 220px; min-height: 44px; padding: 10px 12px; border: 1.5px solid #C5D3DE; border-radius: 6px; font: inherit; }
 .prize-claim .qform select, .prize-claim .qform input[type=email] { min-height: 44px; padding: 10px 12px; border: 1.5px solid #C5D3DE; border-radius: 6px; font: inherit; }
 .prize-claim .qform input[type=email] { flex: 1 1 220px; }
+
+/* Project ledger: sections that open from a button, and boxes .field did not style. */
+.fold { margin-top: 16px; }
+.fold > summary { display: inline-block; list-style: none; cursor: pointer; margin-bottom: 12px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.field input[type=url], .tbl input[name^="budget["] { width: 100%; box-sizing: border-box; padding: 12px 14px; background: #fff; color: var(--ink); border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: 15px; }
