@@ -2,7 +2,7 @@
 
 Living document: what is built, what is in progress and what is left. See [README.md](../README.md) for feature detail and setup.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-27
 
 Legend: ✅ built · 🟡 partial or waiting · ⬜ not started
 
@@ -34,7 +34,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
 | Staff sign-in security | ✅ | Two-factor (required for owners and finance), recovery codes, password confirmation before sensitive actions, database-backed rate limits |
 | Automated checks | ✅ | On pull requests: PHP lint and tests, PHPStan (level 0), composer audit, browser checks, end-to-end scripts |
-| Project ledger | ✅ | Budget by category, reallocations, money received, expenses, category summary with TDS, CA pack. Finance and owners only |
+| Project ledger | ✅ | Approved total, category budgets with TDS and reallocations, money received and bank interest, expenses with receipt status, Drive folder link, CA pack. Finance and owners only |
 | Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
 ### More detail
@@ -59,10 +59,11 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Project ledger (#434):
 
-- ✅ Approved total and money received after TDS can be entered with a project; the available balance shows on every tab and the dashboard. Needs `migrations/2026_12_29_project_approved_total.sql`.
-- ✅ Drive folder link per project replaces uploads; receipt status and serial numbers on expenses; Settings tab; budgets edited on demand. Needs `migrations/2026_12_31_project_drive_folder.sql`.
-- ✅ Bank interest can be recorded under Money in and spent; the CA pack lists it. Needs `migrations/2026_12_30_project_interest.sql`.
-- ✅ Budget tab: one editable table with a pre-TDS budget for every category, plus after TDS, spent and remaining.
+- ✅ Money received is entered after TDS; the available balance shows on every tab and the dashboard.
+- ✅ One Budget tab: a pre-TDS amount for every category, with after TDS, spent and remaining.
+- ✅ Bank interest can be recorded and spent, apart from the grant.
+- ✅ Files are kept in a Google Drive folder per project instead of being uploaded; expenses have a receipt status and serial number; project details moved to a Settings tab.
+- Needs the `migrations/2026_12_28` to `2026_12_31` project files, in date order.
 
 Contest word counting:
 
@@ -165,6 +166,13 @@ Audit follow-up (#314) and one shared layout (#255):
 - Trusted device (owner or finance): restart the browser and make a payment; a team role change still asks after 15 minutes; signing out and changing password end the trust.
 - Contests: publish a test contest and use the emailed link signed out; join with Wikimedia and confirm the winner email arrives.
 - Prizes: choose a voucher, mark it sent and download the receipt; pay a UPI prize and check the masked ID on the receipt.
+
+**Project ledger**
+
+- Check every tab in a browser, on desktop and phone.
+- Add each project's Drive folder link and limit folder access to finance and owners.
+- Confirm that entries marked "Uploaded to Drive" have their file there.
+- Ask the CA or WMF how bank interest is reported.
 
 **Server and email**
 
