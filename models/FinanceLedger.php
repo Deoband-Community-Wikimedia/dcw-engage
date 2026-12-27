@@ -207,8 +207,8 @@ class FinanceLedger
         $ok = trim((string) $approved) === '' ? null : self::amount($approved, 'Approved', true);
         $old = null;
         foreach ($this->budget($project) as $l) if ((int) $l['category_id'] === $cat && $l['component'] === $comp) $old = $l;
-        $new = (int) $ok + ($old['moved'] ?? 0);
-        if ($old && ($old['spent'] > 0 || $old['moved']) && $new < $old['revised'] && !self::covers($new, $old['spent'], $comp)) {
+        $new = self::afterTds((int) $ok, $comp) + ($old['moved'] ?? 0);
+        if ($old && ($old['spent'] > 0 || $old['moved']) && $new < $old['revised'] && $new < $old['spent']) {
             throw new InvalidArgumentException('That approved amount would be less than what has already been spent (plus TDS) or moved out.');
         }
         $this->q('INSERT INTO finance_budget_lines (project_id, category_id, component, requested_paise, approved_paise) VALUES (?,?,?,?,?)
@@ -224,10 +224,9 @@ class FinanceLedger
         return (int) round(max(0, $paise) * self::TDS_PERCENT[$component] / 100);
     }
 
-    /** Whether a budget still covers what is spent, once TDS is taken out. */
-    private static function covers(int $budget, int $spent, string $component): bool
+    public static function afterTds(int $paise, string $component): int
     {
-        return $budget >= 0 && $budget - self::budgetTds($budget, $component) >= $spent;
+        return $paise - self::budgetTds($paise, $component);
     }
 
     /** The rows of the budget table: every line or spending so far, then each active category not yet listed. */
@@ -235,14 +234,13 @@ class FinanceLedger
     {
         $rows = [];
         foreach ($this->budget($project) as $l) {
-            $value = $l['approved_paise'] !== null || $l['moved'] ? $l['revised'] : ((int) $l['requested_paise'] ?: null);
-            $rows[$l['category_id'] . '/' . $l['component']] = ['value' => $value] + $l;
+            $rows[$l['category_id'] . '/' . $l['component']] = $l;
         }
         $listed = array_column($rows, 'category_id');
         foreach ($this->categories(true) as $c) {
             if (in_array($c['id'], $listed)) continue;
             $comp = $c['name'] === 'Staff related expenses' ? 'staff' : 'project';
-            $rows[$c['id'] . '/' . $comp] = ['value' => null, 'id' => 0, 'category_id' => (int) $c['id'], 'component' => $comp,
+            $rows[$c['id'] . '/' . $comp] = ['value' => null, 'revised' => 0, 'id' => 0, 'category_id' => (int) $c['id'], 'component' => $comp,
                 'category' => $c['name'], 'approved_paise' => null, 'moved' => 0, 'spent' => 0];
         }
         return $rows;
@@ -258,7 +256,7 @@ class FinanceLedger
                 if (!isset($rows[$key])) continue;
                 $r = $rows[$key];
                 $value = self::optionalAmount($text, $r['category']);
-                $approved = $value === null ? null : $value - $r['moved'];
+                $approved = $value;
                 $stored = $r['approved_paise'] === null ? null : (int) $r['approved_paise'];
                 if ($value === $r['value'] && ($approved === $stored || $r['moved'])) continue;
                 if ($value === null && $r['moved']) throw new InvalidArgumentException($r['category'] . ': this line has reallocations, so enter an amount.');
@@ -273,7 +271,9 @@ class FinanceLedger
 
     /**
      * One row per category and component that has a budget or an expense: requested, approved, moved,
-     * revised (approved + moved), spent and remaining. Voided expenses do not count.
+     * value (the budget before TDS), revised (value less TDS, plus moved), spent and remaining.
+     * Reallocations are amounts after TDS: they change what a line can spend, not its approved budget.
+     * Voided expenses do not count.
      */
     public function budget(int $project): array
     {
@@ -297,7 +297,8 @@ class FinanceLedger
                 if ((int) $m['to_line'] === (int) $l['id']) $l['moved'] += (int) $m['amount_paise'];
                 if ((int) $m['from_line'] === (int) $l['id']) $l['moved'] -= (int) $m['amount_paise'];
             }
-            $l['revised'] = (int) $l['approved_paise'] + $l['moved'];
+            $l['value'] = $l['approved_paise'] !== null ? (int) $l['approved_paise'] : ((int) $l['requested_paise'] ?: null);
+            $l['revised'] = self::afterTds((int) $l['value'], $l['component']) + $l['moved'];
             $l['remaining'] = $l['revised'] - $l['spent'];
         }
         unset($l);
@@ -306,7 +307,7 @@ class FinanceLedger
 
     public function moves(int $project): array { return $this->rows('SELECT * FROM finance_budget_moves WHERE project_id = ? ORDER BY id', [$project]); }
 
-    /** Reallocate approved money between two lines. The project total does not change. */
+    /** Reallocate money, after TDS, between two lines. Approved budgets and the project total do not change. */
     public function move(int $project, int $from, int $to, $amount, $on, $reason, string $attachment, string $by): void
     {
         $sum = self::amount($amount, 'Amount');
@@ -314,11 +315,8 @@ class FinanceLedger
         $why = self::text($reason, 500, 'A reason');
         $lines = array_column($this->budget($project), null, 'id');
         if ($from === $to || !$from || !$to || !isset($lines[$from], $lines[$to])) throw new InvalidArgumentException('Choose two different budget lines.');
-        $line = $lines[$from];
-        if (!self::covers($line['revised'] - $sum, $line['spent'], $line['component'])) {
-            $keep = (int) ceil($line['spent'] * 100 / (100 - self::TDS_PERCENT[$line['component']]));
-            throw new InvalidArgumentException('Only ₹' . self::money(max(0, $line['revised'] - $keep)) . ' can be moved out of that line after spending and TDS.');
-        }
+        $free = $lines[$from]['remaining'];
+        if ($sum > $free) throw new InvalidArgumentException('Only ₹' . self::money(max(0, $free)) . ' is unspent in that line.');
         $this->q('INSERT INTO finance_budget_moves (project_id, from_line, to_line, amount_paise, moved_on, reason, attachment, created_by) VALUES (?,?,?,?,?,?,?,?)',
             [$project, $from, $to, $sum, $date, $why, $attachment, $by]);
         $this->log('budget_moved', $project, '₹' . self::money($sum) . " from line #$from to line #$to: $why", $by);
