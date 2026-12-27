@@ -23,7 +23,7 @@ final class MigratorTest extends TestCase
 
         $dir = sys_get_temp_dir() . '/migrator_' . bin2hex(random_bytes(4));
         mkdir($dir);
-        file_put_contents("$dir/2026_01_01_old.sql", 'CREATE TABLE old_one (id INT);');
+        file_put_contents("$dir/001_old.sql", 'CREATE TABLE old_one (id INT);');
         $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $m = new Migrator($db, $dir);
         $log = function (string $f) {};
@@ -33,13 +33,13 @@ final class MigratorTest extends TestCase
             && !$db->query("SELECT 1 FROM sqlite_master WHERE name = 'old_one'")->fetch());
         check('baseline only once', refused(fn() => $m->baseline()));
 
-        file_put_contents("$dir/2026_02_01_new.sql", 'CREATE TABLE new_one (id INT); INSERT INTO new_one VALUES (1);');
+        file_put_contents("$dir/002_new.sql", 'CREATE TABLE new_one (id INT); INSERT INTO new_one VALUES (1);');
         $m->up($log);
         check('new file runs and is recorded', (int) $db->query('SELECT COUNT(*) FROM new_one')->fetchColumn() === 1 && $m->pending() === []);
 
-        file_put_contents("$dir/2026_03_01_bad.sql", 'CREATE TABLE half (id INT); NOT SQL;');
+        file_put_contents("$dir/003_bad.sql", 'CREATE TABLE half (id INT); NOT SQL;');
         check('a failing file stops the run', refused(fn() => $m->up($log)));
-        check('and stays pending', $m->pending() === ['2026_03_01_bad.sql']);
+        check('and stays pending', $m->pending() === ['003_bad.sql']);
 
         array_map('unlink', glob("$dir/*"));
         rmdir($dir);

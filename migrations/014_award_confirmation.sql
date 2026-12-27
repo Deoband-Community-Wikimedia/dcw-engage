@@ -1,7 +1,7 @@
 -- Award confirmation: awardees confirm (or decline) their scholarship and share travel and stay details.
 --
 -- For an install that was set up before these tables existed (a fresh install gets them from database.sql).
--- Run once, after 2026_10_23_scholarship_letters.sql. Safe to re-run. Until it has been run, the feature
+-- Run once, after 013_scholarship_letters.sql. Safe to re-run. Until it has been run, the feature
 -- stays off: AwardConfirmationModel returns "nothing" instead of failing.
 --
 -- The foreign keys delete an awardee's answers together with the application (and a program's settings

@@ -4,7 +4,7 @@
  *
  * It is an index, not the record. applications.form_data stays the source of truth, so /file still checks the
  * decoded answers, and bin/backfill_application_files.php can rebuild the table at any time. Before
- * migrations/2026_12_23_application_files.sql has run, saving works as before and /file scans the answers.
+ * migrations/034_application_files.sql has run, saving works as before and /file scans the answers.
  */
 require_once __DIR__ . '/app_log.php';
 

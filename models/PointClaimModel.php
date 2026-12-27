@@ -1,7 +1,7 @@
 <?php
 /**
  * DCW Engage - Goodies: members claiming points (tables point_claims, point_claim_messages;
- * migrations/2026_11_goodies_claims.sql).
+ * migrations/026_goodies_claims.sql).
  *
  * A claim is a request. It never touches the ledger itself. Approving one creates an ordinary award through
  * PointsModel::insertSourceAward() with source_ref 'claim-<id>', so everything that protects awards applies:

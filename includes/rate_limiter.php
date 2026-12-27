@@ -3,7 +3,7 @@
  * DCW Engage - Database-backed rate limiting.
  *
  * The old limits lived in $_SESSION, so clearing cookies reset them. These live in the database
- * (migrations/2026_12_18_rate_limits.sql, table rate_limit_hits), keyed by account AND by IP, so a script that
+ * (migrations/030_rate_limits.sql, table rate_limit_hits), keyed by account AND by IP, so a script that
  * throws its cookies away still hits the wall.
  *
  * How it works: a sliding window. Each failed (or counted) attempt adds one row. A rule such as

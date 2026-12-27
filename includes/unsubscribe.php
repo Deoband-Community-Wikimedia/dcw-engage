@@ -11,7 +11,7 @@
  * holds nothing personal, and it does not expire: an unsubscribe link in an old email must keep working. It lets
  * whoever holds it unsubscribe or re-subscribe THAT member, and nothing else.
  *
- * Who is left out of a bulk email is stored in member_bulk_optout (migrations/2026_12_22_member_bulk_optout.sql);
+ * Who is left out of a bulk email is stored in member_bulk_optout (migrations/033_member_bulk_optout.sql);
  * MemberBulkMailModel::recipients() skips them, and the cron checks again just before each send.
  */
 require_once __DIR__ . '/crypto.php';

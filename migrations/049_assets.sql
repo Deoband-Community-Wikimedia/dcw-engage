@@ -2,8 +2,8 @@
 -- Gadgets (assets): inventory, borrow requests, loans, recalls, pickups, the recall chat, quarterly reports
 -- Generated from database.sql (gadgets section). Fresh installs: use database.sql instead.
 --
--- An install set up before the recall chat: run migrations/assets_chat.sql (it creates anything missing and converts old data).
--- An install that already has the recall chat: run migrations/assets_default.sql (overdue recalls and default).
+-- An install set up before the recall chat: run migrations/050_assets_chat.sql (it creates anything missing and converts old data).
+-- An install that already has the recall chat: run migrations/051_assets_default.sql (overdue recalls and default).
 -- This file is the full schema for reference or a new empty database. Every table uses CREATE TABLE IF NOT EXISTS.
 -- Timestamps are UTC, shown in IST. member_id columns are VARCHAR(40) with no foreign key (members has one row per chapter).
 -- ============================================================
@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
   CONSTRAINT `fk_asset_loans_request` FOREIGN KEY (`request_id`) REFERENCES `asset_requests` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Gadgets: recalls, pickups and the recall chat (one shared thread per recall; see migrations/assets_chat.sql).
+-- Gadgets: recalls, pickups and the recall chat (one shared thread per recall; see migrations/050_assets_chat.sql).
 
 -- One row per recall. Cancel a recall and start another and you get two rows, so a chat never leaks across them.
 --   status     Open -> Completed (the gadget was received) or Cancelled.
@@ -236,7 +236,7 @@ CREATE TABLE IF NOT EXISTS `asset_message_reads` (
 --   'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final',
 --   'pickup_unanswered', 'holder_unanswered', 'pickup_uncollected'   (staff escalations, one per recall)
 
--- Overdue recalls and "default" (see migrations/assets_default.sql). One row per loan at most.
+-- Overdue recalls and "default" (see migrations/051_assets_default.sql). One row per loan at most.
 --   Flagged   the daily job found the recalled gadget still with its holder 3 days after the due date (agreement v3+ only)
 --   Defaulted a staff member confirmed it: blocks new loans, approvals and pickups; noted on the member's profile
 --   Dismissed staff decided it was not a default

@@ -1,4 +1,4 @@
--- Reimbursement settings, global eligibility, and request messages (extends 2026_09_27_reimbursements.sql).
+-- Reimbursement settings, global eligibility, and request messages (extends 002_reimbursements.sql).
 -- Schema only (plus the default settings row at the end). Safe to run on an install that already has these tables
 -- (CREATE TABLE IF NOT EXISTS). Needs admin_users / forms / members from
 -- database.sql or earlier migrations where foreign keys point at them.

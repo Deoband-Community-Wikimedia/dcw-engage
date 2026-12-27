@@ -136,7 +136,7 @@ class PortalDiagnostics {
             'no_config'    => 'No config.php.',
             'switched_off' => 'Switched off: security.two_factor_required is false in config.php. Owners and finance sign in with a password only.',
             'no_key'       => 'Not running: it needs a valid security.field_encryption_key (above). Owners and finance sign in with a password only.',
-            'no_tables'    => 'Not running: run migrations/2026_12_21_admin_2fa.sql. Owners and finance sign in with a password only until then.',
+            'no_tables'    => 'Not running: run migrations/032_admin_2fa.sql. Owners and finance sign in with a password only until then.',
         ];
         $r[] = self::c('Two-factor sign-in (owners and finance)', $why === null ? 'ok' : 'fail', $why === null ? 'Running' : ($labels[$why] ?? 'Not running.'));
         if ($why === null) {

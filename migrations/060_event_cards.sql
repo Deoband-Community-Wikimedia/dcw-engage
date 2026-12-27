@@ -5,7 +5,7 @@
 -- For an install that was set up BEFORE these tables existed. A fresh install
 -- gets them from database.sql; do not run this on a database just created from it.
 --
---     mysql -u root -p your_database_name < migrations/event_cards.sql
+--     mysql -u root -p your_database_name < migrations/060_event_cards.sql
 --
 -- Safe to re-run (CREATE TABLE IF NOT EXISTS). Needs the applications table, which
 -- every install already has. The column notes are in the "Event cards" section of

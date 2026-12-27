@@ -138,7 +138,7 @@ class ApplicationModel {
 
     /**
      * History of reviewer decisions on an application (table application_history, see
-     * migrations/2026_12_02_application_history.sql). It mirrors MemberModel's membership_decisions.
+     * migrations/028_application_history.sql). It mirrors MemberModel's membership_decisions.
      *
      * A decision is already saved when it is recorded here, so none of these methods may fail the request:
      * if the table is missing (migration not run yet) or the write fails, the problem is logged and the

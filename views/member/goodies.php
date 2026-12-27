@@ -20,7 +20,7 @@ require_once __DIR__ . '/../../models/GoodyImages.php';
  *   /member/goodies?view=history     the full points history: year / type / category filters, 25 rows a page
  *   /member/goodies?view=claim       claim points: the form, the member's claims, and the ways to earn that DCW adds itself
  *   /member/goodies?claim=PC-...     one claim: status, the conversation with the reviewer, reply or withdraw
- * Claims are PointClaimModel's (migrations/2026_11_goodies_claims.sql). If those tables are not there yet the
+ * Claims are PointClaimModel's (migrations/026_goodies_claims.sql). If those tables are not there yet the
  * claim buttons are simply left out. A claim never changes the balance: a reviewer approves it into an award.
  *
  * Cart: a card opens a detail dialog (pictures, size, quantity) and "Add to cart" puts it in the member's cart. The cart

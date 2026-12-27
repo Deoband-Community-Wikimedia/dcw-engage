@@ -1,5 +1,5 @@
 -- ============================================================
--- Gadgets: recalls, pickups and the recall chat.   Save as migrations/assets_chat.sql
+-- Gadgets: recalls, pickups and the recall chat.   Save as migrations/050_assets_chat.sql
 --
 -- Run on an install that already has the gadget tables (assets.sql), whether or not assets_phase3.sql and
 -- assets_phase3b.sql were ever run. Every step checks before it changes anything, so it is safe to run
