@@ -57,6 +57,8 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+- ✅ Team confidentiality agreement: no workspace access until accepted; asked on the invitation page or at next sign-in; owners email pending members from the Team page. Needs `migrations/2027_01_01_team_agreement.sql`.
+
 Project ledger (#434):
 
 - ✅ Money received is entered after TDS; the available balance shows on every tab and the dashboard.

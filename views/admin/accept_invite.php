@@ -20,7 +20,7 @@ $invites = new InviteModel();
 $token = $_GET['token'] ?? $_POST['token'] ?? '';
 
 // Someone already signed in has no business creating a second account.
-if (Auth::check()) {
+if (Auth::signedIn()) {
     header('Location: /admin/dashboard');
     exit;
 }
@@ -37,6 +37,8 @@ if ($invite && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Your session expired. Please try again.';
     } elseif (strlen($password) < InviteModel::MIN_PASSWORD_LENGTH) {
         $error = 'Password must be at least ' . InviteModel::MIN_PASSWORD_LENGTH . ' characters.';
+    } elseif (empty($_POST['agree'])) {
+        $error = 'Please tick the box to accept the confidentiality agreement.';
     } elseif ($password !== $confirm) {
         $error = 'Those passwords do not match.';
     } elseif (PasswordBreach::isBreached($password)) {
@@ -52,6 +54,13 @@ if ($invite && $_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             // The actor is the new account itself — a self-serve event, not an
             // owner action — so it is logged under their own identity.
+            try {
+                (new TeamAgreementModel())->accept((int) $account['id'], (string) $account['email']);
+                AuditLog::record('agreement.accepted', $account['id'], $account['email'], $account['email'], 'Confidentiality agreement v' . TEAM_AGREEMENT_VERSION);
+            } catch (Throwable $e) {
+                app_log_ignored('accept_invite.php:agreement', $e);   // the account exists: they are asked again on the next page
+            }
+
             AuditLog::record('invite.accepted', $account['id'], $account['email'], $account['email'], 'Account created from invitation');
 
             // Sign them straight in. They have just proved control of the
@@ -108,6 +117,12 @@ engage_header([
         <label for="password_confirm">Confirm password</label>
         <input type="password" name="password_confirm" id="password_confirm" required
                minlength="<?= InviteModel::MIN_PASSWORD_LENGTH ?>" autocomplete="new-password">
+
+        <details>
+            <summary>Read the confidentiality agreement</summary>
+            <?= team_agreement_html() ?>
+        </details>
+        <label><input type="checkbox" name="agree" value="1" required class="u-width-auto-margin-0"> I have read and accept the confidentiality agreement.</label>
 
         <button type="submit" class="btn-primary">Activate account</button>
     </form>

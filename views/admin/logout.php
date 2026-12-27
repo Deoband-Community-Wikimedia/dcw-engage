@@ -11,9 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !CSRF::validate($_POST['csrf_token'
 }
 
 if (!empty($_POST['all'])) {
-    // "Sign out on all devices". check() first, so a login restored from the "keep me signed in" cookie
+    // "Sign out on all devices". signedIn() first, so a login restored from the "keep me signed in" cookie
     // is known to this request.
-    Auth::check();
+    Auth::signedIn();
     $id    = Auth::id();
     $email = Auth::email();
     if ($id && $email) {

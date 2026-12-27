@@ -50,6 +50,7 @@ class Router
         // --- Staff. Keep these under /admin so Auth::isSafeNext() lets the login redirect bring people back. ---
         '/admin/login'                 => 'admin/login.php',
         '/admin/2fa'                   => 'admin/two_factor.php',
+        '/admin/agreement'             => 'admin/agreement.php',       // accepted before anything else under /admin
         '/admin/security'              => 'admin/security.php',
         '/admin/logout'                => 'admin/logout.php',
         '/admin/forgot-password'       => 'admin/forgot_password.php',   // public: the visitor cannot sign in

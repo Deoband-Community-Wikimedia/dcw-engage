@@ -10,7 +10,7 @@ if (!Auth::isSafeNext($next)) {
 }
 
 // Already signed in (or remembered on this device), no reason to show the form.
-if (Auth::check()) {
+if (Auth::signedIn()) {
     header('Location: ' . $next);
     exit;
 }

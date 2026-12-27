@@ -16,7 +16,7 @@ require_once __DIR__ . '/../../models/PasswordResetModel.php';
  * organizers, which is exactly the list an attacker wants.
  */
 
-if (Auth::check()) {
+if (Auth::signedIn()) {
     header('Location: /admin/dashboard');
     exit;
 }
