@@ -57,6 +57,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+- ✅ Membership review sections are tabs across the top, giving the list the full width.
 - ✅ Simpler Members list in membership review: four columns, no clipped buttons, readable on a phone.
 - ✅ Removed the 15-minute re-check: password and two-factor code are asked again only on a new device or after 30 days.
 - ✅ Members and records has a Members entry for accepted members; rejected membership applications leave the queue and stay under the Rejected filter.
