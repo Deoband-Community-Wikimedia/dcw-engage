@@ -57,6 +57,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+- ✅ Removed the 15-minute re-check: password and two-factor code are asked again only on a new device or after 30 days.
 - ✅ Members and records has a Members entry for accepted members; rejected membership applications leave the queue and stay under the Rejected filter.
 - ✅ Migration files are numbered in run order (`001_` onwards); the migration tool carries over what has already run.
 - ✅ Team members have names: asked on invitations, editable on the Team page and Account security, used in team emails and shown where an address was. Needs `migrations/048_staff_names.sql`.

@@ -316,7 +316,7 @@ Migration files are numbered in the order they run; give a new one the next numb
 - `migrations/032_admin_2fa.sql` (two-factor sign-in for staff). Needs a valid `security.field_encryption_key`. Until it is run, two-factor simply does not run and `/admin/tech-diagnostics` says so. Owners and finance set it up at their next sign-in. A lost phone: an owner uses **Reset two-factor** on the Team page, or on the server `php bin/reset_2fa.php <email>`. Emergency off switch: `'two_factor_required' => false` in `config.php`.
 - `migrations/034_application_files.sql` (index of uploaded files per application). Run `php bin/migrate.php up`, then `php bin/backfill_application_files.php` straight away: until the backfill finishes, older application files return "File not found". Before the migration, `/file` works as it did
 - `migrations/035_review_filters.sql` (saved review filters).
-- `migrations/039_remember_confirmed_at.sql` (longer trusted sign-in for payments and bulk email). Until it is run, they ask for the password after 15 minutes
+- `migrations/039_remember_confirmed_at.sql` (remembers when a device last confirmed). Staff are asked for password and code again only on a new device or after 30 days without a sign-in or sensitive action.
 
 Do not run migration or data-maintenance scripts blindly against production.
 

@@ -37,8 +37,8 @@ final class AuthPolicyTest extends TestCase
         check('organizer: an unreadable date does not matter', Auth::rememberAllowed(['organizer'], 'garbage', $now));
         check('someone who became an owner after the cookie was made is cut', !Auth::rememberAllowed(['owner', 'organizer'], $ago(31 * 86400), $now));
 
-        check('device: 15 days is still good', Auth::deviceConfirmationValid($ago(15 * 86400), $now));
-        check('device: 15 days and a second is not', !Auth::deviceConfirmationValid($ago(15 * 86400 + 1), $now));
+        check('device: 30 days is still good', Auth::deviceConfirmationValid($ago(30 * 86400), $now));
+        check('device: 30 days and a second is not', !Auth::deviceConfirmationValid($ago(30 * 86400 + 1), $now));
         check('device: never confirmed is not', !Auth::deviceConfirmationValid(null, $now));
         check('device: a future time is not trusted', !Auth::deviceConfirmationValid($ago(-3600), $now));
 
@@ -59,7 +59,7 @@ final class AuthPolicyTest extends TestCase
         check('junk is not recent', !Auth::recentlyAuthenticated(900, $now));
         $_SESSION['admin_auth_at'] = $now - 100;
         check('a custom window', Auth::recentlyAuthenticated(300, $now) && !Auth::recentlyAuthenticated(60, $now));
-        check('the default window is 15 minutes', Auth::REAUTH_SECONDS === 900);
+        check('the default window is 30 days', Auth::REAUTH_SECONDS === 30 * 86400);
 
         // --- the waiting two-factor sign-in --------------------------------------------------------------------------------------------------------
         $_SESSION = [];
