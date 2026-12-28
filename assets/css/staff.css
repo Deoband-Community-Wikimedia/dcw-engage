@@ -562,3 +562,11 @@ body.admin .adm-main .lrows { grid-template-columns: repeat(auto-fit, minmax(400
 .builder .field-card .row.field-foot { margin: 15px 0 0; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 15px; }
 .builder .field-card .toggle-wrapper label { margin: 0; cursor: pointer; }
 .builder .field-card .field-actions { display: flex; gap: 8px; }
+
+/* Section tabs across the top instead of a second sidebar (membership review). Status filters sit on a row of their own. */
+body.admin .adm-shell.top-tabs { display: block; }
+body.admin .top-tabs .vtabs { position: static; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; max-height: none; overflow: visible; margin-bottom: 16px; }
+body.admin .top-tabs .vtab { width: auto; flex: none; }
+body.admin .top-tabs .vtab .vcount { margin-left: 4px; }
+body.admin .top-tabs .vsub { order: 2; display: flex; width: auto; flex: none; gap: 8px; margin: 0; }
+body.admin .top-tabs .vtabs:has(.vsub)::after { content: ""; order: 1; flex-basis: 100%; }
