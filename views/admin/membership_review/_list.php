@@ -148,13 +148,12 @@
         ?>
     <p class="rv-result"><?= (int) $res['total'] ?> <?= $res['total'] === 1 ? 'person' : 'people' ?><?= $search !== '' ? ' match &ldquo;' . $h($search) . '&rdquo;' : '' ?>.
         One row per person, counted by Member ID, newest member first. Valid until is the latest expiry across their memberships.</p>
-    <section class="sect">
+    <section>
         <?php if (!$acceptedGroups): ?>
             <div class="empty-note"><?= $search !== '' || $fSlug !== '' ? 'Nobody matches these filters.' : 'No accepted memberships yet.' ?></div>
         <?php else: ?>
         <div class="tbl-wrap">
-        <table class="tbl"><thead><tr>
-            <th>Member</th><th>Chapters</th><th>Member ID</th><th>Valid until</th><th></th></tr></thead><tbody>
+        <table class="tbl mlist"><thead><tr><th>Member</th><th>Chapters</th><th>Member ID</th><th>Valid until</th></tr></thead><tbody>
         <?php foreach ($acceptedGroups as $g):
             $mships = $g['memberships'];
             $pr = $g['mid'] !== '' ? ($profMap[$g['mid']] ?? null) : null;
@@ -171,30 +170,21 @@
                     <?php else: ?><strong><?= $h($g['name'] ?: $g['email']) ?></strong><?php endif; ?>
                     <span class="sub"><?= $h($g['email']) ?></span>
                     <?php if ($prName !== ''): ?>
-                        <span class="vbadge<?= $prOk ? '' : ' no' ?>" title="<?= $prOk ? 'Verified' : 'Not verified' ?>"><?= $prOk ? '&#10003;' : '&#9888;' ?> <?= $h($prName) ?></span>
+                        <span class="sub" title="<?= $prOk ? 'Verified' : 'Not verified' ?>">Wiki: <?= $h($prName) ?> <?= $prOk ? '&#10003;' : '(not verified)' ?></span>
+                        <?php if (!$prOk && $mayEditProfile($g['mid'])): ?>
+                        <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="member_id" value="<?= $h($g['mid']) ?>">
+                            <button name="action" value="profile_verify" class="linkbtn">Verify username</button></form>
+                        <?php endif; ?>
                     <?php endif; ?></td>
-                <td><?php foreach ($mships as $m): ?><?php if ($m['id']): ?><a href="?id=<?= (int) $m['id'] ?>" class="u-text-decoration-none"><?= $chapChip($m['key'], $m['label']) ?></a><?php else: ?><?= $chapChip($m['key'], $m['label']) ?><?php endif; ?><?php endforeach; ?></td>
-                <td><?= $g['mid'] !== '' ? '<code>' . $h($g['mid']) . '</code>' : '<span class="muted">&mdash;</span>' ?>
-                    <?php if ($isStruck): ?><span class="pill st-bad">Struck off</span><?php endif; ?></td>
-                <td title="<?= $h(implode('; ', $expTitle)) ?>">
+                <td data-label="Chapters"><?php foreach ($mships as $m): ?><?php if ($m['id']): ?><a href="?id=<?= (int) $m['id'] ?>" class="u-text-decoration-none"><?= $chapChip($m['key'], $m['label']) ?></a><?php else: ?><?= $chapChip($m['key'], $m['label']) ?><?php endif; ?><?php endforeach; ?></td>
+                <td data-label="Member ID"><?= $g['mid'] !== '' ? '<code>' . $h($g['mid']) . '</code>' : '<span class="muted">&mdash;</span>' ?>
+                    <?php if ($isStruck): ?><span class="pill st-bad">Struck off</span><?php endif; ?>
+                    <?php if ($canLinkIds && $g['mid'] !== '' && $g['open_id'] && !$isStruck): ?><a class="sub" href="/admin/membership-card?id=<?= (int) $g['open_id'] ?>">Card PDF</a><?php endif; ?></td>
+                <td data-label="Valid until" title="<?= $h(implode('; ', $expTitle)) ?>">
                     <?php if ($g['expires']): ?>
                         <span class="vu<?= $vuCls ?>"><?= $h(ist_label($g['expires'], 'j M Y')) ?></span>
-                        <span class="age<?= $vuCls !== '' ? ' late' : '' ?><?= $vuCls === ' gone' ? ' u-text-expired' : '' ?>"><?=
-                            $left < 0 ? 'Expired' : ($left <= 30 ? 'Expires in ' . $left . ' day' . ($left === 1 ? '' : 's') : '') ?></span>
-                        <?php if (count($mships) > 1): ?><span class="sub">latest of <?= count($mships) ?></span><?php endif; ?>
+                        <?php if ($vuCls !== ''): ?><span class="sub"><?= $left < 0 ? 'Expired' : 'Expires in ' . $left . ' day' . ($left === 1 ? '' : 's') ?></span><?php endif; ?>
                     <?php else: ?><span class="muted">&mdash;</span><?php endif; ?></td>
-                <td class="act wm-cell">
-                    <?php if ($g['open_id']): ?><a class="btn-ghost" href="?id=<?= (int) $g['open_id'] ?>">Open</a><?php endif; ?>
-                    <?php if ($g['mid'] !== '' && $prName !== '' && !$prOk && $mayEditProfile($g['mid'])): ?>
-                    <form method="POST"><?= CSRF::getInputField() ?>
-                        <input type="hidden" name="member_id" value="<?= $h($g['mid']) ?>">
-                        <button name="action" value="profile_verify" class="btn-ok">Verify</button>
-                    </form>
-                    <?php endif; ?>
-                    <?php if ($canLinkIds && $g['mid'] !== '' && $g['open_id'] && !$isStruck): ?>
-                        <a class="btn-ghost" href="/admin/membership-card?id=<?= (int) $g['open_id'] ?>">Card PDF</a>
-                    <?php endif; ?>
-                </td>
             </tr>
         <?php endforeach; ?>
         </tbody></table>
