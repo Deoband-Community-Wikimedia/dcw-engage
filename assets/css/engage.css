@@ -2613,6 +2613,21 @@ body.pg-membership-review {
         &.has-mbar { padding-bottom: 84px; }
     }
 
+    /* Members list: four columns, actions as small links, stacked cards on a phone. */
+    .mlist td { vertical-align: top; }
+    .mlist td:first-child { overflow-wrap: anywhere; }
+    .mlist .chap { margin: 0 4px 4px 0; }
+    .mlist a.sub { color: var(--primary); }
+    .mlist form { margin: 2px 0 0; }
+    .mlist .linkbtn { width: auto; padding: 0; border: 0; background: none; box-shadow: none; color: var(--primary); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+    @media (max-width: 700px) {
+        .mlist thead { display: none; }
+        .mlist, .mlist tbody, .mlist tr, .mlist td { display: block; width: auto; }
+        .mlist tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
+        .mlist td { border: 0; padding-top: 4px; padding-bottom: 4px; }
+        .mlist td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+    }
+
     /* Wikimedia and members table cell forms */
     .wm-cell form { display: inline; margin: 0; }
 }
