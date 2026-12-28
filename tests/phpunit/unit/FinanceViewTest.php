@@ -12,6 +12,16 @@ final class FinanceViewTest extends TestCase
         $this->assertSame('Ended 1 day ago', finance_days_left('2026-12-31', '2027-01-01'));
     }
 
+    public function testOnlyARunningProjectIsActive(): void
+    {
+        $p = ['starts_on' => '2027-01-31', 'ends_on' => '2027-06-30'];
+        $this->assertFalse(finance_is_active($p, '2027-01-30'));
+        $this->assertTrue(finance_is_active($p, '2027-01-31'));
+        $this->assertTrue(finance_is_active($p, '2027-06-30'));
+        $this->assertFalse(finance_is_active($p, '2027-07-01'));
+        $this->assertSame('Starts in 34 days', finance_days_left('2027-06-30', '2026-12-28', '2027-01-31'));
+    }
+
     public function testPanelShowsAnOverspendAndEscapesTheName(): void
     {
         ob_start();

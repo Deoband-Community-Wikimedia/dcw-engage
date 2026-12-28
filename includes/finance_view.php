@@ -5,13 +5,26 @@ function finance_rupees(int $paise): string { return ($paise < 0 ? '−' : '') .
 
 function finance_day(string $date): string { return date('j M Y', (int) strtotime($date)); }
 
-/** "4 days left", "Ends today" or "Ended 3 days ago". */
-function finance_days_left(string $endsOn, ?string $today = null): string
+/** Today in India, where project dates are meant. The app itself runs on UTC. */
+function finance_today(): string { return (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); }
+
+/** Running today: started, and not past its end date. */
+function finance_is_active(array $p, ?string $today = null): bool
 {
-    $days = (int) (new DateTimeImmutable($today ?? 'today'))->diff(new DateTimeImmutable($endsOn))->format('%r%a');
+    $today = $today ?? finance_today();
+    return $p['starts_on'] <= $today && $today <= $p['ends_on'];
+}
+
+/** "Starts in 34 days", "4 days left", "Ends today" or "Ended 3 days ago". */
+function finance_days_left(string $endsOn, ?string $today = null, ?string $startsOn = null): string
+{
+    $today = $today ?? finance_today();
+    $to = fn(string $date) => (int) (new DateTimeImmutable($today))->diff(new DateTimeImmutable($date))->format('%r%a');
+    $count = fn(int $n) => abs($n) . (abs($n) === 1 ? ' day' : ' days');
+    if ($startsOn !== null && $startsOn > $today) return 'Starts in ' . $count($to($startsOn));
+    $days = $to($endsOn);
     if ($days === 0) return 'Ends today';
-    $n = abs($days) . (abs($days) === 1 ? ' day' : ' days');
-    return $days > 0 ? "$n left" : "Ended $n ago";
+    return $days > 0 ? $count($days) . ' left' : 'Ended ' . $count($days) . ' ago';
 }
 
 /**
@@ -35,7 +48,7 @@ function finance_panel(array $p, array $t, string $actions, string $title = '', 
         <div class="lg-top">
             <div class="lg-head">
                 <?php if ($title !== ''): ?><h3><a href="<?= $h($url) ?>"><?= $h($title) ?></a></h3><?php endif; ?>
-                <p><?= $h(finance_day($p['starts_on']) . ' to ' . finance_day($p['ends_on'])) ?> <span class="lg-days"><?= $h(finance_days_left($p['ends_on'])) ?></span></p>
+                <p><?= $h(finance_day($p['starts_on']) . ' to ' . finance_day($p['ends_on'])) ?> <span class="lg-days"><?= $h(finance_days_left($p['ends_on'], null, $p['starts_on'])) ?></span></p>
             </div>
             <div class="lg-balance<?= $over ? ' is-over' : '' ?>">
                 <strong><?= finance_rupees(abs($t['in_hand'])) ?></strong>

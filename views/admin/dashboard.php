@@ -516,17 +516,21 @@ engage_header([
 ?>
 
         <?php if ($canProcessFinance):
-            // Project money at a glance. Left out quietly if the ledger tables are not there yet.
-            $ledger = null;
+            // Money of the projects running today. Upcoming and ended ones stay on the ledger page.
+            // Left out quietly if the ledger tables are not there yet.
+            $ledger = null; $projects = [];
             try {
                 $fin = new FinanceLedger();
-                $ledger = array_map(fn($p) => $p + $fin->totals((int) $p['id']), $fin->projects());
+                $projects = $fin->projects();
+                $ledger = array_map(fn($p) => $p + $fin->totals((int) $p['id']), array_values(array_filter($projects, 'finance_is_active')));
             } catch (Throwable $e) { app_log_ignored('dashboard:ledger', $e); }
             if ($ledger !== null): ?>
             <section aria-labelledby="ledger-h">
                 <h2 class="sec-title" id="ledger-h">Project ledger</h2>
                 <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
-                <?php if (!$ledger): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p><?php endif;
+                <?php if (!$projects): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p>
+                <?php elseif (!$ledger): ?><p>No project is running today. <a href="/finance/projects">See all projects</a></p>
+                <?php endif;
                 foreach ($ledger as $p) {
                     $url = '/finance/projects/view?id=' . (int) $p['id'];
                     $actions = '<a class="btn-ok" href="' . $url . '&amp;tab=expenses">Add expense</a><a class="btn-ghost" href="' . $url . '&amp;tab=releases">Add money received</a><a class="btn-ghost" href="' . $url . '">Open ledger</a>'
