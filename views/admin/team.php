@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Inviting, changing roles, removing someone and resetting two-factor decide who can get in. They need a sign-in or
-    // password confirmation from the last 15 minutes. This runs BEFORE the one-time token is used below: the confirm
+    // password confirmation on this device from the last 30 days. This runs BEFORE the one-time token is used below: the confirm
     // page repeats this form, token included, so nothing is retyped. Revoking an invitation only reduces access.
     $action = $_POST['action'] ?? '';
     if (in_array($action, ['invite', 'update_roles', 'remove', 'reset_2fa'], true)) {

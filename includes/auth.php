@@ -30,8 +30,8 @@
  * sends it to /admin/agreement. signedIn() is check() without that rule, for the pages that must work before it.
  *
  * RE-CONFIRMING FOR SENSITIVE ACTIONS
- * Auth::requireRecentAuth() on a POST handler (role changes; payments and bulk email use requireSensitiveAuth()) asks for the password (and the
- * two-factor code) when the last sign-in or confirmation was more than REAUTH_SECONDS ago. It shows the person's
+ * Auth::requireRecentAuth() on a POST handler (team changes, payments, bulk email) asks for the password (and the
+ * two-factor code) only when neither this session nor this remembered device has confirmed within 30 days. It shows the person's
  * own form fields back as hidden inputs, so confirming carries on with the same request and nothing is retyped.
  */
 
@@ -92,10 +92,10 @@ class Auth {
     private const PENDING_MAX_TRIES = 5;
 
     /** A password check (or sign-in) counts as recent for this long, for the sensitive actions. */
-    public const REAUTH_SECONDS = 900;
+    public const REAUTH_SECONDS = 30 * 86400;
 
     /** On a remembered device, payments and bulk email accept a confirmation used within this long. */
-    public const SENSITIVE_IDLE_SECONDS = 15 * 86400;
+    public const SENSITIVE_IDLE_SECONDS = 30 * 86400;
 
     /** Remember-me for roles that must use two-factor: at most this many days, from the day it was made. */
     public const REMEMBER_PRIVILEGED_DAYS = 30;
@@ -441,19 +441,9 @@ class Auth {
         return $at !== false && ($now - $at) <= self::SENSITIVE_IDLE_SECONDS && $at <= $now + 5;
     }
 
-    /**
-     * The guard for payments and bulk email; same place in a handler as requireRecentAuth(). A remembered device
-     * is not asked again while these actions (or a sign-in) happened within SENSITIVE_IDLE_SECONDS, and each one
-     * restarts that window. Without a remembered device it is exactly requireRecentAuth().
-     * Team changes and two-factor resets must keep using requireRecentAuth().
-     */
+    /** The guard for payments and bulk email. Same rule as requireRecentAuth(). */
     public static function requireSensitiveAuth(): void {
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
-        $id = (int) ($_SESSION['admin_id'] ?? 0);
-        if (!self::deviceConfirmationValid(Remember::confirmedAt('admin', $id))) {
-            self::requireRecentAuth();   // shows the confirm page and stops, unless confirmed just now
-        }
-        Remember::confirm('admin', $id);
+        self::requireRecentAuth();
     }
 
     /**
@@ -506,7 +496,12 @@ class Auth {
      */
     public static function requireRecentAuth(int $maxAge = self::REAUTH_SECONDS): void {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
-        if (self::recentlyAuthenticated($maxAge)) return;
+        $id = (int) ($_SESSION['admin_id'] ?? 0);
+        // Not asked on a session, or a remembered device, that confirmed within the window. Each action restarts it.
+        if (self::recentlyAuthenticated($maxAge) || self::deviceConfirmationValid(Remember::confirmedAt('admin', $id))) {
+            Remember::confirm('admin', $id);
+            return;
+        }
 
         $error = '';
         if (isset($_POST['reauth_password'])) {

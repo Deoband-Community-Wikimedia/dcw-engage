@@ -199,8 +199,7 @@ engage_header([
         <strong><?= $enrolled ? 'On' : 'Off' ?></strong>.
         <?= $required ? 'Your role needs it, so it cannot be turned off.' : 'It is optional for your role.' ?>
         Staying signed in on a device lasts <?= $required ? '30 days at most' : 'up to 6 months' ?>.
-        On a device that keeps you signed in, payments and bulk email ask for your password again after 15 days without one of them.
-        Team changes, and everything on other devices, ask after 15 minutes.</p>
+        You are asked for your password and code again only on a new device, or after about 30 days without a sign-in or a sensitive action.</p>
 
 <?php if (!$enrolled): ?>
     <ol class="tf-steps">
