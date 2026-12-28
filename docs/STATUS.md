@@ -74,6 +74,7 @@ Project ledger (#434):
 - ✅ Files are kept in a Google Drive folder per project instead of being uploaded; expenses have a receipt status and serial number; project details moved to a Settings tab.
 - ✅ New project and Manage categories open from buttons on the ledger list; the Drive link box matches the other fields.
 - ✅ Removed "Unused budget" from the Overview, as it counted TDS money that never arrives.
+- ✅ The dashboard shows only projects running today (India time); upcoming and ended ones stay on the ledger page. A project that has not started reads "Starts in N days".
 - Needs the project ledger files in `migrations/`, in number order.
 
 Contest word counting:
@@ -181,6 +182,7 @@ Audit follow-up (#314) and one shared layout (#255):
 **Project ledger**
 
 - Check every tab in a browser, on desktop and phone.
+- Check the dashboard with a running, an upcoming and an ended project, and with none running.
 - Add each project's Drive folder link and limit folder access to finance and owners.
 - Confirm that entries marked "Uploaded to Drive" have their file there.
 

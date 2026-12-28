@@ -121,6 +121,7 @@ Finance and owners track each funded project at `/finance/projects`.
 - **Tidy list page:** the new project form and the category list open from their own buttons.
 - **Balance:** "Available now" is money received after TDS, plus bank interest (usable on project-related activities), less spending.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
+- **Dashboard:** finance and owners see the money of projects running today (India time). Upcoming and ended projects stay on `/finance/projects`.
 
 Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/041_project_ledger.sql`, `042_project_approved_total.sql`, `043_project_interest.sql` and `044_project_drive_folder.sql`, in that order.
 
