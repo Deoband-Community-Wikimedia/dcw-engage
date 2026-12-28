@@ -3411,3 +3411,13 @@ body.pg-admin-agreement .auth-card { max-width: 680px; }
 .auth-card label.agree-check { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 16px; line-height: 1.45; }
 .auth-card label.agree-check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
 .auth-card summary { margin-bottom: 10px; cursor: pointer; font-weight: 700; font-size: 14px; }
+
+/* Email / disallow a participant */
+.jperson { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 18px; margin: 2px 4px 4px; font-size: 14px; }
+.jperson summary { cursor: pointer; color: #0D6D9E; font-weight: 600; }
+.jperson summary.danger { color: #9B0202; }
+.jperson details[open] { flex: 1 1 100%; }
+.jperson form { display: grid; gap: 8px; justify-items: start; max-width: 560px; margin: 8px 0; }
+.jperson input[type=text], .jperson textarea { width: 100%; padding: 8px 10px; border: 1px solid #BCCFDD; border-radius: 9px; font: inherit; font-size: 14px; }
+.jcheck { display: flex; gap: 8px; align-items: center; }
+.jsent { margin: 8px 0; padding: 8px 12px; border-left: 3px solid #BCCFDD; color: #33475B; overflow-wrap: anywhere; }

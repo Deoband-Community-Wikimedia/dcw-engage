@@ -57,6 +57,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+- ✅ Writing contests: the jury and organisers can disallow a participant (their entries stop counting) and email them through Engage. Needs `migrations/066_contest_moderation.sql`.
 - ✅ Membership review sections are tabs across the top, giving the list the full width.
 - ✅ Simpler Members list in membership review: four columns, no clipped buttons, readable on a phone.
 - ✅ Removed the 15-minute re-check: password and two-factor code are asked again only on a new device or after 30 days.

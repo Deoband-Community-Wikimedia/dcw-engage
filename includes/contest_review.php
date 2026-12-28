@@ -64,6 +64,7 @@ function contest_score_table(array $c, array $tiers): void
  * Options: locked   results are published, no buttons
  *          redecide organisers: keep Accept / Reject on decided entries, and offer Undo
  *          blocked  callable($row), true when this viewer may not review it (their own)
+ *          person   callable($memberId, $username), prints tools for a submitter inside their group
  *          open     id of a row to show expanded, along with its group (where a no-JavaScript decision lands)
  */
 function contest_review_cards(array $rows, string $f, array $opt = []): void
@@ -108,6 +109,7 @@ function contest_review_cards(array $rows, string $f, array $opt = []): void
             <span class="jleft is-<?= $h($f) ?>"><?= count($group) . ' ' . $h($f) ?></span>
         </summary>
         <div class="jrows">
+<?php if (isset($opt['person'])) $opt['person']((string) $group[0]['member_id'], (string) $group[0]['username']); ?>
 <?php
     foreach ($group as $p) {
         // Without JavaScript, where to land after deciding: the next row, or the previous one for the last.

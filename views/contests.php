@@ -32,6 +32,7 @@ if ($c && isset($_SESSION['contest_claim'][(int) $c['id']])) {
 }
 $prize = fn($r) => implode(' + ', array_filter([$r['amount_paise'] ? rupees_label((int) $r['amount_paise']) . ' ' . $r['prize_type'] : '', ($r['points'] && strncmp($r['member_id'] ?? 'x', 'wm-', 3) !== 0) ? $r['points'] . ' points' : '']));
 if ($c && $c['type'] === 'photo') { require __DIR__ . '/contests_photo.php'; return; }
+require_once __DIR__ . '/../includes/contest_moderation_ui.php';
 $isJuror = $c && $m->isJuror($c, $u);
 if ($c && $u) {
     try { $m->mergeIdentity($c, $u); }
@@ -63,6 +64,12 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($r['eligible']) return $r['title'] . ': ' . $r['words'] . ' words (' . ($r['new'] ? 'new page' : 'expanded') . '), references added: ' . $r['refs'] . '. The jury will review it.';
             return $r['title'] . ' is saved, but it is not eligible: ' . ($r['words'] < $r['min'] ? $r['words'] . ' of ' . $r['min'] . ' words.' : 'it has no reference added by you.');
         };
+        if (in_array($a, ['contest_block', 'contest_allow', 'contest_mail'], true)) {
+            if (!$isJuror) throw new InvalidArgumentException('Only jury members can do this.');
+            $_SESSION['cflash'] = contest_moderation_post($c, $a, 'jury:' . $u['username'], false, $u['username']);
+            header('Location: ' . $self . '&tab=review');
+            exit;
+        }
         if ($a === 'review') {
             if (!$isJuror) throw new InvalidArgumentException('Only jury members can review entries.');
             $m->review($c, (int) $_POST['page_id'], (string) $_POST['decision'], (string) ($_POST['comment'] ?? ''), 'jury:' . $u['username'], $u['key']);
@@ -138,13 +145,14 @@ usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['s
 <div class="mstrip">
     <div><span class="pill"><?= $winners ? 'Results published' : ($running ? $left . ' day' . ($left === 1 ? '' : 's') . ' left' : 'Not running') ?></span>
         <p><?= $date($c['starts_at']) ?> to <?= $date($c['ends_at']) ?> IST &middot; <?= $h($c['wikis']) ?> &middot; <?= $people['joined'] ?> joined &middot; <?= $people['submitted'] ?> submitted</p></div>
-    <?php if ($joined): ?><span class="pill">Joined</span>
+    <?php if ($u && (new ContestModeration())->blockFor($c, (string) $u['key'], (string) $u['username'])): ?><span class="pill">Participation stopped by the organisers</span>
+    <?php elseif ($joined): ?><span class="pill">Joined</span>
     <?php elseif ($u && $open): ?><form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="join"><button class="btn-ok">Join contest</button></form><?php endif; ?>
     <?php if ($winners): // no join or sign-in prompts once results are out ?>
     <?php elseif (!$u && $mrow): ?><a class="btn-pill" href="/member/profile#wikimedia">Verify your Wikimedia username to join</a>
     <?php elseif (!$u): ?><a class="btn-pill" href="<?= $h($memberLogin) ?>"><?= $open ? 'Join as member' : 'Member login' ?></a><?php if ($wmLogin): ?> <a class="btn-pill" href="<?= $h($login) ?>"><?= $open ? 'Join with Wikimedia' : 'Log in with Wikimedia' ?></a><?php endif; endif; ?>
 </div>
-<?php if ($open && !$winners && empty($u['member']) && !$mrow): ?><p class="hint">If you join with Wikimedia, we keep your account’s email, encrypted, only to tell you if you win.</p><?php endif; ?>
+<?php if ($open && !$winners && empty($u['member']) && !$mrow): ?><p class="hint">If you join with Wikimedia, we keep your account’s email, encrypted, to tell you if you win, or so the organisers and jury can ask about your entries. They do not see the address.</p><?php endif; ?>
 <?php if ($winners) { contest_prize_banners($winners, $claim, $u, $mrow, $prize); contest_winner_cards($winners, $prize); }
 else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
     <?php foreach ($show as $r): ?><div><span><?= $h($r['label']) ?></span><strong><?= $h($prize($r)) ?></strong></div><?php endforeach; ?>
@@ -162,7 +170,9 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
     contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected'],
         'own' => $ownPending]);
-    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked, 'open' => (int) ($_GET['open'] ?? 0)]);
+    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked, 'open' => (int) ($_GET['open'] ?? 0),
+        'person' => fn($key, $name) => contest_person_tools($c, $key, $name, false, (bool) $winners)]);
+    contest_blocked_list($c, false, (bool) $winners);
 else: ?>
     <?php if (!$u): ?><div class="empty-note"><?php if ($mrow): ?>Verify your Wikimedia username in <a href="/member/profile#wikimedia">your profile</a> to add entries.<?php else: ?>DCW members: <a href="<?= $h($memberLogin) ?>">log in with your Member ID</a><?php if ($wmLogin): ?>. Everyone else: <a href="<?= $h($login) ?>">log in with Wikimedia</a><?php endif; ?> to join and add entries.<?php endif; ?></div>
     <?php else: ?>

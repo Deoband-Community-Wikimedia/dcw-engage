@@ -3,6 +3,7 @@ require_once __DIR__ . '/WikiActivityModel.php';
 require_once __DIR__ . '/../includes/wiki_words.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/../includes/dates.php';
+require_once __DIR__ . '/ContestModeration.php';
 
 class ContestModel
 {
@@ -11,7 +12,10 @@ class ContestModel
      * refs IS NULL: saved before references were required and not checked since, so left as it was.
      */
     public const ELIGIBLE = '(((p.is_new = 1 AND p.words >= c.min_new_words) OR (p.is_new = 0 AND p.words >= c.min_expand_words))
-        AND (p.refs IS NULL OR p.refs > 0))';
+        AND (p.refs IS NULL OR p.refs > 0)
+        AND NOT EXISTS (SELECT 1 FROM contest_blocks b JOIN contest_participants bp ON bp.contest_id = p.contest_id AND bp.member_id = p.member_id
+            WHERE b.lifted_at IS NULL AND (b.member_id = p.member_id OR b.username = bp.username)
+              AND (b.contest_id = c.id OR (b.contest_id IS NULL AND c.ends_at > b.created_at))))';
 
     /** What one page earns: the highest level its words reach, else the first level. */
     public const SCORE = 'COALESCE((SELECT t.score FROM contest_score_tiers t WHERE t.contest_id = p.contest_id AND t.is_new = p.is_new
@@ -359,7 +363,15 @@ class ContestModel
                 if (!self::isGuestKey($k)) throw new InvalidArgumentException('You are an Engage member. Sign in with your Member ID to continue.');
             }
         }
+        $this->refuseBlocked($contest, $memberId, $username);
         $this->q('INSERT IGNORE INTO contest_participants (contest_id, member_id, username) VALUES (?,?,?)', [$contest['id'], $memberId, $username]);
+    }
+
+    private function refuseBlocked(array $c, string $key, string $username): void
+    {
+        if ((new ContestModeration($this->db))->blockFor($c, $key, $username)) {
+            throw new InvalidArgumentException('The organisers have stopped your participation in this contest. Contact them if you think this is a mistake.');
+        }
     }
 
     public function participantsOf(int $id): array
@@ -459,6 +471,7 @@ class ContestModel
             throw new InvalidArgumentException('Entries can only be added while the contest is running.');
         }
         if (!$this->participant((int) $c['id'], (string) $u['key'])) throw new InvalidArgumentException('Join the contest first.');
+        $this->refuseBlocked($c, (string) $u['key'], (string) $u['username']);
         [$wiki, $title] = $this->parseTarget($c, $input);
 
         $api = new WikiActivityModel($this->db);
@@ -547,6 +560,8 @@ class ContestModel
     {
         $out = ['checked' => 0, 'failed' => []];
         if ($c['status'] !== 'open') return $out;
+        // Their entries do not count, so there is nothing to recount.
+        if ((new ContestModeration($this->db))->blockFor($c, (string) $participant['member_id'], (string) $participant['username'])) return $out;
         $api = $api ?? new WikiActivityModel($this->db);
         $u = ['key' => (string) $participant['member_id'], 'username' => (string) $participant['username']];
         $entries = $this->q('SELECT wiki, page_id, title FROM contest_pages WHERE contest_id = ? AND member_id = ?', [$c['id'], $u['key']])->fetchAll(PDO::FETCH_ASSOC);

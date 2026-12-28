@@ -322,6 +322,7 @@ class MemberModel {
         ['wiki_activity_members', 'member_id'], ['wiki_activity_wikis', 'member_id'],
         ['wiki_activity_daily', 'member_id'],
         ['contest_participants', 'member_id'], ['contest_pages', 'member_id'],
+        ['contest_blocks', 'member_id'], ['contest_messages', 'member_id'],
         ['contest_winners', 'member_id'],
     ];
 }
