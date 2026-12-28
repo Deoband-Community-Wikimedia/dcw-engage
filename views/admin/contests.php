@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../models/ContestRewardModel.php';
 requireRole(['organizer', 'owner']);
 
 require_once __DIR__ . '/../../includes/contest_review.php';
+require_once __DIR__ . '/../../includes/contest_moderation_ui.php';
 require_once __DIR__ . '/../../models/PhotoContestModel.php';
 
 $m = new ContestModel(); $rm = new ContestRewardModel(); $by = currentAdminIdentifier();
@@ -55,6 +56,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (contest_review_is_fetch()) contest_review_reply(['ok' => true, 'counts' => $m->counts($id)]);
                 $next = (int) ($_POST['next'] ?? 0);
                 header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_POST['f'] ?? 'pending')) . '&open=' . $next) . '#e' . $next); exit;
+            }
+            if (in_array($a, ['contest_block', 'contest_allow', 'contest_mail'], true)) {
+                $_SESSION['aflash'] = contest_moderation_post($c, $a, $by, true);
+                header('Location: ' . $url($c['slug'], 'entries', '&f=' . rawurlencode((string) ($_GET['f'] ?? 'pending')))); exit;
             }
             if ($a === 'publish') {
                 $rm->publish($c, (array) ($_POST['win'] ?? []), $by, Auth::isOwner());
@@ -312,14 +317,17 @@ if (!$c):
                 <?php if ($mine): ?><details class="ppl"><summary>Show entries</summary><ul>
                     <?php foreach ($mine as $e): ?><li><a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($e['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $e['title'])) ?>"><?= $h($e['title']) ?></a>
                         &middot; <?= number_format((int) $e['words']) ?> words &middot; <?= $e['is_new'] ? 'new' : 'expanded' ?> &middot; <?= $e['eligible'] ? $h($e['decision']) : '<strong>not eligible</strong>' ?></li><?php endforeach; ?>
-                </ul></details><?php endif; ?></td>
+                </ul></details><?php endif; ?>
+                <?php contest_person_tools($c, (string) $p['member_id'], (string) $p['username'], true, (bool) $winners); ?></td>
                 <td class="num"><?= (int) $p['entries'] ?></td><td class="num"><?= number_format((int) $p['words']) ?></td>
                 <td><?= !$p['entries'] ? 'Joined, no entries' : ($below ? $below . ' not eligible' : 'All entries eligible') ?></td></tr>
         <?php endforeach; ?></table></div>
         <?php endif;
     else:
-        contest_review_cards($queue($f), $f, ['locked' => (bool) $winners, 'redecide' => true, 'open' => (int) ($_GET['open'] ?? 0)]);
-    endif; ?>
+        contest_review_cards($queue($f), $f, ['locked' => (bool) $winners, 'redecide' => true, 'open' => (int) ($_GET['open'] ?? 0),
+            'person' => fn($key, $name) => contest_person_tools($c, $key, $name, true, (bool) $winners)]);
+    endif;
+    contest_blocked_list($c, true, (bool) $winners); ?>
 
 <?php elseif ($tab === 'rewards'): ?>
     <?php if ($winners): ?><div class="fcard wide"><h3>Rewards</h3><p>Results are published, so the rewards are fixed. See the Results tab.</p></div>
