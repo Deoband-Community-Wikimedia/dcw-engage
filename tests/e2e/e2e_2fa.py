@@ -181,6 +181,8 @@ try:
     r = d.get('/admin/team'); tok = d.csrf(r.text); sub = d.submit(r.text)
     T('team page loads', r.status_code == 200 and tok != '' and sub != '')
     form = {'csrf_token': tok, 'submit_token': sub, 'action': 'invite', 'email': 'new.person@example.org', 'roles[]': ['organizer']}
+    # the device last confirmed more than 30 days ago, so this action has to ask
+    sql("UPDATE remember_tokens SET confirmed_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 31 DAY)")
     r = d.post('/admin/team', form)
     T('a sensitive POST from a remembered session asks to confirm', r.status_code == 200 and 'Confirm your password' in r.text, (r.status_code, r.text[:100]))
     T('the confirm page repeats the form', 'name="email" value="new.person@example.org"' in r.text and 'name="roles[]" value="organizer"' in r.text and 'name="action" value="invite"' in r.text)
@@ -204,7 +206,7 @@ try:
     # now fresh: next sensitive post needs no prompt
     r = d.get('/admin/team'); tok = d.csrf(r.text); sub = d.submit(r.text)
     r = d.post('/admin/team', {'csrf_token': tok, 'submit_token': sub, 'action': 'invite', 'email': 'second@example.org', 'roles[]': ['organizer']})
-    T('after confirming, the next sensitive action needs no prompt for 15 minutes', r.status_code == 302, (r.status_code, r.text[:80]))
+    T('after confirming, the next sensitive action needs no prompt', r.status_code == 302, (r.status_code, r.text[:80]))
 
     # forged / double requests do not get a prompt that bypasses anything
     d2 = C()

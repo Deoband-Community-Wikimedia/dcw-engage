@@ -124,7 +124,7 @@ Finance and owners track each funded project at `/finance/projects`.
 
 Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/041_project_ledger.sql`, `042_project_approved_total.sql`, `043_project_interest.sql` and `044_project_drive_folder.sql`, in that order.
 
-Membership review keeps only open applications in its queue. Accepted people are listed under Members (also linked from the dashboard's Members and records), and rejected applications under the Rejected filter.
+Membership review keeps only open applications in its queue. Accepted people are listed under Members, one row each with chapters, Member ID, expiry and a card PDF link (also linked from the dashboard's Members and records), and rejected applications under the Rejected filter.
 
 ### Events, community records and support
 
@@ -336,7 +336,7 @@ npm install --no-save jsdom@26.1.0
 for t in tests/js/*_test.js; do node "$t"; done
 ```
 
-The end-to-end scripts in `tests/e2e/` need MariaDB, Python with `requests`, and a **throwaway** database and checkout: `tests/e2e/setup.php` writes `includes/config.php` and refuses to overwrite an existing one. See the `end-to-end` job in `verify.yml` for the steps.
+The end-to-end scripts in `tests/e2e/` need MariaDB, Python with `requests`, and a **throwaway** database and checkout: `tests/e2e/setup.php` writes `includes/config.php` and refuses to overwrite an existing one. See the `end-to-end` job in `verify.yml` for the steps. `e2e_2fa.py` expects the 30-day rule: no re-check on a recently confirmed device.
 
 ## Security and contributing
 

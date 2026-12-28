@@ -33,7 +33,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Support | ✅ | Member conversations, email a member with formatting (bold, italic, lists, links) and a live preview, bulk email queue with PDF and chosen recipients (owners), problem reports, diagnostics |
 | Team and audit | ✅ | Invitations, multiple roles, chapter scoping, audit log, chapter themes |
 | Staff sign-in security | ✅ | Two-factor (required for owners and finance), recovery codes, password confirmation before sensitive actions, database-backed rate limits |
-| Automated checks | ✅ | On pull requests: PHP lint and tests, PHPStan (level 0), composer audit, browser checks, end-to-end scripts |
+| Automated checks | ✅ | On pull requests: PHP lint and tests, PHPStan (level 0), composer audit, browser checks, end-to-end scripts. The 2FA script follows the 30-day re-check rule |
 | Project ledger | ✅ | Approved total, category budgets with TDS and reallocations, money received and bank interest, expenses with receipt status, Drive folder link, CA pack. Finance and owners only |
 | Scheduled jobs | ✅ | Data scrubbing, contest and activity fetching, gadget reminders, reimbursement and receipt clean-up, bulk email sending |
 
@@ -57,6 +57,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+- ✅ Simpler Members list in membership review: four columns, no clipped buttons, readable on a phone.
 - ✅ Removed the 15-minute re-check: password and two-factor code are asked again only on a new device or after 30 days.
 - ✅ Members and records has a Members entry for accepted members; rejected membership applications leave the queue and stay under the Rejected filter.
 - ✅ Migration files are numbered in run order (`001_` onwards); the migration tool carries over what has already run.
