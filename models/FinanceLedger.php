@@ -508,16 +508,26 @@ class FinanceLedger
     {
         $p = $this->need((int) ($in['project_id'] ?? 0));
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+        if ($today < $p['starts_on'] || $today > $p['ends_on']) throw new InvalidArgumentException('Money can be requested only from a project that is running today.');
         $name = self::text($in['name'] ?? '', 200, 'The activity name');
-        $paise = self::amount($in['amount'] ?? '', 'Amount');
         $on = self::date($in['planned_on'] ?? '', 'Planned date');
+        if ($on < $today || $on > $p['ends_on']) throw new InvalidArgumentException('The planned date must be from today to the end of the project.');
         $details = self::text($in['details'] ?? '', 1000);
-        $category = (int) ($in['category_id'] ?? 0);
-        if (!isset($this->requestableCategories()[$category])) throw new InvalidArgumentException('Choose a category.');
-        if ($on < $today || $on < $p['starts_on'] || $on > $p['ends_on']) throw new InvalidArgumentException('The planned date must be from today to the end of the project.');
-        $this->q('INSERT INTO finance_fund_requests (project_id, category_id, name, amount_paise, planned_on, details, requested_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [(int) $p['id'], $category, $name, $paise, $on, $details, $by]);
-        $this->log('funds_requested', (int) $p['id'], "$name: " . self::money($paise), $by);
+        $categories = $this->requestableCategories();
+        $asked = [];   // category id => paise
+        foreach ((array) ($in['amounts'] ?? []) as $category => $amount) {
+            if (trim((string) $amount) === '') continue;
+            if (!isset($categories[(int) $category])) throw new InvalidArgumentException('One of the budget lines cannot be requested from.');
+            $asked[(int) $category] = self::amount($amount, $categories[(int) $category]);
+        }
+        if (!$asked) throw new InvalidArgumentException('Enter an amount against at least one budget line.');
+        $this->atomically(function () use ($p, $asked, $categories, $name, $on, $details, $by) {
+            foreach ($asked as $category => $paise) {
+                $this->q('INSERT INTO finance_fund_requests (project_id, category_id, name, amount_paise, planned_on, details, requested_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    [(int) $p['id'], $category, $name, $paise, $on, $details, $by]);
+                $this->log('funds_requested', (int) $p['id'], "$name, {$categories[$category]}: " . self::money($paise), $by);
+            }
+        });
     }
 
     private function pendingRequest(int $project, int $id): array

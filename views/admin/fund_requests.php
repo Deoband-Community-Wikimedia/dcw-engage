@@ -30,22 +30,29 @@ $pick = function (array $options, $selected) use ($h): string {
     return $out;
 };
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
-$projects = array_column(array_filter($l->projects(), fn($p) => $p['ends_on'] >= $today), 'name', 'id');
+$projects = array_column(array_filter($l->projects(), fn($p) => finance_is_active($p, $today)), 'name', 'id');
 $mine = $l->fundRequests(null, $by);
 
 engage_header(['title' => 'Fund requests', 'heading' => 'Fund requests', 'lead' => 'Ask for money to be set aside for an activity you are planning.']);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['fundflash'])) { echo '<div class="alert success">' . $h($_SESSION['fundflash']) . '</div>'; unset($_SESSION['fundflash']); }
 ?>
-<?php if (!$projects): ?><div class="empty-note">There is no current or upcoming project to request from.</div><?php else: ?>
+<?php if (!$projects): ?><div class="empty-note">No project is running today, so money cannot be requested.</div><?php else: ?>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?>
     <div class="row">
         <div class="field"><label for="project_id">Project</label><select id="project_id" name="project_id"><?= $pick($projects, $_POST['project_id'] ?? '') ?></select></div>
-        <div class="field"><label for="category_id">Budget line</label><select id="category_id" name="category_id"><?= $pick($l->requestableCategories(), $_POST['category_id'] ?? '') ?></select></div>
     </div>
     <div class="field"><label for="name">Activity</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name') ?>"></div>
+    <fieldset class="fund-lines">
+        <legend>Amount needed (₹)</legend>
+        <p class="hint">Fill in every budget line this activity needs and leave the others blank.</p>
+        <div class="fund-grid">
+            <?php foreach ($l->requestableCategories() as $cid => $label): ?>
+            <div class="field"><label for="amount<?= (int) $cid ?>"><?= $h($label) ?></label><input type="text" id="amount<?= (int) $cid ?>" name="amounts[<?= (int) $cid ?>]" inputmode="decimal" value="<?= $h($error !== '' ? ($_POST['amounts'][$cid] ?? '') : '') ?>"></div>
+            <?php endforeach; ?>
+        </div>
+    </fieldset>
     <div class="row">
-        <div class="field"><label for="amount">Amount (₹)</label><input type="text" id="amount" name="amount" inputmode="decimal" required value="<?= $old('amount') ?>"></div>
         <div class="field"><label for="planned_on">Planned date</label><input id="planned_on" type="date" name="planned_on" required min="<?= $h($today) ?>" value="<?= $old('planned_on') ?>"></div>
     </div>
     <div class="field"><label for="details">What it is for (optional)</label><textarea id="details" name="details" maxlength="1000" rows="3"><?= $old('details') ?></textarea></div>
