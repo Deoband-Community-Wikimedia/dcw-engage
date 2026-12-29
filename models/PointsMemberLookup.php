@@ -1,14 +1,9 @@
 <?php
-/**
- * DCW Engage - finding members, and the per-request lookups behind it.
- * Part of PointsModel, moved out unchanged (#391). It uses PointsModel's $pdo, constants and private helpers.
- */
+/** Finding members, and the per-request lookups behind it. */
 trait PointsMemberLookup
 {
     /**
-     * Find a member from what a reviewer typed: a Member ID, a verified Wikimedia username (with or without
-     * "User:"), or a full name (ignoring case and extra spaces). Several people with the same name, or only
-     * partial matches, are listed back instead of guessed. Matching is done in PHP, like the rest of this class.
+     * Find a member from what a reviewer typed: a Member ID, a verified Wikimedia username, or a full name.
      * @return array{member_id?:string, name?:string, error?:string}
      */
     public function findMember(string $typed): array
@@ -45,10 +40,7 @@ trait PointsMemberLookup
         return ['error' => 'No member found for "' . $q . '". Try the full name, the verified Wikimedia username or the Member ID.'];
     }
 
-    /**
-     * Every member once: [MEMBER ID => ['name' => full name, 'username' => verified Wikimedia username or '']],
-     * sorted by name. For findMember() and the reviewer's type-ahead list.
-     */
+    /** Every member once, keyed by Member ID and sorted by name. */
     public function memberDirectory(): array
     {
         if ($this->directory === null) {

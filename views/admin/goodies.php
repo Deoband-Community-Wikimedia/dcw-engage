@@ -10,64 +10,7 @@ require_once __DIR__ . '/../../models/PointClaimModel.php';
 require_once __DIR__ . '/../../includes/goodies_claims_admin.php';
 require_once __DIR__ . '/../../includes/goodies_orders_admin.php';
 
-/**
- * DCW Engage - goodies, reviewer side (/admin/goodies).
- * support_reviewer and owner only (the same roles as internet_review.php).
- *
- * Six tabs, kept in the address as ?tab=:
- *   award        award points (one person, or several: pick > preview > confirm), approve large awards
- *                (one by one or in bulk), Conversation Hour, take points back
- *   claims       members' claims for points: approve, reject (with a reason the member reads) or ask for more
- *                information. Approving makes an ordinary award. See includes/goodies_claims_admin.php and
- *                models/PointClaimModel.php. ?status= filters it: open (default), Approved, Rejected, Withdrawn, all.
- *   guide        read-only "what earns points" view of every active activity and its points
- *   activities   what can earn points and how many; changing points revises awards already made (#208).
- *                "Members can claim it" switches an activity on for claiming and "Cooldown (days)" makes a claim
- *                repeatable (for example 100+ edits in 30 days).
- *                "Edit points in bulk" (?mode=bulk) edits many at once: review first, then one transaction.
- *   catalogue    add and edit goodies, their point costs, pictures, an optional "max per order" and (optionally) their stock
- *   redemptions  the order queue: Requested > Ordered > Shipped > Delivered (or Cancelled, which refunds
- *                the points and puts the items back in stock). An order is a cart of several goodies; part of it
- *                can be refunded ("order_refund") while the rest ships. "Mark shipped…" records HOW it is sent:
- *                courier + consignment (AWB) number, or by hand. The member is emailed and sees the same on My orders
- *                (includes/goodies_orders_admin.php; ?status= filters the queue by order status).
- *
- * Stock (catalogue tab): optional per goody. "Track stock" off = unlimited. On = one number, or one number
- * per size when the goody has sizes/options. Stored in goodies.stock_json; see PointsModel::decodeStock().
- *
- * Pictures (catalogue tab): up to GoodyImages::MAX_IMAGES per goody. The goody form is multipart; the pictures
- * already saved come back as img_file[] / img_alt[] in the order wanted (the first is the cover, a picture
- * left out is removed) and new ones arrive as img_new[]. The goody is saved first, then GoodyImages::process()
- * checks and stores the files and PointsModel::setGoodyImages() saves the list. Files that were removed are
- * deleted only after the list is saved. A picture problem never undoes the goody's other changes.
- *
- * Owner discretion (one rule, applied the same way everywhere on this page):
- *   - Awards made by an owner (to anyone) are approved when created and never wait for a second reviewer.
- *     An owner awarding their own Member ID is logged as goodies.award_self.
- *   - An owner may approve ANY award waiting for a second reviewer, one by one or in bulk, including one they
- *     created and one made to their own Member ID. The page passes $isOwner to PointsModel::approveAward() and
- *     approveAwards(); an owner approving an award they created is logged as goodies.approve_self.
- *   - A support_reviewer who is not an owner is approved at once under PointsModel::SECOND_APPROVAL_AT; a larger
- *     award waits for a different reviewer. A non-owner can never award, approve or take back points for their
- *     own Member ID, and can never approve an award they created.
- *   - The one exception: NOBODY decides a points claim made from their own Member ID, owners included
- *     (PointClaimModel::approve()). A claim is the member vouching for their own work.
- * Every state-changing action is a CSRF-checked POST and is written to audit_log.
- *
- * Bulk award flow (award tab, "Several people"):
- *   1. bulk_preview  - the typed/pasted people and one activity go to PointsModel::bulkPlan(). Nothing is saved.
- *                      The page re-renders with the plan and a one-time batch token.
- *   2. bulk_confirm  - the SAME text is planned again on the server (the browser never sends a ready-list we
- *                      would have to trust), then PointsModel::bulkAward() saves it under that token. The token
- *                      is the batch reference, so a double click or a replayed form cannot award anyone twice.
- *
- * Conversation Hour (award tab): attendance logged in Community records is awarded per session with
- * "Award now" (PointsModel::awardForSession), and hosts are set here. "Add other attendees" sends people who
- * attended but were not logged through the same bulk preview. Re-running Award now only adds what is new.
- *
- * Layout note: the activities and catalogue tabs list one compact row per item; "Edit" opens the form
- * for that row in place (<details>).
- */
+/** Goodies, reviewer side (/admin/goodies). support_reviewer and owner only (the same roles as internet_review.php). */
 Auth::requireLogin();
 // Signed in but not a support reviewer or owner: 403, the same way Auth::requireOwner() treats a non-owner.
 if (!Auth::hasAnyRole(['support_reviewer', 'owner'])) {
@@ -79,9 +22,7 @@ $model = new PointsModel();
 $claimModel = new PointClaimModel();
 $isOwner = Auth::isOwner();
 
-// The reviewer's own Member IDs. A non-owner leaves Conversation Hour awards for these to another reviewer
-// and cannot approve awards made to them; an owner may do all of it (and every owner award skips second approval).
-// Claims are different: nobody decides a claim from their own Member ID, so claims always get $ownIds.
+// The reviewer's own Member IDs.
 $ownIds = [];
 try { $ownIds = array_column((new MemberModel())->membershipsForEmail($actor), 'member_id'); } catch (Throwable $e) { app_log_ignored('goodies.php:own', $e); }
 $planOwn = $isOwner ? [] : $ownIds;   // what chPlan() and approveAwards() should treat as "left for another reviewer"
@@ -115,10 +56,7 @@ function goodies_find_member(string $raw): array
     try { return (new MemberModel())->membershipsFor($id); } catch (Throwable $e) { app_log_ignored('goodies.php:member', $e); return []; }
 }
 
-/**
- * What a reviewer typed (a name, a verified Wikimedia username or a Member ID) as [memberships, error].
- * The error says why nobody was picked, listing the candidates when the name is shared or only partly matches.
- */
+/** What a reviewer typed (a name, a verified Wikimedia username or a Member ID) as [memberships, error]. */
 function goodies_lookup(PointsModel $model, string $typed): array
 {
     $hit = $model->findMember($typed);
@@ -220,7 +158,6 @@ if ($tab === 'activities') {
 }
 
 // Type-ahead for the member fields (award tab): every member's name, verified username and Member ID.
-// The fields also accept any of the three typed by hand; see goodies_lookup().
 $directory = [];
 if ($tab === 'award') {
     try { $directory = $model->memberDirectory(); } catch (Throwable $e) { app_log_ignored('goodies.php:directory', $e); }
@@ -253,10 +190,7 @@ $gdHue = function (string $cat) use ($gdCatKeys, $gdHues): int {
     return $gdHues[($i === false ? count($gdCatKeys) : $i) % count($gdHues)];
 };
 
-/**
- * Activity tiles (a radio group): colour-coded by category, with an emoji and a points pill.
- * $prefix keeps the ids unique when the picker appears twice on the page.
- */
+/** Activity tiles (a radio group): colour-coded by category, with an emoji and a points pill. */
 $gdTiles = function (array $list, string $prefix, int $selected = 0) use ($gdHue, $gdCatKeys, $isOwner): void {
     $by = [];
     foreach ($list as $t) $by[(string) $t['category']][] = $t;
@@ -298,10 +232,7 @@ $gdStock = function (?array $g): void {
     echo '</div><p class="gd-note st-help u-margin-6px-0-0">Members see sold-out goodies and sizes as out of stock and cannot order them. Leave this off for unlimited.</p></div>';
 };
 
-/**
- * Pictures: the ones already saved (move, describe, remove) and a picker for new ones. The first one is the
- * cover members see on the card. The form that holds this must be multipart/form-data.
- */
+/** Pictures: the ones already saved (move, describe, remove) and a picker for new ones. */
 $gdImages = function (?array $g): void {
     $mb = (int) (GoodyImages::MAX_BYTES / 1048576);
     echo '<div class="wide gd-imgs" data-max="' . GoodyImages::MAX_IMAGES . '" data-mb="' . $mb . '">'

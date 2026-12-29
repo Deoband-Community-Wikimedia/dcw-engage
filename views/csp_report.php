@@ -2,20 +2,7 @@
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
 
-/**
- * DCW Engage - receives Content-Security-Policy violation reports (POST /csp-report).
- *
- * Browsers send these by themselves, without cookies or a CSRF token, so this endpoint is public. It is kept harmless:
- *   - POST only; anything else is 405.
- *   - The body is read up to 16 KB; more is ignored.
- *   - At most 30 reports per hour per IP are logged (the rest are dropped without a database write beyond the counter),
- *     because one visitor with a browser extension that injects scripts can produce a report on every page.
- *   - What is logged is one short line from Csp::summarizeReport(): the directive, what was blocked, which page and which
- *     file and line, with query strings removed and control characters stripped. Never the script's own text.
- *   - The answer is always 204, so the endpoint tells a caller nothing.
- *
- * Read the lines in app_errors.log ("CSP violation: ..."). In report-only mode they show what enforcing would block.
- */
+/** Receives Content-Security-Policy violation reports (POST /csp-report). */
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     http_response_code(405);
     header('Allow: POST');

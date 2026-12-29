@@ -1,9 +1,5 @@
 <?php
-/**
- * DCW Engage - shared helpers for the technical issue pages
- * (member report page, team report page, technical team queue).
- * Load after includes/init.php.
- */
+/** Shared helpers for the technical issue pages (member report page, team report page, technical team queue). */
 require_once __DIR__ . '/../models/TechIssueModel.php';
 require_once __DIR__ . '/engage_page.php';
 require_once __DIR__ . '/dates.php';
@@ -123,10 +119,7 @@ function tech_reply_form(string $tracking, bool $staff, string $currentStatus = 
     </form>
 <?php }
 
-/**
- * Handles POSTs from the member and team report pages (new report, or a reply on your own report),
- * then redirects. Does nothing on GET. Same CSRF and double-submit rules as the Team page.
- */
+/** Handles POSTs from the member and team report pages (new report, or a reply on your own report), then redirects. */
 function tech_handle_reporter_post(TechIssueModel $model, string $type, string $ref, string $label, string $base): void {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
 
@@ -166,8 +159,7 @@ function tech_handle_reporter_post(TechIssueModel $model, string $type, string $
             $go('?id=' . rawurlencode($tracking));
         }
     } catch (Throwable $e) {
-        // Messages meant for the reporter (UserFacingException, InvalidArgumentException) are shown; anything else
-        // is logged with a reference and replaced by a generic message.
+        // Messages meant for the reporter are shown.
         tech_flash('error', engage_user_message($e, 'Tech issue post'));
         $go();
     }

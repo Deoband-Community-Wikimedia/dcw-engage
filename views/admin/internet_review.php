@@ -13,13 +13,7 @@ require_once __DIR__ . '/../../models/InternalNoteModel.php';
 require_once __DIR__ . '/../../models/CommunityRecordsModel.php';
 require_once __DIR__ . '/../../models/MemberProfileModel.php';
 
-// Support reviewers decide whether a request is reasonable. Owners are
-// trusted to do the same. This page never selects the phone number (see
-// InternetSupportModel::listForReview()); finance is the only role that sees it.
-//
-// A reviewer may approve a DIFFERENT amount than the applicant asked for. A
-// reason is then required and the applicant is told. Finance later sees the
-// approved amount and may still adjust it when recharging.
+// Support reviewers decide whether a request is reasonable.
 requireRole(['support_reviewer', 'owner']);
 
 $model = new InternetSupportModel();

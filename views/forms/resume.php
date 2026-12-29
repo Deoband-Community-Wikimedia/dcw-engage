@@ -44,11 +44,7 @@ $status = $application['status'];
 $isLocked = in_array($status, ApplicationModel::LOCKED_STATUSES, true);
 $wasDraft = $status === 'Draft';
 
-// The name was given when the email was verified, so it is not asked again here: the form's own
-// name field is taken out, and the stored name is written back into the answers on save.
-// Older drafts that were saved with the placeholder "Applicant" keep showing the field.
-// schemaWithoutField() removes it from $schema['fields'], $schema['sections'] and $schemaSections,
-// so validation (which reads the stored sections) no longer requires a field nobody can see.
+// The name was given when the email was verified.
 $nameFieldKey = null;
 $storedName = trim((string) ($application['applicant_name'] ?? ''));
 if ($storedName !== '' && $storedName !== 'Applicant') {
@@ -66,19 +62,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
         engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
-    // Only a Draft offers a real choice here: once an application is a real
-    // submission, every edit just re-saves it as a submission.
+    // Only a draft can choose; submitted applications re-save as submitted.
     $intent = ($_POST['intent'] ?? 'submit') === 'draft' ? 'draft' : 'submit';
     $staysDraft = $wasDraft && $intent === 'draft';
 
     require_once __DIR__ . '/../../models/FormModel.php';
     $formModel = new FormModel();
 
-    // The validator accepts a required file field when either a new upload is in $_FILES or an
-    // existing path is present in the data it is given. Files already on record are not in $_POST
-    // (the edit form has no hidden field for them), so supply them here. Without this, a required
-    // file that was uploaded earlier is reported as missing on every edit.
-    // New uploads are not copied in: the validator checks $_FILES for those itself.
+    // A required file counts if newly uploaded or already stored.
     $validationInput = $_POST;
     foreach ($schema['fields'] as $f) {
         if (($f['type'] ?? '') === 'file' && !empty($formData[$f['name']])) {
@@ -88,8 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
     $errors = $formModel->validateSubmission($schema, $validationInput, $staysDraft);
 
     if (empty($errors)) {
-        // The address was verified when the application was started. It is never taken from the request,
-        // so a magic link cannot be used to move an application to an address nobody has verified.
+        // The address was verified when the application was started.
         $email = $application['email'];
         $name = resolveApplicantName($_POST, $schema, $application['applicant_name'] ?? 'Applicant');
 
@@ -108,10 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
         require_once __DIR__ . '/../../models/FileUploader.php';
         $fileUploader = new FileUploader();
 
-        // NOTE: loop variable is deliberately $fieldName, not $name. Reusing
-        // $name here used to overwrite the applicant's name with the last
-        // field's internal name on every edit made through the resume portal.
-        // Anyone holding the link can upload again and again, so saves that carry files are capped.
+        // NOTE: loop variable is deliberately $fieldName, not $name.
         $uploadBlocked = array_filter(array_column($_FILES, 'name'))
             && !RateLimiter::allow('resume_upload', 'app:' . (int) $application['id'], 20, 3600);
         if ($uploadBlocked) {
@@ -140,18 +127,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
 
         if (empty($errors)) {
             try {
-                // Draft stays Draft; anything else (including a Draft being
-                // finalized right now) becomes a real submission ('New').
+                // Draft stays Draft; anything else (including a Draft being finalized right now) becomes a real submission ('New').
                 $newStatus = $staysDraft ? 'Draft' : 'New';
                 // A revision is a Draft that staff sent back ("Needs information") being submitted again.
-                // This must be read BEFORE saving: saving as 'New' turns the Draft into a normal submission.
                 $revised = $wasDraft && !$staysDraft && $appModel->isSentBackDraft((int) $application['id']);
                 $appModel->saveApplication($application['form_id'], $email, $name, $newStatus, json_encode($postData), $application['id']);
 
-                // A Draft becoming a real submission earns the same emails a
-                // brand-new submission gets (worded as "revised" when it is a
-                // resubmission after staff asked for more information).
-                // Other edits stay silent.
+                // A Draft becoming a real submission earns the same emails a brand-new submission gets.
                 if ($wasDraft && !$staysDraft) {
                     require_once __DIR__ . '/../../includes/mailer.php';
                     $trackingId = $application['tracking_id'];
@@ -172,16 +154,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
                 $status = $newStatus;
                 $wasDraft = $staysDraft;
             } catch (Exception $e) {
-                // Reasons written for the applicant ("Applications for this form closed on ...", "locked") are
-                // shown; system failures are logged with a reference and replaced by a generic message.
+                // Reasons written for the applicant are shown.
                 $errors['system'] = engage_user_message($e, 'Application update #' . (int) $application['id']);
             }
         }
     }
 }
 
-// Errors for fields that are not on the page cannot be printed next to a field, so they are listed in
-// the notice box instead. Without this a failed save can reload the page with no message at all.
+// Errors for fields that are not on the page cannot be printed next to a field.
 $hiddenErrors = hiddenFieldErrors($errors, $schemaSections, ['system']);
 
 $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -284,8 +264,7 @@ engage_header([
             ?>
             <div class="field">
                 <?php if ($type === 'checkbox'):
-                    // An unchecked box isn't submitted, so on a POST an absent key means
-                    // "unchecked"; it must NOT fall back to the saved value.
+                    // An unchecked box isn't submitted, so on a POST an absent key means "unchecked".
                     $isChecked = $_SERVER['REQUEST_METHOD'] === 'POST' ? !empty($_POST[$name]) : !empty($formData[$name]);
                     ?>
                     <div class="choices stack">

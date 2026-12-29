@@ -1,13 +1,8 @@
-// Conditional sections (#241): a section marked data-show-if-field / data-show-if-values is shown only
-// while that dropdown question has one of the listed answers. Inputs inside a hidden section are
-// disabled so a required question in it cannot block the browser's own submit check ("An invalid form
-// control is not focusable"), and so nothing in it is posted. The server applies the same rule again
-// (FormModel::stripHiddenAnswers / visibleFields), so this script only makes the page match it.
+// Shows a section only while its dropdown has one of the listed answers.
 (function () {
     function setHidden(section, hide) {
         section.hidden = hide;
-        // Revealing re-enables every input, not just the ones disabled here: after a reload Firefox restores
-        // a previous "disabled" state onto fields this script never marked.
+        // Revealing re-enables every input, not just the ones disabled here.
         section.querySelectorAll('input, select, textarea, button').forEach(function (el) {
             el.disabled = hide;
         });
@@ -27,7 +22,6 @@
     });
 
     // A controlling question may itself sit in a conditional section, so one change can ripple down a chain.
-    // One pass per rule is enough for the longest possible chain.
     function update() {
         rules.forEach(function () {
             rules.forEach(function (rule) {

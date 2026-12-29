@@ -1,12 +1,5 @@
 <?php
-/**
- * DCW Engage - contest and event titles as shown on the home page.
- *
- * The cards already show the dates, so a date written into the name is left out of the heading:
- * "Urdu Writing Contest December 2026" shows as "Urdu Writing Contest". Display only; nothing stored changes.
- * A month name is removed only when a day or year goes with it, or when it ends the title, so "May Day
- * Editathon" keeps its name. A title that is nothing but a date is left as it is.
- */
+/** Contest and event titles as shown on the home page. */
 function home_title(string $title): string
 {
     $month = '(?:January|February|March|April|May|June|July|August|September|October|November|December'

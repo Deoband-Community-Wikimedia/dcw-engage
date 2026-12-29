@@ -1,8 +1,5 @@
 <?php
-/**
- * DCW Engage - members, the paged review queue and Members tab, and their counts.
- * Part of MemberModel, moved out unchanged. It uses that class's $db and constants.
- */
+/** Members, the paged review queue and Members tab, and their counts. */
 trait MemberLists
 {
     // ---- SQL building blocks for the paged lists -----------------------------------------------
@@ -29,11 +26,7 @@ trait MemberLists
         return str_replace('_', ' ', mb_strtolower(trim((string) $s)));
     }
 
-    /**
-     * SQL for "the application belongs to one of these chapters" (aliases a = applications). Same rule as
-     * inScope()/chapterOf(): the chapter comes from the form slug, or, on the shared renewal form, from the
-     * chapter answer in form_data.
-     */
+    /** SQL for "the application belongs to one of these chapters" (aliases a = applications). */
     private function scopeWhere(?array $scope, array &$p): string {
         if ($scope === null) return '1=1';
         if (!$scope) return '0=1';
@@ -70,11 +63,7 @@ trait MemberLists
         return $parts ? '(' . implode(' OR ', $parts) . ')' : '0=1';
     }
 
-    /**
-     * WHERE for the review queue (aliases a = applications, f = forms): membership forms only, no plain drafts
-     * (a draft shows only once staff sent it back), then chapter scope, form slug and status.
-     * $status: 'todo' = New or Submitted, '' = any, else exactly that status.
-     */
+    /** WHERE for the review queue: membership forms only, no plain drafts, then chapter scope, form slug and status. */
     private function appsWhere(string $slug, string $status, ?array $scope, array &$p, bool $excludeAccepted): string {
         $w = [
             "f.form_type LIKE 'membership-%'",
@@ -117,19 +106,7 @@ trait MemberLists
 
     // ---- Paged lists ---------------------------------------------------------------------------
 
-    /**
-     * One page of the review queue.
-     *   $status         'todo', '' or a status (see appsWhere)
-     *   $excludeAccepted true for the queue (accepted people live in the Members tab)
-     *   $q              search: name, email, tracking ID, Member ID, Wikimedia username (profile), and the VALUES of
-     *                   the application's answers (field names never match)
-     * Returns ['rows' => [...], 'total' => n, 'page' => n, 'pages' => n]. Rows carry form_data and form_type
-     * (needed for the chapter of a shared renewal form) but only for the 50 shown.
-     *
-     * Without a search everything is done in SQL. With a search, SQL narrows to candidates (name/email/ID/username
-     * matches exactly; the answers by a text match that can also hit field names), then PHP keeps only real value
-     * matches, so the counts stay right. At most SEARCH_CANDIDATES candidates are looked at, newest first.
-     */
+    /** One page of the review queue. */
     public function applicationsPage(string $slug, string $status, ?array $scope, string $q, int $page, bool $excludeAccepted = true, int $per = self::PER_PAGE): array {
         $per = max(1, $per);
         $page = max(1, $page);
@@ -200,14 +177,7 @@ trait MemberLists
         return false;
     }
 
-    /**
-     * One page of the Members tab: one entry per Member ID (one ID is one person, however many clubs).
-     * Built from the members table, so chapter scope and club filter are plain SQL. Newest member first.
-     * Search: name, email, Member ID or Wikimedia username (profile). Answers are not searched here.
-     * Each group: ['mid', 'name', 'email', 'open_id' (application id to open, or null), 'expires' (latest expiry),
-     *   'memberships' => [['id' => application id|null, 'key' => chapter, 'label', 'expires'], ...]].
-     * Returns ['groups' => [...], 'total' => n, 'page' => n, 'pages' => n].
-     */
+    /** One page of the Members tab: one entry per Member ID (one ID is one person, however many clubs). */
     public function membersPage(string $slug, ?array $scope, string $q, int $page, int $per = self::PER_PAGE): array {
         $per = max(1, $per);
         $page = max(1, $page);

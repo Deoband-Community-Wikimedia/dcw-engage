@@ -1,20 +1,6 @@
--- ============================================================
--- Gadgets (assets): inventory, borrow requests, loans, recalls, pickups, the recall chat, quarterly reports
--- Generated from database.sql (gadgets section). Fresh installs: use database.sql instead.
---
--- An install set up before the recall chat: run migrations/050_assets_chat.sql (it creates anything missing and converts old data).
--- An install that already has the recall chat: run migrations/051_assets_default.sql (overdue recalls and default).
--- This file is the full schema for reference or a new empty database. Every table uses CREATE TABLE IF NOT EXISTS.
--- Timestamps are UTC, shown in IST. member_id columns are VARCHAR(40) with no foreign key (members has one row per chapter).
--- ============================================================
+-- Gadgets: inventory, loans, recalls, pickups, chat and reports.
 
--- One row per physical gadget.
---   tag          DCW-LAP-008 style, made by AssetModel. Unique. This is what the public page shows.
---   serial_no    staff only. Never shown on a public page.
---   cost_paise   staff only.
---   visibility   'public' = listed on /asset_register. New gadgets start 'hidden'. Retiring sets it back to 'hidden'.
---   status       In stock -> Reserved (a request is pending) -> Issued -> Return requested -> In stock,
---                or Under repair / Retired / Lost.
+-- One row per physical gadget. tag          DCW-LAP-008 style, made by AssetModel.
 CREATE TABLE IF NOT EXISTS `assets` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tag` varchar(24) NOT NULL,
@@ -38,10 +24,7 @@ CREATE TABLE IF NOT EXISTS `assets` (
   KEY `idx_asset_type` (`type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- A member asks to borrow a gadget. Staff approve, reject or ask for more information.
---   open_member_id  = member_id while the request is open (Pending, Needs info, Approved), otherwise NULL.
---                     The unique key means a member can never have two open requests, even on a double click.
---   eligibility_basis  why the member qualified when they asked (shown to staff).
+-- A member asks to borrow a gadget.
 CREATE TABLE IF NOT EXISTS `asset_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tracking_id` varchar(12) NOT NULL,               -- e.g. 'AR-7K4N9XQ2'
@@ -80,16 +63,7 @@ CREATE TABLE IF NOT EXISTS `asset_request_messages` (
   CONSTRAINT `fk_asset_msg_request` FOREIGN KEY (`request_id`) REFERENCES `asset_requests` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per handover. A loan starts when staff record the handover AND the member acknowledges the agreement.
---   holder_type          'member' (holder_member_id) or 'team' (holder_email, an admin_users account)
---   status               Awaiting acknowledgement -> Active -> Returned
---   open_asset_id        = asset_id while the loan is open (not Returned), otherwise NULL.
---                        The unique key means one gadget can never be on two open loans.
---   open_member_id       = holder_member_id while a MEMBER's loan is open, otherwise NULL.
---                        The unique key is the "one gadget per member" rule, enforced by the database.
---   recall_*             set when staff recall the gadget. Return is by recorded handover; return_method
---                        'courier' is allowed only for gadget types that permit shipping (none today; never laptops).
---   agreement_version    which loan agreement text the member accepted (Appendix A in the issue).
+-- One row per handover.
 CREATE TABLE IF NOT EXISTS `asset_loans` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `asset_id` int(11) NOT NULL,
@@ -136,9 +110,7 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
 
 -- Gadgets: recalls, pickups and the recall chat (one shared thread per recall; see migrations/050_assets_chat.sql).
 
--- One row per recall. Cancel a recall and start another and you get two rows, so a chat never leaks across them.
---   status     Open -> Completed (the gadget was received) or Cancelled.
---   closed_at  set when it stops being Open. The retention job deletes the chat 30 days after this.
+-- One row per recall.
 CREATE TABLE IF NOT EXISTS `asset_recalls` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -156,12 +128,7 @@ CREATE TABLE IF NOT EXISTS `asset_recalls` (
   CONSTRAINT `fk_asset_recalls_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per collector DCW asks. Reassigning closes the old row and makes a new one, so history is kept.
---   status  Assigned -> Accepted -> Collected -> Delivered (DCW received it from the picker)
---           or Declined, Cleared (staff removed the picker), Reversed (staff undid a wrong "collected").
---   handed_over_at   the holder said "I handed it over" (informational; only the picker's tap moves custody)
---   collected_*      the picker's confirmation, with the condition they saw and the agreement version they accepted
---   Open rows: at most one per recall (open_recall_id is the recall id while the row is Assigned/Accepted/Collected).
+-- One row per collector DCW asks.
 CREATE TABLE IF NOT EXISTS `asset_pickups` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `recall_id` int(11) NOT NULL,
@@ -190,14 +157,7 @@ CREATE TABLE IF NOT EXISTS `asset_pickups` (
   CONSTRAINT `fk_asset_pickups_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- The chat. Belongs to a recall.
---   sender       staff = the DCW team (shown to members as "DCW team"); holder; picker; system = lines like "Pickup arranged".
---                'member' is the old name for holder, kept only so existing rows stay valid; AssetModel treats it as holder.
---   pickup_id    NULL = written before any picker was assigned: visible to the holder and DCW only.
---                Set = shared thread of that pickup: visible to the holder, that picker and DCW. A later picker never sees earlier pickups' messages.
---   is_internal  1 = staff-only note. Never returned to a member.
---   hidden_*     staff moderation. A hidden message is shown to members as "Removed by the DCW team".
---   author       raw Member ID or staff email. Staff only. Members are shown a display name computed by AssetModel.
+-- Recall chat messages.
 CREATE TABLE IF NOT EXISTS `asset_loan_messages` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -219,10 +179,7 @@ CREATE TABLE IF NOT EXISTS `asset_loan_messages` (
   CONSTRAINT `fk_asset_loan_msg_pickup` FOREIGN KEY (`pickup_id`) REFERENCES `asset_pickups` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Read and notification state, one row per member per recall (holder and picker).
---   last_read_message_id  drives the unread badge.
---   last_notified_at      throttles the generic "you have a new message" email (one per 6 hours while unread).
---                         Set only after the email was really sent, so a failed send is tried again.
+-- Read and notification state, one row per member per recall.
 CREATE TABLE IF NOT EXISTS `asset_message_reads` (
   `recall_id` int(11) NOT NULL,
   `member_id` varchar(40) NOT NULL,
@@ -232,15 +189,9 @@ CREATE TABLE IF NOT EXISTS `asset_message_reads` (
   CONSTRAINT `fk_asset_reads_recall` FOREIGN KEY (`recall_id`) REFERENCES `asset_recalls` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- asset_reminders.kind additionally holds (comment only, the column is a varchar):
---   'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final',
---   'pickup_unanswered', 'holder_unanswered', 'pickup_uncollected'   (staff escalations, one per recall)
+-- Also holds the recall and pickup reminder kinds.
 
--- Overdue recalls and "default" (see migrations/051_assets_default.sql). One row per loan at most.
---   Flagged   the daily job found the recalled gadget still with its holder 3 days after the due date (agreement v3+ only)
---   Defaulted a staff member confirmed it: blocks new loans, approvals and pickups; noted on the member's profile
---   Dismissed staff decided it was not a default
---   Cleared   staff lifted a default after the member wrote to DCW Support. A default never expires by itself.
+-- Overdue recalls and "default" (see migrations/051_assets_default.sql).
 CREATE TABLE IF NOT EXISTS `asset_defaults` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -261,9 +212,7 @@ CREATE TABLE IF NOT EXISTS `asset_defaults` (
   CONSTRAINT `fk_asset_defaults_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per loan per quarter (Phase 2). Made by the daily job; never made for an owner-held loan.
---   period       '2027-Q1' (calendar quarters). The unique key makes the job safe to run twice.
---   flagged      1 when staff should look: damaged, "no longer needed", or not used.
+-- One row per loan per quarter (Phase 2).
 CREATE TABLE IF NOT EXISTS `asset_reports` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -286,10 +235,7 @@ CREATE TABLE IF NOT EXISTS `asset_reports` (
   CONSTRAINT `fk_asset_reports_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Which reminder went out when, so the daily job never sends the same one twice (Phase 2).
---   kind  'report_open', 'report_due_soon', 'report_due', 'report_late_7', 'report_late_14',
---         'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final'
---   ref   the period or recall date the reminder belongs to
+-- Reminders already sent, so none goes out twice.
 CREATE TABLE IF NOT EXISTS `asset_reminders` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -301,8 +247,7 @@ CREATE TABLE IF NOT EXISTS `asset_reminders` (
   CONSTRAINT `fk_asset_reminders_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Append-only history of a gadget: added, edited, requested, approved, issued, report, recalled, received,
--- repaired, retired. The application only inserts and reads here. `actor` is a snapshot (staff email or a Member ID).
+-- Append-only history of each gadget.
 CREATE TABLE IF NOT EXISTS `asset_events` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `asset_id` int(11) NOT NULL,

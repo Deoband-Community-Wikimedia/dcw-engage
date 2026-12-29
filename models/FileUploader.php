@@ -10,11 +10,7 @@ class FileUploader {
         }
     }
 
-    /**
-     * Allowed extensions and the content types a genuine file of that kind is detected as. The detected type
-     * (read from the file's bytes, not its name) has to be one of the types listed for the extension it was
-     * uploaded with, so a PNG renamed to ".pdf" is refused instead of stored as a PDF.
-     */
+    /** Allowed extensions and the content types a genuine file of that kind is detected as. */
     private const TYPES_BY_EXTENSION = [
         'pdf'  => ['application/pdf'],
         'jpg'  => ['image/jpeg'],
@@ -23,13 +19,7 @@ class FileUploader {
         'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     ];
 
-    /**
-     * The lower-case extension to store, after checking the original name and the detected content type.
-     *
-     * The original name is only read, never stored (stored names are generated), so a name with several dots
-     * ("my.resume.v2.pdf", "photo.final.jpg") is accepted: only the last part is the extension. Control
-     * characters are ignored. Throws an Exception with a message fit to show the person.
-     */
+    /** The lower-case extension to store, after checking the original name and the detected content type. */
     public static function checkFile(string $originalName, string $detectedMime): string
     {
         $clean = preg_replace('/[\x00-\x1F\x7F]/', '', $originalName);
@@ -46,11 +36,7 @@ class FileUploader {
         return $ext;
     }
 
-    /**
-     * Refuses a PDF that runs scripts or starts programs, and a DOCX that carries macros. This is not a virus
-     * scan: it looks only for these things, and cannot see inside a PDF's compressed or encrypted parts.
-     * Throws an Exception with a message fit to show the person.
-     */
+    /** Refuses a PDF that runs scripts or starts programs, and a DOCX that carries macros. */
     public static function checkContent(string $path, string $ext): void
     {
         if ($ext === 'pdf') {
@@ -97,12 +83,7 @@ class FileUploader {
         return (bool) preg_match('~/S\s*/(?:JavaScript|Launch)(?![A-Za-z0-9])|/JS\s*(?:\(|<|\d+\s+\d+\s+R)~', $plain);
     }
 
-    /**
-     * Stored file name: application_<TRACKING-ID>_<field>_<random>.<ext>. It holds no applicant name and no
-     * member ID. $reference is the tracking ID when the caller has one (new applications reserve theirs before
-     * uploading); without one, as for a first reimbursement claim, the name carries "new". The random part keeps names
-     * unguessable and stops a second upload to the same field overwriting the first.
-     */
+    /** Stored file name: application_<TRACKING-ID>_<field>_<random>.<ext>. */
     public static function storedName(string $reference, string $fieldName, string $ext, string $random): string
     {
         $ref = preg_match('/^[A-Za-z0-9]{1,6}-[A-Za-z0-9-]{1,40}\z/', $reference) ? strtoupper($reference) : 'new';
@@ -111,11 +92,7 @@ class FileUploader {
         return sprintf('application_%s_%s_%s.%s', $ref, substr($field, 0, 60), $random, $ext);
     }
 
-    /**
-     * Validate one uploaded file and move it into the uploads folder. Returns its path ('uploads/...'), or null
-     * when the optional field was left empty. $reference is the tracking ID if known, otherwise ''.
-     * $formSlug is accepted for older callers and no longer appears in the file name.
-     */
+    /** Validate one uploaded file and move it into the uploads folder. */
     public function handleUpload($fileArray, $fieldName, $reference = '', $formSlug = '') {
         if (!isset($fileArray['error']) || is_array($fileArray['error'])) {
             throw new Exception("Invalid file structure for field: $fieldName");

@@ -1,13 +1,4 @@
--- ============================================================
 -- Goodies: Train a Wikipedian becomes one "graduate" award (#196).
---
--- Replaces the per-day TaW activity with a single award for graduating from the whole programme:
--- 140 points, once per member, from the April 2026 TaW onwards (earlier editions don't count).
--- The evidence link must be the TaW's page on dcwwiki.org; PointsModel checks the edition.
---
--- Run in phpMyAdmin BEFORE the code is merged. Safe to re-run. The live code reads activity
--- types by id, so renaming the row is safe for it too.
--- ============================================================
 
 UPDATE `activity_types`
    SET `code` = 'taw_graduate', `name` = 'Train a Wikipedian: graduated (April 2026 onwards)',

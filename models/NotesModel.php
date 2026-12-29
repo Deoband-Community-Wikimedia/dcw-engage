@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - Notes Model
- * 
- * Handles Internal Organizer Notes on applications.
- * Notes are append-only (never edited or deleted individually) to
- * preserve a full audit trail for the organizing team.
- */
+/** Notes Model */
 class NotesModel {
     private $db;
 
@@ -13,11 +7,7 @@ class NotesModel {
         $this->db = DB::getInstance()->getConnection();
     }
 
-    /**
-     * Add a new note to an application.
-     * Snapshots the admin's email at write-time so the note stays
-     * attributable even if the admin account is later removed.
-     */
+    /** Add a new note to an application. */
     public function addNote($applicationId, $adminId, $adminEmail, $noteText) {
         $stmt = $this->db->prepare(
             "INSERT INTO application_notes (application_id, admin_id, admin_email_snapshot, note_text) 
@@ -32,9 +22,7 @@ class NotesModel {
         return $this->db->lastInsertId();
     }
 
-    /**
-     * Fetch all notes for a given application, newest first.
-     */
+    /** Fetch all notes for a given application, newest first. */
     public function getNotesByApplication($applicationId) {
         $stmt = $this->db->prepare(
             "SELECT * FROM application_notes 

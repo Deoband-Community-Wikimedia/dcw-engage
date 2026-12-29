@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - route table and matcher, used by index.php.
- *
- * To add a page, add one line to EXACT (fixed address) or PATTERNS (address with a token or ID). View paths are
- * relative to views/. Roles are NOT checked here: every view does its own sign-in and role check.
- * Anything not listed is treated as a form slug and goes to the form renderer.
- */
+/** Route table and matcher, used by index.php. */
 class Router
 {
     private const EXACT = [
@@ -20,8 +14,7 @@ class Router
         '/asset_register'    => 'asset_register.php',   // gadget register
         '/track'             => 'track.php',            // status lookup for DCW- IDs; sends RB-/IS- to /member/request
         '/file'              => 'file.php',             // the only way to read uploads; checks who is asking
-        // Contests are public to read; adding entries needs "Log in with Wikimedia", not a member login.
-        // views/contests/auth.php reads the last part of $route.
+        // Contests are public to read; adding entries needs a Wikimedia login.
         '/contests'          => 'contests.php',
         '/contests/login'    => 'contests/auth.php',
         '/contests/callback' => 'contests/auth.php',
@@ -121,10 +114,7 @@ class Router
     /** Old public support addresses => the request type to preselect (null: none). */
     private const LEGACY_SUPPORT = ['/support' => null, '/reimbursement' => 'reimbursement', '/internet-support' => 'internet'];
 
-    /**
-     * Where to send an old address, or null if $route is not one. These are 302 while rolling out. A redirect turns
-     * a POST into a GET, so no form may post to them.
-     */
+    /** Where to send an old address, or null if $route is not one. */
     public static function redirectFor(string $route, array $query): ?string
     {
         // Coordinators' chapters are now managed on the Team page.

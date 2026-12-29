@@ -1,13 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for includes/totp.php. No framework, no database, no config:
- *
- * Uses the published test vectors of RFC 6238 (appendix B, SHA-1, secret "12345678901234567890"), which an
- * authenticator app must agree with; the RFC lists 8 digits, we use the last 6 of each. Exits with status 1 if any
- * check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for includes/totp.php. */
 /** @preserveGlobalState disabled */
 final class TotpTest extends TestCase
 {

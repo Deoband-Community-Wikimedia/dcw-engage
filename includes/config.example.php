@@ -1,10 +1,5 @@
 <?php
-/**
- * DCW Engage - Configuration Template
- *
- * Duplicate this file to `includes/config.php` and update the values.
- * NEVER COMMIT `config.php` TO VERSION CONTROL.
- */
+/** Copy to includes/config.php and fill in. Never commit config.php. */
 
 return [
     'app' => [
@@ -34,30 +29,16 @@ return [
         'magic_link_expiry_edit'  => '+2 hours',
         'invite_expiry'           => '+7 days',
         'email_verify_expiry'     => '+10 minutes',
-        // REQUIRED, and left empty on purpose: a key published in this file would be shared by everyone who
-        // copies it. It MUST be base64 of exactly 32 random bytes, or the first bank-detail save fails
-        // (/admin/tech-diagnostics shows whether the key is usable).
-        // Generate one with:  php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
-        // Never reuse a key between environments and never commit the real one.
+        // REQUIRED, and left empty on purpose: generate with php -r "echo base64_encode(random_bytes(32));"
         'field_encryption_key'    => '',
-        // Two-factor sign-in (an authenticator app) is required for owners and finance. It needs the key above and
-        // migrations/032_admin_2fa.sql; without either it simply does not run. Set this to false ONLY as an
-        // emergency way out if two-factor itself is broken (for example, nobody can get past the code step):
-        // it turns the code step and the set-up requirement off for everyone until you set it back to true.
-        // Individual lost phones are fixed from the Team page ("Reset two-factor") or  php bin/reset_2fa.php.
+        // Two-factor for owners and finance. Set false only as an emergency way out.
         'two_factor_required'     => true,
-        // Content-Security-Policy (includes/csp.php). 'report-only' blocks nothing: browsers send what WOULD be blocked
-        // to /csp-report, which writes "CSP violation: ..." lines to app_errors.log. Read those for a while (a week of
-        // normal use, every role), fix what shows up, then set 'enforce'. 'off' sends no header at all (an emergency
-        // way out if enforcing ever breaks a page).
+        // Content-Security-Policy (includes/csp.php).
         'csp_mode'                => 'report-only',
         // New passwords are checked against Have I Been Pwned (only 5 characters of a hash are sent).
         'breached_password_check' => true,
         'otp_secret'              => 'replace-with-a-long-random-string',
-        // Rate limits (admin login, /track, Member ID recovery) are counted per IP address. Leave this unset
-        // unless the host puts every visitor behind a proxy or CDN, so REMOTE_ADDR is the proxy's address.
-        // Then name the server variable that carries the real client IP, for example 'HTTP_CF_CONNECTING_IP'.
-        // Set it ONLY if the host really sets that header: anyone can forge it otherwise.
+        // Behind a proxy only: the header carrying the real client IP (forgeable if the host does not set it).
         // 'trusted_ip_header'    => 'HTTP_CF_CONNECTING_IP',
         'feedback_retention_months' => 12
     ],
@@ -75,9 +56,7 @@ return [
     ],
 
     'privacy' => [
-        // Auto-reject applications awaiting the applicant for over 30 days, and scrub old drafts, discarded
-        // and auto-rejected applications (includes/retention.php). Deletion is permanent: read
-        // `php cron/scrub_pii.php --dry-run` before setting this to true.
+        // Deletes permanently: run php cron/scrub_pii.php --dry-run before setting true.
         'retention_rules' => false,
     ],
 

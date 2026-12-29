@@ -1,17 +1,10 @@
 <?php
-/**
- * DCW Engage - Initialization Bootstrap
- * 
- * Safely bootstraps the environment before rendering views or processing logic.
- */
+/** Initialization Bootstrap */
 
-// 0. One timezone for the whole app. Deadlines (and everything else PHP writes
-// or compares) are stored in UTC; they are converted to IST only for display
-// and input, via ist_label() / utcToIstInput() / istInputToTs().
+// 0. Bootstrap.
 date_default_timezone_set('UTC');
 
-// 0b. Errors are logged, never shown (#183). Visitors see a short reference instead of file paths or SQL;
-// the same reference is in app_errors.log. Uncaught exceptions and fatal errors both end up here.
+// 0b. Errors are logged, never shown (#183).
 require_once __DIR__ . '/app_log.php';   // app_log() / app_log_exception(), available on every page
 require_once __DIR__ . '/dates.php';     // ist_format() and friends: stored UTC shown in India time
 require_once __DIR__ . '/csp.php';       // Content-Security-Policy with a per-response nonce for inline scripts
@@ -52,11 +45,7 @@ register_shutdown_function(function (): void {
     }
 });
 
-/**
- * Should cookies carry the Secure flag? Yes whenever the request is HTTPS (directly or behind a proxy that
- * says so), and always when app.env is 'production', so a misreported HTTPS flag on shared hosting can't
- * silently produce a non-Secure session cookie. Local development over plain http keeps working.
- */
+/** Should cookies carry the Secure flag? */
 function engage_cookie_secure(): bool {
     static $secure = null;
     if ($secure !== null) return $secure;
@@ -76,9 +65,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start([
         'cookie_httponly' => true,
         'cookie_secure' => engage_cookie_secure(),
-        // Lax, not Strict: Strict withholds the cookie when someone arrives from a link in one of our emails
-        // (magic links, status updates), so they look signed out on that first page. Lax still blocks the cookie
-        // on cross-site POSTs, and every form carries a CSRF token as well.
+        // Lax, not Strict: Strict withholds the cookie when someone arrives from a link in one of our emails.
         'cookie_samesite' => 'Lax',
         'use_strict_mode' => true,
     ]);
@@ -98,8 +85,7 @@ require_once __DIR__ . '/password_breach.php';
 require_once __DIR__ . '/applicant_name.php';
 require_once __DIR__ . '/next_steps.php';   // engage_next_steps(): the "What happens next" block on success screens
 
-// 4. Initialize Database Connection safely
-// This will halt execution if DB is unreachable.
+// 4. Session setup.
 $db = DB::getInstance()->getConnection();
 
 /** A readable error page on the shared frame, instead of bare die() text. Sends the status and stops. */

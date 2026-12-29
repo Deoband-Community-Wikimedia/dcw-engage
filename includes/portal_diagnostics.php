@@ -1,12 +1,5 @@
 <?php
-/**
- * DCW Engage - portal diagnostics.
- *
- * Read-only health checks for the technical manager. By design this reports PASS / WARN / FAIL
- * and system facts only. It never returns row contents, row counts of membership tables, config
- * values, secrets, file paths or raw exception messages (a PDO message can contain the DB host).
- * Details of a failure go to the server log instead.
- */
+/** Portal diagnostics. */
 require_once __DIR__ . '/app_log.php';
 require_once __DIR__ . '/crypto.php';
 require_once __DIR__ . '/csp.php';
@@ -120,8 +113,7 @@ class PortalDiagnostics {
         $strict = (string) ini_get('session.use_strict_mode') === '1';
         $r[] = self::c('Strict session mode', $strict ? 'ok' : 'warn', $strict ? 'On' : 'Off');
 
-        // Bank details are encrypted with this key. A missing or malformed key only shows up when someone
-        // saves their payout details, so check it here. The key itself is never shown.
+        // Bank details are encrypted with this key.
         $keyProblem = Crypto::keyProblem();
         $r[] = self::c('Field encryption key (bank details)', $keyProblem === null ? 'ok' : 'fail',
             $keyProblem === null ? 'Set and valid'
@@ -129,8 +121,7 @@ class PortalDiagnostics {
                     ? 'Not set. Reimbursement payout details cannot be saved. Add security.field_encryption_key to config.php.'
                     : 'Not valid. It must be base64 of exactly 32 bytes. Reimbursement payout details cannot be saved.'));
 
-        // Two-factor sign-in for owners and finance. When it cannot run (no key, tables missing, or switched off in
-        // config) nobody is asked for a code and nobody is locked out, so say plainly that the protection is OFF.
+        // Two-factor sign-in for owners and finance.
         $why = TwoFactorModel::inactiveReason();
         $labels = [
             'no_config'    => 'No config.php.',

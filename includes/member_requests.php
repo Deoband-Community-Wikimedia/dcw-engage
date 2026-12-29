@@ -1,10 +1,7 @@
 <?php
 require_once __DIR__ . '/dates.php';
 
-// includes/member_requests.php
-// Shared by /member/dashboard, /member/applications and /member/request.
-// Applicants never see internal states ("Recharge Failed", "Payment Failed" go back to reviewers),
-// so they are shown as plain "In review".
+// includes/member_requests.php Shared by /member/dashboard, /member/applications and /member/request.
 
 /** [label, colour, needs-action] for a request status, as the member sees it. */
 function dash_status(string $type, string $status): array
@@ -61,17 +58,7 @@ function dash_money(int $paise): string
     return number_format($paise / 100, $paise % 100 ? 2 : 0);
 }
 
-/**
- * Amount lines for the member's request page: a list of [label, "₹x", reason] rows.
- *
- *  - The first row is always what the member asked for.
- *  - "Approved amount" is added once approval has happened, and only if it differs from the request.
- *  - The paid / recharged row is added once money has moved, always (it confirms the figure).
- *  - A reason is shown only against a figure that actually differs from the one before it.
- *
- * The reasons are the ones staff wrote FOR the applicant (approved_amount_note / paid_amount_note),
- * never internal notes.
- */
+/** Amount lines for the member's request page: a list of [label, "₹x", reason] rows. */
 function member_amount_rows(
     string $requestedLabel, int $requested, int $approved, ?int $paid,
     ?string $approvedNote, ?string $paidNote,

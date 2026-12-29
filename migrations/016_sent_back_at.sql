@@ -1,10 +1,4 @@
 -- Sent-back applications can be resubmitted after the deadline (#161).
---
--- applications.sent_back_at is set when staff use "Needs information" (application review) or
--- "Ask for more information" (membership review). A Draft with sent_back_at set may be submitted
--- even when its form is closed; the applicant's own unfinished drafts still can't.
---
--- Run BEFORE deploying the new code (it writes this column). Safe for the old code: it ignores it.
 
 ALTER TABLE applications ADD COLUMN sent_back_at DATETIME NULL DEFAULT NULL AFTER letter_failed;
 

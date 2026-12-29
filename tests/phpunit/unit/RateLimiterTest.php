@@ -1,12 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for includes/rate_limiter.php. No framework needed:
- *
- * Runs against an in-memory SQLite database (needs the pdo_sqlite extension), so it touches no real data.
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for includes/rate_limiter.php. */
 /** @preserveGlobalState disabled */
 final class RateLimiterTest extends TestCase
 {

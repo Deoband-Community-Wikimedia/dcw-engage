@@ -1,22 +1,10 @@
 <?php
 require_once __DIR__ . '/dates.php';
 
-// includes/goodies_claims_admin.php
-// The "Claims" tab of /admin/goodies (support_reviewer and owner). Kept out of goodies.php because that page is
-// already long. goodies.php calls goodies_claims_post() for any POST whose "do" starts with "claim_", and
-// goodies_claims_render() for ?tab=claims. Needs goodies_flash() and gd_h() from goodies.php, and PointClaimModel.
-//
-// Rules the page relies on (all enforced in PointClaimModel, not here):
-//  - a reviewer never decides a claim from their own Member ID (owners included)
-//  - approving makes an ordinary award: awards at PointsModel::SECOND_APPROVAL_AT or more by a non-owner still wait
-//    for a second reviewer
-//  - rejecting and asking for more information need words; the member reads them
-//  - members only claim activity from the last PointClaimModel::WINDOW_DAYS days; approving does not re-check it
-//  - members never see who the reviewer is: they see "DCW reviewer". Reviewer names and emails are shown on THIS
-//    page only. Reviewers should not sign their messages or put their name in a rejection reason.
+// includes/goodies_claims_admin.php The "Claims" tab of /admin/goodies (support_reviewer and owner).
 
 /**
- * Handle one claim action. Returns the tab to go back to.
+ * Handle one claim action.
  * @param list<string> $ownIds the signed-in reviewer's own Member IDs
  */
 function goodies_claims_post(string $do, PointClaimModel $claims, string $actor, bool $isOwner, array $ownIds): string

@@ -1,25 +1,5 @@
 <?php
-/**
- * DCW Engage - Application Model
- * 
- * Enforces the State Machine (Draft -> Submitted -> Under Review)
- * and handles Magic Link generation.
- *
- * "Discarded" is a staff-only status for spam / junk applications: it is set silently (no email),
- * hides the application from the review queue, and can be undone ("Restore" sets it back to New).
- * Applicants never see it: the public tracking lookup reports a discarded application as "Under Review",
- * and the member dashboard does the same (see dash_app_status() in includes/member_requests.php).
- *
- * "Dispatched" is for swag forms only: Accepted -> Dispatched, with the delivery details stored in
- * application_dispatches. It is deliberately NOT in VALID_STATUSES, so updateStatus(), updateStatusBulk() and
- * updateStatusIfOpen() can never set it; the only way is dispatch(), which needs the delivery details.
- * A dispatch is either by courier (courier + consignment/AWB number, optional https tracking link) or
- * HAND-DELIVERED (courier is HAND_DELIVERY, no AWB, no tracking link). Anything that shows dispatch details
- * should use isHandDelivery() and say "Delivered by hand" instead of printing an empty AWB.
- *
- * Review queue (views/admin/application_review.php) reads through statusCountsByForm() and reviewRows():
- * counts come from one GROUP BY query and rows are paged per program, without form_data.
- */
+/** Application Model */
 
 require_once __DIR__ . '/../includes/application_files.php';
 require_once __DIR__ . '/MemberModel.php';
@@ -29,25 +9,16 @@ class ApplicationModel {
     /** Every status updateStatus() and friends may set. 'Dispatched' is NOT here: see dispatch(). Keep in sync with the ENUM. */
     private const VALID_STATUSES = ['Draft', 'New', 'Submitted', 'Under Review', 'Accepted', 'Rejected', 'Discarded'];
 
-    /**
-     * Statuses an applicant can no longer edit (resume page and saveApplication() both use this list).
-     */
+    /** Statuses an applicant can no longer edit (resume page and saveApplication() both use this list). */
     public const LOCKED_STATUSES = ['Under Review', 'Accepted', 'Rejected', 'Discarded', 'Dispatched'];
 
     /** Couriers offered when marking a swag application as dispatched. */
     public const COURIERS = ['India Post', 'DTDC', 'Delhivery', 'Blue Dart', 'Other'];
 
-    /**
-     * Stored in application_dispatches.courier when a swag item was handed over in person.
-     * Such a dispatch has no AWB number (stored as an empty string) and no tracking link (NULL).
-     */
+    /** Stored in application_dispatches.courier when a swag item was handed over in person. */
     public const HAND_DELIVERY = 'Delivered by hand';
 
-    /**
-     * Applicant-facing status groups for the "My applications" filter (/member/applications).
-     * Keys are what the page puts in ?status=; values are [label, stored statuses].
-     * 'Discarded' sits under "Under review" on purpose: applicants are never told it was discarded.
-     */
+    /** Applicant-facing status groups for the "My applications" filter (/member/applications). */
     public const STATUS_GROUPS = [
         'draft'     => ['Draft',        ['Draft']],
         'submitted' => ['Submitted',    ['New', 'Submitted']],
@@ -63,9 +34,7 @@ class ApplicationModel {
         $this->db = DB::getInstance()->getConnection();
     }
 
-    /**
-     * Check if user already has an application for this form
-     */
+    /** Check if user already has an application for this form */
     public function getApplicationByEmail($formId, $email) {
         $stmt = $this->db->prepare("SELECT * FROM applications WHERE form_id = :form_id AND email = :email");
         $stmt->execute([
@@ -75,11 +44,7 @@ class ApplicationModel {
         return $stmt->fetch();
     }
 
-    /**
-     * Server-side guard: refuse the save when the form is closed (switched off
-     * or past its deadline). Throws InvalidArgumentException with a message
-     * that is safe to show to the applicant.
-     */
+    /** Server-side guard: refuse the save when the form is closed (switched off or past its deadline). */
     private function assertFormOpen($formId) {
         $stmt = $this->db->prepare("SELECT is_active, deadline_at FROM forms WHERE id = :id");
         $stmt->execute(['id' => $formId]);
@@ -97,13 +62,7 @@ class ApplicationModel {
         }
     }
 
-    /**
-     * Membership renewals only: before a renewal is submitted (any status other than Draft),
-     * the Membership ID on the form must match a real member who owns that email address
-     * (and chosen chapter). Drafts are saved as they are, since the ID may not be filled in yet.
-     * Throws InvalidArgumentException with a message that is safe to show to the applicant.
-     * Every other form type is left alone.
-     */
+    /** A renewal needs a Member ID that matches the email address. */
     private function assertValidRenewal($formId, $email, $status, $formDataJson) {
         if ($status === 'Draft') return;
 
@@ -127,24 +86,13 @@ class ApplicationModel {
         return (bool) $stmt->fetchColumn();
     }
 
-    /**
-     * "Needs information": return the application to the applicant as a Draft and remember that staff sent it
-     * back, so it can still be resubmitted after the form's deadline (see saveApplication()).
-     */
+    /** "Needs information": return the application to the applicant as a Draft and remember that staff sent it back. */
     public function sendBack(int $appId): void {
         $stmt = $this->db->prepare("UPDATE applications SET status = 'Draft', sent_back_at = UTC_TIMESTAMP() WHERE id = :id");
         $stmt->execute(['id' => $appId]);
     }
 
-    /**
-     * History of reviewer decisions on an application (table application_history, see
-     * migrations/028_application_history.sql). It mirrors MemberModel's membership_decisions.
-     *
-     * A decision is already saved when it is recorded here, so none of these methods may fail the request:
-     * if the table is missing (migration not run yet) or the write fails, the problem is logged and the
-     * caller carries on. Without the table, history() is empty and lastInfoMessage() is null, so the review
-     * page behaves exactly as it did before.
-     */
+    /** History of reviewer decisions on an application. */
     public const HISTORY_DECISIONS = ['under_review', 'approved', 'rejected', 'info_requested', 'link_resent',
                                       'discarded', 'restored', 'dispatched', 'marked_declined', 'letter_resent'];
 
@@ -176,10 +124,7 @@ class ApplicationModel {
         }
     }
 
-    /**
-     * What the reviewers last asked this applicant for: the newest info_requested entry. A later link_resent
-     * note is never returned here. Null when the application was never sent back since history began.
-     */
+    /** What the reviewers last asked this applicant for: the newest info_requested entry. */
     public function lastInfoMessage(int $appId): ?string {
         try {
             $st = $this->db->prepare("SELECT reason FROM application_history
@@ -193,17 +138,9 @@ class ApplicationModel {
         }
     }
 
-    /**
-     * Save or update an application
-     */
+    /** Save or update an application */
     public function saveApplication($formId, $email, $applicantName, $status, $formDataJson, $appId = null, $trackingId = null) {
-        // Deadline / closed-form guard. A closed form takes no NEW applications
-        // and no final submissions (a new application, or any save that is not
-        // a Draft, is refused). Saving an existing draft as a draft still works.
-        //
-        // Exception: an application staff SENT BACK for more information (sent_back_at is set and it is a
-        // Draft) can always be resubmitted. Staff asked for it, usually after the deadline, and without this
-        // the applicant could never answer.
+        // Deadline / closed-form guard.
         if (!$appId || $status !== 'Draft') {
             if (!($appId && $this->isSentBackDraft((int) $appId))) {
                 $this->assertFormOpen($formId);
@@ -219,16 +156,12 @@ class ApplicationModel {
             $stmt->execute(['id' => $appId]);
             $currentStatus = $stmt->fetchColumn();
 
-            // Discarded and Dispatched are locked too: an applicant must not be able to edit a discarded
-            // application and quietly bring it back into the review queue, or overwrite a dispatched one.
+            // Discarded and Dispatched applications are locked against edits.
             if (in_array($currentStatus, self::LOCKED_STATUSES, true)) {
                 throw new Exception("This application is locked and cannot be edited.");
             }
 
-            // tracking_id is deliberately not touched here — it's assigned
-            // once at creation and stays the same across every Draft -> New
-            // edit, so an applicant's tracking ID never changes underneath
-            // them.
+            // Tracking_id is deliberately not touched here.
             $stmt = $this->db->prepare("UPDATE applications SET applicant_name = :name, status = :status, form_data = :data WHERE id = :id");
             $stmt->execute([
                 'name' => $applicantName,
@@ -239,14 +172,10 @@ class ApplicationModel {
             ApplicationFiles::sync($this->db, (int) $appId, $formDataJson);
             return $appId;
         } else {
-            // A handful of retries against the UNIQUE constraint, not a
-            // check-then-insert — the space is ~1.1 trillion codes (see
-            // generateTrackingId()), so a genuine collision is not expected
-            // to ever actually happen; this only guards against it.
+            // A handful of retries against the UNIQUE constraint, not a check-then-insert.
             $maxAttempts = 5;
             for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-                // The caller's reserved ID (its uploads are already named with it) is tried first;
-                // only a clash gets a fresh one. File access never depends on the ID in a file name.
+                // The caller's reserved ID (its uploads are already named with it) is tried first; only a clash gets a fresh one.
                 if ($attempt > 1 || !$trackingId) {
                     $trackingId = self::generateTrackingId();
                 }
@@ -264,10 +193,7 @@ class ApplicationModel {
                     ApplicationFiles::sync($this->db, (int) $newId, $formDataJson);
                     return $newId;
                 } catch (PDOException $e) {
-                    // Only retry a tracking_id clash specifically — a
-                    // duplicate (form_id, email) race on uniq_form_email is
-                    // a real error the caller needs to see, not something a
-                    // fresh tracking_id would ever fix.
+                    // Only retry a tracking_id clash specifically.
                     $isTrackingIdClash = isset($e->errorInfo[2]) && str_contains($e->errorInfo[2], 'tracking_id');
                     if (!$isTrackingIdClash || $attempt === $maxAttempts) {
                         throw $e;
@@ -277,18 +203,7 @@ class ApplicationModel {
         }
     }
 
-    /**
-     * Random public-facing ID, e.g. 'DCW-7K4N9XQ2'. Deliberately unrelated
-     * to the row's auto-increment id (see #32) so it can't be walked by
-     * guessing neighbouring numbers or used to infer how many applications
-     * a form has received.
-     *
-     * Alphabet excludes 0/O/1/I/L, which read alike when an applicant is
-     * typing the code back in by hand on the tracking lookup page.
-     *
-     * Public so a new submission can reserve its ID before saving, name its uploaded files with it,
-     * and then pass it to saveApplication(). Nothing is written to the database here.
-     */
+    /** Random public-facing ID, e.g. 'DCW-7K4N9XQ2'. */
     public static function generateTrackingId() {
         $alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
         $code = '';
@@ -298,29 +213,14 @@ class ApplicationModel {
         return 'DCW-' . $code;
     }
 
-    /**
-     * Fetch just the tracking ID for a row — e.g. right after
-     * saveApplication() hands back a freshly-inserted row's id, which is
-     * all it returns.
-     */
+    /** Fetch just the tracking ID for a row — e.g. right after saveApplication hands back a freshly-inserted row's id. */
     public function getTrackingId($id) {
         $stmt = $this->db->prepare("SELECT tracking_id FROM applications WHERE id = :id");
         $stmt->execute(['id' => $id]);
         return $stmt->fetchColumn();
     }
 
-    /**
-     * Look up a single application by the combination of its tracking ID
-     * and the email it was submitted with — the public "check my status"
-     * lookup on the homepage (see #32). Both must match; a tracking ID
-     * alone is not treated as sufficient, since (unlike the id it replaces)
-     * it is otherwise unguessable but an applicant's email is often not a
-     * secret, so requiring both keeps a single leaked/guessed value from
-     * being enough on its own.
-     *
-     * This is the applicant-facing lookup, so a Discarded application is reported as
-     * "Under Review": the applicant is never told it was discarded as spam.
-     */
+    /** Finds an application by tracking ID and email together. */
     public function getApplicationByTrackingIdAndEmail($trackingId, $email) {
         $stmt = $this->db->prepare("
             SELECT a.*, JSON_UNQUOTE(JSON_EXTRACT(f.schema_json, '$.title')) as form_title
@@ -336,15 +236,7 @@ class ApplicationModel {
         return $row;
     }
 
-    /**
-     * Every application submitted with this email, newest first. Powers "My applications" on the
-     * member dashboard (/member/dashboard), which passes the signed-in member's own email, so
-     * nobody sees anyone else's applications.
-     *
-     * The status is returned as stored. This is applicant-facing data, so the caller must map
-     * 'Discarded' to "Under Review" (dash_app_status() does), like getApplicationByTrackingIdAndEmail().
-     * Deliberately does not return form_data: the list needs only the title, type, status and IDs.
-     */
+    /** Every application submitted with this email, newest first. */
     public function listForMember($email) {
         $stmt = $this->db->prepare("
             SELECT a.id, a.status, a.tracking_id, a.created_at,
@@ -359,23 +251,14 @@ class ApplicationModel {
         return $stmt->fetchAll();
     }
 
-    /**
-     * Years (newest first) in which this email has applied. Fills the "Year" filter
-     * on /member/applications.
-     */
+    /** Years (newest first) in which this email has applied. */
     public function yearsForMember($email) {
         $stmt = $this->db->prepare("SELECT DISTINCT YEAR(created_at) FROM applications WHERE email = :email ORDER BY 1 DESC");
         $stmt->execute(['email' => $email]);
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
-    /**
-     * One page of this member's applications, filtered in the database (/member/applications).
-     * $q matches the form title, form type or tracking ID. $group is a key of STATUS_GROUPS ('' = all).
-     * Drafts come first, then newest first. Returns ['total' => int, 'rows' => array].
-     * Like listForMember(), the status is returned as stored: the caller maps it with dash_app_status().
-     * form_data is deliberately not returned.
-     */
+    /** One page of this member's applications, filtered in the database (/member/applications). */
     public function searchForMember($email, $q = '', $group = '', $year = 0, $limit = 20, $offset = 0) {
         $where = ['a.email = :email'];
         $args  = ['email' => $email];
@@ -421,9 +304,7 @@ class ApplicationModel {
         return ['total' => $total, 'rows' => $stmt->fetchAll()];
     }
 
-    /**
-     * Generate a Magic Link for resuming/editing
-     */
+    /** Generate a Magic Link for resuming/editing */
     public function generateMagicLink($applicationId, $isDraft = true) {
         $config = require __DIR__ . '/../includes/config.php';
         $expiryStr = $isDraft ? $config['security']['magic_link_expiry_draft'] : $config['security']['magic_link_expiry_edit'];
@@ -441,11 +322,7 @@ class ApplicationModel {
         return $token;
     }
 
-    /**
-     * Get Application by Magic Link Token
-     * (f.deadline_at is included so the resume page can show a "closed" notice
-     * with FormModel::isOpen($row) instead of an editable form.)
-     */
+    /** Get Application by Magic Link Token */
     public function getApplicationByToken($token) {
         $stmt = $this->db->prepare("
             SELECT a.*, f.schema_json, f.form_type, f.is_active, f.deadline_at, f.notify_emails, m.expires_at
@@ -463,11 +340,7 @@ class ApplicationModel {
         return false;
     }
 
-    /**
-     * Get all applications with form details
-     * (includes Discarded rows; loads form_data too, so do NOT use it for a queue:
-     * the review queue uses statusCountsByForm() + reviewRows() instead)
-     */
+    /** Get all applications with form details */
     public function getAllApplications() {
         $stmt = $this->db->query("
             SELECT a.*, JSON_UNQUOTE(JSON_EXTRACT(f.schema_json, '$.title')) as form_title, f.form_type 
@@ -478,17 +351,12 @@ class ApplicationModel {
         return $stmt->fetchAll();
     }
 
-    // ---------------------------------------------------------------------
     // Review queue (views/admin/application_review.php)
-    // ---------------------------------------------------------------------
 
     /** Statuses a reviewer can still decide from. Same list as OPEN_STATUSES below. */
     private const REVIEW_OPEN_SQL = "'New','Submitted','Under Review'";
 
-    /**
-     * Applications per program and status, in one GROUP BY query: [form_id => [status => count]].
-     * Served by the (form_id, status, created_at) index, so it never reads form_data.
-     */
+    /** Applications per program and status, in one GROUP BY query: [form_id => [status => count]]. */
     public function statusCountsByForm(): array {
         $out = [];
         $q = $this->db->query("SELECT form_id, status, COUNT(*) AS n FROM applications GROUP BY form_id, status");
@@ -498,10 +366,7 @@ class ApplicationModel {
         return $out;
     }
 
-    /**
-     * The SQL for "gave this answer" ($answer is [field name, option] from FormModel::parseAnswerFilter()).
-     * JSON_CONTAINS matches a single answer and one of several ticked boxes alike.
-     */
+    /** The SQL for "gave this answer" ($answer is [field name, option] from FormModel::parseAnswerFilter()). */
     private function answerSql(array $answer, array &$args): string {
         $args['av'] = json_encode((string) $answer[1], JSON_UNESCAPED_UNICODE);
         $args['ap'] = '$.' . json_encode((string) $answer[0], JSON_UNESCAPED_UNICODE);
@@ -520,11 +385,7 @@ class ApplicationModel {
         return $out;
     }
 
-    /**
-     * One page of one program's applications for the review queue. No form_data.
-     * $status '' = everything except Discarded and Rejected (hidden by default); otherwise exactly that status.
-     * Open applications come first, then newest first.
-     */
+    /** One page of one program's applications for the review queue. */
     public function reviewRows(int $formId, string $status, int $limit, int $offset, ?array $answer = null): array {
         $where = 'a.form_id = :f';
         $args = ['f' => $formId];
@@ -561,13 +422,7 @@ class ApplicationModel {
         return $stmt->fetchAll();
     }
 
-    /**
-     * Applications waiting for a first decision (status New or Submitted), counted per form.
-     * Returns [form_id => count]. Powers the "N waiting" badge on the workspace dashboard,
-     * so it counts rows in the database instead of loading every application.
-     * Drafts (the applicant is still writing, or was sent back), decided and Discarded
-     * applications are not counted.
-     */
+    /** Applications waiting for a first decision (status New or Submitted), counted per form. */
     /** Applications waiting for a first decision on these forms, longest wait first. */
     public function oldestAwaiting(array $formIds, int $limit = 8): array {
         if (!$formIds) return [];
@@ -590,10 +445,7 @@ class ApplicationModel {
         return array_column($rows, 'n', 'form_id');
     }
 
-    /**
-     * Accepted applications, counted per form: [form_id => count]. For swag forms these are the ones
-     * still waiting to be dispatched (a dispatched application is no longer Accepted).
-     */
+    /** Accepted applications, counted per form: [form_id => count]. */
     public function countAcceptedByForm() {
         $rows = $this->db->query("
             SELECT form_id, COUNT(*) AS n
@@ -604,9 +456,7 @@ class ApplicationModel {
         return array_column($rows, 'n', 'form_id');
     }
 
-    /**
-     * Get a single application by ID
-     */
+    /** Get a single application by ID */
     public function getApplicationById($id) {
         $stmt = $this->db->prepare("
             SELECT a.*, JSON_UNQUOTE(JSON_EXTRACT(f.schema_json, '$.title')) as form_title, f.form_type 
@@ -618,9 +468,7 @@ class ApplicationModel {
         return $stmt->fetch();
     }
 
-    /**
-     * Update application status
-     */
+    /** Update application status */
     public function updateStatus($id, $status) {
         if (!in_array($status, self::VALID_STATUSES, true)) {
             throw new Exception("Invalid status.");
@@ -632,12 +480,7 @@ class ApplicationModel {
     /** Statuses an application can still be decided from (the same rule as application_review.php). */
     public const OPEN_STATUSES = ['New', 'Submitted', 'Under Review'];
 
-    /**
-     * Change the status of one application of $formId, but only while it is still open and only if the
-     * status really changes. One guarded UPDATE, so two people clicking at once, or a double click, change
-     * it (and email the applicant) once. A decided (Accepted/Rejected), Discarded or Draft application is
-     * never changed here. Returns true when the row was changed.
-     */
+    /** Changes the status of an open application, only if it really differs. */
     public function updateStatusIfOpen(int $id, string $status, int $formId): bool {
         if (!in_array($status, self::VALID_STATUSES, true)) {
             throw new Exception("Invalid status.");
@@ -651,12 +494,7 @@ class ApplicationModel {
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * Bulk-update status for many applications at once.
-     * Validates the status against the same whitelist as updateStatus(), and
-     * scopes every update to $formId so a request can only touch rows that
-     * belong to the form being managed.
-     */
+    /** Bulk-update status for many applications at once. */
     public function updateStatusBulk($applicationIds, $status, $formId) {
         if (!in_array($status, self::VALID_STATUSES, true)) {
             throw new Exception("Invalid status.");
@@ -671,29 +509,14 @@ class ApplicationModel {
         }
     }
 
-    // ---------------------------------------------------------------------
     // Swag: Accepted -> Dispatched
-    // ---------------------------------------------------------------------
 
-    /**
-     * True when a dispatch row (from dispatchFor()) records a hand delivery: no courier, no AWB number.
-     * Use this wherever dispatch details are shown or emailed, so an empty AWB is never printed.
-     */
+    /** True when a dispatch row (from dispatchFor()) records a hand delivery: no courier, no AWB number. */
     public static function isHandDelivery(?array $dispatch): bool {
         return $dispatch !== null && (string) ($dispatch['courier'] ?? '') === self::HAND_DELIVERY;
     }
 
-    /**
-     * Accepted -> Dispatched, with the delivery details, in ONE transaction. Returns false (and changes
-     * nothing) when the application is not Accepted any more, e.g. a double click. Throws
-     * InvalidArgumentException, with a message safe to show, for bad details.
-     * The caller has already checked that the form is a swag form.
-     *
-     * Two ways to dispatch:
-     *   - By courier: $courier must be one of COURIERS, $awb is required, $url is optional (https only).
-     *   - By hand: pass $courier = HAND_DELIVERY. No AWB or link is needed; whatever is passed for them
-     *     is ignored (stored as '' and NULL).
-     */
+    /** Accepted -> Dispatched, with the delivery details, in ONE transaction. */
     public function dispatch(int $id, int $formId, string $courier, string $awb, string $url, string $by): bool {
         $courier = trim($courier);
         $awb = trim($awb);
@@ -749,10 +572,7 @@ class ApplicationModel {
             ->execute(['s' => $sent ? 1 : 0, 's2' => $sent ? 1 : 0, 'id' => $id]);
     }
 
-    /**
-     * Every application of one form, with form_data, newest first. Only the CSV export needs this:
-     * the form manager list pages through formManagerRows() instead. $status '' = all statuses.
-     */
+    /** Every application of one form, with form_data, newest first. */
     public function getApplicationsByFormId($formId, string $status = '') {
         $sql = "SELECT * FROM applications WHERE form_id = :form_id";
         $args = ['form_id' => $formId];
@@ -765,9 +585,7 @@ class ApplicationModel {
         return $stmt->fetchAll();
     }
 
-    // ---------------------------------------------------------------------
     // Form manager list (views/admin/form_manager.php): filtered and paged in SQL
-    // ---------------------------------------------------------------------
 
     /** Rows per page on the form manager list. */
     public const FORM_MANAGER_PER_PAGE = 50;
@@ -775,10 +593,7 @@ class ApplicationModel {
     /** Statuses the form manager "status" filter accepts. Anything else is ignored. */
     public const FORM_MANAGER_STATUS_FILTERS = ['New', 'Under Review', 'Accepted', 'Rejected', 'Draft'];
 
-    /**
-     * id => status for every application of one form. No form_data, so the page can check on each POST
-     * that an id belongs to this form without loading every answer.
-     */
+    /** Id => status for every application of one form. */
     public function statusMapByForm($formId): array {
         $stmt = $this->db->prepare("SELECT id, status FROM applications WHERE form_id = :f");
         $stmt->execute(['f' => $formId]);
@@ -789,14 +604,7 @@ class ApplicationModel {
         return $out;
     }
 
-    /**
-     * WHERE clause (without the word WHERE) and bound arguments for the form manager list.
-     * $status: one of FORM_MANAGER_STATUS_FILTERS, or '' / anything else for no status filter.
-     * $answerFilters: [field name => expected answer]. The caller passes only names that are select fields
-     * of the form's schema; the name still never goes into the SQL text, it is bound as a JSON path.
-     * The answer is compared exactly (binary collation), like the old PHP === check.
-     * Pure function, so the tests can read the SQL without a database.
-     */
+    /** WHERE clause (without the word WHERE) and bound arguments for the form manager list. */
     public static function formManagerWhere(int $formId, string $status, array $answerFilters): array {
         $where = ['a.form_id = :f'];
         $args = ['f' => $formId];
@@ -848,23 +656,13 @@ class ApplicationModel {
         return $stmt->fetchAll();
     }
 
-    /**
-     * Assign a tracking_id to every row that predates the column (see #32
-     * and the migration note in database.sql). Used by
-     * bin/backfill_tracking_ids.php on an existing install; a fresh import
-     * never has any rows to backfill since the column is on the CREATE
-     * TABLE itself.
-     *
-     * Returns how many rows were updated.
-     */
+    /** Assign a tracking_id to every row that predates the column (see #32 and the migration note in database.sql). */
     public function backfillMissingTrackingIds() {
         $ids = $this->db->query("SELECT id FROM applications WHERE tracking_id IS NULL")->fetchAll(PDO::FETCH_COLUMN);
 
         $updated = 0;
         foreach ($ids as $id) {
-            // Same collision-retry approach as saveApplication()'s insert
-            // path — see generateTrackingId() for why a real clash isn't
-            // expected to ever actually happen.
+            // Same collision-retry approach as saveApplication's insert path.
             $maxAttempts = 5;
             for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
                 try {

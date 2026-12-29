@@ -5,19 +5,7 @@ require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/qr.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 
-/**
- * DCW Engage - the second step of an organizer sign-in (/admin/2fa).
- *
- * Reached after a correct password, for an account that has two-factor (type the code) or must set it up (owners and
- * finance, the first time). Until this page finishes the sign-in there is NO session: the password step only leaves a
- * short "pending" note (Auth::pending()), which nothing else in the app accepts as signed in.
- *
- *   mode 'verify'  type the 6-digit code from the authenticator app, or one recovery code.
- *   mode 'setup'   scan the QR code (or type the key), then type the first code to prove it works. The secret is
- *                  saved only then, together with ten recovery codes, shown once on /admin/security.
- *
- * Wrong codes are limited per account in the database and per sign-in (Auth::verifySecondFactor()).
- */
+/** The second step of an organizer sign-in (/admin/2fa). */
 
 $next = $_GET['next'] ?? $_POST['next'] ?? '';
 if (!Auth::isSafeNext($next)) {

@@ -1,9 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the breached-password check (includes/password_breach.php). No framework, no network:
- */
+/** Tests for the breached-password check (includes/password_breach.php). */
 /** @preserveGlobalState disabled */
 final class PasswordBreachTest extends TestCase
 {

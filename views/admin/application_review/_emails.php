@@ -1,10 +1,6 @@
 <?php
-/**
- * Part of views/admin/application_review.php, moved out unchanged (#391): the emails a decision can send.
- * Required from there, so it shares that page's variables. Not a route of its own.
- */
-// Same outcome email the form manager sends. A mail failure never undoes a decision that is already saved.
-// Only Under Review / Accepted / Rejected are emailed, so Discard and Restore are always silent.
+/** Part of views/admin/application_review.php, moved out unchanged (#391): the emails a decision can send. */
+// Same outcome email the form manager sends.
 $notifyApplicant = function (array $row, string $status, string $note) {
     if (!in_array($status, ['Under Review', 'Accepted', 'Rejected'], true)) return;
     try {
@@ -16,16 +12,12 @@ $notifyApplicant = function (array $row, string $status, string $note) {
 };
 
 // Scholarship letter for a decision: Accepted -> award letter, Rejected -> decline letter.
-// Returns true only when the email really went out, and records that on the application either way
-// (sent -> letter_sent_at, failed -> letter_failed so "Resend letter" appears).
-// A failure never undoes the decision that is already saved.
 $sendLetter = function (array $row, string $status) use ($letters, $letterModel, $srcReplyTo, $srcName, $confModel, $confOn, $config): bool {
     $l = $letters[(int) $row['form_id']] ?? null;
     $kind = $status === 'Accepted' ? 'award' : 'decline';
     $ok = false;
     try {
         // The award letter carries the awardee's private confirmation link when the program uses confirmation.
-        // If the link cannot be made the letter is NOT sent without it: it is flagged for "Resend letter" instead.
         $confirmUrl = ($kind === 'award' && $confOn($row['form_id']))
             ? $confModel->urlFor((int) $row['id'], (string) $config['app']['url'])
             : '';
@@ -44,9 +36,7 @@ $sendLetter = function (array $row, string $status) use ($letters, $letterModel,
     return $ok;
 };
 
-// Emails an awardee their private confirmation link (the first link, or a reminder). Returns true only when the
-// email really went out, and records the reminder. Callers have already checked the application is Accepted and
-// that confirmation is on for its program.
+// Emails an awardee their private confirmation link (the first link, or a reminder).
 $sendConfirmLink = function (array $row) use ($confModel, $confSettings, $srcReplyTo, $srcName, $config): bool {
     try {
         $s = $confSettings[(int) $row['form_id']] ?? [];
@@ -62,8 +52,6 @@ $sendConfirmLink = function (array $row) use ($confModel, $confSettings, $srcRep
 };
 
 // "Needs information": emails the applicant what is needed plus their one-time link.
-// Returns true only when the email really went out; on false the caller shows the link on screen instead.
-// A mail failure never undoes the status change that is already saved.
 $emailSentBack = function (array $row, string $message, string $token): bool {
     try {
         return (bool) Mailer::sendSentBack($row['email'], $row['applicant_name'], $row['tracking_id'],
@@ -75,8 +63,6 @@ $emailSentBack = function (array $row, string $message, string $token): bool {
 };
 
 // "Create a new link" on a Draft: emails the applicant the new one-time link, plus an optional note.
-// Returns true only when the email really went out; on false the caller shows the link on screen instead.
-// $original is what was asked when the application was sent back ('' when nothing is stored).
 $emailResumeLink = function (array $row, string $message, string $token, string $original = ''): bool {
     try {
         return (bool) Mailer::sendResumeLink($row['email'], $row['applicant_name'], $row['tracking_id'],

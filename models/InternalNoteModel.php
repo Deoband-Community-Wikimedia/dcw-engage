@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - Internal notes
- *
- * Staff-only notes on a request (reimbursement or internet support). They are
- * NEVER selected by any applicant-facing query, never put in an email and never
- * printed on a receipt. Notes are append-only: nobody edits or deletes them.
- */
+/** Internal notes */
 class InternalNoteModel {
     public const MAX_LENGTH = 2000;
     private const QUEUES = ['reimbursement', 'internet'];

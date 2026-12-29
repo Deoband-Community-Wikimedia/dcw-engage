@@ -1,24 +1,8 @@
 <?php
-/**
- * DCW Engage - Conversation Hour awards.
- * Part of PointsModel, moved out unchanged (#391). It uses PointsModel's $pdo, constants and private helpers.
- */
+/** Conversation Hour awards. */
 trait PointsHourAwards
 {
-    // ---- Conversation Hour awards ----------------------------------------------------------------
-    //
-    // Attendance is logged in Community records (ch_sessions, ch_attendance). Awarding reads it and never
-    // changes it. For a session, "Award now" gives:
-    //   - each member logged PRESENT (excused rows earn nothing) the ch_attend points, and
-    //   - each host (ch_session_hosts) the ch_host points, or below_min_points when fewer than
-    //     min_attendees others were present. A host gets the host award instead of the attend award.
-    // A row is matched to a member by its Member ID, else by the member's VERIFIED Wikimedia username, the
-    // same rule as CommunityRecordsModel. Rows that match nobody are listed, never guessed.
-    // Each award carries source_ref = chRef(session); the unique key (member, activity, source_ref) means a
-    // second run only adds people logged since, and a double click cannot award twice.
-    // Skipped: the Member IDs passed as $ownIds (the page passes a non-owner reviewer's own IDs, so another
-    // reviewer runs it for them; it passes none for an owner) and struck-off members.
-    // When the actor is an owner, every award from the run is approved at once, whatever the size.
+    // Conversation Hour awards
 
     /** source_ref for the awards of one Conversation Hour session. */
     public static function chRef(int $sessionId): string
@@ -61,19 +45,10 @@ trait PointsHourAwards
     }
 
     /**
-     * What "Award now" would do for a session, without doing it. $ownIds are Member IDs to leave for another
-     * reviewer (a non-owner reviewer's own IDs; an owner passes none).
+     * What "Award now" would do for a session, without doing it.
      * @return array{present:int, award:list<array{member_id:string, code:string, points:int}>, done:int,
      *               own:list<string>, struck:list<string>, unresolved:list<string>, gone:list<string>,
      *               hosts:list<string>, host_points:int, missing:list<string>}
-     *   present     rows logged present for the session (matched or not)
-     *   award       awards to make now
-     *   done        awards already made for this session
-     *   own         the reviewer's own Member IDs, left for another reviewer
-     *   struck      struck-off members, skipped
-     *   unresolved  present rows that match no member (no Member ID and no verified username)
-     *   gone        awarded for attending, but no longer logged present: take the points back by hand if wrong
-     *   missing     activity codes (ch_attend, ch_host) that are switched off or missing, so nothing is awarded for them
      */
     public function chPlan(int $sessionId, array $ownIds = []): array
     {
@@ -134,12 +109,7 @@ trait PointsHourAwards
     }
 
     /**
-     * Award everything chPlan() lists for a session. Safe to repeat: each award is unique per member,
-     * activity and session, so a second run (or a double click) only adds what is new.
-     *
-     * $ownIds are left for another reviewer. $actorIsOwner is true when the page has checked that the actor
-     * is an owner: every award from the run is then approved at once, even when it reaches
-     * SECOND_APPROVAL_AT, so an owner is never stuck waiting for a second reviewer.
+     * Award everything chPlan() lists for a session.
      * @return array{ok:bool, error?:string, awarded?:int, plan?:array}
      */
     public function awardForSession(int $sessionId, string $actorEmail, array $ownIds = [], bool $actorIsOwner = false): array

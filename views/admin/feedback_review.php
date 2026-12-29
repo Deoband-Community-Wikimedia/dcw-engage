@@ -1,20 +1,5 @@
 <?php
-/**
- * DCW Engage - organizer view of feedback responses.
- *
- *   /admin/feedback-review                    all feedback forms, with response counts
- *   /admin/feedback-review?form=ID            responses to one form (search, paging)
- *   /admin/feedback-review?form=ID&id=RID     one response
- *
- * Same layout as Membership review: a sidebar, a search row, a table, and a two-column detail page.
- * Read-only apart from deleting a response (for privacy requests), closing / reopening the form and
- * emailing the respondent.
- *
- * "Email respondent" is sent THROUGH THE SYSTEM (FeedbackMailer::sendReply), never a mailto: link, so the
- * respondent's address is not copied into the organizer's own mail client. The organizer's sign-in email is
- * set as Reply-To so the respondent can answer. Each send is written to the app log (who, to which response);
- * the message text itself is not stored.
- */
+/** Organizer view of feedback responses. */
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/auth.php';
@@ -51,11 +36,7 @@ if ($formId) {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Actions
-// ---------------------------------------------------------------------------
-// Close / reopen. Same permission as form_manager.php (anyone who can open the form).
-// A form that closed by deadline is reopened by extending the deadline in the builder, not here.
 if ($form && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $formModel->toggleFormStatus($formId, !empty($_POST['activate']));
@@ -74,10 +55,7 @@ if ($form && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') =
     exit;
 }
 
-// ---------------------------------------------------------------------------
 // Data
-// ---------------------------------------------------------------------------
-// Every feedback form this person may open: the sidebar and the all-forms table.
 $forms = [];
 foreach ($fbModel->feedbackForms() as $f) {
     if (FormModel::userCanOpen($f)) $forms[] = $f;
@@ -115,12 +93,7 @@ if ($form) {
 
 $formTitle = $form ? (string) ($form['schema']['title'] ?? 'Feedback') : 'Feedback';
 
-// ---------------------------------------------------------------------------
-// Email the respondent, through the system. Runs after the response is loaded so the address always comes
-// from the stored response of THIS form, never from the request. The form posts back to the response URL.
-// Problems are shown on the page (the typed text is kept); a send is only reported as done when the mailer
-// says it really went out (it returns false in dev mode and on SMTP failure).
-// ---------------------------------------------------------------------------
+// Email the respondent, through the system.
 $emailError = '';
 $emailKeep  = ['subject' => '', 'message' => ''];
 if ($form && $resp && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'email') {
@@ -201,9 +174,7 @@ $fbUrl = function (array $over = []) use ($formId, $search): string {
 };
 $daysSince = fn($ts) => max(0, (int) floor((time() - (int) strtotime((string) $ts)) / 86400));
 
-// ---------------------------------------------------------------------------
 // Page
-// ---------------------------------------------------------------------------
 $crumbs = [['Workspace', '/admin/dashboard']];
 if (!$form) {
     $crumbs[] = ['Feedback'];

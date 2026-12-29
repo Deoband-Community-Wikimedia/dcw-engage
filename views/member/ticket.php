@@ -4,11 +4,7 @@ require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';
 require_once __DIR__ . '/../../models/MemberTicketModel.php';
 
-/**
- * DCW Engage - one conversation with DCW Support (/member/talk/ticket?id=CM-XXXXXX).
- * Signed-in members only. The conversation is looked up by tracking ID AND the Member ID
- * from the session, so nobody can open someone else's by guessing an ID.
- */
+/** One conversation with DCW Support (/member/talk/ticket?id=CM-XXXXXX). */
 MemberSession::requireLogin();
 $member   = MemberSession::current();
 $memberId = (string) $member['member_id'];

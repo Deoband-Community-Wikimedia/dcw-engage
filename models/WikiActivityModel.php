@@ -1,8 +1,5 @@
 <?php
-/**
- * Wikimedia activity (global edits, last 30 days) for members with a VERIFIED username.
- * Pages only read the database; cron/fetch_wiki_activity.php is the only thing that calls Wikimedia.
- */
+/** Wikimedia activity (global edits, last 30 days) for members with a VERIFIED username. */
 class WikiActivityModel
 {
     private const META = 'https://meta.wikimedia.org/w/api.php';
@@ -60,11 +57,7 @@ class WikiActivityModel
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * For the public page: usernames and counts only. Same exclusions as the public members list
-     * (opted out, struck off), checked live, so opting out takes effect at once. Lapsed or
-     * unverified members are left out without waiting for the nightly purge.
-     */
+    /** For the public page: usernames and counts only. */
     public function publicList(): array
     {
         $st = $this->db->prepare(

@@ -1,9 +1,5 @@
 <?php
-/**
- * Server-side validation errors for the public forms, marked up the same way assets/js/a11y.js marks up
- * browser validation: a message tied to its field (aria-invalid + aria-describedby) and a summary of links.
- * $errors is the usual [field name => message] array.
- */
+/** Server-side field errors for public forms. */
 
 /** The id a summary link should jump to for this field. */
 function engage_field_id(array $field): string

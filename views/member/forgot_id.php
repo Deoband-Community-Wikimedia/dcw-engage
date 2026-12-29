@@ -1,14 +1,5 @@
 <?php
-/**
- * Forgot your Member ID?
- *
- * The member types their Wikimedia username and the email address they joined with.
- * If both match one member, the Member ID is EMAILED to the address on file. It is never
- * shown on this page, and the screen after submitting is identical whether or not anything
- * matched, so nobody can use this page to find out who is a member or to read out an ID.
- *
- * Route: /member/forgot-id  (add next to /member/forgot in index.php)
- */
+/** Forgot your Member ID? */
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/app_log.php';
@@ -37,10 +28,7 @@ $sent = false;
 $username = '';
 $email = '';
 
-// Two layers. First, 5 attempts per 15 minutes per browser session (a script can drop its cookie, so this
-// only slows casual use). Second, database limits that clearing cookies does not reset (includes/rate_limiter.php):
-// per IP, and per email address so nobody can use this form to flood one person's inbox. Every attempt that
-// passes validation counts, whether or not a member matched, so the limits never reveal who is a member.
+// Two layers.
 const ID_RECOVERY_DB_MAX_PER_IP    = 10;   // per 15 minutes
 const ID_RECOVERY_DB_MAX_PER_EMAIL = 3;    // per hour
 $now = time();
@@ -75,7 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $member = (new MemberModel())->findForIdReminder($username, $email);
             if ($member) {
                 // Always to the address on file (which equals the typed one, since it had to match).
-                // The lookup selects full_name, not "name".
                 $ok = MembershipMailer::sendMemberIdReminder(
                     $member['email'],
                     $member['member_id'],

@@ -1,7 +1,4 @@
-"""
-The project ledger pages: a saved Drive link must show, details are read-only until edited, and a receipt
-status can be saved by the page's script. Needs the throwaway database from tests/e2e/setup.php.
-"""
+"""The project ledger pages: a saved Drive link must show, details are read-only until edited, and a receipt status can be saved by the page's script."""
 import os, re, subprocess, sys, time, requests
 
 REPO = os.environ.get('REPO', os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))

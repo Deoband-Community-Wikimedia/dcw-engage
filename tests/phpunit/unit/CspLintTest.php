@@ -1,22 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Keeps the markup compatible with the Content-Security-Policy (includes/csp.php). No framework, no database:
- *
- * Reads the source of every PHP view and include (and the JS in assets/js) and fails when:
- *   - an inline <script> has no nonce (it would be blocked once the policy is enforced). A script with a src, or a
- *     JSON data block, needs none. This also catches a <script> built inside a PHP string;
- *   - an element has an inline event handler (onclick="..." and the like), or a link uses javascript:;
- *   - the JS uses eval(), new Function(), document.write() or a string passed to setTimeout/setInterval;
- *   - .htaccess sets its own Content-Security-Policy (the browser would apply two);
- *   - the number of style="" attributes or <style> blocks in pages goes UP. Those are still allowed by the policy, but
- *     they should only ever shrink (moving them into CSS files is the next step). When a change lowers the count,
- *     lower STYLE_ATTR_MAX / STYLE_BLOCK_MAX below to match, so it cannot creep back.
- *
- * Email templates (includes/mail/) and the PDF/card templates are not browser pages, so their inline styles are not
- * counted. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Keeps the markup compatible with the Content-Security-Policy (includes/csp.php). */
 /** @preserveGlobalState disabled */
 final class CspLintTest extends TestCase
 {

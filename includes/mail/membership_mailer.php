@@ -1,40 +1,5 @@
 <?php
-// includes/mail/membership_mailer.php
-// Emails for the membership review flow. Uses CoreMail for SMTP and the shared look; this
-// class only adds the club-specific wording, From display name, header line and reply-to.
-//
-// Chapters: emails name the club the applicant applied to (MemberModel::CHAPTER_NAMES).
-// DCW itself (the 'generic' chapter, or an unknown chapter) is not a separate club:
-// it reads "Deoband Community Wikimedia" and is signed by the Membership Coordinators.
-// Clubs are signed by the Core Organising Team of that club. See MemberModel::isDcw().
-//
-// Renewals: pass MemberModel::isRenewal($app) as the last argument so the wording says
-// "renewing" rather than "joining".
-//
-// Shared Member ID: someone who already has a DCW Generic Community ID keeps it when they are
-// approved for a club ($sharedId). They are told so, and are not asked to set another password.
-//
-// One email on approval: when a new member has no password yet, the "Set my password"
-// button is inside the confirmation email (see sendDecision's $passwordToken). A separate
-// password email is only sent for the "forgot password" flow (sendPasswordLink).
-// The approval email is deliberately short: confirmation, Member ID card, ONE button, a one-line
-// pointer to the DCW Engage dashboard (see dashboardLine()), and an optional WhatsApp line.
-//
-// WhatsApp: a new member's approval email also carries the chapter's public WhatsApp group invite
-// link, when one is set in config.php ('whatsapp' block, read by MemberModel::whatsappLinkFor()).
-// Joining is optional and nobody is added automatically. Pure renewals do not get it again.
-//
-// "Forgot your Member ID?": sendMemberIdReminder() emails the ID to the address on file.
-//
-// Join-form verification: sendExistingAccount() carries the one-time verification CODE (OTP),
-// not a link, when the address already belongs to a member joining another chapter. It names the
-// form's event only (CoreMail::eventTitle()), not the full form title. It greets the person by the
-// name they typed on the verification gate ($applicantName), falling back to the name on file.
-//
-// Sign-off examples:
-//   Best regards,                       Best regards,
-//   Core Organising Team                Membership Coordinators
-//   Wiki Club AMU                       Deoband Community Wikimedia
+// includes/mail/membership_mailer.php Emails for the membership review flow.
 
 require_once __DIR__ . '/CoreMail.php';
 require_once __DIR__ . '/../../models/MemberModel.php';
@@ -50,17 +15,10 @@ class MembershipMailer {
     /** Signing team for a club (shown above the club's name). */
     private const CLUB_TEAM = 'Core Organising Team';
 
-    /**
-     * Optional reply-to address per chapter key, for when each club has its own
-     * mailbox. Empty for now, so replies are not routed anywhere yet. Example:
-     *   'amu' => 'amu@example.org'
-     */
+    /** Optional reply-to address per chapter key, for when each club has its own mailbox. */
     private const CONTACT_EMAILS = [];
 
-    /**
-     * Display name of a separate club ('amu' -> 'Wiki Club AMU').
-     * Returns null for DCW itself (generic chapter) or an unknown chapter.
-     */
+    /** Display name of a separate club ('amu' -> 'Wiki Club AMU'). */
     private static function club($chapter) {
         if (!$chapter || MemberModel::isDcw($chapter)) {
             return null;
@@ -94,11 +52,7 @@ class MembershipMailer {
         return "Best regards,\n$team\n$org";
     }
 
-    /**
-     * One-line pointer to the DCW Engage dashboard for the approval email. Returns [html, text].
-     * $withUsernameTip adds the "add your Wikimedia username" hint (used for brand-new members,
-     * who still have a profile to complete). $afterSignIn starts the sentence with "Once signed in".
-     */
+    /** One-line pointer to the DCW Engage dashboard for the approval email. */
     private static function dashboardLine($withUsernameTip = false, $afterSignIn = false) {
         $url  = CoreMail::appUrl() . '/member/dashboard';
         $safe = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
@@ -118,11 +72,7 @@ class MembershipMailer {
         return [$html, $text];
     }
 
-    /**
-     * Optional "Join our WhatsApp group" block for the approval email. Returns [html, text];
-     * both are empty when the chapter has no valid invite link in config.php.
-     * Joining is the member's choice: the wording says it is optional.
-     */
+    /** Optional "Join our WhatsApp group" block for the approval email. */
     private static function whatsappBlock($chapter) {
         $url = MemberModel::whatsappLinkFor($chapter);
         if ($url === null) return ['', ''];
@@ -134,26 +84,14 @@ class MembershipMailer {
         return [$html, $text];
     }
 
-    /**
-     * Decision for the applicant. $decision: 'approved' | 'rejected'.
-     * Approved: $memberId and $detail (expiry, 'Y-m-d H:i:s') are shown; only the day is displayed.
-     * Rejected: $detail is the reason the coordinator wrote.
-     * $chapter is the chapter key (MemberModel::chapterOf($app)), or null.
-     * $renewal is true for a renewal (MemberModel::isRenewal($app)): the wording then says
-     * "renewing" instead of "joining", and notes that the member ID stays the same.
-     * $passwordToken (approved only): raw one-time token from MemberAuthModel. When given, a
-     * "Set my password" button is added to this same email, so the member gets ONE email.
-     * $sharedId (approved only): true when this is a NEW club membership under an ID the person
-     * already had, so the email says it was linked to their existing ID.
-     */
+    /** Decision for the applicant. */
     public static function sendDecision($email, $name, $decision, $memberId = null, $detail = '', $chapter = null, $renewal = false, $passwordToken = null, $sharedId = false) {
         $n = htmlspecialchars((string) $name, ENT_QUOTES, 'UTF-8');
         $org = self::org($chapter);
         $safeOrg = htmlspecialchars($org, ENT_QUOTES, 'UTF-8');
         $hasDetail = ($detail !== '' && $detail !== null);
 
-        // Opening line for the rejection email, as plain text with the club name left to be
-        // escaped by each version.
+        // Opening line for the rejection email, as plain text with the club name left to be escaped by each version.
         $thanks = $renewal
             ? 'Thank you for renewing your membership with %s'
             : 'Thank you for your interest in joining %s';
@@ -204,8 +142,7 @@ class MembershipMailer {
             // 4. One-line dashboard pointer. The username tip is for brand-new members only.
             [$dashHtml, $dashText] = self::dashboardLine((bool) $passwordToken, (bool) $passwordToken);
 
-            // 5. WhatsApp group invite: new members only. A pure renewal already received it when they
-            // joined; a club joined through the renewal form arrives here with $renewal = false.
+            // 5. WhatsApp invitation.
             [$waHtml, $waText] = $renewal ? ['', ''] : self::whatsappBlock($chapter);
 
             $inner = "
@@ -247,27 +184,18 @@ class MembershipMailer {
         return self::send($email, $name, $subject, $inner, $alt, $chapter);
     }
 
-    /**
-     * Decision email built from the application row, so callers cannot forget the chapter or the
-     * renewal flag. On approval, a new member with no password yet gets the "set your password"
-     * link INSIDE this one email (members who already have a password get no button).
-     * $detail is the expiry for 'approved' and the reviewer's reason for 'rejected', as in sendDecision().
-     * $sharedId is the third value MemberModel::approve() returns: true when a new club membership
-     * was created under an existing Member ID.
-     */
+    /** Decision email built from the application row, so callers cannot forget the chapter or the renewal flag. */
     public static function sendDecisionFor(array $app, $decision, $memberId = null, $detail = '', $sharedId = false) {
         $chapter = MemberModel::chapterOf($app);
 
         $token = null;
         if ($decision === 'approved' && $memberId) {
-            // The Generic Community row holds the password, so a club joined under an existing ID
-            // returns null here and no second "set your password" link is sent.
+            // The Generic Community row holds the password.
             $link = (new MemberAuthModel())->setLinkIfNeeded((string) $memberId);
             $token = $link['token'] ?? null;
         }
 
-        // Someone joining a club under an ID they already hold is "joining", not "renewing",
-        // even though they used the renewal form to enter that ID.
+        // Joining a club under an existing ID counts as joining, not renewing.
         $renewal = MemberModel::isRenewal($app) && !$sharedId;
 
         return self::sendDecision($app['email'], $app['applicant_name'], $decision, $memberId, $detail,
@@ -280,12 +208,7 @@ class MembershipMailer {
                                      MemberModel::chapterOf($app), MemberModel::isRenewal($app));
     }
 
-    /**
-     * Sends an application back with the coordinator's message and a fresh link to edit and
-     * resubmit it (the existing /resume/{token} page).
-     * $chapter is the chapter key (MemberModel::chapterOf($app)), or null.
-     * $renewal is true for a renewal (MemberModel::isRenewal($app)).
-     */
+    /** Sends an application back with the coordinator's message and a fresh link to edit and resubmit it. */
     public static function sendInfoRequest($email, $name, $message, $token, $chapter = null, $renewal = false) {
         $url = CoreMail::appUrl() . '/resume/' . $token;
         $safeUrl = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
@@ -319,14 +242,7 @@ class MembershipMailer {
         return self::send($email, $name, $subject, $inner, $alt, $chapter);
     }
 
-    /**
-     * One-time link to choose a password for the Member ID login.
-     * Used for 'reset' (forgotten password). New members get the link inside the approval email
-     * instead, but 'set' still works here if you ever need to resend it on its own.
-     * $purpose: 'set' or 'reset'.
-     * $token is the raw token from MemberAuthModel::createToken(); it is only ever stored hashed.
-     * $chapter is the chapter key (MemberModel::chapterOf($app) or the member's chapter), or null.
-     */
+    /** One-time link to choose a password for the Member ID login. */
     public static function sendPasswordLink($email, $name, $memberId, $token, $purpose = 'set', $chapter = null) {
         $url = CoreMail::appUrl() . '/member/set-password/' . $token;
         $safeUrl = htmlspecialchars($url, ENT_QUOTES, 'UTF-8');
@@ -363,13 +279,7 @@ class MembershipMailer {
         return self::send($email, $name, $subject, $inner, $alt, $chapter);
     }
 
-    /**
-     * "Forgot your Member ID?": emails the Member ID to the address on file.
-     * Called from views/member/forgot-id.php only after the username and email both matched
-     * one member, so the ID is never shown on a web page. DCW itself is the sender and signer
-     * because one ID covers every chapter the person holds.
-     * Returns true only when a message really went out (false in dev mode).
-     */
+    /** "Forgot your Member ID?": emails the Member ID to the address on file. */
     public static function sendMemberIdReminder($email, $memberId, $name = '') {
         $e      = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
         $login  = CoreMail::appUrl() . '/member/login';
@@ -396,18 +306,7 @@ class MembershipMailer {
         return self::send($email, $hello, $subject, $inner, $alt, null);
     }
 
-    /**
-     * Sent from the join-form verification step when the address already belongs to a member.
-     * $held = MemberModel::membershipsForEmail($email).
-     * $code is null when they already hold THIS chapter (no application is needed), and set
-     * when they are joining another chapter: then the one-time verification code (OTP, the raw
-     * 8-character value from EmailVerificationModel::request()) is included, to be typed into the
-     * page they have open. There is no link.
-     * $expiresAt is the code's expiry as stored (UTC); it is shown to the member in IST.
-     * $formTitle is shown as the event name only (CoreMail::eventTitle()).
-     * $applicantName is the name typed on the verification gate. The greeting uses it (with any age
-     * typed after it removed); when empty it falls back to the name on file, then to "there".
-     */
+    /** Sent from the join-form verification step when the address already belongs to a member. */
     public static function sendExistingAccount($email, array $held, $chapter, $formTitle, $code = null, $expiresAt = null, $applicantName = '') {
         $base  = CoreMail::appUrl();
         $login = $base . '/member/login';
@@ -438,8 +337,7 @@ class MembershipMailer {
 
         $idHtml = implode(', ', array_map($e, $ids));
         $idText = implode(', ', $ids);
-        // The code's expiry is stored in UTC. formatExpiryIST() converts it and already adds
-        // the " IST" label, so do not append "IST" again where this is printed.
+        // The code's expiry is stored in UTC. formatExpiryIST converts it and already adds the " IST" label.
         $expiryText = $expiresAt ? CoreMail::formatExpiryIST((string) $expiresAt) : '';
         $shownCode  = $code !== null ? substr((string) $code, 0, 4) . '-' . substr((string) $code, 4) : '';
 
@@ -478,15 +376,7 @@ class MembershipMailer {
         return self::send($email, $name, $subject, $inner, $alt, null);
     }
 
-    /**
-     * Hands the finished message to CoreMail. The only membership-specific parts are the From
-     * display name ("Wiki Club AMU via DCW Engage"; DCW itself is plain "DCW Engage"), the club
-     * line in the header, and the optional per-chapter Reply-To. Returns true only when a
-     * message really went out (dev mode returns false, so callers show the manual link).
-     *
-     * Note: dev_log writes the whole plain-text body, so in dev mode a verification code from
-     * sendExistingAccount() appears there. That is the only place it is logged.
-     */
+    /** Hands the finished message to CoreMail. */
     private static function send($email, $name, $subject, $innerHtml, $altBody, $chapter = null) {
         $club = self::club($chapter);
         $opts = [

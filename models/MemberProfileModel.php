@@ -4,21 +4,7 @@ require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/../includes/wiki_username.php';
 require_once __DIR__ . '/PublicDirectoryCache.php';
 
-/**
- * Member profile, keyed by Member ID (one person, however many clubs they belong to).
- *
- * Today it holds the Wikimedia username and whether a reviewer or coordinator has verified it.
- * Every change is written to app_log with the old and new value and who made it.
- *
- * Rules:
- *  - A username belongs to one Member ID only (unique on the lower-cased name).
- *  - Changing the username to a different account clears verification.
- *    Fixing only capitalisation or underscores keeps it.
- *  - Who may do what is decided by the pages (member: own profile; staff: chapter scope).
- *    This model only stores.
- *  - Anything that changes who is on the public members list (username saved, verified or
- *    unverified) clears the directory cache, so /members never shows a stale name.
- */
+/** Member profile, keyed by Member ID (one person, however many clubs they belong to). */
 class MemberProfileModel
 {
     private PDO $db;
@@ -90,10 +76,7 @@ class MemberProfileModel
 
     public const CARD_TITLE_MAX = 120;
 
-    /**
-     * Staff only: the title printed on the card instead of the Member ID (for example for a founder or chair).
-     * An empty title removes it, and the card shows the Member ID again. Creates the profile row if there is none.
-     */
+    /** Staff only: the title printed on the card instead of the Member ID (for example for a founder or chair). */
     public function setCardTitle(string $memberId, string $title, string $by): void
     {
         $memberId = trim($memberId);
@@ -178,11 +161,7 @@ class MemberProfileModel
         'other'       => 'Other',
     ];
 
-    /**
-     * Save the optional "About you" fields. Creates the profile row if there is none yet.
-     * $languages is free text (commas, semicolons or new lines between languages).
-     * $areas is a list of AREAS keys; anything else is dropped.
-     */
+    /** Save the optional "About you" fields. */
     public function saveAbout(string $memberId, string $bio, string $languages, array $areas, string $by): void
     {
         $memberId = trim($memberId);
@@ -256,11 +235,7 @@ class MemberProfileModel
         return $u;
     }
 
-    /**
-     * What uniqueness is checked on: the normalised name, exactly as Wikimedia identifies the account
-     * (first letter capitalised, underscores as spaces). Case and accents after the first letter
-     * matter, because "Alice" and "ALICE" are different accounts. The column is utf8mb4_bin.
-     */
+    /** What uniqueness is checked on: the normalised name, exactly as Wikimedia identifies the account. */
     public static function usernameKey(string $u): string
     {
         return WikiUsername::normalize($u);

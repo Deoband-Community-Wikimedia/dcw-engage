@@ -1,14 +1,6 @@
 <?php
-/**
- * Part of views/admin/application_review.php, moved out unchanged (#391): saved filters and bulk actions.
- * Required from there, so it shares that page's variables. Not a route of its own.
- */
-// ---------------------------------------------------------------------------
-// Bulk action from the queue. Every application is re-loaded and re-checked,
-// so editing the request can never reach a form outside the allowed list, and
-// anything not in the right state is skipped instead of failing the whole batch.
-// ---------------------------------------------------------------------------
-// Saved filters. What is saved comes from this page's own address, which the form posts back to.
+/** Part of views/admin/application_review.php, moved out unchanged (#391): saved filters and bulk actions. */
+// Bulk action from the queue.
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['save_filter', 'delete_filter'], true)) {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $done = 'deleted';
@@ -46,8 +38,6 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
     } else {
         $by = currentAdminIdentifier();
         // 'links' now holds only the applicants whose send-back email could NOT be sent.
-        // 'letters' counts scholarship letters emailed; 'letter_failed' lists the ones that could not be sent.
-        // 'reminded' counts confirmation links emailed; 'remind_failed' lists the ones that could not be sent.
         $result = ['act' => $bulkAct, 'done' => 0, 'skipped' => [], 'links' => [], 'letters' => 0, 'letter_failed' => [],
                    'reminded' => 0, 'remind_failed' => [],
                    'message' => $bulkAct === 'info' ? $note : ''];
@@ -87,8 +77,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
                 continue;
             }
 
-            // Email the confirmation link: only for an awarded application on a program that uses confirmation,
-            // and not to someone who has already answered.
+            // Email the confirmation link only to unanswered awardees.
             if ($isRemind) {
                 $cs = $confState($row);
                 if ($row['status'] !== 'Accepted' || !$confOn($row['form_id'])) {
@@ -109,8 +98,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
                 continue;
             }
 
-            // Record a decline that reached the committee some other way. Nothing is emailed and no place is
-            // released. Only for an awarded application on a program that uses confirmation, and not twice.
+            // Record a decline that reached the committee some other way.
             if ($isDecl) {
                 if ($row['status'] !== 'Accepted' || !$confOn($row['form_id'])) {
                     $result['skipped'][] = "$who: not an accepted application on a program with confirmation turned on";

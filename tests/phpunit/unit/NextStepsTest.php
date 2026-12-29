@@ -1,11 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the success-screen "What happens next" block (includes/next_steps.php). No framework needed:
- *
- * Touches no database. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the success-screen "What happens next" block (includes/next_steps.php). */
 /** @preserveGlobalState disabled */
 final class NextStepsTest extends TestCase
 {

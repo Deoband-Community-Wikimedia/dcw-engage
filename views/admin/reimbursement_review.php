@@ -9,20 +9,7 @@ require_once __DIR__ . '/../../includes/internal_notes_ui.php';
 require_once __DIR__ . '/../../models/ReimbursementModel.php';
 require_once __DIR__ . '/../../models/InternalNoteModel.php';
 
-// Support reviewers and owners review claim substance. Organizers only work
-// with application forms, so they are not in this list. Finance is NOT in
-// this list either: they get reimbursement_queue.php instead, which shows
-// payment details, not claim substance.
-//
-// A reviewer may approve MORE or LESS than the applicant claimed (for example
-// when the claim was mistyped against the receipt). Any difference needs a
-// reason, and the applicant is told. Finance later sees the approved amount
-// and may still adjust it when paying.
-//
-// A reviewer may also SEND A CLAIM BACK to the applicant with a question. The
-// applicant fixes it on their member page and resubmits. If they do not reply
-// within ReimbursementModel::INFO_EXPIRY_DAYS days, bin/expire_info_requests.php
-// closes it as unsuccessful.
+// Support reviewers and owners review claim substance.
 requireRole(['support_reviewer', 'owner']);
 
 $reimbursementModel = new ReimbursementModel();
@@ -195,23 +182,12 @@ $underReview = $reimbursementModel->listForAdminReview('Under Review');
 $requests = array_merge($pending, $underReview);
 // Sent back to the applicant; waiting for their reply (auto-closes after INFO_EXPIRY_DAYS).
 $waiting = $reimbursementModel->listForAdminReview('Info Requested');
-// Payment Failed lands back here, not with the applicant — see the
-// CALLER CONTRACT note on Mailer::sendReimbursementStatusUpdate().
+// Payment Failed lands back here, not with the applicant.
 $paymentFailed = $reimbursementModel->listForAdminReview('Payment Failed');
 
 $h = fn($v) => htmlspecialchars((string) $v);
 
-/**
- * One claim card: header, line items, conversation, and the action forms.
- *
- * $mode:
- *   'review'  - normal card: approve / reject / discard, plus send back and rename
- *   'waiting' - sent back to the applicant: only reject / discard (and rename)
- *   'failed'  - payment failed: re-approve / reject / discard
- *
- * Uses the shared queue-card look (.qcard, .qhead, .qmeta, .tbl, .field, .btn-ok/.btn-bad/.btn-neutral)
- * from assets/css/engage.css.
- */
+/** One claim card: header, line items, conversation, and the action forms. */
 function reimbursement_card(array $req, string $mode, callable $h, InternalNoteModel $noteModel): void
 {
     $failed  = $mode === 'failed';

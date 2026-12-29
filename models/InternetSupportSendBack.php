@@ -1,17 +1,8 @@
 <?php
-/**
- * DCW Engage - internet support, "Info Requested": messages, and the applicant correcting and resubmitting.
- * Part of InternetSupportModel, moved out unchanged. It uses that class's $db and constants.
- */
+/** Internet support, "Info Requested": messages, and the applicant correcting and resubmitting. */
 trait InternetSupportSendBack
 {
-    // ------------------------------------------------------------------
     // Reviewer <-> applicant messages ("Info Requested")
-    //
-    // The applicant only ever sees "DCW reviewer". The reviewer's identifier
-    // is stored for audit and is deliberately NOT in any applicant-facing
-    // SELECT.
-    // ------------------------------------------------------------------
 
     private function cleanMessage($message) {
         $message = trim((string) $message);
@@ -39,11 +30,7 @@ trait InternetSupportSendBack
     }
 
     /**
-     * Reviewer needs more input. Moves Submitted -> Info Requested and stores
-     * the question in one transaction. Returns false if the request wasn't
-     * 'Submitted' (someone else got there first). The caller should email the
-     * applicant a "please check your request" nudge WITHOUT the message text.
-     *
+     * Reviewer needs more input.
      * @throws \InvalidArgumentException if the message is too short or long
      */
     public function requestInfo($requestId, $reviewerIdentifier, $message) {
@@ -73,14 +60,7 @@ trait InternetSupportSendBack
     }
 
     /**
-     * Applicant answers (tracking ID + email pair) WITHOUT editing
-     * anything. Moves Info Requested -> Submitted so it returns to the
-     * reviewers' queue. Returns false if the pair doesn't match or the
-     * request isn't waiting on them.
-     *
-     * /member/request now uses resubmitDraft() instead, which also saves corrected
-     * answers. This stays for any caller that only wants to send a reply.
-     *
+     * Applicant answers (tracking ID + email pair) WITHOUT editing anything.
      * @throws \InvalidArgumentException if the message is too short or long
      */
     public function replyToInfoRequest($trackingId, $email, $message) {
@@ -121,15 +101,9 @@ trait InternetSupportSendBack
         }
     }
 
-    // ------------------------------------------------------------------
     // Send-back-as-draft: the applicant edits their own answers
-    // ------------------------------------------------------------------
 
-    /**
-     * Once the Conversation Hour / technical-list check is live, an applicant cannot change the
-     * attended_ch or tech_contributor answers when resubmitting. They stay as stored on the request,
-     * whatever the form posts. (edits_80 stays editable: reviewers check it on the contributions link.)
-     */
+    /** Two eligibility answers cannot be changed on resubmission. */
     private function withLockedEligibility($trackingId, $email, array $answers) {
         $stmt = $this->db->prepare(
             "SELECT attended_ch, tech_contributor FROM internet_requests
@@ -147,10 +121,7 @@ trait InternetSupportSendBack
     }
 
     /**
-     * Same rules as createRequest() for everything an applicant may edit when a request is
-     * sent back. NOT editable here: the Wikimedia username (verified profile) and, via
-     * withLockedEligibility(), attended_ch / tech_contributor.
-     *
+     * Same rules as createRequest() for everything an applicant may edit when a request is sent back.
      * @param string|null $storedPackEnds the date currently on the request (kept as-is if unchanged)
      * @throws \InvalidArgumentException
      * @return array normalised values, eligibility flags as 1/0; 'phone' is null when unchanged
@@ -244,12 +215,7 @@ trait InternetSupportSendBack
         ];
     }
 
-    /**
-     * The applicant's own answers, for the draft form on /member/request.
-     * Only returned while 'Info Requested' and the tracking ID + email pair matches.
-     * The phone number is returned MASKED only (last 4 digits); the form leaves it blank
-     * to keep it. Nothing finance-side is selected.
-     */
+    /** The applicant's own answers, for the draft form on /member/request. */
     public function getDraftForApplicant($trackingId, $email) {
         $stmt = $this->db->prepare(
             "SELECT applicant_name, phone_enc, operator, package_name, package_price_paise,
@@ -281,15 +247,7 @@ trait InternetSupportSendBack
 
     /**
      * Applicant corrects their request and answers the reviewer, in one step.
-     * Everything except the Wikimedia username and the two staff-verified eligibility
-     * answers can be changed. The note is stored with a line listing what changed
-     * (a changed phone number is listed as changed, never printed), and the request
-     * moves Info Requested -> Submitted in one transaction.
-     * Returns false if the pair doesn't match or the request is no longer waiting.
-     *
      * @param array $answers keys: applicant_name, phone (blank = keep), operator, package_name,
-     *                       amount (rupees), validity_days, pack_ends_on, reason, contributions,
-     *                       plans, edits_80, attended_ch, tech_contributor
      * @throws \InvalidArgumentException on any validation failure
      */
     public function resubmitDraft($trackingId, $email, array $answers, $note) {
@@ -412,11 +370,7 @@ trait InternetSupportSendBack
         return $stmt->fetchAll();
     }
 
-    /**
-     * Thread for the applicant. No author column: reviewers stay anonymous.
-     * Same tracking ID + email pairing as getStatusForApplicant, and
-     * Discarded requests look like "no record".
-     */
+    /** Thread for the applicant. */
     public function getMessagesForApplicant($trackingId, $email) {
         $stmt = $this->db->prepare(
             "SELECT m.sender, m.body, m.created_at

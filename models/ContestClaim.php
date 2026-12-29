@@ -2,13 +2,7 @@
 require_once __DIR__ . '/ContestRewardModel.php';
 require_once __DIR__ . '/../includes/crypto.php';
 
-/**
- * Telling winners, and the private link that lets them send prize details without signing in.
- * Only the SHA-256 of a link's token is stored, and a new link replaces the old one.
- *
- * Email addresses: a Wikimedia-only participant's address is kept encrypted until results are published. Then only
- * the winners' copies are kept, until their prize is marked paid. Members' addresses come from their member record.
- */
+/** Telling winners, and the private link that lets them send prize details without signing in. */
 class ContestClaim
 {
     public const LINK_DAYS = 30;

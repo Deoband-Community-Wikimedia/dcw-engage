@@ -1,15 +1,5 @@
 <?php
-/**
- * DCW Engage - Applicant Name Resolver
- *
- * Form field names are dynamically generated from question labels by the
- * form builder (e.g. 'Name and age' becomes 'name_and_age', 'Applicant Name'
- * becomes 'applicant_name').
- *
- * This helper resolves the real applicant name across diverse builder-generated
- * field names, avoiding the generic 'Applicant' fallback while safely ignoring
- * non-applicant fields like organization_name or project_name.
- */
+/** Applicant Name Resolver */
 
 function resolveApplicantName(array $postData, array $schema = [], string $fallback = 'Applicant'): string
 {
@@ -94,24 +84,9 @@ function resolveApplicantName(array $postData, array $schema = [], string $fallb
     return $fallback;
 }
 
-/*
- * ---------------------------------------------------------------------------------------------
- * Name carried from the email-verification gate
- *
- * The name is asked once, at the gate (or comes from the signed-in member's record), so forms must
- * not ask for it again. The two helpers below let the renderer and the resume page take the form's
- * own name field out of the form before it is shown or validated. The verified name is then written
- * back into the answers on save, so reviewers and exports still see it.
- * ---------------------------------------------------------------------------------------------
- */
+/* Name carried from the email-verification gate */
 
-/**
- * The schema field that resolveApplicantName() treats as the applicant's name, or null when the form
- * has none. Asking resolveApplicantName() keeps one source of truth for "which field is the name".
- *
- * Returns null for a combined "Name and age" field: that question also collects the age, so it must
- * stay on the form (the gate name is still used for the application and emails).
- */
+/** The schema field that resolveApplicantName() treats as the applicant's name, or null when the form has none. */
 function applicantNameField(array $schema): ?string
 {
     $probe = [];
@@ -142,17 +117,7 @@ function applicantNameField(array $schema): ?string
     return $field['name'];
 }
 
-/**
- * Returns [$schema, $sections] with one field removed everywhere it can be read from:
- *   - $schema['fields']            (the flat list)
- *   - $schema['sections'][*]['fields']  (the stored sections)
- *   - the $sections array passed in (the normalised copy the page renders from)
- *
- * The stored sections matter: FormModel::schemaFields() (used by validateSubmission()) reads
- * $schema['sections'] in preference to $schema['fields']. If the field were only removed from the
- * flat list, validation would still require it, the applicant could not see it, and every final
- * submission would fail with an error nobody can see.
- */
+/** Returns [$schema, $sections] with one field removed everywhere it can be read from: */
 function schemaWithoutField(array $schema, array $sections, string $fieldName): array
 {
     $keep = fn($f) => (string) ($f['name'] ?? '') !== $fieldName;
@@ -173,15 +138,7 @@ function schemaWithoutField(array $schema, array $sections, string $fieldName): 
     return [$schema, $sections];
 }
 
-/**
- * Validation errors that belong to no field the page shows, as a list of messages.
- *
- * Field errors are printed next to their field, so an error for a field that is not on the page is
- * invisible: the form reloads, nothing is saved and nothing says why. Pages show these in their
- * notice box so that can never happen silently again.
- *
- * $reserved lists error keys the page already prints elsewhere (e.g. 'system', 'email').
- */
+/** Validation errors that belong to no field the page shows, as a list of messages. */
 function hiddenFieldErrors(array $errors, array $sections, array $reserved = ['system']): array
 {
     $shown = [];

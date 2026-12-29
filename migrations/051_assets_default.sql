@@ -1,13 +1,4 @@
--- ============================================================================
--- Gadgets: overdue recalls and "default"
--- Run once on an install that already ran assets_chat.sql. Safe to run twice (CREATE TABLE IF NOT EXISTS).
---
--- One row per loan at most. The daily job adds a row with status 'Flagged' when a recalled gadget is still with its holder
--- 3 days after the due date (only for loans accepted under agreement version 3 or later). Staff then decide:
---   Flagged   -> Defaulted   staff confirmed it (reason required). Blocks new loans and pickups. Recorded on the member's profile.
---   Flagged   -> Dismissed   staff decided it is not a default
---   Defaulted -> Cleared     staff lifted it after the member wrote to DCW Support (note required). A default never expires by itself.
--- ============================================================================
+-- Gadgets: overdue recalls and "default" Run once on an install that already ran assets_chat.sql.
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `asset_defaults` (

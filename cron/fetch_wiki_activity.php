@@ -1,9 +1,5 @@
 <?php
-/**
- * Wikimedia activity: the nightly job. Fetches global edits and the last 30 days for every active
- * member with a verified username, and deletes stats of anyone no longer eligible.
- * Safe to run twice; a lock stops two runs overlapping.
- */
+/** Wikimedia activity: the nightly job. */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit("CLI only.\n");

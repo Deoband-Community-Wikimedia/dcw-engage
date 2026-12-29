@@ -3,9 +3,7 @@ require_once __DIR__ . '/social_meta.php';
 require_once __DIR__ . '/chapter_theme.php';
 require_once __DIR__ . '/engage_frame.php';   // engage_header(), engage_forbidden(), engage_nav() and the menu wrappers
 
-/**
- * Absolute path of a file under the web root (e.g. '/assets/css/engage.css'), or null if it can't be found.
- */
+/** Absolute path of a file under the web root (e.g. '/assets/css/engage.css'), or null if it can't be found. */
 function engage_asset_file(string $path): ?string {
     $candidates = array_filter([
         !empty($_SERVER['DOCUMENT_ROOT']) ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') . $path : null,
@@ -18,23 +16,13 @@ function engage_asset_file(string $path): ?string {
     return null;
 }
 
-/**
- * Versioned URL for a file under the web root, e.g. engage_asset('/assets/css/engage.css').
- * Appends ?v=<last-modified time>, so a changed file gets a new URL and is never served
- * from a stale browser or CDN cache. If the file can't be found, the plain URL is returned.
- */
+/** Versioned URL for a file under the web root, e.g. engage_asset('/assets/css/engage.css'). */
 function engage_asset(string $path): string {
     $file = engage_asset_file($path);
     return $file !== null ? $path . '?v=' . (int) filemtime($file) : $path;
 }
 
-/**
- * URL of the logo shown in the top bar (versioned like the CSS).
- *
- * With no argument it is the DCW seal, assets/chapters/generic.svg. Pass a member's chapter key
- * (see engage_chapter_key()) and it is that chapter's logo, assets/chapters/<key>.svg, falling back to the
- * DCW seal when the chapter has no logo file. The key is checked before it is used in a path.
- */
+/** URL of the logo shown in the top bar (versioned like the CSS). */
 function engage_logo_url(string $chapter = ''): string {
     if ($chapter !== '' && $chapter !== 'generic' && preg_match('/^[a-z0-9_-]{1,40}\z/', $chapter)) {
         $path = '/assets/chapters/' . $chapter . '.svg';
@@ -43,30 +31,9 @@ function engage_logo_url(string $chapter = ''): string {
     return engage_asset('/assets/chapters/generic.svg');
 }
 
-/*
- * The page shell is engage_header() (and engage_forbidden() for the 403 page) in includes/engage_frame.php, with its
- * options documented there. Usage: engage_header([...]); ...content...; engage_footer();
- *
- * Owner preview: the owner-only page admin/chapter-themes.php sets $GLOBALS['ENGAGE_THEME_PREVIEW'] = true
- * before calling engage_header(). While that flag is set, a page under /admin is drawn with the MEMBER look
- * (no staff scheme, no staff footer), is marked noindex and has no social preview tags, so the owner sees
- * exactly what a member of the chosen chapter sees. Pass a made-up member (engage_preview_member()), never a real one.
- */
+/* The page shell is engage_header in includes/engage_frame.php, with its options documented there. */
 
-/**
- * Footer and "About DCW" settings: the ONE place to edit. Anything left empty is simply not shown.
- *
- *   about          pages about DCW, shown in the header menu and the footer: [['Label', 'https://...'], ...]
- *   contact_url    the Contact page
- *   contact_email  a public mailbox, e.g. 'hello@dcwwiki.org' (optional, shown as well)
- *   subscribe_url  the mailing-list sign-up page
- *   community      chat or community groups:  [['Telegram', 'https://...'], ...]
- *   social         social profiles:           [['Facebook', 'https://...'], ...]
- *   help_url       FAQ / help page
- *   privacy_url    privacy notice (worth having: Engage holds applicants' personal data)
- *   conduct_url    friendly space policy / code of conduct (conduct_label is the text of the link)
- *   staff_login    show a small "Staff sign in" link
- */
+/** Footer and "About DCW" settings: the ONE place to edit. */
 function engage_footer_config(): array {
     return [
         'site'          => 'https://dcwwiki.org',
@@ -100,18 +67,12 @@ function engage_safe_url($u): string {
     return preg_match('#^https?://#i', (string) $u) ? (string) $u : '';
 }
 
-/**
- * Link to an uploaded file (a stored 'uploads/...' value). Files are never linked directly: /file checks who
- * is asking (views/file.php). Pass the resume token when the reader is the applicant, not staff.
- */
+/** Link to an uploaded file (a stored 'uploads/...' value). */
 function engage_upload_url(string $path): string {
     return '/file?' . http_build_query(['p' => $path]);
 }
 
-/**
- * True on the owner-only chapter theme preview page. That page sets $GLOBALS['ENGAGE_THEME_PREVIEW'] = true
- * (after its own owner check) so the header and footer draw the member look instead of the staff look.
- */
+/** True on the owner-only chapter theme preview page. */
 function engage_is_theme_preview(): bool {
     return !empty($GLOBALS['ENGAGE_THEME_PREVIEW']);
 }
@@ -138,9 +99,7 @@ function engage_about_links(bool $withContact = false): array {
     return $out;
 }
 
-/**
- * The page footer, and the end of the page. Closes <main>. Styles: assets/css/engage.css, section "Site footer".
- */
+/** The page footer, and the end of the page. */
 function engage_footer() {
     $c   = engage_footer_config();
     $e   = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -170,9 +129,6 @@ function engage_footer() {
     $aboutLinks = engage_about_links();
 
     // Support is a members-only service, so its links are shown only to a signed-in member.
-    // This reads the member session only if the page has already loaded and started it (the footer
-    // runs after output, so it must never start a session itself). A page that has not done so
-    // simply shows the signed-out links.
     $isMember = false;
     if (!$isStaff && class_exists('MemberSession') && session_status() === PHP_SESSION_ACTIVE) {
         try {
@@ -277,8 +233,7 @@ function engage_footer() {
 </footer>
 <?php endif; ?>
 <script nonce="<?= Csp::nonce() ?>">
-    // Top-bar menus (the site menu and the member menu): close on a click outside, on Esc, or after
-    // choosing a link; opening one closes the other.
+    // Top-bar menus: close on a click outside, on Esc, or after choosing a link; opening one closes the other.
     (function () {
         var menus = document.querySelectorAll('.topbar details');
         if (!menus.length) return;

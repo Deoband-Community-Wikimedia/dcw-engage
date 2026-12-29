@@ -1,24 +1,5 @@
 <?php
-/**
- * DCW Engage - Reimbursement Settings (global, singleton)
- *
- * Replaces the earlier per-event ReimbursementFormModel now that there is
- * one reimbursement form covering every event, not one per event — the
- * applicant types the event name themselves rather than the form being
- * scoped to a specific one. There is exactly one settings row (id = 1,
- * enforced by a CHECK constraint in the migration), and one global
- * eligibility allowlist rather than one per event.
- *
- * What lives here: whether the form is open, the expense categories, and
- * the instructions text.
- *
- * What does NOT live here: the UPI limit. Cash isn't an accepted payment
- * method, and the UPI-or-bank cutoff is fixed at Rs 800 in
- * ReimbursementModel::UPI_MAX_PAISE, which is what both the form and the
- * server-side validation use. An earlier version of this model also saved
- * a "cash threshold" setting; nothing ever read it, so it has been removed
- * rather than left as a setting that appears to do something and doesn't.
- */
+/** Reimbursement Settings (global, singleton) */
 class ReimbursementSettingsModel {
     private $db;
 

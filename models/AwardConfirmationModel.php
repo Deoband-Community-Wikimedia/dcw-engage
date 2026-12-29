@@ -1,27 +1,5 @@
 <?php
-/**
- * DCW Engage - Award confirmation
- *
- * After a scholarship is awarded, the awardee opens a private link (/confirm/<token>), says whether they will take
- * up the place, and (if so) answers the program's logistics questions: where from, when, mode of travel, food,
- * stay and so on. Organizers read the responses in Application review and can download them as a CSV.
- *
- * - Settings are per program (award_confirm_settings): on/off, a deadline (typed and shown in IST, stored in UTC),
- *   a short intro, and the questions, one per line:   Label | type | required/optional | options (for a select)
- * - The answers are encrypted (security.field_encryption_key) and never stored in plain text.
- * - The application's own status does not change: an awardee who declines stays "Accepted", with the response
- *   "Declined". A freed place is filled by a reviewer accepting whoever they choose; nothing is automatic.
- * - A reviewer can record a decline that reached the committee some other way (email, phone):
- *   recordReviewerDecline(). It sends nothing and is shown exactly like a decline made on the confirmation page.
- *
- * Readers for the review queue are scoped so they never load every answer blob:
- *   responsesFor($appIds)   rows for the applications on the page (no answers)
- *   oneByApplication($id)   one row with answers (single application page)
- *   forForm($formId)        rows with answers for one program (CSV export)
- *   countsByForm($settings) confirmed / declined / awaiting / overdue per program, from SQL
- *
- * Until the migration has been run, the readers return [] / null and the whole feature stays off.
- */
+/** Award confirmation */
 require_once __DIR__ . '/FormModel.php';   // deadline helpers (UTC stored, IST shown)
 
 class AwardConfirmationModel {
@@ -54,19 +32,9 @@ TXT;
         $this->db = DB::getInstance()->getConnection();
     }
 
-    // ------------------------------------------------------------------
     // Questions: the one-per-line format
-    // ------------------------------------------------------------------
 
-    /**
-     * Parse the questions text into fields:
-     *   [['name' => 'q0', 'label', 'type', 'required' => bool, 'options' => [], 'showif' => null|['name','label','value']], ...].
-     * Blank lines are ignored. Throws InvalidArgumentException with a message that is safe to show the organizer.
-     *
-     * Line format:  Question | type | required or optional | choices (a select only) | if Earlier question = Choice
-     * The last part is optional: the question is then shown (and asked) only when the awardee gave that answer to an
-     * EARLIER select question. Leave the choices part empty for other types:  Stay preferences | textarea | optional | | if ...
-     */
+    /** Parses the questions text into field definitions. */
     public static function parseFields(string $text): array {
         $fields = [];
         $seen = [];
@@ -133,13 +101,7 @@ TXT;
         return $fields;
     }
 
-    /**
-     * Which questions are shown, given the current answers ($values: field name => answer).
-     * A question with an "only if" rule is shown when the question it depends on is itself shown and has that answer,
-     * so a chain (local? -> accommodation? -> stay preferences) hides everything below a "no".
-     * Returns [field name => bool]. Used for what the page shows AND for what the server accepts, so a hidden
-     * question can never be required, validated or saved.
-     */
+    /** Which questions are shown, given the current answers ($values: field name => answer). */
     public static function visibleMap(array $fields, array $values): array {
         $vis = [];
         foreach ($fields as $f) {
@@ -152,9 +114,7 @@ TXT;
         return $vis;
     }
 
-    // ------------------------------------------------------------------
     // Encryption of the answers (AES-256-GCM, key from config security.field_encryption_key)
-    // ------------------------------------------------------------------
 
     private static function key(): string {
         $config = require __DIR__ . '/../includes/config.php';
@@ -186,9 +146,7 @@ TXT;
         return ['answers' => is_array($data['answers'] ?? null) ? $data['answers'] : [], 'reason' => (string) ($data['reason'] ?? '')];
     }
 
-    // ------------------------------------------------------------------
     // Settings (per program)
-    // ------------------------------------------------------------------
 
     /** Every program's settings, keyed by form id. [] if the table does not exist yet. (One row per program: small.) */
     public function allSettings(): array {
@@ -207,10 +165,7 @@ TXT;
         return is_array($row) && !empty($row['enabled']) && !empty($row['deadline_at']);
     }
 
-    /**
-     * Save a program's settings. $deadlineInput is what was typed in the datetime-local box, in IST.
-     * Throws an Exception with a message that is safe to show the organizer.
-     */
+    /** Save a program's settings. */
     public function saveSettings($formId, $enabled, $deadlineInput, $fieldsText, $introText, $by): void {
         $norm = fn($s) => trim(str_replace(["\r\n", "\r"], "\n", (string) $s));
         $fieldsText = $norm($fieldsText);
@@ -226,8 +181,7 @@ TXT;
         if ($deadlineInput !== '' && $ts === null) throw new Exception('That is not a valid deadline.');
         if ($enabled) {
             if ($ts === null) throw new Exception('Set a confirmation deadline (IST) before turning confirmation on.');
-            // A deadline that is already stored may stay as it is (so other edits can be saved after it passes);
-            // a new or changed deadline must be in the future.
+            // A deadline that is already stored may stay as it is; a new or changed deadline must be in the future.
             $current = $this->settingsFor((int) $formId);
             $currentTs = FormModel::utcToTs($current['deadline_at'] ?? null);
             if ($ts !== $currentTs && $ts <= time()) throw new Exception('The deadline must be in the future.');
@@ -259,14 +213,9 @@ TXT;
         }
     }
 
-    // ------------------------------------------------------------------
     // Awardees: link, response, state
-    // ------------------------------------------------------------------
 
-    /**
-     * Every confirmation row, keyed by application id (answers included). [] if the table does not exist yet.
-     * Kept for older callers. The review pages no longer use it: they read only what they show.
-     */
+    /** Every confirmation row, keyed by application id (answers included). */
     public function allByApplication(): array {
         try {
             $rows = $this->db->query("SELECT id, application_id, response, responded_at, reminder_count, last_reminded_at, answers_enc FROM award_confirmations")->fetchAll();
@@ -325,11 +274,7 @@ TXT;
         return $out;
     }
 
-    /**
-     * Per program: [form id => ['confirmed' => n, 'declined' => n, 'awaiting' => n, 'overdue' => n]].
-     * Counts Accepted applications that have a confirmation row, using the same states as stateOf().
-     * $settings is allSettings() (passed in so it is read once).
-     */
+    /** Per program: [form id => ['confirmed' => n, 'declined' => n, 'awaiting' => n, 'overdue' => n]]. */
     public function countsByForm(array $settings): array {
         try {
             $rows = $this->db->query("SELECT a.form_id, c.response, COUNT(*) AS n
@@ -356,13 +301,7 @@ TXT;
         return $out;
     }
 
-    // ------------------------------------------------------------------
-    // Private links. Only a sha256 hash of each link is stored (token_hash), like every other token in
-    // the app, so a copy of the database can't be used to open anyone's link. The link itself is an HMAC
-    // of the application id keyed with security.otp_secret, so the same link can be rebuilt for every
-    // reminder without storing it, and earlier emails keep working.
-    // Links emailed before this change were random; their hash is kept in old_token_hash so they still work.
-    // ------------------------------------------------------------------
+    // Private links.
 
     private static function linkToken(int $applicationId): string {
         $config = require __DIR__ . '/../includes/config.php';
@@ -382,8 +321,7 @@ TXT;
         $stmt->execute(['a' => $applicationId]);
         $row = $stmt->fetch();
         if (!$row) throw new RuntimeException('Could not create the confirmation link.');
-        // A row from before this change has no token_hash yet: give it one now, so the link sent from here
-        // on works too (its original link keeps working through old_token_hash).
+        // A row from before this change has no token_hash yet: give it one now, so the link sent from here on works too.
         if (($row['token_hash'] ?? null) === null) {
             $this->db->prepare("UPDATE award_confirmations SET token_hash = :h WHERE id = :id AND token_hash IS NULL")
                      ->execute(['h' => $hash, 'id' => $row['id']]);
@@ -422,10 +360,7 @@ TXT;
         }
     }
 
-    /**
-     * Record the awardee's response. $answers is a list of ['label' => ..., 'value' => ...] (empty when declining).
-     * Everything personal is stored encrypted.
-     */
+    /** Record the awardee's response. */
     public function respond(int $confId, string $response, array $answers, string $reason): void {
         if (!in_array($response, ['confirmed', 'declined'], true)) throw new InvalidArgumentException('Unknown response.');
         $blob = self::encrypt(['answers' => $answers, 'reason' => $reason]);
@@ -433,13 +368,7 @@ TXT;
                  ->execute(['r' => $response, 'b' => $blob, 'id' => $confId]);
     }
 
-    /**
-     * A reviewer records a decline that reached the committee some other way (email, phone). Sends nothing.
-     * Works whether or not the awardee was ever sent a link: ensureFor() creates the row (and its token_hash)
-     * if needed, so an old emailed link still opens a page that says "already answered".
-     * Idempotent: an awardee who has already declined is left untouched.
-     * Any earlier "confirmed" answers are overwritten: the awardee has withdrawn, so the logistics details no longer apply.
-     */
+    /** A reviewer records a decline that reached the committee some other way (email, phone). */
     public function recordReviewerDecline(int $applicationId, string $reason, string $by): void {
         $row = $this->ensureFor($applicationId);
         if (($row['response'] ?? '') === 'declined') return;
@@ -460,11 +389,7 @@ TXT;
                  ->execute(['a' => $applicationId]);
     }
 
-    /**
-     * Where an application stands:
-     *   confirmed | declined | awaiting (link out, deadline not passed) | overdue (no answer, deadline passed)
-     *   | none (not an awarded application, or confirmation is not in use for it).
-     */
+    /** Where an application stands: confirmed | declined | awaiting | overdue | none. */
     public static function stateOf($conf, $settings, string $status): string {
         if ($status !== 'Accepted') return 'none';
         $response = is_array($conf) ? (string) ($conf['response'] ?? 'pending') : 'pending';

@@ -1,20 +1,5 @@
 <?php
-/**
- * DCW Engage - lookups for "Email a member" (/admin/email-member).
- *
- * Kept apart from MemberModel on purpose: that class is about membership review, and nothing here changes
- * a member. Three jobs:
- *   search()          find people by name, Member ID or Wikimedia username. Never returns an email address,
- *                     so staff pick a person without ever seeing the address.
- *   recipientFor()    the address and name to send to, looked up on the server from the Member ID.
- *   recentSendCount() how many emails one staff account has sent lately (the hourly limit).
- *
- * Matching is done in PHP, like the membership review search, so a collation problem in another table can
- * never break the page. "_" and " " are treated as the same, as Wikimedia does.
- *
- * One Member ID can have several rows in `members` (one per chapter). The address used is the Generic
- * Community row's, then the oldest row, the same rule as MemberModel::accountForEmail().
- */
+/** Lookups for "Email a member" (/admin/email-member). */
 require_once __DIR__ . '/MemberStrikeModel.php';
 
 class MemberMessageModel {
@@ -30,11 +15,7 @@ class MemberMessageModel {
         return (bool) preg_match('/^[A-Z]\d{8}$/', $id);
     }
 
-    /**
-     * People matching the text, best 15 by name. Each result:
-     *   member_id, name, chapters (list of chapter keys), active (bool), username, struck (bool)
-     * Needs at least 2 characters. No email address is returned.
-     */
+    /** People matching the text, best 15 by name. */
     public function search(string $q, int $limit = 15): array {
         $norm = fn($s) => str_replace('_', ' ', mb_strtolower(trim((string) $s)));
         $needle = $norm($q);
@@ -81,11 +62,7 @@ class MemberMessageModel {
         return $hits;
     }
 
-    /**
-     * Who to write to, for one Member ID, or null when no member has it:
-     *   member_id, name, email, struck (bool)
-     * The address comes from here and never from the request.
-     */
+    /** Who to write to, for one Member ID, or null when no member has it. */
     public function recipientFor(string $memberId): ?array {
         $memberId = strtoupper(trim($memberId));
         if (!self::isMemberId($memberId)) return null;
@@ -104,10 +81,7 @@ class MemberMessageModel {
         ];
     }
 
-    /**
-     * Emails this staff account has sent in the last $minutes, counted from the audit log. A soft limit: audit
-     * writes are best-effort, so this is a brake on a runaway or misused account, not an exact meter.
-     */
+    /** Emails this staff account has sent in the last $minutes, counted from the audit log. */
     public function recentSendCount(string $actorEmail, int $minutes = 60): int {
         $st = $this->db->prepare("SELECT COUNT(*) FROM audit_log
                                    WHERE action = :a AND actor_email = :e

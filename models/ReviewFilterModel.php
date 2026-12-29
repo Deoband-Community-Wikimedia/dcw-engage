@@ -1,10 +1,5 @@
 <?php
-/**
- * DCW Engage - named filters for Application review, private to the staff account that saved them.
- *
- * Only the queue's own address parameters are kept, so a saved filter is a link back to the queue and grants
- * nothing: the queue still decides which programs the person may see.
- */
+/** Named filters for Application review, private to the staff account that saved them. */
 class ReviewFilterModel {
     public const KEYS      = ['form', 'status', 'answer'];
     public const MAX       = 20;

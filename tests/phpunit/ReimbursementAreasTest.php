@@ -1,8 +1,5 @@
 <?php
-/**
- * Covers the parts of ReimbursementModel that ReimbursementTest does not: reviewer decisions, send-back and
- * resubmission, finance lists and receipts, and what the applicant sees. Written before the file was split (#391).
- */
+/** Covers the parts of ReimbursementModel that ReimbursementTest does not. */
 final class ReimbursementAreasTest extends DatabaseTestCase
 {
     private const STAFF = 'rev@example.org';

@@ -1,15 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for models/MemberBulkMailModel.php: who receives a bulk email and what happens to its PDF. No framework:
- *
- * Runs against an in-memory SQLite database (needs pdo_sqlite) and a temporary folder, so it touches no real data.
- * Covers: audience, struck-off and duplicate addresses, hand-picked recipients (a pick can only narrow the audience),
- * queueing with and without a PDF, the PDF being kept inside uploads/bulk_email only and deleted when the message is
- * cancelled or done, and a stored path that tries to escape the folder. Exits with status 1 if any check fails.
- * Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for models/MemberBulkMailModel.php: who receives a bulk email and what happens to its PDF. */
 /** @preserveGlobalState disabled */
 final class MemberBulkMailTest extends TestCase
 {

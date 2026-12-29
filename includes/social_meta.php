@@ -1,33 +1,11 @@
 <?php
-/**
- * Social preview tags (Open Graph + Twitter/X) and Wikimedia Commons images and credits.
- *
- * engage_social_meta([...])   prints the tags; called by engage_header() and by home.php
- * engage_resolve_image($v,$w) turns a stored banner value into a public image URL ($w px wide for Commons)
- * engage_commons_caption($v)  credit line (author, licence, Commons link) or '' if not from Commons
- * engage_commons_credit($v)   the same credit as data
- * engage_social_icon($name)   inline SVG icon for a social platform (footer buttons, home page Follow band)
- * engage_social_links()       the social profiles from engage_footer_config(), in display order, with icon and one-line hook
- *
- * An "image" value can be any of:
- *   - a Commons file name:      Group photo from DCW 5th Anniversary.jpg   (File: prefix is fine)
- *   - a Commons page link:      https://commons.wikimedia.org/wiki/File:Something.jpg
- *   - a direct Commons file:    https://upload.wikimedia.org/wikipedia/commons/a/ab/Something.jpg
- *   - any other full URL, or a local path such as /assets/img/x.png or uploads/x.png
- *
- * Commons images are resolved through the Commons API to their direct upload.wikimedia.org
- * thumbnail address (cached for a week). Facebook and other crawlers cannot read the redirecting
- * Special:FilePath address, which is why the direct address is used.
- */
+/** Social preview tags (Open Graph + Twitter/X) and Wikimedia Commons images and credits. */
 
 const ENGAGE_BASE_URL      = 'https://engage.dcwwiki.org';   // no trailing slash
 const ENGAGE_DEFAULT_IMAGE = 'Group photo from DCW 5th Anniversary.jpg'; // Commons file used when a page has none
 const ENGAGE_USER_AGENT    = 'DCW-Engage/1.0 (https://engage.dcwwiki.org; CHANGE-ME@dcwwiki.org)'; // Wikimedia asks for a contact
 
-/**
- * Removes any og:image / twitter:image tags from a chunk of head HTML. Used around includes/favicon.php,
- * so a leftover logo image tag there can never come before (and beat) the page's real social image.
- */
+/** Removes any og:image / twitter:image tags from a chunk of head HTML. */
 function engage_strip_social_images(string $html): string {
     return preg_replace('#<meta\b[^>]*\b(?:property|name)\s*=\s*["\'](?:og:image|twitter:image)[^>]*>\s*#i', '', $html);
 }
@@ -38,10 +16,7 @@ function engage_abs_url(string $u): string {
     return ENGAGE_BASE_URL . '/' . ltrim($u, '/');
 }
 
-/**
- * Commons file name (spaces, no "File:" prefix) from a bare name or any Commons link.
- * Returns null when the value is not a Commons image (other URL, or a local path).
- */
+/** Commons file name (spaces, no "File:" prefix) from a bare name or any Commons link. */
 function engage_commons_file(?string $v): ?string {
     $v = trim((string) $v);
     if ($v === '') return null;
@@ -86,12 +61,7 @@ function engage_http_get(string $url): ?string {
     return $body === false ? null : (string) $body;
 }
 
-/**
- * Everything we know about a Commons image, cached on disk (7 days; a failed lookup is retried after an hour):
- *   author, license, license_url, page   for the credit line
- *   thumb, width, height                  the direct thumbnail address (1280 px) and the original size
- * Null if the value is not a Commons image or Commons could not be reached.
- */
+/** Everything we know about a Commons image, cached on disk. */
 function engage_commons_info(?string $input): ?array {
     $file = engage_commons_file($input);
     if ($file === null) return null;
@@ -155,11 +125,7 @@ function engage_commons_credit(?string $input): ?array {
     return $i;
 }
 
-/**
- * Public image address plus size when known: ['url' => ..., 'w' => int|null, 'h' => int|null].
- * Commons images come back as direct upload.wikimedia.org thumbnails $width px wide. Use one of
- * Wikimedia's standard widths (500, 960, 1280, 1920) so the thumbnail already exists and loads fast.
- */
+/** Public image address plus size when known: ['url' => ..., 'w' => int|null, 'h' => int|null]. */
 function engage_image_info(?string $v, int $width = 1200): ?array {
     $v = trim((string) $v);
     if ($v === '') return null;
@@ -213,10 +179,7 @@ function engage_commons_caption(?string $input): string {
     return '<figcaption class="banner-credit">' . implode(' &middot; ', $parts) . '</figcaption>';
 }
 
-/**
- * Prints the social preview tags. Call once inside <head>.
- * Options: title, description, image (see top of file), image_alt, path
- */
+/** Prints the social preview tags. */
 function engage_social_meta(array $o = []): void {
     $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 
@@ -253,12 +216,7 @@ function engage_social_meta(array $o = []): void {
     <?php
 }
 
-// ======================================================================================================
-// Social profile links and icons
-// The profile URLs themselves stay in ONE place: engage_footer_config()['social'] in includes/engage_page.php.
-// The footer icon buttons and the home page "Follow DCW" band both read from it, so they can never drift apart.
-// (These functions only use engage_footer_config() and engage_safe_url() when called, so load order does not matter.)
-// ======================================================================================================
+// Social profile links and icons The profile URLs themselves stay in ONE place.
 
 /** Inline SVG (24x24, stroke icon, same style as the other Engage icons) for a platform name, or '' if unknown. */
 function engage_social_icon(string $name): string {
@@ -274,11 +232,7 @@ function engage_social_icon(string $name): string {
     return isset($paths[$k]) ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $paths[$k] . '</svg>' : '';
 }
 
-/**
- * The social links for the home page band, in display order, from the footer settings:
- * [['name', 'url', 'hook' (one line on what you get there), 'tone' (CSS colour), 'icon' (SVG)], ...].
- * A platform that is not in the settings is simply left out; one that is not in the list below goes last.
- */
+/** The social links for the home page band, in display order, from the footer settings. */
 function engage_social_links(): array {
     $meta = [
         'youtube'   => ['Recorded sessions and talks',     'var(--accent)'],

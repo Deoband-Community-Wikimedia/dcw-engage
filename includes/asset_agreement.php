@@ -1,8 +1,5 @@
 <?php
-/**
- * DCW Engage - the gadget loan agreement shown to a member before a loan starts.
- * One common agreement for every kind of gadget (laptop, projector, tripod, etc.).
- */
+/** The gadget loan agreement shown to a member before a loan starts. */
 const ASSET_AGREEMENT_VERSION = 3;
 /** Version of the acknowledgement a member accepts when collecting a gadget on DCW's behalf. */
 const ASSET_PICKER_ACK_VERSION = 1;

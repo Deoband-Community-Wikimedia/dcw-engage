@@ -1,21 +1,10 @@
 <?php
 // includes/mail/feedback_mailer.php
-//
-// Emails for feedback forms. Wording only: sending is CoreMail::send(), like every other subject class.
-//
-// Emails to the respondent name the event only (CoreMail::eventTitle()), e.g. "AI, Composition,
-// Pedagogy, and Wiki Panel" rather than "Community Input: AI, Composition, Pedagogy, and Wiki Panel
-// (January 2027)". The organizer alert and the dev logs keep the full form title.
 
 require_once __DIR__ . '/CoreMail.php';
 
 class FeedbackMailer {
-    /**
-     * Verification code, sent BEFORE the feedback form opens. The respondent types the code into
-     * the page they already have open; the address is not verified until it is accepted there.
-     * $code is the raw 8-character code from EmailVerificationModel::request(); shown as ABCD-EFGH.
-     * The subject deliberately does not contain the code.
-     */
+    /** Verification code, sent BEFORE the feedback form opens. */
     public static function sendVerification($email, $name, $formTitle, $code, $expiresAtText = '') {
         $fullTitle = $formTitle;                         // for the dev log
         $formTitle = CoreMail::eventTitle($formTitle);   // what the respondent sees
@@ -50,10 +39,7 @@ class FeedbackMailer {
         ]);
     }
 
-    /**
-     * Receipt to the person who sent feedback. It is a receipt and nothing more: no tracking ID,
-     * no link, nothing to click.
-     */
+    /** Receipt to the person who sent feedback. */
     public static function sendReceipt($email, $name, $formTitle) {
         $fullTitle = $formTitle;                         // for the dev log
         $formTitle = CoreMail::eventTitle($formTitle);   // what the respondent sees
@@ -80,12 +66,7 @@ class FeedbackMailer {
         ]);
     }
 
-    /**
-     * A message from an organizer to someone who sent feedback, written on the feedback review page
-     * and sent through the system (replaces the old mailto: link). $subject and $message are typed by the
-     * organizer. $replyTo is the organizer's own address so the respondent can answer; pass '' for none.
-     * Returns true only when a message really went out (false in dev mode).
-     */
+    /** A message from an organizer to someone who sent feedback. */
     public static function sendReply($email, $name, $formTitle, $subject, $message, $replyTo = '', $replyToName = '') {
         $fullTitle = $formTitle;                         // for the dev log
         $formTitle = CoreMail::eventTitle($formTitle);   // what the respondent sees
@@ -117,11 +98,7 @@ class FeedbackMailer {
         return CoreMail::send($opts);
     }
 
-    /**
-     * Alert to the form's notify_emails (comma separated). Says that feedback arrived and links to
-     * the review page; it does not repeat the feedback or the respondent's details.
-     * Keeps the full form title: organizers may run several forms for one event.
-     */
+    /** Alert to the form's notify_emails (comma separated). */
     public static function sendOrganizerAlert($notifyEmails, $formTitle, $formId) {
         $addresses = array_values(array_filter(
             array_map('trim', explode(',', (string) $notifyEmails)),

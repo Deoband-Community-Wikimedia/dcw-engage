@@ -1,22 +1,10 @@
 <?php
-/**
- * DCW Engage - internet support, recharge, receipts, closing.
- * Part of InternetSupportModel, moved out unchanged. It uses that class's $db and constants.
- */
+/** Internet support, recharge, receipts, closing. */
 trait InternetSupportFinance
 {
-    // ------------------------------------------------------------------
     // Finance (includes owners): recharge, then receipt verification
-    // ------------------------------------------------------------------
 
-    /**
-     * Approved requests waiting for a recharge. Phone is decrypted only
-     * here, only for rows finance is actively meant to act on. The reason
-     * is not selected: finance needs the number, operator and pack.
-     * approved_paise is the amount the reviewer approved (the requested
-     * price unless they changed it); package_price_paise stays as the
-     * applicant's own figure.
-     */
+    /** Approved requests waiting for a recharge. */
     public function listForRechargeQueue() {
         $rows = $this->db->query(
             "SELECT id, tracking_id, applicant_name, email, phone_enc,
@@ -48,13 +36,7 @@ trait InternetSupportFinance
         return $this->attachDecryptedPhones($rows);
     }
 
-    /**
-     * Decrypts each row's phone number. A row that can't be decrypted (a
-     * damaged value, or the encryption key having changed) gets phone = null
-     * and phone_error = true instead of throwing, so one bad row can't take
-     * the whole queue down. Views must check phone_error and must NOT offer
-     * a recharge for such a row: we never guess at a number to pay.
-     */
+    /** Decrypts each row's phone number. */
     private function attachDecryptedPhones(array $rows) {
         foreach ($rows as &$row) {
             try {
@@ -73,11 +55,7 @@ trait InternetSupportFinance
         return $rows;
     }
 
-    /**
-     * Finance recharged the number. The request now waits on the applicant's receipt.
-     * $paidPaise is the amount actually recharged; $amountNote is the reason it
-     * differs from the approved amount (the applicant sees it; '' if it doesn't differ).
-     */
+    /** Finance recharged the number. */
     public function markRechargeDone($requestId, $financeIdentifier, $reference, $paidPaise = null, $amountNote = '') {
         $amountNote = trim((string) $amountNote);
         $stmt = $this->db->prepare(
@@ -97,11 +75,7 @@ trait InternetSupportFinance
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * The recharge itself failed (wrong operator, number not recharge-able,
-     * etc). Goes back to the support reviewers, NOT to the applicant — same
-     * reasoning as ReimbursementModel::markPaymentFailed().
-     */
+    /** The recharge itself failed (wrong operator, number not recharge-able, etc). */
     public function markRechargeFailed($requestId, $financeIdentifier, $notes) {
         $stmt = $this->db->prepare(
             "UPDATE internet_requests
@@ -112,11 +86,7 @@ trait InternetSupportFinance
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * Receipt isn't acceptable. Returns the old receipt's stored path (so the
-     * caller can unlink the file) or false if the request wasn't in
-     * 'Receipt Submitted'. Compare with === false: the path can be ''.
-     */
+    /** Receipt isn't acceptable. */
     public function sendBackForReceipt($requestId, $financeIdentifier, $notes) {
         $stmt = $this->db->prepare(
             "SELECT receipt_path FROM internet_requests
@@ -139,11 +109,7 @@ trait InternetSupportFinance
         return $update->rowCount() === 1 ? (string) $oldPath : false;
     }
 
-    /**
-     * Requests that were recharged and are waiting for the applicant's receipt, longest wait first.
-     * Finance sees these so a receipt that never comes does not sit unnoticed. No phone, no reason.
-     * finance_notes is set when an earlier receipt was bounced.
-     */
+    /** Requests that were recharged and are waiting for the applicant's receipt, longest wait first. */
     public function listAwaitingReceipt(): array {
         return $this->db->query(
             "SELECT id, tracking_id, applicant_name, email, operator, package_name,
@@ -155,10 +121,7 @@ trait InternetSupportFinance
         )->fetchAll();
     }
 
-    /**
-     * Whole days since the recharge, or null when the date is missing. $rechargedAtUtc is the stored UTC value.
-     * $now exists so tests can fix the clock.
-     */
+    /** Whole days since the recharge, or null when the date is missing. */
     public static function daysWaiting(?string $rechargedAtUtc, ?DateTimeImmutable $now = null): ?int {
         if ($rechargedAtUtc === null || trim($rechargedAtUtc) === '') return null;
         try {
@@ -177,12 +140,7 @@ trait InternetSupportFinance
         return $d !== null && $d >= self::RECEIPT_OVERDUE_DAYS;
     }
 
-    /**
-     * Finance gives up waiting for the receipt. Only from 'Awaiting Receipt' (one guarded UPDATE, so a
-     * double click or an applicant uploading at the same moment cannot do both). The reason is NOT stored
-     * here: the caller writes it to the internal notes and the audit log, so it is never shown to the applicant
-     * (finance_notes is applicant-facing and is left alone). Returns false when the request had moved on.
-     */
+    /** Finance gives up waiting for the receipt. */
     public function closeWithoutReceipt($requestId, $financeIdentifier): bool {
         $stmt = $this->db->prepare(
             "UPDATE internet_requests
@@ -193,10 +151,7 @@ trait InternetSupportFinance
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * $receiptsDownloaded: finance confirmed they saved the receipt. That
-     * timestamp is what makes the file eligible for the purge cron.
-     */
+    /** $receiptsDownloaded: finance confirmed they saved the receipt. */
     public function close($requestId, $financeIdentifier, $receiptsDownloaded = false) {
         $stmt = $this->db->prepare(
             "UPDATE internet_requests
@@ -225,18 +180,7 @@ trait InternetSupportFinance
         )->fetchAll();
     }
 
-    /**
-     * For the receipt PDF, generated on demand and streamed to the browser,
-     * never stored. Scoped to status = 'Closed': there is no receipt for a
-     * request that hasn't completed.
-     *
-     * The phone number is masked to its last four digits, because this
-     * becomes a standalone file that can be saved or emailed outside the app
-     * (same treatment as the masked bank account on the reimbursement
-     * receipt). The reason, eligibility answers and the receipt file the
-     * volunteer uploaded are deliberately not included. Internal notes are
-     * never included either.
-     */
+    /** For the receipt PDF, generated on demand and streamed to the browser, never stored. */
     public function getClosedRequestForReceipt($requestId) {
         $stmt = $this->db->prepare(
             "SELECT id, tracking_id, applicant_name, email, phone_enc,

@@ -1,18 +1,8 @@
 <?php
-/**
- * DCW Engage - orders: redeeming, refunds, dispatch and clean-up.
- * Part of PointsModel, moved out unchanged (#391). It uses PointsModel's $pdo, constants and private helpers.
- */
+/** orders: redeeming, refunds, dispatch and clean-up. */
 trait PointsOrders
 {
-    // ---- Redemptions ---------------------------------------------------------------------------
-    //
-    // An order is ONE row in redemptions: one GD- tracking ID, one address, one status, one parcel. Its goodies are
-    // lines in redemption_items. Points are debited once for the whole order (ledger refund_id 0).
-    // Part of an order can be refunded (a goody that is out of stock, say) while it is Requested or Ordered: that is a
-    // row in redemption_refunds (units, points, reason) with its own ledger row (refund_id = that row's id), and
-    // the rest of the order ships. When nothing is left the order becomes Cancelled by itself.
-    // Each goody may have a "max per order" (goodies.max_per_order), counted across all its sizes.
+    // Redemptions
 
     /** One goody, one unit: the old single-item call, now a cart of one. */
     public function redeem(string $memberId, int $goodyId, string $variant, array $shipping): array
@@ -21,8 +11,7 @@ trait PointsOrders
     }
 
     /**
-     * A member spends points on a cart. Prices, stock, limits and the balance are all read here, never taken from the
-     * browser. All or nothing: one order and one debit, or no change at all.
+     * A member spends points on a cart.
      * @param list<array{goody_id:int, variant:string, qty:int}> $cart
      * @return array{ok:bool, error?:string, tracking_id?:string, units?:int}
      */
@@ -162,10 +151,7 @@ trait PointsOrders
         return count($items) > 1 ? $first . ' +' . (count($items) - 1) . ' more' : $first;
     }
 
-    /**
-     * Adds to each order: 'items' (name, variant, qty, qty_refunded, qty_open, points_each, stock_left, refunds),
-     * 'goody_name' (a one-line summary, kept so older pages keep working), 'refunded_points' and 'net_points'.
-     */
+    /** Adds to each order: 'items', 'goody_name', 'refunded_points' and 'net_points'. */
     private function attachItems(array $rows): array
     {
         if (!$rows) return [];
@@ -269,11 +255,7 @@ trait PointsOrders
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Refund $qty units of one line, INSIDE an open transaction that already holds the order's row lock.
-     * Writes the refund row, bumps qty_refunded, writes the ledger credit and (when $restock) puts the units back
-     * in stock. Returns the points refunded.
-     */
+    /** Refund $qty units of one line, INSIDE an open transaction that already holds the order's row lock. */
     private function refundInTx(array $item, int $qty, string $reason, bool $restock, string $actorEmail, array $order): int
     {
         $points = $qty * (int) $item['points_each'];
@@ -306,10 +288,7 @@ trait PointsOrders
     }
 
     /**
-     * Refund some or all units of one order line (for example the goody is out of stock) and let the rest of the
-     * order ship. Only while the order is Requested or Ordered. $restock puts the units back in stock: leave it off
-     * when the reason is that they are out of stock. When the last open unit is refunded the order becomes Cancelled.
-     * The member is emailed after the change is saved ('email' says whether it went; null = could not tell).
+     * Refund some or all units of one order line and let the rest of the order ship.
      * @return array{ok:bool, error?:string, points?:int, cancelled?:bool, email?:bool}
      */
     public function refundItem(int $itemId, int $qty, string $reason, bool $restock, string $actorEmail): array
@@ -367,16 +346,7 @@ trait PointsOrders
     }
 
     /**
-     * Move a redemption along. Cancelling refunds every unit still open (and puts them back in stock).
-     * To refund only part of an order use refundItem().
-     *
-     * Marking an order Shipped needs $dispatch, because the member is told how it is coming:
-     *   method           'courier' or 'hand'
-     *   courier, awb     required for a courier (awb is the courier's consignment number, not our GD- ID)
-     *   tracking_url     optional link from the courier's site (http or https)
-     *   handover_note    required by hand: who hands it over, where and when
-     * The member is emailed after the status is saved (shipped, cancelled). A failed email never undoes the move;
-     * 'email' in the result says whether it went (null = no email for this move), and resendDispatchEmail() tries again.
+     * Move a redemption along.
      * @return array{ok:bool, error?:string, email?:?bool}
      */
     public function setRedemptionStatus(int $id, string $to, string $actorEmail, array $dispatch = []): array
@@ -484,10 +454,7 @@ trait PointsOrders
         return ['ok' => true];
     }
 
-    /**
-     * Email a member through the Mailer facade ($method is a Mailer::sendX name; the member's email and name
-     * are looked up from the members table and put first). Best effort: returns false when nothing went out.
-     */
+    /** Email a member through the Mailer facade. */
     private function mailMember(string $memberId, string $method, array $args): bool
     {
         try {
@@ -504,12 +471,7 @@ trait PointsOrders
         }
     }
 
-    /**
-     * For the retention cron: removes shipping details from orders that are finished (Delivered or
-     * Cancelled) and untouched for $days days. Wire it into your existing cron/ scrubbing job.
-     *
-     * With $dryRun = true nothing is changed: it returns how many orders a real run would clear.
-     */
+    /** For the retention cron: removes shipping details from orders that are finished and untouched for $days days. */
     public function scrubShipping(int $days = 30, bool $dryRun = false): int
     {
         $where = "shipping_json IS NOT NULL AND status IN ('Delivered','Cancelled')

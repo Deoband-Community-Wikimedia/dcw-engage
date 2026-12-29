@@ -3,11 +3,7 @@ require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/MemberAuthModel.php';
 
-/**
- * /member/set-password/{token}: choose a first password, or a new one after "forgot password".
- * Opening the link (GET) changes nothing, so an email scanner that prefetches it cannot use it up;
- * the token is spent only when the form is submitted.
- */
+/** /member/set-password/{token}: choose a first password, or a new one after "forgot password". */
 global $memberSetToken;
 $token = (string) ($memberSetToken ?? '');
 header('Referrer-Policy: no-referrer');

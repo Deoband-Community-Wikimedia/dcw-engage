@@ -1,33 +1,4 @@
 -- Schema catch-up for installs created before these changes.
---
--- WHEN TO RUN: only on an EXISTING database set up from an older
--- database.sql / earlier migrations. A fresh install from the current
--- database.sql already has everything here; running this file on it is
--- harmless (see below) but unnecessary.
---
--- SAFE TO RE-RUN: each ADD COLUMN first checks information_schema and is
--- skipped if the column already exists, and the MODIFY statements restate a
--- definition, so they do nothing on a database that already matches. It works
--- on both MySQL 8.0+ and MariaDB 10.4+ (which is why it does not use
--- "ADD COLUMN IF NOT EXISTS", a MariaDB-only feature).
---
--- Take a backup first. Run the earlier migrations (including
--- 002_reimbursements.sql) before this one.
---
--- WHAT IT BRINGS UP TO DATE
---   forms                    deadline_at
---   email_verifications      name (and form_id may now be NULL)
---   admin_invites            roles, chapters (and role becomes VARCHAR(50))
---   admin_users              role becomes VARCHAR(50) instead of a fixed ENUM
---   applications             status gains 'Discarded'
---   reimbursement_requests   event_name, event_date, receipts_downloaded_at,
---                            approved_amount_*, paid_amount_*, sent_back_*,
---                            reimbursement_form_id may be NULL, and status
---                            gains 'Discarded' and 'Info Requested'
---
--- Not changed here: reimbursement_requests.payment_method. Newer code no
--- longer offers 'cash'; the column is left alone so that no existing 'cash'
--- row can be affected.
 
 -- ---- forms ----------------------------------------------------------------
 SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
@@ -130,7 +101,6 @@ SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 
 -- Status values, including 'Info Requested' which the model already uses.
--- New values are added at the END of the list so existing rows keep their value.
 ALTER TABLE `reimbursement_requests`
     MODIFY `status` ENUM('Submitted','Under Review','Rejected','Approved for Payment','Paid','Payment Failed','Discarded','Info Requested')
     NOT NULL DEFAULT 'Submitted';

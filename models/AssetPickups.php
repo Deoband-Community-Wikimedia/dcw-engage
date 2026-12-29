@@ -1,15 +1,8 @@
 <?php
-/**
- * DCW Engage - pickups: another member collects a recalled gadget for DCW.
- * Part of AssetModel, moved out unchanged (#391). It uses AssetModel's $pdo and private helpers.
- */
+/** pickups: another member collects a recalled gadget for DCW. */
 trait AssetPickups
 {
-    // ---- Pickups -----------------------------------------------------------------------------------
-    //
-    // Staff ask another member to collect a recalled gadget. The picker accepts or declines, collects it (confirming the
-    // condition), and DCW then records the return with receive(). Nobody's email address is shared: everything
-    // is arranged in the recall chat. Only the picker's "collected" moves custody.
+    // Pickups
 
     /** Why a member cannot be a picker, or null when they can. */
     private function pickerProblem(string $pid): ?string
@@ -24,11 +17,7 @@ trait AssetPickups
         return null;
     }
 
-    /**
-     * Staff ask a member to collect a recalled gadget. $note = when and where. Reassigning closes the earlier pickup
-     * (that picker is told and loses access) and starts a new thread for the new picker. $override: allow a picker who is already
-     * collecting another gadget. @return array{ok:bool, error?:string, emailed?:bool}
-     */
+    /** Staff ask a member to collect a recalled gadget. */
     public function assignPickup(int $loanId, string $pickerId, string $note, string $actor, bool $override = false): array
     {
         $pid = strtoupper(trim($pickerId));
@@ -192,11 +181,7 @@ trait AssetPickups
         return ['ok' => true];
     }
 
-    /**
-     * The picker confirms they collected it, with the condition they saw. From now on the picker has the gadget: the holder is
-     * freed from the one-gadget rule, the holder's reports stop, and reminders go to the picker. $accepted: the picker ticked
-     * the responsibility box (ASSET_PICKER_ACK_VERSION).
-     */
+    /** The picker confirms they collected it, with the condition they saw. */
     public function pickerCollect(int $loanId, string $memberId, string $condition, bool $accepted): array
     {
         $mid = strtoupper(trim($memberId));
@@ -288,12 +273,7 @@ trait AssetPickups
         return defined('ASSET_PICKER_ACK_VERSION') ? (int) ASSET_PICKER_ACK_VERSION : 1;
     }
 
-    /**
-     * The picker's own view: one row per pickup they are on (Assigned, Accepted or Collected, recall still open). A whitelist:
-     * pickup_id, loan_id, pickup_status, pickup_note, handed_over (bool), tag, make_model, type, due_on, accessories,
-     * condition_at_issue, holder_name (display name), thread (their messages), unread. Never the holder's email, purpose or
-     * Member ID. Empty for a struck-off member.
-     */
+    /** The picker's own view: one row per pickup they are on (Assigned, Accepted or Collected, recall still open). */
     public function pickupsForPicker(string $memberId): array
     {
         $mid = strtoupper(trim($memberId));
@@ -323,10 +303,7 @@ trait AssetPickups
         return $rows;
     }
 
-    /**
-     * For the staff badge: recalls with no collector to rely on. A picker declined and nobody replaced them, or the open
-     * picker is struck off.
-     */
+    /** For the staff badge: recalls with no collector to rely on. */
     public function pickupsNeedingStaffCount(): int
     {
         $n = (int) $this->pdo->query(

@@ -8,18 +8,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';   // ms_* helpers: CSRF, flash, double-click guard
 require_once __DIR__ . '/../../models/AssetModel.php';
 
-/**
- * DCW Engage - gadgets, staff side (/admin/assets).
- *   /admin/assets                 inventory (filter, add)
- *   /admin/assets?view=new        add a gadget
- *   /admin/assets?view=loans      loans (open, or all); tick members who have not accepted the agreement and remind them
- *   /admin/assets?id=N            one gadget: details, photos, issue, receive, recall (conversation with the holder,
- *                                 pickup by another member), remind to accept the agreement, status, history
- *
- * Role check: support_reviewer or owner (the same as Goodies and Email a member).
- * Serial numbers and costs are shown here only; the public register never gets them.
- * Staff names and emails are stored for the audit trail but a member only ever sees "the DCW team".
- */
+/** Gadgets, staff side (/admin/assets). */
 requireRole(['support_reviewer', 'owner']);
 
 $actor = strtolower(currentAdminIdentifier());

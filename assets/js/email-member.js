@@ -1,17 +1,4 @@
-/*
- * DCW Engage - /admin/email-member
- *
- * Three small pieces, each of which does nothing when its elements are not on the page:
- *   1. Formatting buttons. They only type the marks into the message box, so the message stays plain text
- *      and works without JavaScript too (the toolbar stays hidden then). Nothing is sent from here.
- *   2. The "Document name" field shows only for the "Other" document type.
- *   3. Live preview. A pause after typing, the typed text is posted to /admin/email-member?preview=1 and the
- *      answer is shown in a sandboxed frame. The server builds it with the same code as the real send, so what
- *      is shown is what is sent. A chosen PDF is not uploaded: only the fact that one is chosen is sent.
- *      The Preview button under the form still works without JavaScript.
- *
- * No inline script in the page: this file is the only script, so a Content-Security-Policy can be enforced.
- */
+/* /admin/email-member */
 (function () {
     'use strict';
 
@@ -67,8 +54,7 @@
         bar.hidden = false;
     })();
 
-    // ---- 2. "Other" document name ------------------------------------------------------------------------
-    // Without JavaScript the field simply stays visible.
+    // 2. Recipient handling.
     (function () {
         var sel = document.getElementById('em-doc'), wrap = document.getElementById('em-other-wrap');
         if (!sel || !wrap) return;

@@ -1,20 +1,8 @@
 <?php
-/**
- * DCW Engage - member complaints, suggestions and questions.
- *
- * Member side: every read and write is scoped by the Member ID taken from the session,
- * never by an ID from the URL.
- *
- * Staff side ("DCW Support"): $isOwner = false means DCW Support, who can never read tickets
- * flagged about_staff (complaints about team members). That rule lives in the queries
- * themselves, not just in the menu. The same goes for hide_name: when a member hid their
- * name, the staff queries blank every field that could identify them, so no view can leak it.
- */
+/** Member complaints, suggestions and questions. */
 class MemberTicketModel
 {
-    // The role that works these conversations. The key matches admin_user_roles.role;
-    // the label is what people see. To rename the key later, change it here and run
-    // UPDATE on admin_user_roles / admin_users.
+    // The role that works these conversations.
     const SUPPORT_ROLE  = 'member_support';
     const SUPPORT_LABEL = 'DCW Support';
 
@@ -175,15 +163,7 @@ class MemberTicketModel
         return $s->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * How many conversations are waiting for DCW Support: not closed, and the member wrote last
-     * (new ones, and ones the member has answered). Conversations where DCW replied and the
-     * member has not answered yet are not counted, because the next move is theirs.
-     *
-     * Scoped exactly like listForStaff(): without $isOwner, conversations about staff are never
-     * counted, so the number cannot hint at tickets DCW Support is not allowed to read.
-     * One COUNT query; the dashboard uses it for the "member conversations" badge.
-     */
+    /** How many conversations are waiting for DCW Support: not closed, and the member wrote last. */
     public function countAwaitingStaff(bool $isOwner): int
     {
         $in = implode(',', array_fill(0, count(self::CLOSED), '?'));
@@ -238,11 +218,7 @@ class MemberTicketModel
         return true;
     }
 
-    /**
-     * $ticket comes from getForStaff(), so scoping has already happened. The assignee must be
-     * someone allowed to work this ticket; conversations about staff go to owners only.
-     * An empty email unassigns.
-     */
+    /** $ticket comes from getForStaff(), so scoping has already happened. */
     public function assign(array $ticket, ?string $email): bool
     {
         $email = strtolower(trim((string) $email));
@@ -254,11 +230,7 @@ class MemberTicketModel
         return true;
     }
 
-    /**
-     * Emails of accounts that can work tickets (DCW Support or owner), for the assignee dropdown.
-     * Same shape as MemberModel::coordinators(): roles live in admin_user_roles, with the
-     * primary role on admin_users as a fallback for accounts that have no rows there.
-     */
+    /** Emails of accounts that can work tickets (DCW Support or owner), for the assignee dropdown. */
     public function assignees(bool $ownersOnly = false): array
     {
         $roles = $ownersOnly ? ['owner'] : [self::SUPPORT_ROLE, 'owner'];
@@ -286,11 +258,7 @@ class MemberTicketModel
     }
 }
 
-/**
- * A failed email must never undo a saved reply. $kind: 'reply' or 'status'.
- * Takes the ticket's numeric ID, not the staff-facing row, because that row has the
- * member's address blanked when they asked to stay anonymous.
- */
+/** A failed email must never undo a saved reply. */
 function ticket_notify(int $ticketId, string $kind): void
 {
     try {

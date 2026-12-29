@@ -1,12 +1,5 @@
 <?php
-/**
- * DCW Engage - technical issues.
- * Members and team people report problems; the technical team (and owners) work them.
- *
- * Privacy: a member report stores the Member ID only to match it to its owner. The technical
- * team is shown just "Member" (reporter_label), never an ID, email, name or chapter, and
- * replies reach the member through their own dashboard thread.
- */
+/** Technical issues. */
 require_once __DIR__ . '/../includes/app_log.php';
 
 class TechIssueModel {

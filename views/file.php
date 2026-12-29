@@ -1,24 +1,5 @@
 <?php
-/**
- * DCW Engage - uploaded files, served only to people allowed to see them.
- *
- *   /file?p=uploads/NAME          staff, signed in, or an applicant who opened the resume link of the
- *                                 application the file belongs to (kept in the session, never in this URL)
- *   /file?g=NAME                  a goody picture (uploads/goodies/NAME): a signed-in member, or a support
- *                                 reviewer / owner. Shown inline in the page, not as a download.
- *   /file?a=NAME                  a gadget picture (uploads/assets/NAME): anyone, when its gadget is Public and
- *                                 not Retired or Lost; otherwise a support reviewer / owner. Shown inline.
- *
- * Direct requests to /uploads/ are refused by .htaccess, so this is the only way to read a file.
- * Who may read it depends on what the file belongs to:
- *   goody picture                signed-in members, support reviewers, owners
- *   gadget picture               anyone if the gadget is Public and not Retired/Lost; support reviewers, owners
- *   reimbursement receipt        support reviewers, finance, owners
- *   internet support receipt     support reviewers, finance, owners
- *   answer on an application     staff who can open that form (FormModel::userCanOpen), or the applicant
- *                                holding a valid resume link for that application
- * Anything else (unknown file, no permission) gets the same 404, so nobody can probe which files exist.
- */
+/** Uploaded files, served only to people allowed to see them. */
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/member_session.php';
@@ -34,9 +15,7 @@ function file_not_found(): void {
     exit("File not found.\n");
 }
 
-// ---- Goody pictures ---------------------------------------------------------------------------------
-// Only a name GoodyImages could have made. The folder comes from GoodyImages::dir(), so it still works if
-// config moves the pictures outside the web root.
+// Goody pictures Only a name GoodyImages could have made.
 if (isset($_GET['g'])) {
     $name = (string) $_GET['g'];
     if (!preg_match('/^[a-f0-9]{16}\.(?:jpg|png|webp)$/', $name)) file_not_found();
@@ -67,9 +46,7 @@ if (isset($_GET['g'])) {
     exit;
 }
 
-// ---- Gadget pictures ---------------------------------------------------------------------------------
-//   /file?a=NAME   uploads/assets/NAME. Allowed when its gadget is Public and not Retired or Lost (so the public
-//                  register works without sign-in), or when a support reviewer / owner is signed in.
+// Gadget pictures /file?a=NAME   uploads/assets/NAME.
 if (isset($_GET['a'])) {
     $name = (string) $_GET['a'];
     if (!AssetImages::isName($name)) file_not_found();
@@ -132,9 +109,7 @@ foreach (['reimbursement_line_items', 'internet_requests'] as $table) {
     }
 }
 
-// Application answers. application_files says which applications hold this file; the exact match is still
-// checked on the decoded answers below. Before that table exists, LIKE narrows the search instead (on the file
-// name alone, because json_encode() writes "/" as "\/").
+// Application answers. application_files says which applications hold this file.
 if (!$allowed) {
     $ids    = ApplicationFiles::applicationIds($db, $path);
     $where  = 'a.form_data LIKE ?';

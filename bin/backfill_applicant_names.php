@@ -1,14 +1,5 @@
 <?php
-/**
- * Repair historical applications whose applicant_name was saved as the
- * fallback "Applicant". Run from the repository root:
- *
- *   php bin/backfill_applicant_names.php
- *   php bin/backfill_applicant_names.php --dry-run
- *
- * Safe to run multiple times: it only modifies rows currently named
- * "Applicant" where a valid applicant name can be resolved from form_data.
- */
+/** Repair historical applications whose applicant_name was saved as the fallback "Applicant". */
 if (php_sapi_name() !== 'cli') {
     die("ERROR: This script can only be executed via terminal.\n");
 }

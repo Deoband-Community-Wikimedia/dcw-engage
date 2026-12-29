@@ -2,18 +2,7 @@
 require_once __DIR__ . '/../includes/wiki_username.php';
 require_once __DIR__ . '/MemberModel.php';
 
-/**
- * Conversation Hour attendance, the technical contributors list, and the
- * eligibility check for internet support.
- *
- * Attendance rows are matched to a member at CHECK time: by Member ID, or by the member's
- * VERIFIED Wikimedia username. Unverified usernames never match, so nobody can claim
- * someone else's attendance by typing their username into a profile.
- *
- * When STAFF log attendance they may also type a member's full name. The name is only used to
- * find the Member ID at that moment; the row is saved under the Member ID, so a name typed in
- * a profile or form can never claim anyone's attendance.
- */
+/** Conversation Hour attendance, the technical contributors list, and the eligibility check for internet support. */
 class CommunityRecordsModel
 {
     const WINDOW = 3;   // how many recent sessions must be attended
@@ -33,9 +22,7 @@ class CommunityRecordsModel
         return DB::getInstance()->getConnection();   // same as InternetSupportModel
     }
 
-    // ------------------------------------------------------------------
     // Sessions
-    // ------------------------------------------------------------------
 
     public function cleanTitle(string $t): string
     {
@@ -88,11 +75,7 @@ class CommunityRecordsModel
         return (int) $this->db->query('SELECT COUNT(*) FROM ch_sessions')->fetchColumn();
     }
 
-    /**
-     * True once enough sessions are logged for attendance to be able to count for anyone.
-     * Informational only (the admin banner): eligibilityFor() always applies the attendance rule,
-     * and with fewer than WINDOW sessions nobody qualifies by attendance. Errors are not swallowed.
-     */
+    /** True once enough sessions are logged for attendance to be able to count for anyone. */
     public function isLive(): bool
     {
         return $this->sessionCount() >= self::WINDOW;
@@ -104,14 +87,9 @@ class CommunityRecordsModel
             ->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // ------------------------------------------------------------------
     // Attendance
-    // ------------------------------------------------------------------
 
-    /**
-     * Everyone logged for a session. Each row also carries 'full_name' ('' if unknown): the name of
-     * the member it is saved under, or of the member whose verified username matches ('pm').
-     */
+    /** Everyone logged for a session. */
     public function attendees(int $sessionId): array
     {
         $st = $this->db->prepare(
@@ -138,27 +116,7 @@ class CommunityRecordsModel
         $this->db->prepare('DELETE FROM ch_attendance WHERE id=?')->execute([$rowId]);
     }
 
-    /**
-     * Turn pasted text into a preview. One person per line, or several on a line
-     * separated by commas:
-     *     D48213977
-     *     A48213977
-     *     SomeUser
-     *     Asha Verma
-     *     SomeUser, OtherUser, J48213977
-     *     SomeUser | excused | exam that day
-     * A Member ID is one letter (D, A, J or P: see MemberModel::ID_PREFIX) followed by digits;
-     * the format is checked by MemberModel::chapterFromMemberId(), so it is defined in one place.
-     * A line containing "|" is kept whole, because the reason after "excused" can contain commas.
-     *
-     * Each entry is tried in this order: Member ID, verified Wikimedia username, and (when
-     * $byName is true) a member's full name. A name must match exactly one Member ID; if two
-     * different members share it, the line is skipped so staff can paste the Member ID instead.
-     * A name containing a comma cannot be used, because commas separate people.
-     *
-     * Each result: kind (member | username | bad), member_id, username, name, status, note, label, key.
-     * Duplicates inside the paste are merged and counted in $dupes.
-     */
+    /** Turn pasted text into a preview. */
     public function previewLines(string $text, ?int &$dupes = 0, bool $byName = true): array
     {
         $dupes = 0;
@@ -271,20 +229,14 @@ class CommunityRecordsModel
         return $v ? (string) $v : null;
     }
 
-    // ------------------------------------------------------------------
     // Member names (staff lookup only)
-    // ------------------------------------------------------------------
 
     private static function normName(string $s): string
     {
         return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $s)));
     }
 
-    /**
-     * Name lookups, built once per request from the members table. Matching is done in PHP on
-     * purpose (see eligibilityFor): comparing strings across tables in SQL can trip
-     * "Illegal mix of collations". One person with several chapter rows counts once.
-     */
+    /** Name lookups, built once per request from the members table. */
     private function nameIndex(): array
     {
         if ($this->nameIndex !== null) return $this->nameIndex;
@@ -307,9 +259,7 @@ class CommunityRecordsModel
         return $this->nameIndex()['byName'][$key] ?? [];
     }
 
-    // ------------------------------------------------------------------
     // Technical contributors
-    // ------------------------------------------------------------------
 
     public function techActiveRow(string $memberId): ?array
     {
@@ -395,22 +345,14 @@ class CommunityRecordsModel
         return $d;
     }
 
-    // ------------------------------------------------------------------
     // Eligibility
-    // ------------------------------------------------------------------
 
-    /**
-     * Server-side answers for the Conversation Hour and technical questions. ALWAYS applied, from
-     * the first session on: with fewer than WINDOW sessions logged nobody qualifies by attendance
-     * (only the technical route is open). A lookup error is thrown, never swallowed, so callers
-     * fail closed. $verifiedUsername must be the member's VERIFIED username ('' if none).
-     */
+    /** Server-side answers for the Conversation Hour and technical questions. */
     public function eligibilityFor(string $memberId, string $verifiedUsername): array
     {
         $sessions = [];
         $all = true;
-        // Matching is done in PHP on purpose: comparing bound strings to literals/columns in SQL
-        // trips "Illegal mix of collations" on tables with different collations.
+        // Matched in PHP to avoid MySQL collation errors.
         $st = $this->db->prepare('SELECT member_id, wikimedia_username, status FROM ch_attendance WHERE session_id = :s');
         $mid = strtoupper(trim($memberId));
         $uname = mb_strtolower(trim($verifiedUsername));

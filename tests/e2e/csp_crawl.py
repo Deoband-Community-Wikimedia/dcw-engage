@@ -1,21 +1,4 @@
-"""
-Runtime check of the Content-Security-Policy against a real database and web server (runs in CI, see verify.yml).
-
-Starts `php -S`, signs in as an owner and as a member, crawls every page reachable by links (plus a few seeds), and for
-every HTML response checks it against ITS OWN header, the way a browser would:
-
-  - the header is present exactly once and has a nonce
-  - every inline <script> carries that same nonce (so it would run under enforcement)
-  - no inline event handlers, no javascript: URLs
-  - no <script src>, <iframe src> or <form action> pointing off this site
-  - nonces differ between responses
-
-Then it tests POST /csp-report (204, one clean log line, no query string or script text, 405 on GET, rate limit) and the
-three modes (report-only / enforce / off).
-
-Needs: an empty MariaDB database `engage`, PHP 8.2+, `pip install requests`, then `php tests/e2e/setup.php` to write a
-throwaway includes/config.php and load the schema and accounts. Run: python3 tests/e2e/csp_crawl.py
-"""
+"""Runtime check of the Content-Security-Policy against a real database and web server (runs in CI, see verify.yml)."""
 import os, re, subprocess, sys, time
 from html.parser import HTMLParser
 from urllib.parse import urlparse, urljoin
@@ -26,8 +9,7 @@ BASE = 'http://127.0.0.1:8000'
 CFG = REPO + '/includes/config.php'
 LOG = REPO + '/app_errors.log'
 
-# SEED: an owner owner@example.org / OwnerPass123 (two_factor_required=false in config.php for this run),
-#       a member A00000001 / MemberPass123!, and an event with id 1.
+# SEED: an owner owner@example.org / OwnerPass123, a member A00000001 / MemberPass123!, and an event with id 1.
 OWNER = ('owner@example.org', 'OwnerPass123')
 MEMBER = ('A00000001', 'MemberPass123!')
 

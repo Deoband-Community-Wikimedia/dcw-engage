@@ -1,16 +1,9 @@
 <?php
-// includes/mail/MemberSupportMail.php
-// Member support conversations (complaints, suggestions, questions; tracking IDs CM-, SG-, HQ-).
-// Privacy rule: these emails NEVER contain the message text, the subject line the member wrote,
-// or any staff name. They say that something is waiting and point at the signed-in dashboard.
-// Callers must not let the result change what staff see; a failed email never undoes a saved reply.
+// includes/mail/MemberSupportMail.php Member support conversations.
 require_once __DIR__ . '/CoreMail.php';
 
 class MemberSupportMail {
-    /**
-     * $kind: 'reply'  = DCW Support answered
-     *        'status' = the status changed (suggestion progress, or a conversation was resolved)
-     */
+    /** $kind: 'reply'  = DCW Support answered 'status' = the status changed */
     public static function update($email, $memberName, $trackingId, $kind = 'reply') {
         // Drop any age typed after the name ("Name (20)"); empty falls back to "member".
         $memberName = CoreMail::cleanName($memberName);

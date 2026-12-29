@@ -1,15 +1,7 @@
 <?php
 require_once __DIR__ . '/dates.php';
 
-// includes/points_claim_ui.php
-// The member's side of claiming points, shown inside /member/goodies:
-//   /member/goodies?view=claim        the claim form, the member's claims, and the ways to earn that are not claimable
-//   /member/goodies?claim=PC-XXXXXXXX one claim: status, the conversation, reply / withdraw
-// Needs includes/points_ui.php (points_h, points_cat_hue, points_cat_emoji) and models/PointClaimModel.php.
-// Styles: the .pc-* rules live in assets/css/engage.css (section "Claim points").
-//
-// Members never see who the reviewer is. Every reviewer message is labelled "DCW reviewer", and the model does not
-// hand reviewer emails (decided_by, message author) to this page at all. Keep it that way: never print them here.
+// includes/points_claim_ui.php The member's side of claiming points, shown inside /member/goodies.
 
 /** [label, colour token] for a claim as the member sees it. */
 function points_claim_status(array $c): array
@@ -30,11 +22,7 @@ function points_claim_css(): void
 {
 }
 
-/**
- * The claim form. $old is what the member typed last time (kept when a check fails).
- * $cooldowns is [activity id => "date it can be claimed again"] for activities still on cooldown; those tiles
- * are greyed out and cannot be picked.
- */
+/** The claim form. */
 function points_claim_render_form(array $activities, array $old = [], array $cooldowns = []): void
 {
     $ist      = new DateTimeZone('Asia/Kolkata');

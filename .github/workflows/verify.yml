@@ -35,8 +35,7 @@ jobs:
         exit $status
 
   php-syntax-check:
-    # Keep this job name stable: mark "PHP Syntax Check" as a required status check in
-    # Settings > Branches > main so a failing lint blocks the merge (and therefore the deploy).
+    # Keep this job name: branch protection requires it.
     name: PHP Syntax Check
     runs-on: ubuntu-latest
     steps:
@@ -134,8 +133,7 @@ jobs:
         php-version: '8.2'
         tools: composer:v2
 
-    # Reads composer.lock, so nothing needs installing. A known advisory fails the job;
-    # an abandoned package is only reported.
+    # Reads composer.lock, so nothing needs installing.
     - name: Audit locked dependencies
       run: composer audit --locked --abandoned=report
 

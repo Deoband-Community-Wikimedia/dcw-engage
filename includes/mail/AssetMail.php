@@ -1,10 +1,5 @@
 <?php
 // includes/mail/AssetMail.php
-//
-// Gadget loan emails to members. Same pattern as PointsMail / MemberSupportMail: wording here, sending in CoreMail.
-// They never contain an address or the staff member's name, and send the member to their dashboard to act.
-// Called through the Mailer facade (sendAssetIssued, sendAssetReturned, sendAssetAckReminder, sendAssetRecall,
-// sendAssetChatNotice, sendAssetPickupUpdate ...), see includes/mailer.php.
 
 require_once __DIR__ . '/CoreMail.php';
 
@@ -40,11 +35,7 @@ class AssetMail {
         ]);
     }
 
-    /**
-     * Reminder sent by staff to a member who has not yet accepted the loan agreement.
-     * $issuedLabel is a plain date like "14 Jan 2027" (the day the gadget was handed over).
-     * Never contains the staff member's name.
-     */
+    /** Reminder sent by staff to a member who has not yet accepted the loan agreement. */
     public static function ackReminder($email, $name, $tag, $gadget, $issuedLabel) {
         $url = self::url();
         $html = '<p>' . CoreMail::greeting($name) . '</p>'
@@ -76,10 +67,7 @@ class AssetMail {
         ]);
     }
 
-    /**
-     * A borrow request moved. $kind: approved | rejected | info | expired.
-     * The email never repeats the reviewer's words (the member reads them signed in) and never names a staff member.
-     */
+    /** A borrow request moved. */
     public static function requestUpdate($email, $name, $tracking, $kind) {
         $text = [
             'approved' => ['Your gadget request has been approved', 'Your request <strong>%s</strong> has been approved. The DCW team will coordinate the handover with you, and we will send another email once the gadget is handed over.'],
@@ -250,10 +238,7 @@ class AssetMail {
         ]);
     }
 
-    /**
-     * Generic "new message" notice for a recall chat. No message text and no names: the member reads it signed in.
-     * Throttled by the model (one per 6 hours while unread).
-     */
+    /** Generic "new message" notice for a recall chat. */
     public static function chatNotice($email, $name, $tag) {
         $url = self::url() . '#recall';
         $html = '<p>' . CoreMail::greeting($name) . '</p>'

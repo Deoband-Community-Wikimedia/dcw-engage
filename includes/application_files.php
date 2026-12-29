@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - the application_files table: which uploads each application's answers point at.
- *
- * It is an index, not the record. applications.form_data stays the source of truth, so /file still checks the
- * decoded answers, and bin/backfill_application_files.php can rebuild the table at any time. Before
- * migrations/034_application_files.sql has run, saving works as before and /file scans the answers.
- */
+/** The application_files table: which uploads each application's answers point at. */
 require_once __DIR__ . '/app_log.php';
 
 class ApplicationFiles {
@@ -25,10 +19,7 @@ class ApplicationFiles {
         return array_keys($paths);
     }
 
-    /**
-     * Makes the rows for one application match its answers. Never throws: saving an application must not fail
-     * because of the index. Returns false when the rows could not be written.
-     */
+    /** Makes the rows for one application match its answers. */
     public static function sync(PDO $db, int $appId, $formData): bool {
         try {
             $db->prepare('DELETE FROM application_files WHERE application_id = ?')->execute([$appId]);

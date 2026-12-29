@@ -6,18 +6,7 @@ require_once __DIR__ . '/../models/MemberAuthModel.php';
 require_once __DIR__ . '/../models/MemberCardModel.php';
 require_once __DIR__ . '/../models/EventCardModel.php';
 
-/**
- * DCW Engage - public event card check (/event-card/<token>), opened by scanning an event card's QR code.
- *
- * PUBLIC: no sign-in, and it does not use the session at all.
- *
- * The 32-character token identifies the card (see EventCardModel). The page shows only the first name and
- * last initial, the role and the event; never an email, an application or a full name. An unknown,
- * re-issued or removed token all get the same plain "not recognised" page, so nothing can be learned by guessing.
- * Rate limiting reuses MemberCardModel::allow() (30 checks per connection per minute).
- *
- * Not indexed and not cached. $eventCardToken comes from the router.
- */
+/** Public event card check (/event-card/<token>), opened by scanning an event card's QR code. */
 global $eventCardToken;
 
 header('Cache-Control: no-store, max-age=0');

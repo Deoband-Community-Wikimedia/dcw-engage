@@ -1,11 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests that a new application keeps the tracking ID reserved for its uploads. No framework needed:
- *
- * Runs saveApplication() against an in-memory SQLite database. Exits with status 1 if any check fails.
- */
+/** Tests that a new application keeps the tracking ID reserved for its uploads. */
 /** @preserveGlobalState disabled */
 final class ApplicationTrackingIdTest extends TestCase
 {

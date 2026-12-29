@@ -1,8 +1,5 @@
 <?php
-/**
- * DCW Engage - the goodies catalogue, stock and pictures.
- * Part of PointsModel, moved out unchanged (#391). It uses PointsModel's $pdo, constants and private helpers.
- */
+/** The goodies catalogue, stock and pictures. */
 require_once __DIR__ . '/GoodyImages.php';
 trait PointsCatalogue
 {
@@ -49,11 +46,7 @@ trait PointsCatalogue
     }
 
     /**
-     * Create ($id = null) or update a goody. $variantsCsv is "S, M, L".
-     * $stock is null when stock is not tracked, otherwise [size => quantity] (or [STOCK_ALL => quantity] when
-     * the goody has no sizes). Sizes missing from $stock count as 0.
-     * $maxPerOrder is the most units one order may hold (1 to 99), or null for no limit.
-     * Pictures are saved separately (setGoodyImages), so this never changes them.
+     * Create ($id = null) or update a goody.
      * @return array{ok:bool, error?:string, id?:int}
      */
     public function saveGoody(?int $id, string $name, string $description, int $cost, string $variantsCsv, bool $active, string $actorEmail, ?array $stock = null, ?int $maxPerOrder = null): array
@@ -105,10 +98,7 @@ trait PointsCatalogue
         return GoodyImages::decode($st->fetchColumn());
     }
 
-    /**
-     * Replace a goody's picture list. The caller has already stored the new files (GoodyImages::process) and
-     * deletes the dropped ones only after this succeeds.
-     */
+    /** Replace a goody's picture list. */
     public function setGoodyImages(int $id, array $images, string $actorEmail): void
     {
         $st = $this->pdo->prepare('UPDATE goodies SET images_json = :j WHERE id = :id');

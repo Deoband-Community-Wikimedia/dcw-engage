@@ -1,18 +1,5 @@
 <?php
-/**
- * "What happens next" block for success screens.
- *
- * A success message says that something worked; this says what the person should expect and where to look. Every
- * success screen uses it so the guidance looks the same and is escaped the same way.
- *
- *   echo engage_next_steps(
- *       ['Keep your tracking ID.', 'We will email you when the status changes.'],
- *       ['Check status' => '/track?id=DCW-1234', 'Back to home' => '/']
- *   );
- *
- * Steps are plain text (escaped here). Links are label => internal path; anything that is not a path on this site is
- * dropped, so a stray value cannot turn into an outside link.
- */
+/** "What happens next" block for success screens. */
 
 /** "+7 days" -> "7 days", "+1 day" -> "1 day", "+2 hours" -> "2 hours". '' when the setting is not in that form. */
 function engage_relative_time_text(string $relative): string

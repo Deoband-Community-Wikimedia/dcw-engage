@@ -1,12 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for includes/pii_scrub.php, the rules cron/scrub_pii.php applies to each application. No framework,
- * no database; it builds a throwaway folder in the system temp directory and removes it afterwards:
- *
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for includes/pii_scrub.php, the rules cron/scrub_pii.php applies to each application. */
 /** @preserveGlobalState disabled */
 final class PiiScrubTest extends TestCase
 {

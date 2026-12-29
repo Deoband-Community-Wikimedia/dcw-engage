@@ -1,9 +1,5 @@
 <?php
-/**
- * DCW Engage - runs the files in migrations/ once each and records them in schema_migrations.
- * Used by bin/migrate.php. MySQL/MariaDB commit on every ALTER/CREATE, so a failed file cannot be rolled back:
- * it stops there, stays unrecorded, and a person has to finish or undo it.
- */
+/** Runs the files in migrations/ once each and records them in schema_migrations. */
 class Migrator {
     private PDO $db;
     private string $dir;

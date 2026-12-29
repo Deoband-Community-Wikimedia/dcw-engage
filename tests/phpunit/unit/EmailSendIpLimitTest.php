@@ -1,10 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for EmailVerificationModel::allowSendFromIp().
- * Runs against in-memory SQLite (needs pdo_sqlite).
- */
+/** Tests for EmailVerificationModel::allowSendFromIp(). */
 /** @preserveGlobalState disabled */
 final class EmailSendIpLimitTest extends TestCase
 {

@@ -6,11 +6,7 @@ require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../includes/member_requests.php';
 require_once __DIR__ . '/../../includes/cert_rows.php';
 
-/**
- * DCW Engage - all certificates (/member/certificates).
- * Signed-in members only. Matched by the member's own verified email, exactly like the dashboard.
- * Search and year filter run in the database, 20 per page, so 100+ certificates stay fast.
- */
+/** All certificates (/member/certificates). */
 MemberSession::requireLogin();
 $member = MemberSession::current();
 $email  = strtolower((string) ($member['email'] ?? ''));

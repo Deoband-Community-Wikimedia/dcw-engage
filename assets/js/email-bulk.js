@@ -1,11 +1,4 @@
-/*
- * DCW Engage - /admin/email-bulk, the "Choose recipients" list.
- *
- * Adds a filter box, "Select all shown" / "Clear all shown" and a live "n of N selected" count. Without
- * JavaScript the list still works: every box is a plain checkbox and the tools stay hidden.
- * Only rows matching the filter are touched by the two buttons, so "filter, then clear" removes just those.
- * Nothing is sent from here; the ticked boxes are submitted with the form and checked again on the server.
- */
+/* /admin/email-bulk, the "Choose recipients" list. */
 (function () {
     'use strict';
     var tools = document.getElementById('eb-tools'), count = document.getElementById('eb-count');

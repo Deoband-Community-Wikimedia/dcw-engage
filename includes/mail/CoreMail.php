@@ -2,12 +2,6 @@
 require_once __DIR__ . '/../dates.php';
 
 // includes/mail/CoreMail.php
-//
-// The one place that knows how to talk to SMTP and how an email looks.
-// Every subject class (ApplicationMail, ReimbursementMail, MembershipMailer, ...) builds its
-// own wording and hands it to CoreMail::send(); none of them touch PHPMailer.
-//
-// Note: ensure `composer install` has been run for PHPMailer.
 if (file_exists(__DIR__ . '/../../vendor/autoload.php')) {
     require_once __DIR__ . '/../../vendor/autoload.php';
 }
@@ -19,18 +13,7 @@ class CoreMail {
         return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     }
 
-    /**
-     * Name for a salutation, with any age the applicant typed after it removed.
-     * Some forms ask for the age, and people put it in the name field:
-     *   "Name, 20"   "Name (20)"   "Name (20 years)"   "Name [20 yrs old]"   "Name - 20"
-     *   "Name 20"    "Name 20 years"   "Name, age 20"   "Name aged 20"   "20, Name"
-     *   "Name and 21 years"   "Name & 21"   "Name, and 21"   "Name and I am 21"
-     *   "Name, 20, Male"  (everything from the age onwards is dropped)
-     * A field label typed before the name is removed too: "Name: Aafi Khan, Age: 21" -> "Aafi Khan".
-     * Names that legitimately contain a comma ("Khan, Mohammad") or other text ("Ali and Sara") are left alone.
-     * Returns '' when nothing usable is left (callers then use their own fallback greeting).
-     * Use this only for what goes into an email; never to change what is stored.
-     */
+    /** Name for a salutation, with any age the applicant typed after it removed. */
     public static function cleanName($name) {
         $n = trim((string) $name);
         if ($n === '') {
@@ -44,8 +27,7 @@ class CoreMail {
         $n = preg_replace('/(?:\s*[,;|\/:]\s*|\s+[-–—]\s*)(?:aged?\s*[:\-]?\s*)?\d.*$/isu', '', $n);
         // "Name aged 20", "Name age 20"
         $n = preg_replace('/\s+aged?\s*[:\-]?\s*\d.*$/isu', '', $n);
-        // "Name and 21", "Name & 21 years", "Name, and 21", "Name and I am 21", "Name and aged 21":
-        // "and" (or "&") joining the name to an age. Needs a digit after it, so "Ali and Sara" is left alone.
+        // "Name and 21", "Name & 21 years", "Name, and 21", "Name and I am 21", "Name and aged 21".
         $n = preg_replace('/(?:\s*,\s*|\s+)(?:and\s+|&\s*)(?:(?:i\s*am|i\'m|aged?)\s*[:\-]?\s*)?\d.*$/isu', '', $n);
         // "20, Name": age first.
         $n = preg_replace('/^\d{1,3}\s*[,;:|\/\-–—]\s*/u', '', $n);
@@ -58,21 +40,7 @@ class CoreMail {
         return preg_match('/^\d+$/', $n) ? '' : $n;
     }
 
-    /**
-     * Short event name from a form title, for wording aimed at the respondent/applicant:
-     *   "Scholarship Application Form: Train-a-Wikipedian, 4th Edition" -> "Train-a-Wikipedian"
-     *   "Community Input: AI, Composition, Pedagogy, and Wiki Panel (January 2027)" -> "AI, Composition, Pedagogy, and Wiki Panel"
-     *   "Call for Fellows: Heritage Lens Fellowship (9th Iteration)" -> "Heritage Lens Fellowship"
-     * Strips, in this order:
-     *   1. a leading form-type label up to the first colon: either one that ends in form / application /
-     *      feedback / input / survey / registration / rsvp, or one that starts with "Call for"
-     *      ("Call for Fellows:", "Call for Applications:"). "Wikimedia Hackathon: Delhi" is left alone;
-     *   2. a trailing bracket that contains a digit, e.g. "(January 2027)" ("(AMU)" survives);
-     *   3. a trailing "4th Edition" or "9th Iteration" (with or without a comma or dash before it).
-     * Falls back to the full title if nothing would be left.
-     * Use this only for what goes into an email to the respondent/applicant; organizer alerts and
-     * dev logs keep the full title, and it must never be used to change what is stored.
-     */
+    /** Short event name from a form title, for wording aimed at the respondent/applicant. */
     public static function eventTitle($formTitle) {
         $full = trim((string) $formTitle);
         $t = $full;
@@ -102,11 +70,7 @@ class CoreMail {
         return self::appUrl() . '/member/request?id=' . rawurlencode((string) $trackingId);
     }
 
-    /**
-     * Salutation for member emails: "Dear <strong>Name</strong>," or "Dear Member," when no name
-     * is available. $html = false gives the plain-text version (no escaping, no tags).
-     * Any age typed after the name is dropped (see cleanName()).
-     */
+    /** Salutation for member emails: "Dear <strong>Name</strong>," or "Dear Member," when no name is available. */
     public static function greeting($name, $html = true) {
         $name = self::cleanName($name);
         if ($name === '') {
@@ -115,51 +79,13 @@ class CoreMail {
         return $html ? 'Dear <strong>' . self::e($name) . '</strong>,' : "Dear $name,";
     }
 
-    /**
-     * Formats a database timestamp (stored in UTC) for people in India,
-     * e.g. "28 Sep 2026, 6:55 PM IST". Always labelled, and uses explicit
-     * zones so it doesn't depend on the server's default PHP time zone.
-     */
+    /** Formats a database timestamp (stored in UTC) for people in India, e.g. "28 Sep 2026, 6:55 PM IST". */
     public static function formatExpiryIST($utcDatetime) {
         $text = ist_label($utcDatetime);
         return $text !== '' ? $text : (string) $utcDatetime . ' UTC';   // unreadable: show it as stored, labelled UTC
     }
 
-    /**
-     * Sends one email. Options:
-     *   to          string|array  recipient address(es)
-     *   to_name     string        display name (single recipient only)
-     *   subject     string        plain text, never HTML-escaped
-     *   html        string        INNER html; already escaped by the caller
-     *   alt         string        plain-text body
-     *   from_name   string        optional. Display name on the From line (default 'DCW Engage').
-     *                             The address is always the SMTP account's own mailbox.
-     *   reply_to    array         optional. [address, name] for a Reply-To header.
-     *   header_sub  string        optional. Small line under the title in the header
-     *                             (e.g. a club name). Plain text; escaped here.
-     *   footer_note string        optional. Leave it out for the default footer line
-     *   headers     array         optional. [name => value] extra headers (for example List-Unsubscribe). A name with
-     *                             anything but letters, digits and hyphens, or a value with a line break, is skipped.
-     *                             "This is an automated message; please do not reply."
-     *                             Pass '' to drop that line (emails people can reply to), or
-     *                             any plain text to show that instead. Escaped here.
-     *   attachments array         optional. A list of ['path' => file on disk, 'name' => file name shown to
-     *                             the recipient, 'type' => MIME type]. The file is read from 'path' while the
-     *                             email is sent and nothing is copied or stored, so 'path' may be PHP's own
-     *                             temporary upload file. If a file cannot be attached the email is NOT sent
-     *                             (false is returned), so a message that promises a document never goes out
-     *                             without it.
-     *   dev_result  bool          what to return when nothing is really sent
-     *                             (PHPMailer missing, or the placeholder host
-     *                             smtp.example.com). Senders whose callers show
-     *                             a fallback link when mail fails pass false;
-     *                             the rest pass true. This matches how each
-     *                             sender behaved before the split.
-     *   dev_log     string        line written to the error log in that case
-     *
-     * Returns true only when a message really went out, except for the
-     * dev_result case above.
-     */
+    /** Sends one email. */
     public static function send(array $o) {
         $config = self::config();
         $mailConfig = $config['mail'];
@@ -168,8 +94,7 @@ class CoreMail {
         $devLog = $o['dev_log'] ?? ('Email to ' . implode(', ', $to) . ': ' . $o['subject']);
 
         if (!class_exists('PHPMailer\PHPMailer\PHPMailer') || $mailConfig['host'] === 'smtp.example.com') {
-            // The full dev_log line (recipient, codes, links) is only written when app.debug is on, i.e. on a
-            // developer's machine. Otherwise a short line without personal data still shows that mail is off.
+            // The full dev_log line is only written when app.debug is on, i.e. on a developer's machine.
             if (!empty($config['app']['debug'])) {
                 app_log("DEV MODE: $devLog", false);   // unredacted: the developer needs the code or link
             } else {
@@ -179,9 +104,7 @@ class CoreMail {
         }
 
         $mail = new PHPMailer\PHPMailer\PHPMailer(true);
-        // PHPMailer defaults to ISO-8859-1, which mislabels our UTF-8 subject and body
-        // (an en dash showed up as "â€“", and ₹ would break too). Must be set before
-        // Subject/Body/AltBody are used.
+        // PHPMailer defaults to ISO-8859-1, which mislabels our UTF-8 subject and body.
         $mail->CharSet  = 'UTF-8';
         $mail->Encoding = 'base64';
         try {
@@ -192,14 +115,12 @@ class CoreMail {
             $mail->Password   = $mailConfig['pass'];
             $mail->Port       = $mailConfig['port'];
             // Encryption: port 465 uses implicit SSL, otherwise STARTTLS (e.g. 587).
-            // Set 'secure' in the mail config to override.
             $secure = $mailConfig['secure'] ?? ((int) $mailConfig['port'] === 465 ? 'ssl' : 'tls');
             if (!empty($secure)) {
                 $mail->SMTPSecure = $secure;
             }
 
-            // Same mailbox as always (that is what the SMTP account may send as);
-            // only the display name can change.
+            // Same mailbox as always (that is what the SMTP account may send as); only the display name can change.
             $mail->setFrom($mailConfig['user'], $o['from_name'] ?? 'DCW Engage');
             if (!empty($o['reply_to'][0])) {
                 $mail->addReplyTo($o['reply_to'][0], (string) ($o['reply_to'][1] ?? ''));
@@ -219,8 +140,7 @@ class CoreMail {
                 }
             }
 
-            // Attachments are read straight from the given path. addAttachment() throws when the file is
-            // missing or unreadable, which is caught below and makes this return false.
+            // Attachments are read straight from the given path. addAttachment throws when the file is missing or unreadable.
             foreach ((array) ($o['attachments'] ?? []) as $att) {
                 $mail->addAttachment((string) ($att['path'] ?? ''), (string) ($att['name'] ?? ''), 'base64', (string) ($att['type'] ?? ''));
             }
@@ -238,14 +158,7 @@ class CoreMail {
         return "<div class='btn-wrapper'><a href='" . self::e($url) . "' class='btn'>" . self::e($label) . "</a></div>";
     }
 
-    /**
-     * The look shared by every DCW Engage email. $innerHtml must already be escaped by the caller.
-     * $headerSub (plain text, optional) is shown under the title, e.g. a club name.
-     * $footerNote (plain text, optional) controls the last footer line:
-     *   null = the default "automated message; please do not reply" line (ordinary system emails);
-     *   ''   = no extra line at all (emails people can reply to, e.g. scholarship decision letters);
-     *   text = that text instead.
-     */
+    /** The look shared by every DCW Engage email. */
     public static function template($innerHtml, $headerSub = null, $footerNote = null) {
         $subLine = ($headerSub !== null && $headerSub !== '')
             ? "<div style='margin-top:6px; font-size:15px; opacity:0.9;'>" . self::e($headerSub) . "</div>"

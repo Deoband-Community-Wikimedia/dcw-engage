@@ -1,14 +1,4 @@
--- DCW Engage - one-time import of Template:DCW/Members (Meta-Wiki) into the public members list.
--- Run AFTER member_public_directory.sql (that creates the legacy_members table).
--- This is DATA, not schema, so it is deliberately NOT part of database.sql.
--- Run it in a client that uses utf8mb4 (phpMyAdmin does): one username is in Arabic script.
---
--- chapter = '' means "club not known or not one of the four Engage clubs". Those people show in the
--- "Listed before Engage" section without a club.
--- A legacy entry is hidden automatically once the same username is on Engage (listed, struck off or
--- opted out), so nobody appears twice and opt-outs always win.
--- To remove someone: /admin/public-directory (Remove button), or DELETE FROM legacy_members WHERE username = '...';
--- Safe to re-run: INSERT IGNORE and the unique key on (username, chapter).
+-- One-time import of Template:DCW/Members (Meta-Wiki) into the public members list.
 
 -- DCW Generic Community (includes Executive Board / Board / Programs rows: CHECK this mapping)
 INSERT IGNORE INTO legacy_members (username, chapter, added_at) VALUES

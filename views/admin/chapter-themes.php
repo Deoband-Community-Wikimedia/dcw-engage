@@ -1,10 +1,5 @@
 <?php
-/**
- * Owner-only preview of the chapter themes: /admin/chapter-themes[?chapter=amu]
- *
- * Shows a sample member page in each chapter's colors and logo, so owners can check the look
- * without signing in as a member. It uses a made-up sample member, never real member data.
- */
+/** Owner-only preview of the chapter themes: /admin/chapter-themes[?chapter=amu] */
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/engage_page.php';

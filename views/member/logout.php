@@ -3,7 +3,6 @@ require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/member_session.php';
 
 // "Sign out on all devices" is a POST with a CSRF token, so a link or an image on another site cannot trigger it.
-// A plain sign out (a link, as before) only ends this device.
 $all = $_SERVER['REQUEST_METHOD'] === 'POST'
     && !empty($_POST['all'])
     && CSRF::validate($_POST['csrf_token'] ?? '');

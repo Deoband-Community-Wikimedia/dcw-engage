@@ -1,8 +1,5 @@
 <?php
-/**
- * DCW Engage - the confidentiality agreement every team account accepts before using the workspace.
- * Raise the version when the text changes: everyone is then asked to accept again.
- */
+/** The confidentiality agreement every team account accepts before using the workspace. */
 const TEAM_AGREEMENT_VERSION = 1;
 
 /** Trusted HTML (no user input in it). */

@@ -1,8 +1,5 @@
 <?php
-// includes/mail/ReimbursementMail.php
-// Emails for reimbursement requests (tracking IDs start "RB-").
-// Reimbursement is MEMBERS ONLY: requests are made and followed while signed in
-// (/member/support, /member/request), so there is no email-verification step any more.
+// includes/mail/ReimbursementMail.php Emails for reimbursement requests (tracking IDs start "RB-").
 require_once __DIR__ . '/CoreMail.php';
 
 class ReimbursementMail {
@@ -28,30 +25,7 @@ class ReimbursementMail {
         ]);
     }
 
-    /**
-     * Notifies a member that their request's status changed.
-     *
-     * Only applicant-facing statuses are sent:
-     *   'Approved for Payment', 'Rejected', 'Paid', 'Info Requested'.
-     * 'Payment Failed' and 'Discarded' are refused here (return false): the first is a signal
-     * from finance back to an admin that the transfer needs fixing, not a message for the
-     * member, who has done nothing wrong; the second must be silent.
-     *
-     * 'Info Requested': the email only asks the member to sign in and open the request.
-     * The reviewer's question is NEVER put in the email (it stays behind the member
-     * sign-in, and the reviewer stays anonymous), so $note is ignored for this status.
-     * The email does state the reply deadline (ReimbursementModel::INFO_EXPIRY_DAYS days),
-     * after which bin/expire_info_requests.php closes the request as unsuccessful.
-     *
-     * $paymentReference is the transaction reference (UTR / transaction ID)
-     * finance recorded when marking the request paid. Only used for 'Paid',
-     * so the member can match the payment against their own statement.
-     *
-     * $amountPaise / $amountNote: for 'Approved for Payment' this is the approved amount,
-     * for 'Paid' the amount actually paid. $amountNote is the reason the amount differs from
-     * the previous figure (pass '' when it doesn't); the member sees it. They are ignored for
-     * every other status, and never carry internal notes.
-     */
+    /** Notifies a member that their request's status changed. */
     public static function statusUpdate($email, $applicantName, $trackingId, $eventTitle, $status, $note = '', $paymentReference = '', $amountPaise = null, $amountNote = '') {
         // Never tell the member about internal-only states, even if a caller forgets.
         if (in_array($status, ['Payment Failed', 'Discarded'], true)) {

@@ -1,17 +1,8 @@
 <?php
-/**
- * DCW Engage - Reimbursements: send-back, messages and resubmission.
- * Part of ReimbursementModel, moved out unchanged (#391). It uses ReimbursementModel's $db, constants and helpers.
- */
+/** Reimbursements: send-back, messages and resubmission. */
 trait ReimbursementSendBack
 {
-    // ------------------------------------------------------------------
     // Reviewer <-> applicant messages ("Info Requested")
-    //
-    // The applicant only ever sees "DCW reviewer". The reviewer's identifier
-    // is stored for audit and is deliberately NOT in any applicant-facing
-    // SELECT.
-    // ------------------------------------------------------------------
 
     private function cleanMessage($message) {
         $message = trim((string) $message);
@@ -49,11 +40,7 @@ trait ReimbursementSendBack
     }
 
     /**
-     * Reviewer needs more input. Moves Submitted/Under Review -> Info
-     * Requested and stores the question in one transaction. Returns false if
-     * someone else got there first. The caller should email the applicant a
-     * "please check your request" nudge WITHOUT the message text.
-     *
+     * Reviewer needs more input.
      * @throws \InvalidArgumentException if the message is too short or long
      */
     public function requestInfo($requestId, $reviewerIdentifier, $message) {
@@ -83,10 +70,7 @@ trait ReimbursementSendBack
     }
 
     /**
-     * Finance's payment failed and the payout details look wrong: send the claim to the applicant to
-     * correct them. Payment Failed -> Info Requested with payment_fix = 1. The approved amount is kept.
-     * Returns false if someone else got there first. Email the applicant the usual nudge, without the text.
-     *
+     * Finance's payment failed and the payout details look wrong: send the claim to the applicant to correct them.
      * @throws \InvalidArgumentException if the message is too short or long
      */
     public function requestPaymentFix($requestId, $reviewerIdentifier, $message) {
@@ -112,12 +96,8 @@ trait ReimbursementSendBack
     }
 
     /**
-     * Applicant gives corrected payout details after a failed payment. Checks them the way a new claim
-     * does, stores them, and moves Info Requested -> Submitted so reviewers re-approve it (the approved
-     * amount stays). Returns false if the claim is not waiting on payout details from this applicant.
-     *
+     * Applicant gives corrected payout details after a failed payment.
      * @param array $payment same shape as createRequest(): method, upi_id, bank_account_name,
-     *                       bank_account_number, bank_account_number_confirm, bank_ifsc
      * @throws \InvalidArgumentException on any validation failure
      */
     public function resubmitPayment($trackingId, $email, array $payment, $note) {
@@ -204,14 +184,7 @@ trait ReimbursementSendBack
         return $stmt->fetchAll();
     }
 
-    /**
-     * The applicant's own editable claim, for the draft form on /member/request. Only
-     * returned while 'Info Requested' and the tracking ID + email pair
-     * matches. Event name/date and each expense's category, description,
-     * amount, and whether a receipt is on file (has_receipt). The receipt
-     * PATH is never returned, and neither are the payment method or any
-     * UPI/bank fields.
-     */
+    /** The applicant's own editable claim, for the draft form on /member/request. */
     public function getDraftForApplicant($trackingId, $email) {
         $stmt = $this->db->prepare(
             "SELECT id, event_name, event_date
@@ -244,11 +217,7 @@ trait ReimbursementSendBack
         ];
     }
 
-    /**
-     * A corrected event date must still be a real past date, and within the
-     * claim window measured from when the claim was ORIGINALLY filed (the
-     * window was met then; resubmitting later must not retroactively fail).
-     */
+    /** A corrected event date must be past and within the original claim window. */
     private function validateEditedEventDate($raw, $createdAt) {
         $raw = trim((string) $raw);
         $tz = new \DateTimeZone(self::CLAIM_TIMEZONE);
@@ -273,39 +242,7 @@ trait ReimbursementSendBack
 
     /**
      * Applicant corrects the claim and answers the reviewer, via /member/request.
-     * Saves the event name/date and the full list of expenses, recomputes the
-     * total HERE, stores the note (with a line listing what changed, visible to
-     * the reviewer) and moves Info Requested -> Submitted, all in one
-     * transaction.
-     *
-     * The applicant may change each expense's category, description, amount and
-     * receipt, add new expenses, and drop existing ones. Not editable here:
-     * payment method/details. If the new total would exceed the UPI cap on a
-     * UPI claim, it is refused (the payment method can't be changed from this
-     * page).
-     *
-     * $items is the complete list of expenses the claim should have after
-     * this call, in display order. Each entry:
-     *   'id'             int     an existing expense's id, or 0 for a new one
-     *   'category'       string
-     *   'description'    string
-     *   'amount_paise'   int
-     *   'receipt_path'   string  path of a NEWLY uploaded receipt, or '' to leave the receipt alone
-     *   'remove_receipt' bool    drop the current receipt (ignored when a new one is given)
-     * An existing expense that is not listed is deleted. Ids that do not belong
-     * to this request are refused.
-     *
-     * $allowedCategories: the categories currently offered by the form. A new
-     * or changed category must be one of them; an unchanged old category is
-     * always kept as it was. Pass [] to skip the check.
-     *
-     * Files: this method only stores paths. The caller deletes its freshly
-     * uploaded files when this returns false or throws, and deletes the files
-     * listed in the returned 'obsolete_receipts' (receipts that were replaced,
-     * removed, or belonged to a deleted expense) after a successful call.
-     *
      * @return array|false ['obsolete_receipts' => string[]] on success;
-     *                     false if the pair doesn't match or the request is no longer waiting on the applicant
      * @throws \InvalidArgumentException on any validation failure
      */
     public function resubmitDraft($trackingId, $email, $eventName, $eventDate, array $items, $note, array $allowedCategories = []) {

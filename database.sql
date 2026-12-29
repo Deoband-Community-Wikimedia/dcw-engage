@@ -1,115 +1,10 @@
--- ============================================================================
 -- DCW Engage Portal - complete database schema
--- ============================================================================
---
--- This file creates every table the application uses. For a fresh install
--- it is the only SQL file you need:
---
---     mysql -u root -p your_database_name < database.sql
---
--- (Create the empty database first. On shared hosting you can import this
--- file through phpMyAdmin instead.)
---
--- WHAT IS IN HERE
---
---   1. Organizer accounts, roles and security   admin_users, admin_user_roles,
---                                               admin_invites, password_resets,
---                                               admin_2fa, admin_recovery_codes,
---                                               admin_review_filters,
---                                               audit_log, remember_tokens,
---                                               rate_limit_hits
---   2. Forms and applications                   forms, applications,
---                                               application_dispatches,
---                                               application_notes, application_history,
---                                               magic_links,
---                                               email_verifications,
---                                               feedback_responses,
---                                               scholarship_letters,
---                                               award_confirm_settings,
---                                               award_confirmations
---   3. Membership                               members, member_password_tokens,
---                                               member_profile, member_strikes,
---                                               membership_scopes,
---                                               membership_decisions,
---                                               membership_id_links,
---                                               member_directory_optout,
---                                               legacy_members
---   4. Membership cards                         member_cards, member_card_hits
---   5. Member support                           member_tickets,
---                                               member_ticket_messages,
---                                               internal_notes
---   6. Internet support                         internet_requests,
---                                               internet_request_messages,
---                                               internet_settings
---   7. Reimbursements                           reimbursement_forms,
---                                               reimbursement_eligibility,
---                                               reimbursement_requests,
---                                               reimbursement_line_items,
---                                               reimbursement_settings,
---                                               reimbursement_global_eligibility,
---                                               reimbursement_request_messages
---   8. Tech issues                              tech_issues, tech_issue_messages
---   9. Community records                        ch_sessions, ch_attendance,
---                                               ch_eligibility_snapshots,
---                                               tech_contributors
---  10. Goodies (member points)                  activity_types, events,
---                                               event_attendance, point_awards,
---                                               goodies, redemptions,
---                                               points_ledger, ch_session_hosts,
---                                               point_claims,
---                                               point_claim_messages
---  11. Event cards (printed participation       card_events,
---      cards, e.g. Train a Wikipedian)          card_participants
---  12. Gadgets (DCW-owned equipment on loan)    assets, asset_requests,
---                                               asset_request_messages,
---                                               asset_loans, asset_loan_messages,
---                                               asset_recalls, asset_pickups,
---                                               asset_message_reads, asset_defaults, asset_reports,
---                                               asset_reminders, asset_events
---  13. Wikimedia activity                       wiki_activity_members,
---                                               wiki_activity_wikis,
---                                               wiki_activity_daily
---
---  14. Contests                                 contests, contest_participants,
---                                               contest_pages, contest_revision_words,
---                                               contest_rewards, contest_winners
 
--- Tables are ordered so that every foreign key points at a table created
--- earlier in the file.
---
--- GOOD TO KNOW
---
---   * Schema only, apart from the starter rows at the very end of the file
---     (see "Default settings rows": two settings rows, plus a draft set of
---     Goodies activity types and inactive goodies). There are no
---     AUTO_INCREMENT counters, no DEFINER clauses and no credentials. Real
---     configuration lives in the git-ignored includes/config.php (and, if you
---     use them, includes/certs_db.php and includes/events_db.php).
---
---   * Safe to re-run. Every table uses CREATE TABLE IF NOT EXISTS and the
---     default rows use INSERT IGNORE, so importing again will not touch
---     tables (or data) that already exist.
---
---   * Portable. Tables use the utf8mb4_unicode_ci collation and JSON
---     columns, which work on MySQL 8.0+ and MariaDB 10.4+.
---
---   * No organizer account is seeded: a committed password hash is a
---     password everyone has. After importing, create the first owner from
---     the terminal:
---
---         php bin/create_admin.php admin@example.com
---
---   * migrations/ is for UPGRADING an install that was set up before a table
---     or column existed. Do not run it on a database you just created from
---     this file.
---
--- ============================================================================
+-- Tables are ordered so that every foreign key points at a table created earlier in the file.
 
 SET NAMES utf8mb4;
 
--- ============================================================
 -- Organizer accounts, roles and security
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `admin_users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -193,9 +88,7 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
   CONSTRAINT `audit_log_ibfk_1` FOREIGN KEY (`actor_id`) REFERENCES `admin_users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Two-factor sign-in (TOTP) for staff. See includes/totp.php and models/TwoFactorModel.php.
--- One row per staff account that has two-factor on. No row = off. The secret is AES-256-GCM encrypted
--- (includes/crypto.php); last_step is the newest 30-second step already accepted, so a code cannot be used twice.
+-- Two-factor sign-in (TOTP) for staff.
 CREATE TABLE IF NOT EXISTS `admin_2fa` (
   `admin_id` int(11) NOT NULL,
   `secret_enc` varbinary(255) NOT NULL,
@@ -217,12 +110,7 @@ CREATE TABLE IF NOT EXISTS `admin_recovery_codes` (
   CONSTRAINT `fk_admin_recovery_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- "Keep me signed in": one row per remembered device (organizer or member). See includes/remember.php.
---   user_type       'admin' (user_id = admin_users.id) or 'member' (user_id = members.id); no foreign key, two tables
---   selector        public half of the cookie, unique
---   validator_hash  SHA-256 of the secret half of the cookie (the secret itself is never stored)
---   pw_stamp        the account's password stamp when remembered; a changed password makes the token useless
---   expires_at      about 6 months after last use, moved forward on use. All dates UTC.
+-- "Keep me signed in": one row per remembered device (organizer or member).
 CREATE TABLE IF NOT EXISTS `remember_tokens` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_type` enum('admin','member') NOT NULL,
@@ -240,10 +128,7 @@ CREATE TABLE IF NOT EXISTS `remember_tokens` (
   KEY `idx_remember_expires` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Rate limiting for admin login, /track and /member/forgot-id. See includes/rate_limiter.php.
---   bucket    which limit the hit counts against ('admin_login', 'track', 'forgot_id')
---   key_hash  HMAC-SHA256 of the account or IP (never the plain value)
---   hit_at    UTC. A limit is "N hits within W seconds". Rows older than a day are deleted while in use.
+-- Rate limiting for admin login, /track and /member/forgot-id.
 CREATE TABLE IF NOT EXISTS `rate_limit_hits` (
   `id` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
   `bucket` varchar(32) NOT NULL,
@@ -254,16 +139,9 @@ CREATE TABLE IF NOT EXISTS `rate_limit_hits` (
   KEY `idx_rate_hit_at` (`hit_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Forms and applications
--- ============================================================
 
--- The kind of a form is the schema's "kind" key (see FormModel::kindOf()):
---   (no key)      program application
---   scholarship   scholarship / fellowship (committee letters, award confirmation)
---   swag          swag: an accepted application can be marked Dispatched
---   feedback      feedback form (responses live in feedback_responses)
--- Membership forms are recognised by their slug, not by a stored kind.
+-- The kind of a form is the schema's "kind" key.
 CREATE TABLE IF NOT EXISTS `forms` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `form_type` varchar(100) NOT NULL,
@@ -276,12 +154,7 @@ CREATE TABLE IF NOT EXISTS `forms` (
   UNIQUE KEY `form_type` (`form_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- letter_sent_at: when the scholarship award / decline letter went out.
--- letter_failed:  1 only when a decision was saved but its letter could not be sent
---                 (drives the "Resend letter" button). Applications decided before
---                 letters were switched on stay 0, so they never show a resend button.
--- status 'Dispatched': swag only. Set by ApplicationModel::dispatch() (Accepted -> Dispatched, with
---                 courier details in application_dispatches); no other code path can set it.
+-- letter_sent_at: when the scholarship award / decline letter went out. letter_failed.
 CREATE TABLE IF NOT EXISTS `applications` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tracking_id` varchar(12) DEFAULT NULL,
@@ -312,11 +185,7 @@ CREATE TABLE IF NOT EXISTS `application_files` (
   CONSTRAINT `application_files_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Swag: courier details of a dispatched application, one row each. Removed with the application
--- (ON DELETE CASCADE) and by the PII scrub 30 days after dispatch (cron/scrub_pii.php).
---   awb            the courier's consignment number; not the DCW- tracking ID
---   tracking_url   optional link pasted from the courier's site
---   email_sent_at  UTC; NULL = the applicant has not been emailed ("Send dispatch email again" is offered)
+-- Swag: courier details of a dispatched application, one row each.
 CREATE TABLE IF NOT EXISTS `application_dispatches` (
   `application_id` int(11) NOT NULL,
   `courier` varchar(60) NOT NULL,
@@ -368,10 +237,7 @@ CREATE TABLE IF NOT EXISTS `magic_links` (
   CONSTRAINT `magic_links_ibfk_1` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Email verification codes (8-character OTP typed into the page the visitor has open).
--- token_hash holds an HMAC-SHA256 of (form|email|code), 64 hex chars.
--- attempts counts wrong guesses spent against a code; the cap is enforced in
--- EmailVerificationModel::consume().
+-- Email verification codes, stored hashed.
 CREATE TABLE IF NOT EXISTS `email_verifications` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `form_id` int(11) DEFAULT NULL,
@@ -404,13 +270,7 @@ CREATE TABLE IF NOT EXISTS `feedback_responses` (
   CONSTRAINT `fk_feedback_form` FOREIGN KEY (`form_id`) REFERENCES `forms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Scholarship letters: committee-written award / decline emails that replace the
--- standard status email when a scholarship application is Accepted / Rejected.
--- One row per form. No foreign key on purpose: keeps this independent of the
--- exact type of forms.id.
---   enabled: 1 = Accept / Reject send these letters instead of the status email
---   *_body:  wikitext subset, rendered by MiniWikiText
---   version: +1 on every save; written to the app log with each send
+-- Committee-written award and decline emails for scholarship applications.
 CREATE TABLE IF NOT EXISTS `scholarship_letters` (
   `form_id` int(11) NOT NULL,
   `enabled` tinyint(1) NOT NULL DEFAULT 0,
@@ -424,14 +284,7 @@ CREATE TABLE IF NOT EXISTS `scholarship_letters` (
   PRIMARY KEY (`form_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Award confirmation: awardees open a private link, accept or decline the scholarship, and share
--- travel and stay details. One settings row per form, one confirmation row per awarded application.
--- Both tables are removed together with the form / application (ON DELETE CASCADE), so no personal
--- answers are left behind.
---   award_confirm_settings.deadline_at   UTC, like forms.deadline_at; typed and shown in IST
---   award_confirm_settings.fields_text   the questions, one per line: Label | type | required/optional | choices
---   award_confirmations.token            the private link, /confirm/<token>
---   award_confirmations.answers_enc      encrypted JSON (AES-256-GCM, security.field_encryption_key)
+-- Awardees confirm or decline a scholarship through a private link.
 CREATE TABLE IF NOT EXISTS `award_confirm_settings` (
   `form_id` int(11) NOT NULL,
   `enabled` tinyint(1) NOT NULL DEFAULT 0,
@@ -462,9 +315,7 @@ CREATE TABLE IF NOT EXISTS `award_confirmations` (
   CONSTRAINT `fk_ac_application` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Membership
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `members` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -556,15 +407,7 @@ CREATE TABLE IF NOT EXISTS `membership_id_links` (
   KEY `idx_member` (`member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Public members directory (/members). Everyone with a verified Wikimedia username is listed
--- unless they opt out or are struck off.
---   member_directory_optout  a row = this Member ID asked not to be listed (delete the row to list again).
---                            Keyed on the Member ID, so the choice covers every chapter the person holds.
---   legacy_members           people imported once from the old Meta-Wiki list (Template:DCW/Members).
---                            Shown in "Listed before Engage" until the same username is on Engage; opt-outs
---                            and strikes always win. chapter '' = club not known. The username is
---                            utf8mb4_bin (case-sensitive) because Wikimedia usernames are.
---                            The data itself is in migrations/061_legacy_members_import.sql, not here.
+-- Public members directory (/members).
 CREATE TABLE IF NOT EXISTS `member_directory_optout` (
   `member_id` varchar(32) NOT NULL,
   `hidden_at` datetime NOT NULL,
@@ -581,9 +424,7 @@ CREATE TABLE IF NOT EXISTS `legacy_members` (
   UNIQUE KEY `uq_legacy_user_chapter` (`username`,`chapter`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Membership cards
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `member_cards` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -603,9 +444,7 @@ CREATE TABLE IF NOT EXISTS `member_card_hits` (
   PRIMARY KEY (`ip_hash`,`window_start`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Member support (conversations and internal notes)
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `member_tickets` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -652,9 +491,7 @@ CREATE TABLE IF NOT EXISTS `internal_notes` (
   KEY `idx_queue_request` (`queue`,`request_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Internet support
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `internet_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -722,9 +559,7 @@ CREATE TABLE IF NOT EXISTS `internet_settings` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Reimbursements
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `reimbursement_forms` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -831,9 +666,7 @@ CREATE TABLE IF NOT EXISTS `reimbursement_request_messages` (
   CONSTRAINT `fk_reimb_msg_request` FOREIGN KEY (`request_id`) REFERENCES `reimbursement_requests` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Tech issues
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `tech_issues` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -869,9 +702,7 @@ CREATE TABLE IF NOT EXISTS `tech_issue_messages` (
   CONSTRAINT `fk_msg_issue` FOREIGN KEY (`issue_id`) REFERENCES `tech_issues` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Community records (Conversation Hour attendance, tech contributors)
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `ch_sessions` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -926,19 +757,7 @@ CREATE TABLE IF NOT EXISTS `tech_contributors` (
   KEY `idx_member` (`member_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Goodies (non-expiring member points, redeemable for DCW goodies)
---
--- member_id is the Member ID from the members table: one letter and 8 digits
--- (for example A48213977), shared by every chapter a person holds, so points
--- follow the person. It is VARCHAR(40) with no foreign key because members
--- has one row per chapter under the same ID. Same utf8mb4_unicode_ci
--- collation as members, so joining on member_id is safe.
---
--- Points are never edited. points_ledger is append-only: the balance
--- is SUM(points) per member, and corrections are new rows.
--- Timestamps are stored in UTC and shown in IST.
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `activity_types` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -987,8 +806,6 @@ CREATE TABLE IF NOT EXISTS `event_attendance` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Everything that can become points passes through here first.
--- Under SECOND_APPROVAL_AT (150, see PointsModel) the creating reviewer's action is the approval.
--- At or over it, a different reviewer must approve before a ledger row exists.
 CREATE TABLE IF NOT EXISTS `point_awards` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `member_id` varchar(40) NOT NULL,
@@ -1032,12 +849,7 @@ CREATE TABLE IF NOT EXISTS `goodies` (
   UNIQUE KEY `uniq_goody_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- delivery_method .. email_sent_at record how an order was sent when it is marked Shipped:
---   delivery_method   'courier' (courier + consignment/AWB number, optional tracking link)
---                     or 'hand'  (handed over personally: who, where, when, in handover_note)
---   dispatched_by     the reviewer, dispatched_at the time (UTC, shown in IST)
---   email_sent_at     when the member was emailed; NULL = not emailed yet ("Send email again" is offered)
--- None of this is personal data like the address is, so it stays after shipping_json is scrubbed.
+-- Delivery_method .. email_sent_at record how an order was sent when it is marked Shipped.
 CREATE TABLE IF NOT EXISTS `redemptions` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tracking_id` varchar(12) NOT NULL,               -- e.g. 'GD-7K4N9XQ2', unrelated to id
@@ -1120,7 +932,6 @@ CREATE TABLE IF NOT EXISTS `points_ledger` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Who hosted each Conversation Hour session (ch_sessions has no host), so hosts can be awarded points.
--- Kept apart from the Community records tables: logging attendance and awarding points are different roles.
 CREATE TABLE IF NOT EXISTS `ch_session_hosts` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `session_id` int(10) UNSIGNED NOT NULL,
@@ -1132,16 +943,7 @@ CREATE TABLE IF NOT EXISTS `ch_session_hosts` (
   CONSTRAINT `fk_ch_host_session` FOREIGN KEY (`session_id`) REFERENCES `ch_sessions` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Goodies: members can claim points
---
--- A claim is a member's request for points for something DCW does not log
--- itself (a first edit, mentoring a newcomer, ...). A reviewer approves it,
--- which creates an ordinary point_awards row with source_ref 'claim-<id>'
--- (so the second-approval rule, strikes, audit log and the unique keys that
--- stop double awards apply exactly as for any other award), or rejects it,
--- or asks for more information. Timestamps are UTC, shown in IST.
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `point_claims` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1181,31 +983,7 @@ CREATE TABLE IF NOT EXISTS `point_claim_messages` (
   CONSTRAINT `fk_claim_msg_claim` FOREIGN KEY (`claim_id`) REFERENCES `point_claims` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Event cards (printed participation cards, e.g. Train a Wikipedian)
---
--- An organizer or owner creates an event, adds its people (mentees imported
--- from CONFIRMED scholarship awardees, organisers and facilitators added by
--- hand or by CSV) and downloads a print file. See EventCardModel.
---
--- Separate from the Goodies "events" table above on purpose: that one records
--- who attended for points; these tables exist only to print and verify cards.
--- The card_ prefix keeps the two apart.
---
---   card_participants.token           random 32 characters; the QR code on the back opens
---                                     /event-card/<token>. The token says nothing about the person.
---                                     Re-issuing a card overwrites it, so the old QR stops working;
---                                     removing a person deletes the row, which does the same.
---   card_participants.application_id  the scholarship application a mentee was imported from. The UNIQUE
---                                     key stops one application being imported twice into one event.
---                                     NULL for organisers and facilitators (several NULLs are allowed).
---   card_participants.name            the name exactly as printed; editable before printing
---   card_participants.affiliation     empty means "Deoband Community Wikimedia" on the card
---   card_events.logo_key              file name without extension in assets/chapters/ (png or svg)
---
--- Deleting an event deletes its participants (ON DELETE CASCADE), which is the retention rule:
--- delete the event once the cards are no longer needed.
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `card_events` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1235,16 +1013,7 @@ CREATE TABLE IF NOT EXISTS `card_participants` (
   CONSTRAINT `fk_card_participants_application` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Default settings rows
---
--- internet_settings and reimbursement_settings each hold a single row
--- (id = 1) that the app reads. Nothing else creates it, so a fresh install
--- would otherwise have both programmes stuck closed with no way to switch
--- them on. Both rows start SWITCHED OFF (is_active = 0); an organizer turns
--- them on from the admin workspace. INSERT IGNORE leaves any existing row
--- untouched.
--- ============================================================
 
 INSERT IGNORE INTO `internet_settings` (`id`, `is_active`, `max_amount_paise`)
 VALUES (1, 0, 100000);
@@ -1252,10 +1021,7 @@ VALUES (1, 0, 100000);
 INSERT IGNORE INTO `reimbursement_settings` (`id`, `is_active`, `cash_threshold_paise`, `expense_categories`, `instructions`)
 VALUES (1, 0, 80000, JSON_ARRAY('Travel', 'Accommodation', 'Food', 'Other'), NULL);
 
--- Goodies starter data: a draft to adjust, not a decision. Goodies are seeded
--- INACTIVE so nothing shows to members until a support reviewer has set real
--- prices and switched them on. INSERT IGNORE (activity_types.code and
--- goodies.name are unique) means a re-run never duplicates or overwrites rows.
+-- Goodies starter data: a draft to adjust, not a decision.
 INSERT IGNORE INTO `activity_types` (`code`,`name`,`category`,`points`,`needs_evidence`,`min_attendees`,`below_min_points`,`one_time`) VALUES
   ('ch_attend',            'Attend a Conversation Hour',                'learn',      20,  0, NULL, NULL, 0),
   ('ch_host',              'Host a Conversation Hour',                  'community',  100, 0, 3,    50, 0),
@@ -1272,8 +1038,7 @@ INSERT IGNORE INTO `goodies` (`name`,`description`,`points_cost`,`variants_json`
   ('Mug',          'DCW mug.',            300, NULL, 1,    0),
   ('T-shirt',      'DCW T-shirt.',        500, JSON_ARRAY('S','M','L','XL','XXL'), 1, 0);
 
--- A sensible starting set of claimable activities; reviewers can change it
--- from the Activities and points tab. Safe to re-run.
+-- A sensible starting set of claimable activities; reviewers can change it from the Activities and points tab.
 UPDATE `activity_types` SET `member_claimable` = 1
  WHERE `code` IN ('first_edit','mentor_first_edit','mentor_first_article');
 
@@ -1284,23 +1049,9 @@ VALUES ('edits_100_30d','Made 100+ edits in the last 30 days','contribute',100,1
 INSERT IGNORE INTO `activity_types` (`code`,`name`,`category`,`points`,`is_active`)
 VALUES ('contest_prize','Contest prize','contribute',1,0);
 
--- ============================================================
 -- Gadgets (assets): inventory, borrow requests, loans, quarterly reports
---
--- member_id is the Member ID from members (letter + 8 digits), VARCHAR(40) with no foreign key,
--- exactly like the Goodies tables, because members has one row per chapter under the same ID.
--- Holders can also be team accounts (holder_type = 'team', identified by admin_users email). Whether a
--- team holder is exempt from reporting is worked out live from their roles, never stored.
--- Timestamps are UTC, shown in IST.
--- ============================================================
 
--- One row per physical gadget.
---   tag          DCW-LAP-008 style, made by AssetModel. Unique. This is what the public page shows.
---   serial_no    staff only. Never shown on a public page.
---   cost_paise   staff only.
---   visibility   'public' = listed on /asset_register. New gadgets start 'hidden'. Retiring sets it back to 'hidden'.
---   status       In stock -> Reserved (a request is pending) -> Issued -> Return requested -> In stock,
---                or Under repair / Retired / Lost.
+-- One row per physical gadget. tag          DCW-LAP-008 style, made by AssetModel.
 CREATE TABLE IF NOT EXISTS `assets` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tag` varchar(24) NOT NULL,
@@ -1324,10 +1075,7 @@ CREATE TABLE IF NOT EXISTS `assets` (
   KEY `idx_asset_type` (`type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- A member asks to borrow a gadget. Staff approve, reject or ask for more information.
---   open_member_id  = member_id while the request is open (Pending, Needs info, Approved), otherwise NULL.
---                     The unique key means a member can never have two open requests, even on a double click.
---   eligibility_basis  why the member qualified when they asked (shown to staff).
+-- A member asks to borrow a gadget.
 CREATE TABLE IF NOT EXISTS `asset_requests` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `tracking_id` varchar(12) NOT NULL,               -- e.g. 'AR-7K4N9XQ2'
@@ -1366,16 +1114,7 @@ CREATE TABLE IF NOT EXISTS `asset_request_messages` (
   CONSTRAINT `fk_asset_msg_request` FOREIGN KEY (`request_id`) REFERENCES `asset_requests` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per handover. A loan starts when staff record the handover AND the member acknowledges the agreement.
---   holder_type          'member' (holder_member_id) or 'team' (holder_email, an admin_users account)
---   status               Awaiting acknowledgement -> Active -> Returned
---   open_asset_id        = asset_id while the loan is open (not Returned), otherwise NULL.
---                        The unique key means one gadget can never be on two open loans.
---   open_member_id       = holder_member_id while a MEMBER's loan is open, otherwise NULL.
---                        The unique key is the "one gadget per member" rule, enforced by the database.
---   recall_*             set when staff recall the gadget. Return is by recorded handover; return_method
---                        'courier' is allowed only for gadget types that permit shipping (none today; never laptops).
---   agreement_version    which loan agreement text the member accepted (Appendix A in the issue).
+-- One row per handover.
 CREATE TABLE IF NOT EXISTS `asset_loans` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `asset_id` int(11) NOT NULL,
@@ -1426,9 +1165,7 @@ CREATE TABLE IF NOT EXISTS `asset_loans` (
 
 -- Gadgets: recalls, pickups and the recall chat (one shared thread per recall; see migrations/050_assets_chat.sql).
 
--- One row per recall. Cancel a recall and start another and you get two rows, so a chat never leaks across them.
---   status     Open -> Completed (the gadget was received) or Cancelled.
---   closed_at  set when it stops being Open. The retention job deletes the chat 30 days after this.
+-- One row per recall.
 CREATE TABLE IF NOT EXISTS `asset_recalls` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -1446,12 +1183,7 @@ CREATE TABLE IF NOT EXISTS `asset_recalls` (
   CONSTRAINT `fk_asset_recalls_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per collector DCW asks. Reassigning closes the old row and makes a new one, so history is kept.
---   status  Assigned -> Accepted -> Collected -> Delivered (DCW received it from the picker)
---           or Declined, Cleared (staff removed the picker), Reversed (staff undid a wrong "collected").
---   handed_over_at   the holder said "I handed it over" (informational; only the picker's tap moves custody)
---   collected_*      the picker's confirmation, with the condition they saw and the agreement version they accepted
---   Open rows: at most one per recall (open_recall_id is the recall id while the row is Assigned/Accepted/Collected).
+-- One row per collector DCW asks.
 CREATE TABLE IF NOT EXISTS `asset_pickups` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `recall_id` int(11) NOT NULL,
@@ -1480,14 +1212,7 @@ CREATE TABLE IF NOT EXISTS `asset_pickups` (
   CONSTRAINT `fk_asset_pickups_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- The chat. Belongs to a recall.
---   sender       staff = the DCW team (shown to members as "DCW team"); holder; picker; system = lines like "Pickup arranged".
---                'member' is the old name for holder, kept only so existing rows stay valid; AssetModel treats it as holder.
---   pickup_id    NULL = written before any picker was assigned: visible to the holder and DCW only.
---                Set = shared thread of that pickup: visible to the holder, that picker and DCW. A later picker never sees earlier pickups' messages.
---   is_internal  1 = staff-only note. Never returned to a member.
---   hidden_*     staff moderation. A hidden message is shown to members as "Removed by the DCW team".
---   author       raw Member ID or staff email. Staff only. Members are shown a display name computed by AssetModel.
+-- Recall chat messages.
 CREATE TABLE IF NOT EXISTS `asset_loan_messages` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -1509,10 +1234,7 @@ CREATE TABLE IF NOT EXISTS `asset_loan_messages` (
   CONSTRAINT `fk_asset_loan_msg_pickup` FOREIGN KEY (`pickup_id`) REFERENCES `asset_pickups` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Read and notification state, one row per member per recall (holder and picker).
---   last_read_message_id  drives the unread badge.
---   last_notified_at      throttles the generic "you have a new message" email (one per 6 hours while unread).
---                         Set only after the email was really sent, so a failed send is tried again.
+-- Read and notification state, one row per member per recall.
 CREATE TABLE IF NOT EXISTS `asset_message_reads` (
   `recall_id` int(11) NOT NULL,
   `member_id` varchar(40) NOT NULL,
@@ -1522,15 +1244,9 @@ CREATE TABLE IF NOT EXISTS `asset_message_reads` (
   CONSTRAINT `fk_asset_reads_recall` FOREIGN KEY (`recall_id`) REFERENCES `asset_recalls` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- asset_reminders.kind additionally holds (comment only, the column is a varchar):
---   'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final',
---   'pickup_unanswered', 'holder_unanswered', 'pickup_uncollected'   (staff escalations, one per recall)
+-- Also holds the recall and pickup reminder kinds.
 
--- Overdue recalls and "default" (see migrations/051_assets_default.sql). One row per loan at most.
---   Flagged   the daily job found the recalled gadget still with its holder 3 days after the due date (agreement v3+ only)
---   Defaulted a staff member confirmed it: blocks new loans, approvals and pickups; noted on the member's profile
---   Dismissed staff decided it was not a default
---   Cleared   staff lifted a default after the member wrote to DCW Support. A default never expires by itself.
+-- Overdue recalls and "default" (see migrations/051_assets_default.sql).
 CREATE TABLE IF NOT EXISTS `asset_defaults` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -1551,9 +1267,7 @@ CREATE TABLE IF NOT EXISTS `asset_defaults` (
   CONSTRAINT `fk_asset_defaults_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- One row per loan per quarter (Phase 2). Made by the daily job; never made for an owner-held loan.
---   period       '2027-Q1' (calendar quarters). The unique key makes the job safe to run twice.
---   flagged      1 when staff should look: damaged, "no longer needed", or not used.
+-- One row per loan per quarter (Phase 2).
 CREATE TABLE IF NOT EXISTS `asset_reports` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -1576,10 +1290,7 @@ CREATE TABLE IF NOT EXISTS `asset_reports` (
   CONSTRAINT `fk_asset_reports_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Which reminder went out when, so the daily job never sends the same one twice (Phase 2).
---   kind  'report_open', 'report_due_soon', 'report_due', 'report_late_7', 'report_late_14',
---         'recall_notice', 'recall_due_soon', 'recall_late', 'recall_final'
---   ref   the period or recall date the reminder belongs to
+-- Reminders already sent, so none goes out twice.
 CREATE TABLE IF NOT EXISTS `asset_reminders` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `loan_id` int(11) NOT NULL,
@@ -1591,8 +1302,7 @@ CREATE TABLE IF NOT EXISTS `asset_reminders` (
   CONSTRAINT `fk_asset_reminders_loan` FOREIGN KEY (`loan_id`) REFERENCES `asset_loans` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Append-only history of a gadget: added, edited, requested, approved, issued, report, recalled, received,
--- repaired, retired. The application only inserts and reads here. `actor` is a snapshot (staff email or a Member ID).
+-- Append-only history of each gadget.
 CREATE TABLE IF NOT EXISTS `asset_events` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `asset_id` int(11) NOT NULL,
@@ -1606,12 +1316,7 @@ CREATE TABLE IF NOT EXISTS `asset_events` (
   CONSTRAINT `fk_asset_events_asset` FOREIGN KEY (`asset_id`) REFERENCES `assets` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
 -- Wikimedia activity (members with a verified Wikimedia username)
---
--- Filled by cron/fetch_wiki_activity.php; pages only read it.
--- Days are UTC. Rows are deleted once a member is no longer eligible.
--- ============================================================
 
 CREATE TABLE IF NOT EXISTS `wiki_activity_members` (
   `member_id` varchar(32) NOT NULL,
@@ -1639,11 +1344,7 @@ CREATE TABLE IF NOT EXISTS `wiki_activity_daily` (
   KEY `idx_wad_day` (`day`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ============================================================
--- Contests (members join, edits are fetched from Wikimedia, a jury
--- accepts or rejects each page). All times are UTC.
--- Filled by /admin/contests, /member/contests and cron/fetch_contests.php.
--- ============================================================
+-- Contests (members join, edits are fetched from Wikimedia, a jury accepts or rejects each page).
 
 CREATE TABLE IF NOT EXISTS `contests` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -1866,7 +1567,6 @@ INSERT IGNORE INTO `finance_categories` (`name`) VALUES
 UPDATE `finance_categories` SET `requestable` = 0 WHERE `name` IN ('CA fees', 'Administration and fees', 'Staff related expenses');
 
 -- People stopped from a writing contest. contest_id NULL: every writing contest not yet over when it was made.
--- Lifting keeps the row, so who did what stays on record.
 CREATE TABLE IF NOT EXISTS `contest_blocks` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `contest_id` int(10) UNSIGNED DEFAULT NULL,

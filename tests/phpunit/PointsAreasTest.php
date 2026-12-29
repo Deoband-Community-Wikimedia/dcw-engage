@@ -1,10 +1,7 @@
 <?php
 require_once __DIR__ . '/FakeMailer.php';
 
-/**
- * Covers the parts of PointsModel that PointsTest does not: bulk awards, Conversation Hour awards, activities,
- * the catalogue and orders. Written before the file was split (#391), so the move can be checked against it.
- */
+/** Covers the parts of PointsModel that PointsTest does not. */
 final class PointsAreasTest extends DatabaseTestCase
 {
     private const STAFF = 'a@example.org';

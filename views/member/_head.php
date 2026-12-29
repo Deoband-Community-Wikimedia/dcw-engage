@@ -1,9 +1,5 @@
 <?php
-/**
- * Shared top of the member sign-in pages (login, forgot, set password): the shared page frame, then an .auth-card.
- * Set before including: $pageTitle, $heading, $sub (optional). Uses $notice / $error if set.
- * Pair with _foot.php, which closes the card and prints the footer.
- */
+/** Shared top of the member sign-in pages (login, forgot, set password): the shared page frame, then an .auth-card. */
 header('Cache-Control: no-store');
 require_once __DIR__ . '/../../includes/engage_page.php';
 

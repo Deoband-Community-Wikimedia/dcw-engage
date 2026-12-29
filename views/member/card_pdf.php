@@ -4,12 +4,7 @@ require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../includes/member_card_pdf.php';
 
-/**
- * DCW Engage - the member's card as a PDF (/member/card/pdf).
- * Signed-in members only, and only their own card. Built in memory and streamed as a download;
- * nothing is saved on the server (same approach as the finance receipts).
- * The drawing itself is in includes/member_card_pdf.php, shared with the staff page.
- */
+/** The member's card as a PDF (/member/card/pdf). */
 MemberSession::requireLogin();
 $member   = MemberSession::current();
 $memberId = (string) $member['member_id'];

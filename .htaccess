@@ -4,15 +4,12 @@ Options -Indexes
 # 2. Hide Server Signature
 ServerSignature Off
 
-# 3. Protect Configuration & Hidden Files
-#    .ftp-deploy-sync-state.json is the deploy tool's list of every file on the server (sizes and
-#    hashes). The tool reads it over FTP, so blocking it on the web doesn't affect deploys.
+# 3. Protect configuration and hidden files.
 <FilesMatch "^(config\.php|certs_db\.php|events_db\.php|\.env|\.git|\.ftp-deploy-sync-state\.json|database\.sql|composer\.(json|lock))">
     Require all denied
 </FilesMatch>
 
-# 3b. Never serve our own application log files over HTTP. Also the extension-less error_log
-#     that PHP and some hosts create (it is in .gitignore for the same reason).
+# 3b. Never serve application log files.
 <FilesMatch "(\.log$|^error_log$)">
     Require all denied
 </FilesMatch>
@@ -33,33 +30,21 @@ ServerSignature Off
     Header set X-Content-Type-Options "nosniff"
     Header set Referrer-Policy "strict-origin-when-cross-origin"
     Header set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
-    # HSTS only on HTTPS responses (browsers ignore it over http). No "preload" until the whole domain is
-    # confirmed HTTPS-only; includeSubDomains is left out for the same reason.
+    # HSTS only on HTTPS responses (browsers ignore it over http).
     Header always set Strict-Transport-Security "max-age=15552000" "expr=%{HTTPS} == 'on'"
-    # Content-Security-Policy is NOT set here: its script rule uses a per-response nonce, so PHP sends it
-    # (includes/csp.php, called from includes/init.php; mode in config.php as security.csp_mode). Do not add a
-    # second Content-Security-Policy header here: when there are two, the browser applies both.
+    # Content-Security-Policy is NOT set here: its script rule uses a per-response nonce, so PHP sends it.
 </IfModule>
 
 RewriteEngine On
 
-# 4b. The app folder also sits inside the main domain, so dcwwiki.org/engage/... reaches these files.
-#     Send every such address to the subdomain, keeping the path and query string.
+# 4b. Redirect main-domain paths to the subdomain.
 RewriteCond %{HTTP_HOST} ^(www\.)?dcwwiki\.org\.?(:\d+)?$ [NC]
 RewriteRule ^(.*)$ https://engage.dcwwiki.org/$1 [R=302,L]
 
-# 5. Internal code folders are for PHP to require(), never for browsers.
-#    (PHP includes read from disk, so this does not affect the site.)
-#    views/ is reached only through index.php's routes; opening a view file
-#    directly would skip the router.
-#    config/ holds private card data (card_titles.php, the Board's signature image); the card code reads
-#    it from disk, never through a URL. .git and .github are matched too, in case a repository folder
-#    ever reaches the server.
+# 5. Block direct access to internal code folders.
 RewriteRule ^(includes|models|views|vendor|migrations|config|bin|cron|docs|cache|tests|\.git(hub)?)(/|$) - [F,L]
 
-# 5b. Uploaded files (ID proofs, CVs, receipts) are never served directly. /file sends them after
-#     checking who is asking (views/file.php). This rule lives here, not in uploads/.htaccess,
-#     because the deploy leaves uploads/ alone.
+# 5b. Uploads are served only through /file.
 RewriteRule ^uploads(/|$) - [F,L]
 
 # 6. Route everything through index.php (except real files/folders)

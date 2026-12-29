@@ -1,18 +1,10 @@
 <?php
-/**
- * DCW Engage - internet support, a member asks: validation and the new request.
- * Part of InternetSupportModel, moved out unchanged. It uses that class's $db and constants.
- */
+/** Internet support, a member asks: validation and the new request. */
 trait InternetSupportSubmission
 {
-    // ------------------------------------------------------------------
     // Submission
-    // ------------------------------------------------------------------
 
-    /**
-     * Accepts 9876543210, +91 98765 43210, 098765-43210 etc. and returns the
-     * bare 10-digit Indian mobile number, or null if it isn't one.
-     */
+    /** Returns the bare 10-digit Indian mobile number, or null. */
     private static function normalizePhone($raw) {
         $p = preg_replace('/[\s\-]/', '', (string) $raw);
         if (preg_match('/^(?:\+91|91|0)?([6-9]\d{9})$/', $p, $m)) {
@@ -21,9 +13,7 @@ trait InternetSupportSubmission
         return null;
     }
 
-    /**
-     * True if this email has a request that hasn't reached a final state.
-     */
+    /** True if this email has a request that hasn't reached a final state. */
     public function hasOpenRequest($email) {
         $stmt = $this->db->prepare(
             "SELECT 1 FROM internet_requests
@@ -46,9 +36,7 @@ trait InternetSupportSubmission
         return (bool) $stmt->fetchColumn();
     }
 
-    // ------------------------------------------------------------------
     // Field cleaners shared by the edit-on-resubmit flow
-    // ------------------------------------------------------------------
 
     private function cleanOperator($v) {
         $v = trim(preg_replace('/\s+/', ' ', (string) $v));
@@ -88,30 +76,11 @@ trait InternetSupportSubmission
     }
 
     /**
-     * Organisers can't know in advance which pack a volunteer needs, so the
-     * operator, plan and amount are all stated by the applicant and are
-     * UNVERIFIED. Reviewers judge whether the amount is reasonable (and may
-     * approve a different amount); finance confirms the operator's real price
-     * when doing the recharge (and may recharge a different amount).
-     *
-     * Eligibility rule: an applicant who is actively contributing to DCW technical
-     * projects is eligible outright; everyone else needs BOTH 80+ manual edits in the
-     * past month AND attendance at the last 3 Conversation Hours.
-     *
-     * The edits answer is self-declared. The Conversation Hour and technical answers are
-     * NEVER taken from the caller: they are always looked up here from the staff records using
-     * 'member_id', whatever the form posted. A caller that does not pass 'member_id' is
-     * refused, so no entry point can skip the check. With fewer than 3 sessions logged,
-     * nobody qualifies by attendance.
-     *
+     * Organisers can't know in advance which pack a volunteer needs.
      * @param string $email        the signed-in member's email
      * @param string $amountRupees e.g. "299" or "299.50"
      * @param mixed  $validityDays optional whole days, '' for none
      * @param array  $eligibility  keys: wikimedia_username (the member's VERIFIED username, from member_profile),
-     *                             member_id (the signed-in member's Member ID; required),
-     *                             edits_80 ('yes'|'no'; attended_ch / tech_contributor are ignored: the staff records decide),
-     *                             contributions, plans (free text), pack_ends_on ('YYYY-MM-DD': when the
-     *                             applicant's current pack ends; required)
      * @throws \InvalidArgumentException on any validation failure
      * @return array ['id' => int, 'tracking_id' => string]
      */
@@ -176,8 +145,7 @@ trait InternetSupportSubmission
         // --- When the current pack ends (short notice is flagged to reviewers, never blocked) ---
         $packEndsOn = $this->cleanPackEndDate($eligibility['pack_ends_on'] ?? '');
 
-        // --- Wikimedia username (lets reviewers check edits on XTools etc.) ---
-        // The caller passes the member's verified profile username; this is a last safety check.
+        // Wikimedia username The caller passes the member's verified profile username; this is a last safety check.
         $wikiUser = trim(preg_replace('/\s+/', ' ', str_replace('_', ' ', (string) ($eligibility['wikimedia_username'] ?? ''))));
         $wikiUser = preg_replace('/^User:\s*/i', '', $wikiUser);
         if ($wikiUser === '') {
@@ -196,9 +164,7 @@ trait InternetSupportSubmission
         $attendedCH  = $yesNo('attended_ch');
         $techContrib = $yesNo('tech_contributor');
 
-        // The Conversation Hour and technical answers ALWAYS come from the staff records, never from
-        // the caller. This runs here (not only on the page) so no entry point can get around it, and
-        // it fails closed: no Member ID, or a lookup error, means no request.
+        // The Conversation Hour and technical answers ALWAYS come from the staff records, never from the caller.
         require_once __DIR__ . '/CommunityRecordsModel.php';
         $memberId = strtoupper(trim((string) ($eligibility['member_id'] ?? '')));
         if ($memberId === '') {

@@ -1,6 +1,4 @@
-/* Accessibility helpers for every page on the shared frame.
- * Server-side markup should be right in the first place; this catches what is not yet, so labels, hints
- * and error messages reach screen readers everywhere. */
+/* Accessibility helpers for every page on the shared frame. */
 (function () {
   var n = 0;
   function uid(prefix) { n += 1; return prefix + '-a11y-' + n; }
@@ -48,9 +46,7 @@
     first.setAttribute('tabindex', '-1');
     first.focus({ preventScroll: false });
   }
-  // 5. Browser validation failures: one message under each bad field and a summary at the top of the form.
-  // The browser's single pop-up bubble is replaced, because it names one field at a time and is not always
-  // read out. Messages under fields are added and removed by this script only (data-a11y), never the server's.
+  // 5. Accessibility helpers.
   function plainLabel(el) {
     var text = '';
     var id = el.id;

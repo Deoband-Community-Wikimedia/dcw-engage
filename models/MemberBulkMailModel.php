@@ -2,20 +2,7 @@
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/MemberModel.php';   // CHAPTER_NAMES only
 
-/**
- * Bulk email to members. Members who unsubscribed (member_bulk_optout, see includes/unsubscribe.php) are left out. A message is queued with its recipients; cron/send_member_bulk.php sends a few
- * at a time. Active members only, one email per address, struck-off members left out (and checked again
- * at send time).
- *
- * Recipients: everyone in the audience, or a hand-picked part of it. A pick can only NARROW the audience: the
- * Member IDs sent by the browser are intersected with the audience computed here, so nobody outside it (a
- * struck-off or expired member, another chapter) can be added by editing the request.
- *
- * One optional PDF. The cron sends later, so the file has to be kept until then (unlike a single email, where
- * it is only read from PHP's temporary file). It is saved in uploads/bulk_email/ (not reachable from the web,
- * not served by /file) and DELETED as soon as the message is done or cancelled; the cron also sweeps any that
- * are left. Each member receives it named "<their name> - <document type>.pdf", like a single email.
- */
+/** Bulk email to members. */
 class MemberBulkMailModel
 {
     const MAX_ATTEMPTS = 3;
@@ -37,10 +24,7 @@ class MemberBulkMailModel
         return ['all' => 'All active members'] + array_map(fn($n) => $n . ' members', MemberModel::CHAPTER_NAMES);
     }
 
-    /**
-     * Who would receive it: [['member_id','name','email'], ...], one per address, struck-off excluded.
-     * $only (Member IDs) narrows the audience to those people; null means everyone in it.
-     */
+    /** Who would receive it: [['member_id','name','email'], ...], one per address, struck-off excluded. */
     public function recipients(string $audience, ?array $only = null): array
     {
         if ($audience !== 'all' && !isset(MemberModel::CHAPTER_NAMES[$audience])) return [];
@@ -64,12 +48,7 @@ class MemberBulkMailModel
         return array_values($out);
     }
 
-    /**
-     * Queues the message. Returns [id, number of recipients].
-     * $only: Member IDs picked by hand (narrows the audience), or null for everyone in it.
-     * $attachment: null, or the checked PDF from em_read_upload() plus 'doc_type' and 'doc_other'. It is copied
-     * into ATTACHMENT_DIR here; if anything fails afterwards the copy is removed again.
-     */
+    /** Queues the message. */
     public function queue(string $subject, string $body, string $audience, string $by, ?array $attachment = null, ?array $only = null): array
     {
         $people = $this->recipients($audience, $only);
@@ -114,10 +93,7 @@ class MemberBulkMailModel
         return $rel;
     }
 
-    /**
-     * The attachment to send for a queued row (as nextBatch() returns it): ['path','doc_type','doc_other','type'],
-     * null when the message has none, or false when it should have one but the file is gone.
-     */
+    /** The attachment for a queued row: array, null if none, false if missing. */
     public function attachmentFor(array $row)
     {
         $rel = (string) ($row['attachment_path'] ?? '');

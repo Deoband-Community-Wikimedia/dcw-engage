@@ -1,15 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the unsubscribe link in bulk announcements (includes/unsubscribe.php, models/MemberBulkMailModel.php and the
- * email built by MemberMessageMail). No framework, no config.php, no real database:
- *
- * Uses a throw-away encryption key and an in-memory SQLite database (needs pdo_sqlite). Covers the signed token (cannot be
- * made for another member, tampered with or guessed), the link, opting out and back in (twice is harmless), who is left out
- * of a bulk email, and what the email contains: the link and headers on announcements, and nothing on one-to-one messages.
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the unsubscribe link in bulk announcements. */
 /** @preserveGlobalState disabled */
 final class UnsubscribeTest extends TestCase
 {

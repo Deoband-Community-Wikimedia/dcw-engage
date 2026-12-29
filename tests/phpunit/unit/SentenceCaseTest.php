@@ -1,23 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Sentence-case check for email subjects, buttons and headings. No framework needed:
- *
- * Fails when one of these texts has a capital letter on a word after the first that is not a proper noun, a
- * product term or an acronym. The house style is "Save as draft", not "Save As Draft".
- *
- * Checked:
- *   - email subjects in includes/mail/ ('subject' => '...', $subject = '...', and the [subject, body] pairs in AssetMail)
- *   - <button>, <h1>-<h4>, <legend> and <summary> text in views/ (PHP and tags are stripped first)
- *   - page title and heading values passed to engage_header()
- *   - button, heading and option text built in assets/js/builder.js
- *
- * $allowed lists the capitalised words that stay capitalised (names, defined terms). Add a word there only when it
- * really is a name or a defined term; otherwise lower-case the text.
- *
- * Reads files only. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Sentence-case check for email subjects, buttons and headings. */
 /** @preserveGlobalState disabled */
 final class SentenceCaseTest extends TestCase
 {
@@ -88,8 +72,7 @@ final class SentenceCaseTest extends TestCase
             if ($f->getExtension() !== 'php') continue;
             $src = file_get_contents($f->getPathname());
             $rel = 'views/' . ltrim(substr($f->getPathname(), strlen("$root/views")), '/');
-            // Strings passed to engage_header() are read from the PHP; markup is read with the PHP blocks blanked out,
-            // so the closing tag of a PHP block inside an attribute cannot end an HTML tag early.
+            // Strings passed to engage_header are read from the PHP.
             if (preg_match_all('/[\'"](?:title|heading)[\'"]\s*=>\s*([\'"])((?:(?!\1).)*)\1/', $src, $m)) {
                 foreach ($m[2] as $t) $items[] = ["$rel engage_header", $t];
             }

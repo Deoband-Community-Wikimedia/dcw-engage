@@ -10,48 +10,13 @@ require_once __DIR__ . '/../../models/MemberStrikeModel.php';
 require_once __DIR__ . '/../../models/PointsModel.php';
 require_once __DIR__ . '/../../models/GoodyImages.php';
 
-/**
- * DCW Engage - My goodies (/member/goodies).
- * Signed-in members only. A member sees only their own points, history and orders: everything is
- * read with the Member ID from the session, never from the request.
- *
- * Two views of the same page:
- *   /member/goodies                  balance, orders on their way, the catalogue, the latest points activity, past orders
- *   /member/goodies?view=history     the full points history: year / type / category filters, 25 rows a page
- *   /member/goodies?view=claim       claim points: the form, the member's claims, and the ways to earn that DCW adds itself
- *   /member/goodies?claim=PC-...     one claim: status, the conversation with the reviewer, reply or withdraw
- * Claims are PointClaimModel's (migrations/026_goodies_claims.sql). If those tables are not there yet the
- * claim buttons are simply left out. A claim never changes the balance: a reviewer approves it into an award.
- *
- * Cart: a card opens a detail dialog (pictures, size, quantity) and "Add to cart" puts it in the member's cart. The cart
- * lives in the browser (localStorage, one per Member ID) and is only a convenience: checkout posts the lines to
- * PointsModel::redeemCart(), which re-reads prices, stock, limits and the balance itself and either places ONE order
- * (one GD- tracking ID, one address) or nothing at all. Each goody can have a "max per order" (goodies.max_per_order).
- * Pictures open in a viewer that can zoom (click, or the Zoom button), from the card and from the detail dialog.
- *
- * Points history reads PointsModel::ledgerDetailed() (activity, session and order names joined in) and is
- * shown by includes/points_ui.php: grouped by month with a subtotal, repeats folded into one row, and
- * awards still waiting for a second reviewer listed as Pending. Award notes are never shown to members.
- *
- * Points never expire. Any signed-in member can redeem, whatever their membership status, except a
- * member who is struck off (MemberStrikeModel). Redeeming asks for shipping details, which are kept only until the
- * order is finished and are then cleared by PointsModel::scrubShipping().
- *
- * Orders: an order can hold several goodies. If one cannot be sent, a reviewer refunds just those units and the rest
- * ships; My orders shows each line, what was refunded and why.
- *
- * Stock is optional per goody (goodies.stock_json). Sold-out goodies and sizes cannot be ordered.
- * Pictures are optional per goody (goodies.images_json, see GoodyImages). A goody with none keeps the coloured initial.
- *
- * Catalogue order: what the member can redeem now first, then the rest by cost, sold-out goodies last.
- */
+/** My goodies (/member/goodies). */
 MemberSession::requireLogin();
 $member   = MemberSession::current();
 $memberId = (string) $member['member_id'];
 $model    = new PointsModel();
 $canRedeem = true;
-// A struck-off member keeps their balance on record but cannot spend it. The page does not say why:
-// the same plain message is shown to anyone who cannot redeem.
+// A struck-off member keeps their balance on record but cannot spend it.
 try { if ((new MemberStrikeModel())->isStruck($memberId)) $canRedeem = false; } catch (Throwable $e) { app_log_ignored('member/goodies.php:strike', $e); }
 
 function mgoodies_flash(string $kind, string $text): void

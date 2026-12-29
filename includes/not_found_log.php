@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - sampled logging for 404s.
- *
- * A broken link or a scanner can request the same missing address thousands of times. Each address is logged
- * once an hour, and no more than NF_LOG_MAX lines an hour are written in total (for scanners that try a new
- * address every time). Uses RateLimiter, so it fails open: without its table every 404 is logged, as before.
- */
+/** Sampled logging for 404s. */
 require_once __DIR__ . '/app_log.php';
 require_once __DIR__ . '/rate_limiter.php';
 

@@ -1,22 +1,5 @@
 <?php
-/**
- * DCW Engage - two-factor sign-in (TOTP) for staff accounts.
- *
- * Who needs it: owners and finance (ROLES). Everyone else may turn it on from /admin/security. Whether it is in
- * use right now is active(): the config switch security.two_factor_required (on by default), a usable
- * field_encryption_key (the authenticator secret is stored encrypted with it) and the tables. With no usable key
- * nobody could enrol, so enforcing would lock every owner out; /admin/tech-diagnostics reports it instead.
- *
- * Tables (migrations/032_admin_2fa.sql):
- *   admin_2fa              one row per enrolled account: encrypted secret, last accepted 30-second step
- *   admin_recovery_codes   ten single-use codes per account, stored only as a keyed hash
- *
- * A code is never accepted twice: the step of the last accepted code is saved with an UPDATE that only succeeds
- * if it moves the step forward, so two requests carrying the same code cannot both pass.
- *
- * The secret is NOT saved until the person has typed a correct code from it (the pending secret lives in their
- * session), so a half-finished set-up never leaves an account that nobody can sign in to.
- */
+/** Two-factor sign-in (TOTP) for staff accounts. */
 require_once __DIR__ . '/../includes/totp.php';
 require_once __DIR__ . '/../includes/crypto.php';
 require_once __DIR__ . '/../includes/db.php';
@@ -43,13 +26,7 @@ class TwoFactorModel {
         return (bool) array_intersect($roles, self::ROLES);
     }
 
-    /**
-     * Is two-factor in use on this server at all? Three things must hold: the switch security.two_factor_required
-     * in config.php is not set to false (a way out if something goes wrong; it defaults to on), the field encryption
-     * key is usable (the secret is stored encrypted with it), and the tables exist (the migration has been run).
-     * When any fails nobody is asked for a code and nobody is forced to set one up, so a missing key or migration
-     * can never lock the owners out; /admin/tech-diagnostics says which one it is.
-     */
+    /** Is two-factor in use on this server at all? */
     public static function active(): bool {
         return self::inactiveReason() === null;
     }
@@ -104,11 +81,7 @@ class TwoFactorModel {
 
     // ---- turning it on and off ---------------------------------------------------------------------------
 
-    /**
-     * Saves a confirmed secret and makes a fresh set of recovery codes. Any earlier secret and codes are replaced.
-     * Returns the new codes in plain text: the only time they exist in readable form.
-     * Call it only after a correct code from $secret has been typed (see verifyAgainst()).
-     */
+    /** Saves a confirmed secret and makes a fresh set of recovery codes. */
     public function enroll(int $adminId, string $secret, ?int $acceptedStep = null): array {
         if (Totp::base32Decode($secret) === null) throw new InvalidArgumentException('Not a valid secret.');
         $enc = Crypto::encrypt($secret);
@@ -174,11 +147,7 @@ class TwoFactorModel {
 
     // ---- checking a code ---------------------------------------------------------------------------------
 
-    /**
-     * Checks what was typed at sign-in or re-confirmation: a 6-digit authenticator code or a recovery code.
-     * Returns 'totp', 'recovery', or null when it is wrong, already used, or the account has no two-factor.
-     * Never more than one use per code.
-     */
+    /** Checks what was typed at sign-in or re-confirmation: a 6-digit authenticator code or a recovery code. */
     public function verify(int $adminId, string $input, ?int $time = null): ?string {
         $clean = str_replace([' ', '-'], '', trim($input));
         if (preg_match('/^\d{' . Totp::DIGITS . '}$/', $clean)) {
@@ -209,10 +178,7 @@ class TwoFactorModel {
         return $up->rowCount() === 1;
     }
 
-    /**
-     * Is $code right for a secret that is not saved yet (the set-up page)? Returns the matched step, or null.
-     * The step is then saved with the secret by enroll(), so the same code cannot be used straight afterwards.
-     */
+    /** Is $code right for a secret that is not saved yet (the set-up page)? */
     public static function verifyAgainst(string $secret, string $code, ?int $time = null): ?int {
         return Totp::verify($secret, $code, null, $step, $time) ? $step : null;
     }

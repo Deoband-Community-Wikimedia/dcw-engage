@@ -25,8 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif ((new MemberStrikeModel())->isStruck($mid)) {
                     goodies_flash('error', 'That member is struck off, so points cannot be awarded.');
                 } else {
-                    // An owner's awards (to anyone) skip the second-approval rule. Owner awards to their own
-                    // Member ID are logged as goodies.award_self.
+                    // An owner's awards (to anyone) skip the second-approval rule.
                     $r = $model->createAward($mid, (int) ($_POST['activity_type_id'] ?? 0),
                         trim((string) ($_POST['evidence_url'] ?? '')), trim((string) ($_POST['note'] ?? '')), $actor, $isOwner, $self);
                     goodies_flash($r['ok'] ? 'ok' : 'error', $r['ok']
@@ -109,7 +108,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 goodies_flash('error', 'You cannot approve points awarded to yourself.');
             } elseif ($do === 'approve') {
                 // $isOwner lets an owner approve an award they created, or one made to their own Member ID.
-                // The model still refuses a non-owner who created the award.
                 $r = $model->approveAward($awardId, $actor, $isOwner);
                 $ownerSelf = $isOwner && $award && (strcasecmp((string) $award['first_reviewer_email'], $actor) === 0 || ($owner && goodies_is_own($owner)));
                 goodies_flash($r['ok'] ? 'ok' : 'error', $r['ok']
@@ -125,7 +123,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 goodies_flash('error', 'Tick at least one award first.');
             } elseif ($do === 'bulk_approve') {
                 // $planOwn: a non-owner cannot approve points awarded to their own Member ID (an owner passes none).
-                // $isOwner: an owner may also approve awards they created themselves.
                 $r = $model->approveAwards($ids, $actor, $planOwn, $isOwner);
                 $why = $isOwner ? 'already decided' : 'your own, one you created, or already decided';
                 goodies_flash($r['approved'] > 0 ? 'ok' : 'error',
@@ -201,8 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             goodies_flash($r['ok'] ? 'ok' : 'error', $r['ok'] ? 'Activity deleted.' : $r['error']);
         } elseif ($do === 'save_goody') {
             $back = 'catalogue';
-            // Stock: null = not tracked. Otherwise [size => qty], or [STOCK_ALL => qty] for a goody with no sizes.
-            // The model keeps only the sizes that are in the "Sizes or options" field.
+            // Stock: null = not tracked.
             $stock = null;
             if (!empty($_POST['track_stock'])) {
                 $stock = [];

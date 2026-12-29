@@ -1,30 +1,5 @@
 <?php
-/**
- * DCW Engage - pictures of goodies.
- * Pictures live in goodies.images_json as a list, in display order (the first one is the cover):
- *   [{"file":"7f3a9c1e5b2d4a60.jpg","alt":"Front of the DCW mug"}, ...]
- * and as files in uploads/goodies/ under the web root.
- *
- * The pictures are NOT public. The root .htaccess blocks everything under /uploads/, and the folder's own
- * .htaccess denies everything too. They are shown only through /file?g=<file> (views/file.php), which checks
- * that the visitor is a signed-in member or a support reviewer/owner. url() builds that address, so pages
- * never link to the files directly.
- *
- * What an upload goes through (store()):
- *   - the PHP upload must have succeeded, be a real uploaded file and be at most MAX_BYTES;
- *   - its real type is read from the file (finfo + getimagesize), never from its name: JPEG, PNG or WebP only;
- *   - it is decoded and written out again with GD, scaled down to MAX_EDGE pixels on the longest side.
- *     Re-encoding drops EXIF data (location, camera) and anything hidden in the file. JPEG rotation from
- *     EXIF is applied first so the picture does not turn sideways;
- *   - it is saved under a random name. The uploaded name is never kept or used.
- *
- * Where the folder is: uploads/goodies in the app folder, unless config defines
- * GOODY_IMAGES_DIR (an absolute path). A folder outside the web root is the strongest choice.
- * If config defines GOODY_IMAGES_URL (a public URL path ending in /), url() uses it instead of the gate;
- * leave it undefined to keep the pictures members-only.
- * The folder and a locked-down .htaccess are created on first use. Keep uploads/ out of git and out of
- * anything a deploy overwrites.
- */
+/** Pictures of goodies. */
 class GoodyImages
 {
     public const MAX_IMAGES = 6;
@@ -93,13 +68,7 @@ HT;
     // ---- Saving --------------------------------------------------------------------------------
 
     /**
-     * Works out the new picture list from the goody form. Writes the new files to disk, but changes
-     * nothing in the database and deletes nothing: the caller saves $images, then calls remove($drop).
-     *
-     * The form sends the pictures that are kept, in the order wanted (img_file[], img_alt[]), and the new
-     * uploads (img_new[]). Anything not sent back is dropped. Only files already saved for this goody are
-     * accepted back, so the form cannot point a goody at some other file.
-     *
+     * Works out the new picture list from the goody form.
      * @param array $existing  decode() of what is saved now
      * @param array $post      $_POST
      * @param array $files     $_FILES['img_new'] (or [])

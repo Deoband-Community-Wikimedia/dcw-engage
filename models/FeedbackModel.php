@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - Feedback Model
- *
- * Feedback forms are a second "kind" of form (schema_json -> "kind": "feedback").
- * Their responses live in their own table, feedback_responses, and never touch
- * `applications`: no tracking ID, no status, no draft, no magic link, no review queue.
- */
+/** Feedback Model */
 
 require_once __DIR__ . '/FormModel.php';   // FormModel::kindOf(): the one place a form's kind is decided
 
@@ -16,10 +10,7 @@ class FeedbackModel {
     const MAX_TEXT = 500;
     const MAX_LONG = 5000;
 
-    // Abuse limits. The receipt goes to an address that has been verified by link before the form
-    // opens (see views/forms/feedback.php), so these caps are no longer what stops a stranger being
-    // mailed. They only stop one verified address, or one form, from being flooded with submissions.
-    // Verification emails themselves are throttled by EmailVerificationModel::MAX_REQUESTS_PER_HOUR.
+    // Abuse limits.
     const MAX_PER_EMAIL_PER_HOUR   = 3;
     const MAX_PER_FORM_PER_10_MIN  = 60;
 
@@ -33,18 +24,7 @@ class FeedbackModel {
         return is_array($schema) && ($schema['kind'] ?? '') === 'feedback';
     }
 
-    /**
-     * Is this forms row a feedback form? Works on any row that carries one of:
-     *   kind         (FormModel::getActiveForms())
-     *   schema       (decoded schema, e.g. from getFormById())
-     *   schema_json  (raw JSON, e.g. from SELECT * FROM forms)
-     * Use this wherever forms are listed as "programs" (home page, member dashboard)
-     * so feedback forms are kept out of them.
-     *
-     * A row that has a slug (form_type) is decided by FormModel::kindOf(), so a membership slug always
-     * wins over a stored kind, the same as on the admin dashboard. A row with no slug falls back to the
-     * kind or schema it carries.
-     */
+    /** Is this forms row a feedback form? */
     public static function isFeedbackRow(array $row): bool {
         if (isset($row['form_type'])) {
             return FormModel::kindOf($row) === 'feedback';
@@ -68,9 +48,6 @@ class FeedbackModel {
 
     /**
      * Turn a POST into answers for the schema's fields, and collect validation errors.
-     * Only fields that exist in the schema are kept, so nothing else in the POST can be stored.
-     * File fields are not supported on feedback forms and are skipped.
-     *
      * @return array [answers (name => string|array), errors (name => message)]
      */
     public static function collectAnswers(array $schema, array $post): array {
@@ -226,11 +203,7 @@ class FeedbackModel {
     }
 
     /**
-     * PII scrub: blank name and email on responses older than $months. The cut-off is computed
-     * by the database (same reason as invite/reset expiry: PHP and MySQL clocks can disagree).
-     * With $dropAnswers the written answers are removed too; by default they are kept, so the
-     * feedback itself stays usable once nobody can be identified from it.
-     *
+     * PII scrub: blank name and email on responses older than $months.
      * @return int rows scrubbed
      */
     public function scrubOlderThan(int $months, bool $dropAnswers = false): int {

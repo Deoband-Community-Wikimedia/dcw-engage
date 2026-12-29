@@ -1,39 +1,5 @@
 <?php
-/**
- * DCW Engage - Admin Authentication
- *
- * Session based login for the organizer workspace.
- * Every view under /admin must call Auth::requireLogin() before it renders
- * anything, including before it reads $_GET or touches the database.
- *
- * ROLES
- * An account can hold several roles (admin_user_roles). admin_users.role holds
- * the primary one. Ask "can this person do X?" with Auth::hasRole() or
- * Auth::hasAnyRole(), never by comparing Auth::role(), which is only the
- * primary role and exists so older code keeps working.
- *
- * KEEP ME SIGNED IN
- * A login can be remembered for up to 6 months from last use (includes/remember.php). When there is no live
- * session, check() restores one from that cookie, then runs its usual checks, so roles and the password stamp
- * are still read from the database on every request.
- *
- * TWO-FACTOR SIGN-IN (models/TwoFactorModel.php, views/admin/two_factor.php)
- * Owners and finance must use an authenticator app; everyone else may. A correct password for such an account does
- * NOT start a session: it starts a short-lived "pending" sign-in (no admin_id, so nothing treats it as signed in)
- * that only /admin/2fa can finish, with a code from the app or a recovery code. check() also refuses any session
- * for an owner or finance account that has no two-factor, so no view, and not /file either, can be reached around it.
- * Remember-me for those roles lasts 30 days at most, and a remembered or restored session counts as NOT recently
- * confirmed: role changes always ask again, payments and bulk email only if the device was not confirmed lately.
- *
- * CONFIDENTIALITY AGREEMENT (models/TeamAgreementModel.php, views/admin/agreement.php)
- * A signed-in account that has not accepted the current version has no access: check() is false and requireLogin()
- * sends it to /admin/agreement. signedIn() is check() without that rule, for the pages that must work before it.
- *
- * RE-CONFIRMING FOR SENSITIVE ACTIONS
- * Auth::requireRecentAuth() on a POST handler (team changes, payments, bulk email) asks for the password (and the
- * two-factor code) only when neither this session nor this remembered device has confirmed within 30 days. It shows the person's
- * own form fields back as hidden inputs, so confirming carries on with the same request and nothing is retyped.
- */
+/** Admin Authentication */
 
 require_once __DIR__ . '/remember.php';
 require_once __DIR__ . '/rate_limiter.php';
@@ -41,24 +7,10 @@ require_once __DIR__ . '/../models/TwoFactorModel.php';
 require_once __DIR__ . '/../models/TeamAgreementModel.php';
 
 class Auth {
-    /**
-     * Minimum password length, and the single place it is defined.
-     *
-     * It used to be hard-coded in bin/create_admin.php and again in
-     * InviteModel, which is how two account-creation paths end up disagreeing
-     * with each other. Everything now reads this.
-     */
+    /** Minimum password length, and the single place it is defined. */
     public const MIN_PASSWORD_LENGTH = 8;
 
-    /**
-     * Every role that exists, highest privilege first. The first one an
-     * account holds is its primary role. InviteModel::ROLES reads this, so
-     * adding a role means editing it here only.
-     *
-     * 'member_support' is shown to people as "DCW Support" (see
-     * MemberTicketModel::SUPPORT_LABEL and team_role_label()). The stored key
-     * stays member_support so existing rows keep working.
-     */
+    /** Every role that exists, highest privilege first. */
     public const ROLES = [
         'owner',
         'organizer',
@@ -76,11 +28,7 @@ class Auth {
     /** How long that cooldown lasts, in seconds. Also the window of the database limits below. */
     private const LOCKOUT_SECONDS = 900;
 
-    /**
-     * Database-backed limits (includes/rate_limiter.php), which clearing cookies does not reset.
-     * Per account across all addresses, and per IP across all accounts. The IP limit is the higher one
-     * because several organizers can share one office or phone network.
-     */
+    /** Database-backed limits (includes/rate_limiter.php), which clearing cookies does not reset. */
     private const DB_MAX_PER_ACCOUNT = 10;
     private const DB_MAX_PER_IP      = 20;
 
@@ -100,25 +48,13 @@ class Auth {
     /** Remember-me for roles that must use two-factor: at most this many days, from the day it was made. */
     public const REMEMBER_PRIVILEGED_DAYS = 30;
 
-    /**
-     * A structurally valid bcrypt hash that no password matches.
-     * Verified against when the email is unknown so that the response time
-     * does not reveal which addresses belong to real organizers.
-     */
+    /** A structurally valid bcrypt hash that no password matches. */
     private const DUMMY_HASH = '$2y$10$OuT1..v46RCs9DMbVq3KAOKlt3.02ymH0mlNsAbFT1dmyo8h4gcc.';
 
     /** Roles loaded for this request by check()/attempt(). */
     private static $roles = null;
 
-    /**
-     * Attempt a login. Returns null on success, or a message on failure.
-     * The message is deliberately vague — it never distinguishes an unknown
-     * email from a wrong password.
-     *
-     * $remember = true also remembers this device for up to 6 months (the
-     * "Keep me signed in" checkbox). False clears any earlier remembered
-     * login on this device, so an unticked box means what it says.
-     */
+    /** Attempt a login. */
     public static function attempt($email, $password, $remember = false) {
         $rules = self::loginRules((string) $email);
         $wait = max(self::lockoutRemaining(), RateLimiter::retryAfter('admin_login', $rules));
@@ -141,8 +77,7 @@ class Auth {
         }
 
         self::clearFailures();
-        // Clear this account's count only. The IP's count stays, so signing in to one's own account
-        // between guesses cannot reset the limit on guessing other accounts.
+        // Clear this account's count only.
         RateLimiter::clear('admin_login', self::accountKey((string) $email));
 
         // Second factor? Owners and finance must have one; anyone who turned it on has to use it.
@@ -172,10 +107,7 @@ class Auth {
         return null;
     }
 
-    /**
-     * Starts the real session for an account whose sign-in is complete (password, and second factor if it has one).
-     * $admin: id, email, password_changed_at, role.
-     */
+    /** Starts the real session for an account whose sign-in is complete (password, and second factor if it has one). */
     private static function establish(array $admin, bool $remember): void {
         $db = DB::getInstance()->getConnection();
 
@@ -201,15 +133,9 @@ class Auth {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------
     // Two-factor sign-in
-    // ------------------------------------------------------------------------------------------------
 
-    /**
-     * What a correct password still needs: 'verify' (the account has two-factor: ask for a code), 'setup' (it must
-     * have one and does not: set it up first) or 'none'. Always 'none' while two-factor is not active on this
-     * server (switched off in config, no encryption key, or the migration has not been run).
-     */
+    /** What a correct password still needs: 'verify', 'setup' or 'none'. */
     private static function twoFactorGate(int $adminId, array $roles): string {
         if (!TwoFactorModel::active()) return 'none';
         if ((new TwoFactorModel())->isEnrolled($adminId)) return 'verify';
@@ -252,12 +178,7 @@ class Auth {
         return $e === false ? null : (string) $e;
     }
 
-    /**
-     * Second step of a sign-in that has two-factor: checks the typed code (authenticator or recovery code).
-     * Returns ['ok' => bool, 'error' => message or null, 'kind' => 'totp'|'recovery'|null, 'admin_id' => int|null,
-     *          'email' => string|null, 'codes_left' => int|null].
-     * Wrong codes are counted per account in the database and per sign-in attempt, so clearing cookies does not help.
-     */
+    /** Second step of a sign-in that has two-factor: checks the typed code (authenticator or recovery code). */
     public static function verifySecondFactor(string $code): array {
         $fail = fn(string $m) => ['ok' => false, 'error' => $m, 'kind' => null, 'admin_id' => null, 'email' => null, 'codes_left' => null];
         $p = self::pending();
@@ -287,10 +208,7 @@ class Auth {
                 'codes_left' => $kind === 'recovery' ? $tf->remainingCodes($id) : null];
     }
 
-    /**
-     * Last step of a forced set-up sign-in: $code must come from the pending secret. Saves the secret, makes the
-     * recovery codes and completes the sign-in. Returns ['ok', 'error', 'codes' => plain-text recovery codes, 'email'].
-     */
+    /** Last step of a forced set-up sign-in: $code must come from the pending secret. */
     public static function confirmPendingSetup(string $code): array {
         $fail = fn(string $m) => ['ok' => false, 'error' => $m, 'codes' => [], 'email' => null, 'admin_id' => null];
         $p = self::pending();
@@ -320,10 +238,7 @@ class Auth {
         return ['ok' => true, 'error' => null, 'codes' => $codes, 'email' => (string) $admin['email'], 'admin_id' => $id];
     }
 
-    /**
-     * Turns the pending sign-in into a real session. Checks the account again first: gone, or its password changed
-     * while the person was at this step, ends it. Returns the account row or null.
-     */
+    /** Turns the pending sign-in into a real session. */
     private static function finishPending(): ?array {
         $p = self::pending();
         if (!$p) return null;
@@ -349,10 +264,7 @@ class Auth {
         ];
     }
 
-    /**
-     * An owner or finance account with no two-factor must not have a session at all. Used by check(), so this
-     * holds for every page. False when two-factor is not active on this server.
-     */
+    /** An owner or finance account with no two-factor must not have a session at all. */
     private static function twoFactorMissing(int $adminId, array $roles): bool {
         if (!TwoFactorModel::rolesRequire($roles) || !TwoFactorModel::active()) return false;
         try {
@@ -363,20 +275,14 @@ class Auth {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------
     // Remember-me policy
-    // ------------------------------------------------------------------------------------------------
 
     /** Days a remembered login may last for these roles: REMEMBER_PRIVILEGED_DAYS for owner and finance, else null (the usual 6 months). */
     public static function rememberDays(array $roles): ?int {
         return TwoFactorModel::rolesRequire($roles) ? self::REMEMBER_PRIVILEGED_DAYS : null;
     }
 
-    /**
-     * May a remembered login made at $createdUtc (UTC "Y-m-d H:i:s") still be used by an account with these roles?
-     * Owners and finance: only within REMEMBER_PRIVILEGED_DAYS of the day it was made, even if it was made, years
-     * ago in effect, under the old 6-month rule or before the person became an owner.
-     */
+    /** May a remembered login made at $createdUtc (UTC "Y-m-d H:i:s") still be used by an account with these roles? */
     public static function rememberAllowed(array $roles, string $createdUtc, ?int $now = null): bool {
         $days = self::rememberDays($roles);
         if ($days === null) return true;
@@ -385,9 +291,7 @@ class Auth {
         return (($now ?? time()) - $created) <= $days * 86400;
     }
 
-    // ------------------------------------------------------------------------------------------------
     // Re-confirming for sensitive actions
-    // ------------------------------------------------------------------------------------------------
 
     /** Did this session's person prove who they are (sign-in or confirmation) within $maxAge seconds? */
     public static function recentlyAuthenticated(int $maxAge = self::REAUTH_SECONDS, ?int $now = null): bool {
@@ -395,11 +299,7 @@ class Auth {
         return $at > 0 && (($now ?? time()) - $at) <= $maxAge && $at <= ($now ?? time()) + 5;
     }
 
-    /**
-     * Checks the password (and the two-factor code, for an account that has two-factor) of the signed-in person.
-     * Returns null when right (and marks the session as freshly confirmed) or an error message. Wrong tries are
-     * counted per account in the database, like a sign-in.
-     */
+    /** Checks the password (and the two-factor code, for an account that has two-factor) of the signed-in person. */
     public static function verifyReauth(string $password, string $code = ''): ?string {
         $id = (int) ($_SESSION['admin_id'] ?? 0);
         if ($id <= 0) return 'You are signed out. Please sign in again.';
@@ -446,11 +346,7 @@ class Auth {
         self::requireRecentAuth();
     }
 
-    /**
-     * Stores a new password for the signed-in account. The caller has already checked the rules and the current
-     * password (verifyReauth()). Every other session, remembered device and reset link of the account stops
-     * working; this session carries on, and stays remembered if it was.
-     */
+    /** Stores a new password for the signed-in account. */
     public static function changePassword(string $newPassword): void {
         $id = (int) ($_SESSION['admin_id'] ?? 0);
         if ($id <= 0) return;
@@ -487,13 +383,7 @@ class Auth {
         try { return (new TwoFactorModel())->isEnrolled($id); } catch (Throwable $e) { return false; }
     }
 
-    /**
-     * Call at the top of a POST handler that moves money, changes access or sends to many people, AFTER the CSRF
-     * check and BEFORE the one-time submit token is used. When the person has not signed in or confirmed in the
-     * last $maxAge seconds, this shows a "confirm your password" page and stops. The page repeats the form's own
-     * fields as hidden inputs, so confirming sends the SAME request again with nothing retyped; a chosen file
-     * cannot be repeated, and the page says so. Not a GET guard: on any other method it does nothing.
-     */
+    /** Re-checks sign-in before a sensitive POST action. */
     public static function requireRecentAuth(int $maxAge = self::REAUTH_SECONDS): void {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') return;
         $id = (int) ($_SESSION['admin_id'] ?? 0);
@@ -526,10 +416,7 @@ class Auth {
         exit;
     }
 
-    /**
-     * Hidden inputs that repeat a POST: nested arrays keep their shape (roles[], chapters[]). The confirm fields
-     * themselves are left out. Everything is escaped.
-     */
+    /** Hidden inputs that repeat a POST: nested arrays keep their shape (roles[], chapters[]). */
     public static function replayFields(array $post, string $prefix = ''): string {
         $html = '';
         $isList = $post === [] || array_keys($post) === range(0, count($post) - 1);
@@ -546,22 +433,7 @@ class Auth {
         return $html;
     }
 
-    /**
-     * Is there an authenticated admin on this session, who may use the workspace?
-     *
-     * With no live session, a valid "keep me signed in" cookie is tried first (restoreFromCookie()). Whatever
-     * way the session came about, the checks below run on it.
-     *
-     * Also confirms the account has not changed password since this session
-     * started. PHP has no way to enumerate and delete another user's session
-     * files, so instead each session carries the password_changed_at value it
-     * was issued under, and a mismatch ends it here. That is what makes
-     * "reset my password" actually evict a session somebody else is holding.
-     *
-     * The same lookup refreshes the account's roles on every request, so a
-     * role granted or taken away on the Team page applies on the person's
-     * very next page load rather than at their next sign-in.
-     */
+    /** Is there an authenticated admin on this session, who may use the workspace? */
     public static function check() {
         return self::signedIn() && !(new TeamAgreementModel())->needsAcceptance((int) $_SESSION['admin_id']);
     }
@@ -572,9 +444,7 @@ class Auth {
             return false;
         }
 
-        // One indexed lookup per admin request. The workspace has a handful of
-        // accounts, so this is far cheaper than the alternative of leaving a
-        // compromised session alive.
+        // One indexed lookup per admin request.
         $stmt = DB::getInstance()->getConnection()
             ->prepare("SELECT password_changed_at, role FROM admin_users WHERE id = :id");
         $stmt->execute(['id' => $_SESSION['admin_id']]);
@@ -595,8 +465,7 @@ class Auth {
 
         self::loadRoles((int) $_SESSION['admin_id'], (string) ($row['role'] ?? ''));
 
-        // Owners and finance cannot have a session without two-factor (a role just granted, or the feature just
-        // switched on, ends their current session here; signing in again walks them through the set-up).
+        // Owners and finance cannot have a session without two-factor.
         if (self::twoFactorMissing((int) $_SESSION['admin_id'], self::$roles ?? [])) {
             self::logout();
             return false;
@@ -605,13 +474,7 @@ class Auth {
         return true;
     }
 
-    /**
-     * Rebuild a session from the "keep me signed in" cookie. Returns true when one was restored.
-     *
-     * Needs the session started and no output sent yet (the session id is renewed and the cookie's expiry is
-     * extended), so it quietly does nothing otherwise. A token whose password stamp no longer matches the
-     * account (the password was changed or reset since) is deleted.
-     */
+    /** Rebuild a session from the "keep me signed in" cookie. */
     private static function restoreFromCookie() {
         if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE) {
             return false;
@@ -632,8 +495,7 @@ class Auth {
             return false;
         }
 
-        // Owners and finance: a remembered login is good for 30 days from the day it was made, whatever the cookie
-        // itself says (it may predate the current limit, or the person may have become an owner since).
+        // Owners and finance: a remembered login lasts 30 days.
         $roles = self::rolesFor((int) $admin['id'], (string) ($admin['role'] ?? ''));
         if (!self::rememberAllowed($roles, (string) ($tok['created_at'] ?? ''))) {
             Remember::drop($tok);
@@ -652,10 +514,7 @@ class Auth {
         return true;
     }
 
-    /**
-     * Halt the request and send the visitor to the login screen unless they
-     * are signed in. Call this at the very top of every admin view.
-     */
+    /** Halt the request and send the visitor to the login screen unless they are signed in. */
     public static function requireLogin() {
         if (self::check()) {
             return;
@@ -675,21 +534,13 @@ class Auth {
         return $_SESSION['admin_email'] ?? null;
     }
 
-    /**
-     * Is this the signed-in staff member's own address? Used so nobody reviews,
-     * approves or pays a request they filed themselves (staff can be members too).
-     */
+    /** Is this the signed-in staff member's own address? */
     public static function isOwnEmail($email): bool {
         $mine = strtolower(trim((string) self::email()));
         return $mine !== '' && $mine === strtolower(trim((string) $email));
     }
 
-    /**
-     * Read the account's roles from admin_user_roles, add the primary role,
-     * keep only roles that exist, and remember them for this request and in
-     * the session. If admin_user_roles cannot be read (for example the
-     * migration has not run yet) the primary role alone is used.
-     */
+    /** Loads the account's roles and remembers them for this request and session. */
     private static function loadRoles($adminId, $primaryRole) {
         $roles = self::rolesFor((int) $adminId, (string) $primaryRole);
 
@@ -698,11 +549,7 @@ class Auth {
         $_SESSION['admin_role']  = $roles[0] ?? '';
     }
 
-    /**
-     * The roles an account holds, highest privilege first: its primary role plus admin_user_roles, keeping only roles
-     * that exist. If admin_user_roles cannot be read (for example the migration has not run yet) the primary role
-     * alone is used. Reads the database and changes nothing in the session.
-     */
+    /** The roles an account holds, highest privilege first. */
     private static function rolesFor(int $adminId, string $primaryRole): array {
         $held = [$primaryRole];
 
@@ -727,11 +574,7 @@ class Auth {
         return $roles;
     }
 
-    /**
-     * Every role the signed-in account holds, highest privilege first.
-     * Unknown or blank values are dropped. An account with no valid role gets
-     * an empty list, which means no access, not a silent promotion.
-     */
+    /** Every role the signed-in account holds, highest privilege first. */
     public static function roles() {
         if (self::$roles !== null) {
             return self::$roles;
@@ -750,11 +593,7 @@ class Auth {
         return (bool) array_intersect((array) $roles, self::roles());
     }
 
-    /**
-     * The primary (highest-privilege) role, or '' if the account has none.
-     * Kept for older code. Use hasRole()/hasAnyRole() for permission checks,
-     * because this ignores every other role the account holds.
-     */
+    /** The primary (highest-privilege) role, or '' if the account has none. */
     public static function role() {
         return self::roles()[0] ?? '';
     }
@@ -763,23 +602,12 @@ class Auth {
         return self::hasRole('owner');
     }
 
-    /**
-     * True for accounts that handle reimbursement payment execution (#71).
-     * Mirrors isOwner() so views can gate finance-only screens the same way.
-     */
+    /** True for accounts that handle reimbursement payment execution (#71). */
     public static function isFinance() {
         return self::hasRole('finance');
     }
 
-    /**
-     * Gate for team management. Call at the top of any view that can create
-     * or revoke access, after requireLogin().
-     *
-     * A signed-in organizer who is not an owner gets 403 rather than a
-     * redirect to the login screen — they are authenticated, just not
-     * authorised, and bouncing them to a form they have already passed reads
-     * as a broken page.
-     */
+    /** Gate for team management. */
     public static function requireOwner() {
         self::requireLogin();
 
@@ -793,10 +621,7 @@ class Auth {
         engage_forbidden('Managing the organizer team is limited to workspace owners. Ask an owner if you need access.');
     }
 
-    /**
-     * Clear the session and its cookie completely, and forget this device's
-     * "keep me signed in" login, so signing out really signs out.
-     */
+    /** Clear the session and its cookie completely, and forget this device's "keep me signed in" login. */
     public static function logout() {
         Remember::forget('admin');
 
@@ -819,14 +644,7 @@ class Auth {
         session_destroy();
     }
 
-    /**
-     * Sign out on ALL devices, then this one.
-     *
-     * Deletes every remembered login of this account, and moves password_changed_at forward, which is the stamp
-     * every open session carries (see check()): sessions still open on other devices stop working on their very
-     * next request. Note this reuses the password stamp, so if a page ever shows "password last changed", it
-     * will show this moment.
-     */
+    /** Sign out on ALL devices, then this one. */
     public static function logoutEverywhere() {
         $id = (int) ($_SESSION['admin_id'] ?? 0);
 
@@ -847,11 +665,7 @@ class Auth {
         self::logout();
     }
 
-    /**
-     * Ends every session and every remembered device of ANOTHER account (an owner resetting someone's two-factor).
-     * Same mechanism as logoutEverywhere(): the password stamp moves on, so each open session of that account fails its
-     * next check(). Unlike Remember::forgetAll() it leaves the caller's own cookie alone.
-     */
+    /** Ends every session and every remembered device of ANOTHER account (an owner resetting someone's two-factor). */
     public static function endSessionsFor(int $adminId): void {
         if ($adminId <= 0) return;
         $db = DB::getInstance()->getConnection();
@@ -863,11 +677,7 @@ class Auth {
         $db->prepare("DELETE FROM remember_tokens WHERE user_type = 'admin' AND user_id = :id")->execute(['id' => $adminId]);
     }
 
-    /**
-     * Only ever redirect back to a path inside /admin on this host.
-     * Rejects protocol relative values like //evil.com that the browser
-     * would otherwise treat as an absolute URL.
-     */
+    /** Only ever redirect back to a path inside /admin on this host. */
     public static function isSafeNext($next) {
         return is_string($next)
             && strpos($next, '/admin/') === 0
@@ -900,9 +710,7 @@ class Auth {
         unset($_SESSION['login_failures'], $_SESSION['login_locked_until']);
     }
 
-    /**
-     * Seconds left on the cooldown, or 0 if there is none.
-     */
+    /** Seconds left on the cooldown, or 0 if there is none. */
     private static function lockoutRemaining() {
         $until = $_SESSION['login_locked_until'] ?? 0;
 

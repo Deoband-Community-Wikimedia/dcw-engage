@@ -1,8 +1,5 @@
 <?php
-/**
- * Part of views/admin/application_review.php, moved out unchanged (#391): the screen for one application.
- * Required from there, so it shares that page's variables. Not a route of its own.
- */
+/** Part of views/admin/application_review.php, moved out unchanged (#391): the screen for one application. */
     $form = $formModel->getFormById((int) $app['form_id']);
     $schema = $form['schema'] ?? [];
     $data = json_decode($app['form_data'] ?? '', true) ?: [];
@@ -166,8 +163,7 @@
         <?php endif; ?>
 
         <?php
-        // Award confirmation: what the awardee answered, a button to email their link again, and a way to record
-        // a decline that arrived by email or phone.
+        // Award confirmation: answers, resend link and record a decline.
         $cState = $confState($app);
         $cRow = $confFor((int) $app['id']);
         if ($app['status'] === 'Accepted' && ($cState !== 'none' || $confOn($app['form_id']))):

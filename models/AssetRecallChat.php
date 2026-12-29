@@ -1,20 +1,8 @@
 <?php
-/**
- * DCW Engage - the recall chat: thread, unread counts, notices, staff escalations and retention.
- * Part of AssetModel, moved out unchanged (#391). It uses AssetModel's $pdo and private helpers.
- */
+/** The recall chat: thread, unread counts, notices, staff escalations and retention. */
 trait AssetRecallChat
 {
-    // ======================================================================================================
     // Phase 3c: the recall chat
-    // ======================================================================================================
-    //
-    // One thread per recall, shared by the holder, the current picker (if any) and "the DCW team".
-    //   role 'staff'   sees everything, with the staff author and any staff-only notes.
-    //   role 'holder'  sees the recall's messages except staff-only notes.
-    //   role 'picker'  sees only the messages of THEIR open pickup, and only while that pickup is open and they are not struck off.
-    // Members see each other by display name (verified Wikimedia username, else first name). Staff are always "DCW team".
-    // A message the DCW team has hidden shows to members as "Removed by the DCW team".
 
     public const RECALL_MSG_MAX         = 40;   // messages one party (the holder, or the picker) may send per recall
     public const MSG_COOLDOWN_SECONDS   = 15;   // a member waits this long between messages
@@ -30,8 +18,7 @@ trait AssetRecallChat
     }
 
     /**
-     * The messages one viewer may see, oldest first. Each row is a whitelist: id, sender (holder|picker|staff|system),
-     * name, body, created_at, mine, hidden. Staff rows also carry author and internal.
+     * The messages one viewer may see, oldest first.
      * @param 'staff'|'holder'|'picker' $role   $who = the member's ID for holder and picker
      */
     public function thread(int $loanId, string $role, string $who = ''): array
@@ -108,9 +95,7 @@ trait AssetRecallChat
     }
 
     /**
-     * Write one message. $role 'holder' or 'picker' ($who = Member ID), or 'staff' ($who = the staff email; $internal = a
-     * note only staff can read). Members: 1000 characters, RECALL_MSG_MAX per recall each, MSG_COOLDOWN_SECONDS apart.
-     * The other members are emailed a generic notice (no text, no name), at most one per CHAT_NOTIFY_HOURS while unread.
+     * Write one message.
      * @return array{ok:bool, error?:string, emailed?:bool}
      */
     public function postMessage(int $loanId, string $role, string $who, string $body, bool $internal = false): array
@@ -190,11 +175,7 @@ trait AssetRecallChat
         return ['ok' => true];
     }
 
-    /**
-     * A generic "you have a new message" email to the holder and the picker (never the sender). One per member per
-     * CHAT_NOTIFY_HOURS while they have not read it. The slot is claimed first and given back if the email fails.
-     * $skip: roles not to notify ('holder', 'picker'). Returns true when at least one was sent.
-     */
+    /** A generic "you have a new message" email to the holder and the picker (never the sender). */
     private function notifyThread(array $recall, array $loan, ?array $pk, string $fromRole, array $skip = []): bool
     {
         $targets = [];
@@ -237,10 +218,7 @@ trait AssetRecallChat
         )->fetchColumn();
     }
 
-    /**
-     * Things the member dashboard should flag, as plain data (the page words them):
-     * ['kind' => 'unread'|'respond', 'tag', 'make_model', 'count'?]. 'respond' = a pickup waiting for their answer.
-     */
+    /** Things the member dashboard should flag, as plain data. */
     public function memberChatAlerts(string $memberId): array
     {
         $mid = strtoupper(trim($memberId));
@@ -261,11 +239,7 @@ trait AssetRecallChat
         return $out;
     }
 
-    /**
-     * Daily: things staff should chase, each alerted once. A picker who has not answered after CHAT_ANSWER_DAYS, a holder who
-     * has not replied to a recall after CHAT_ANSWER_DAYS (while they still have the gadget), and a pickup nobody has collected
-     * by the day after the due date. @return list<array{tag:string, gadget:string, issue:string}>
-     */
+    /** Daily: things staff should chase, each alerted once. */
     public function chatEscalations(): array
     {
         $out = [];
@@ -306,10 +280,7 @@ trait AssetRecallChat
         return $out;
     }
 
-    /**
-     * Daily: delete the chat, the read state and the pickup notes of recalls that closed CHAT_RETENTION_DAYS ago, and blank
-     * the free text kept in asset_events for them. The recall, the pickup and the events stay as metadata. @return int recalls purged
-     */
+    /** Daily: deletes chat data of recalls closed long enough ago. */
     public function purgeChats(): int
     {
         $n = 0;

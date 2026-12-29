@@ -1,21 +1,8 @@
 <?php
-/**
- * DCW Engage - quarterly usage reports: opening them, submitting, review and reminders.
- * Part of AssetModel, moved out unchanged (#391). It uses AssetModel's $pdo and private helpers.
- */
+/** Quarterly usage reports: opening them, submitting, review and reminders. */
 trait AssetReports
 {
-    // ======================================================================================================
     // Phase 2: quarterly reports
-    // ======================================================================================================
-    //
-    // On the first day of each calendar quarter (Jan, Apr, Jul, Oct) the daily job opens a report for every ACTIVE loan
-    // to a member that existed before the quarter began. Owner-held loans are skipped (live role check), and a report
-    // already open for someone who has since become an owner is deleted. A loan that has been recalled, or that a picker
-    // has collected, is skipped too (its holder's reporting duty is over). The member has REPORT_DAYS to answer.
-    // Reminders go out once each: when the report opens, 7 days before it is due, on the due date, 7 and 14 days late.
-    // At 14 days late staff get one alert (claimed separately, so it is sent once even if the member's email keeps failing).
-    // The unique keys (asset_reports: loan, period; asset_reminders: loan, kind, ref) make the job safe to run twice.
 
     public const REPORT_DAYS  = 14;
     public const USAGE_LEVELS = ['Not used', 'Occasionally', 'Regularly', 'Daily'];
@@ -48,10 +35,7 @@ trait AssetReports
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Staff list. $filter: 'attention' (submitted and flagged but not reviewed, or overdue), 'open' (not submitted yet),
-     * 'all'. Each row has 'overdue' (bool).
-     */
+    /** Staff list. */
     public function reportsList(string $filter = 'attention'): array
     {
         $today = $this->today();
@@ -88,11 +72,7 @@ trait AssetReports
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
-    /**
-     * A member submits their own report. $in: used_where, usage_level, evidence_url (optional), condition_now,
-     * still_needed ('yes'|'no'), notes (optional). It is flagged for staff when the gadget is damaged or needs repair,
-     * is no longer needed, or was not used.
-     */
+    /** A member submits their own report. */
     public function submitReport(int $reportId, string $memberId, array $in): array
     {
         $mid = strtoupper(trim($memberId));
@@ -158,11 +138,7 @@ trait AssetReports
     }
 
     /**
-     * Send the reminder each open report has reached, once. If the job was down for days only the latest stage is
-     * emailed (earlier ones are recorded without an email). Loans that are recalled, or that a picker holds, get none.
-     * A failed email is tried again the next day; the last stage is tried again for 3 days, then given up and written
-     * to the app log. The staff alert at 14 days late is claimed on its own, so it goes out once whatever happens to
-     * the member's email.
+     * Send the reminder each open report has reached, once.
      * @return array{sent:int, escalations:list<array>}
      */
     public function sendReminders(): array

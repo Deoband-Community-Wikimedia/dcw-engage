@@ -1,35 +1,11 @@
 <?php
-/**
- * DCW Engage - Reimbursements: filing a claim.
- * Part of ReimbursementModel, moved out unchanged (#391). It uses ReimbursementModel's $db, constants and helpers.
- */
+/** Reimbursements: filing a claim. */
 trait ReimbursementSubmission
 {
-    // ------------------------------------------------------------------
     // Submission
-    // ------------------------------------------------------------------
 
     /**
      * Create a request with its line items in one transaction.
-     *
-     * $lineItems: array of ['category' => ..., 'description' => ..., 'amount_paise' => int, 'receipt_path' => string]
-     * (receipt_path is optional — '' when the applicant didn't attach one)
-     *
-     * $eventDate: 'YYYY-MM-DD'. Must not be in the future, and the claim must
-     * be filed within CLAIM_WINDOW_DAYS of it.
-     * $payment: ['method' => 'upi'|'bank', 'upi_id' => ?, 'bank_account_name' => ?, 'bank_account_number' => ?, 'bank_ifsc' => ?]
-     * Cash is not an option. UPI is the default up to UPI_MAX_PAISE;
-     * above that, bank transfer is required.
-     *
-     * The total is summed HERE from the line items, never taken from a
-     * client-supplied total field. The UPI cap is re-verified here too —
-     * the form disables UPI client-side once the running total crosses
-     * it, but that's a UX hint, not enforcement.
-     *
-     * No eligibility check happens here — any verified email may submit.
-     * A reviewer sorts out legitimacy afterwards via approveForPayment(),
-     * reject(), or discard().
-     *
      * @param array $settings The single row from ReimbursementSettingsModel::get()
      * @throws \InvalidArgumentException on any validation failure
      * @return array ['id' => int, 'tracking_id' => string, 'total_paise' => int]
@@ -67,8 +43,6 @@ trait ReimbursementSubmission
         }
 
         // UPI is the default up to the cap; above it, bank transfer only.
-        // The form disables UPI client-side once the total crosses this,
-        // but this is the check that actually enforces it.
         if ($method === 'upi' && $totalPaise > self::UPI_MAX_PAISE) {
             $rupees = number_format(self::UPI_MAX_PAISE / 100);
             throw new \InvalidArgumentException("For claims above ₹$rupees, please provide bank account details instead of UPI.");
@@ -109,10 +83,7 @@ trait ReimbursementSubmission
         // Use the ID reserved for the receipt file names, unless it is malformed or has been taken since.
         $trackingId = $this->isFreeTrackingId($reservedId) ? $reservedId : $this->generateTrackingId();
 
-        // Check-then-insert is not safe on its own: two submissions that arrive together (same member on two
-        // devices, or a host whose sessions do not serialize requests) both see "no claim yet" and both insert.
-        // A named lock, one per member and event, makes the second one wait and then find the first.
-        // GET_LOCK is per connection, so it also frees itself if this request dies.
+        // Check-then-insert is not safe on its own.
         $lockName = 'reimb_' . md5(strtolower(trim($email)) . '|' . mb_strtolower($eventName));
         $gotLock = (int) $this->db->query('SELECT GET_LOCK(' . $this->db->quote($lockName) . ', 10)')->fetchColumn();
         if ($gotLock !== 1) {
@@ -183,12 +154,7 @@ trait ReimbursementSubmission
         return ['id' => $requestId, 'tracking_id' => $trackingId, 'total_paise' => $totalPaise];
     }
 
-    /**
-     * The event must have already happened, and the claim must be filed
-     * within CLAIM_WINDOW_DAYS of it. Judged in India time so a claim filed
-     * late in the evening isn't affected by the server's own time zone.
-     * Returns the normalised 'YYYY-MM-DD' string.
-     */
+    /** The event must have already happened, and the claim must be filed within CLAIM_WINDOW_DAYS of it. */
     private function validateEventDate($raw) {
         $raw = trim((string) $raw);
         $tz = new \DateTimeZone(self::CLAIM_TIMEZONE);

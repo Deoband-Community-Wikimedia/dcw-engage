@@ -24,11 +24,7 @@ function wiki_sentences(string $t): array
     return $out;
 }
 
-/**
- * Words written between two versions of a page. Text that was removed is NOT taken off, so replacing poor
- * material with referenced material counts in full. Sentences that only moved count nothing, and in a sentence
- * that was edited only the new words count.
- */
+/** Words written between two versions of a page. */
 function wiki_words_added(string $old, string $new): int
 {
     // A change of capital letters is not new writing, so both versions are compared in lower case.

@@ -5,16 +5,7 @@ require_once __DIR__ . '/../../includes/mailer.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/PasswordResetModel.php';
 
-/**
- * Public page. Asks for an address and, if it belongs to an organizer, emails
- * a reset link.
- *
- * The response is identical whether or not the address has an account, and
- * whether or not the mail actually went out. Anything that varies with the
- * outcome — different wording, a different status code, a visibly different
- * delay — turns this form into a way to discover which addresses are
- * organizers, which is exactly the list an attacker wants.
- */
+/** Public page. */
 
 if (Auth::signedIn()) {
     header('Location: /admin/dashboard');
@@ -28,8 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
         $error = 'Your session expired. Please try again.';
     } elseif (!CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {
-        // Repeat submission from a double click. Show the same confirmation
-        // the first one produced rather than sending a second email.
+        // Repeat submission from a double click.
         $sent = true;
     } else {
         $email = trim($_POST['email'] ?? '');
@@ -38,8 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $resets = new PasswordResetModel();
             $reset = $resets->request($email);
 
-            // Null means unknown address or too many recent requests. Both are
-            // silent on purpose.
+            // Null means unknown address or too many recent requests.
             if ($reset) {
                 Mailer::sendPasswordReset(
                     $reset['email'],
@@ -93,8 +82,7 @@ engage_header([
 <?php endif; ?>
 </div>
 <script nonce="<?= Csp::nonce() ?>">
-    // Stops the obvious double click. The single-use submit token on the
-    // server is what actually guarantees one email.
+    // Stops the obvious double click.
     document.querySelectorAll('form').forEach(function (form) {
         form.addEventListener('submit', function () {
             var button = form.querySelector('button[type=submit]');

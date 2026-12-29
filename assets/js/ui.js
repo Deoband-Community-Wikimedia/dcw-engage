@@ -1,18 +1,4 @@
-/*
- * Shared page behaviour that used to live in inline onclick / onchange / onsubmit attributes.
- * Views opt in with data attributes, so no inline handler is needed and a Content-Security-Policy
- * without 'unsafe-inline' scripts will not break them. One delegated listener per event type.
- *
- *   data-confirm="Question?"     button, input or link: ask before acting; Cancel stops the click.
- *                                form: ask before submitting; Cancel stops the submit.
- *   data-autosubmit              select or input: submit its form when the value changes.
- *   data-prevent                 link or button: do nothing (theme preview samples). On a form: block submit.
- *   data-select-all=".sel"       checkbox: tick or untick every ".sel" box in the same form.
- *   data-copy-from="elementId"   button: copy that input's value, show "Copied" for a moment.
- *   data-click="fn"              call window.fn(element, event) on click; a false return cancels the click.
- *   data-change="fn"             same, on change.
- *   data-submit="fn"             same, on form submit; a false return blocks the submit.
- */
+/* Shared page behaviour that used to live in inline onclick / onchange / onsubmit attributes. */
 (function () {
     'use strict';
 

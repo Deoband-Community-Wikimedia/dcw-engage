@@ -5,19 +5,11 @@ require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/PasswordResetModel.php';
 
-/**
- * Public page. Consumes a reset token and sets a new password.
- *
- * Completing this logs out every session the account already had open, which
- * is handled by Auth::check() comparing each session against the account's
- * password_changed_at stamp. That is the whole point of a reset when the
- * reason for it is "somebody else may be in my account".
- */
+/** Public page. */
 
 $resets = new PasswordResetModel();
 
-// On the query string when the link is first opened, then carried through the
-// POST so a rejected password does not lose it.
+// Carries the token through the POST so a rejected password keeps it.
 $token = $_GET['token'] ?? $_POST['token'] ?? '';
 $reset = $resets->findUsableByToken($token);
 
@@ -46,9 +38,7 @@ if ($reset && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // Self-serve event: the actor is the account whose password changed.
             AuditLog::record('password.reset', $account['id'], $account['email'], $account['email'], 'Password reset via emailed link');
 
-            // Deliberately not signed in here. Sending them to the login form
-            // confirms the new password actually works, and keeps this page
-            // from being a way to obtain a session.
+            // Deliberately not signed in here.
             $_SESSION['login_notice'] = 'Password updated. Sign in with your new password.';
             header('Location: /admin/login');
             exit;

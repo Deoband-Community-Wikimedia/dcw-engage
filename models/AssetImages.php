@@ -1,17 +1,5 @@
 <?php
-/**
- * DCW Engage - pictures of gadgets.
- * Same rules as GoodyImages: the list lives in assets.images_json (the first picture is the cover) and the
- * files in uploads/assets/ (or ASSET_IMAGES_DIR from config). The folder is closed to browsers by its own
- * .htaccess; pictures are served only through /file?a=<name> (views/file.php), which allows a picture when
- * its gadget is Public (and not Retired or Lost), or when a support reviewer / owner is signed in.
- *
- * What an upload goes through: real type read from the file (JPEG, PNG, WebP only), decoded and written again
- * with GD, scaled to MAX_EDGE pixels (this drops EXIF data such as location), saved under a random name.
- *
- * Difference from GoodyImages: the form sends the alt text keyed by file name (img_alt[<file>]), so unticking
- * "Keep" on one picture can never shift the descriptions of the others.
- */
+/** Pictures of gadgets. */
 class AssetImages
 {
     public const MAX_IMAGES = 6;
@@ -76,8 +64,7 @@ HT;
     }
 
     /**
-     * New picture list from the photo form. Writes new files, changes nothing in the database and deletes
-     * nothing: the caller saves $images, then calls remove($drop).
+     * New picture list from the photo form.
      * @return array{ok:bool, error?:string, images?:list<array>, add?:list<string>, drop?:list<string>}
      */
     public static function process(array $existing, array $post, array $files): array

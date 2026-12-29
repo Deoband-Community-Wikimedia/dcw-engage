@@ -1,21 +1,4 @@
-/* ======================================================================
-   DCW Engage: STAFF STYLESHEET, "Logo Blue, Green & Crimson".
-   Loaded AFTER engage.css on every staff page (/admin, /finance); engage_header() links it automatically
-   for staff paths, including the staff sign-in pages.
-
-   This file holds the staff-specific tokens, vertical tabs, list rows, queue cards, payment form,
-   the shared components (.sect, .tag, .fields ...), and the page pieces that used to live in
-   per-page <style> blocks and in admin.css (form manager, internet review, team page, form builder).
-   The page frame (top bar, heading, sign-in column) is in engage.css.
-
-   Palette (sampled from the DCW logo SVG)
-     Blue     #0D6D9E (dark #08507A, light #2B8CC0)   main action colour, header band
-     Deep     #051A2B / #0A3552 / #0D5C8A             header band
-     Green    #349A68 (dark #23744C)                  accepted, ok, "all clear"
-     Crimson  #9B0202                                 needs attention, reject, remove
-     Amber    #C96A12                                 warnings only (drafts, internal notes); not a brand colour
-     Violet   #6B3FD4                                 "under review" status only
-   ====================================================================== */
+/* DCW Engage: STAFF STYLESHEET, "Logo Blue, Green & Crimson". */
 
 /* ---------- Tokens ---------- */
 body.admin {
@@ -162,9 +145,7 @@ body.admin .tbl tbody tr:nth-child(even) { background: #F3F8FC; }
 body.admin .tbl tbody tr:hover { background: color-mix(in srgb, var(--primary-tint) 80%, #fff); }
 body.admin .tbl a.dl { color: var(--primary-dark); }
 
-/* ---------- Buttons ----------
-   White text must never sit on the light end of a gradient, so the gradients run from the main
-   colour to a darker one. */
+/* Buttons White text must never sit on the light end of a gradient. */
 body.admin .btn-solid, body.admin .btn-primary,
 body.admin .fcard button[type=submit], body.admin .auth-card button[type=submit] {
     background: linear-gradient(180deg, var(--primary), var(--primary-dark));
@@ -183,8 +164,7 @@ body.admin .btn-danger-ghost { color: var(--accent-dark); border-color: var(--ac
 /* Links that look like buttons */
 a.btn-ghost, a.btn-solid, a.btn-danger-ghost { display: inline-block; text-decoration: none; }
 
-/* .btn-pill is crimson on the public site; on staff pages crimson means "reject / remove", so ordinary
-   pill buttons (Send, Filter, Update status, Assign) are blue. */
+/* .btn-pill is crimson on the public site; on staff pages crimson means "reject / remove". */
 body.admin .btn-pill {
     border: 1px solid var(--primary-dark); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer;
     background: var(--primary); box-shadow: 0 3px 0 var(--primary-dark);
@@ -284,9 +264,7 @@ body.admin footer a { color: var(--primary-dark); }
 .auth-card .alt a, .auth-card .links a { color: var(--primary-dark); font-weight: 600; }
 .auth-card .alt a:hover { color: var(--accent); }
 
-/* ======================================================================
-   Page pieces (formerly per-page <style> blocks and admin.css)
-   ====================================================================== */
+/* Page pieces (formerly per-page <style> blocks and admin.css) */
 
 /* ---------- Modal (applicant data window) ---------- */
 .modal { display: none; position: fixed; inset: 0; z-index: 100; padding: 40px 16px; overflow: auto; background: rgba(5,26,43,.6); backdrop-filter: blur(2px); }
@@ -378,8 +356,7 @@ details.edit form { margin: 10px 0 0; padding: 14px; background: #F3F8FC; border
 details.edit fieldset.group { background: #fff; margin-bottom: 0; }
 .flash-link { display: block; flex-basis: 100%; margin-top: 10px; padding: 10px; background: rgba(5,26,43,.06); border-radius: 8px; font-size: 12px; word-break: break-all; }
 
-/* ---------- Form builder (replaces admin.css) ----------
-   builder.php wraps its content in <div class="builder">. Everything is scoped under it. */
+/* Form builder (replaces admin.css) builder.php wraps its content in <div class="builder">. */
 .builder { max-width: 800px; margin: 0 auto; width: 100%; }
 
 .builder .header-card, .builder .field-card {
@@ -474,10 +451,7 @@ details.edit fieldset.group { background: #fff; margin-bottom: 0; }
 .section-condition .cond-warning { margin: 6px 0; padding: 6px 10px; border-left: 3px solid #b45309; background: #fffbeb; color: #78350f; font-size: 13px; }
 .section-condition .cond-stale { color: #b45309; }
 
-/* ======================================================================
-   Calm admin layer. Overrides the rules above: thin borders, soft shadow,
-   12px corners; blue = action, green = open, amber = waiting, red = late.
-   ====================================================================== */
+/* Calm admin layer. */
 body.admin { --soft: 0 1px 3px rgba(5,26,43,.07); }
 body.admin :is(.vtabs, .lrow, .tile, .fcard, .sect, .kv, .mstrip, .tbl-wrap, .qcard) {
     border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--soft);

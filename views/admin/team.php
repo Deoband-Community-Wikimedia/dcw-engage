@@ -15,10 +15,7 @@ Auth::requireOwner();
 $invites = new InviteModel();
 $members = new MemberModel();
 
-/**
- * Flash messages survive the redirect after a POST, which keeps a refresh
- * from re-sending an invitation.
- */
+/** Flash messages survive the redirect after a POST, which keeps a refresh from re-sending an invitation. */
 function team_flash($type, $message, $link = null) {
     $_SESSION['team_flash'] = ['type' => $type, 'message' => $message, 'link' => $link];
 }
@@ -59,11 +56,7 @@ function team_role_checkboxes(array $checked, $legend = 'Roles (pick one or more
     return $html . '</div></fieldset>';
 }
 
-/**
- * Chapter checkboxes for a membership coordinator. Always rendered; a little
- * script at the bottom hides the block unless "Membership coordinator" is
- * ticked in the same form (with scripting off it simply stays visible).
- */
+/** Chapter checkboxes for a membership coordinator. */
 function team_chapter_checkboxes(array $checked) {
     $html = '<fieldset class="group chapter-box"><legend>Chapters this coordinator can see</legend>'
           . '<div class="role-grid">';
@@ -95,18 +88,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // Inviting, changing roles, removing someone and resetting two-factor decide who can get in. They need a sign-in or
-    // password confirmation on this device from the last 30 days. This runs BEFORE the one-time token is used below: the confirm
-    // page repeats this form, token included, so nothing is retyped. Revoking an invitation only reduces access.
+    // Inviting, changing roles, removing someone and resetting two-factor decide who can get in.
     $action = $_POST['action'] ?? '';
     if (in_array($action, ['invite', 'update_roles', 'remove', 'reset_2fa'], true)) {
         Auth::requireRecentAuth();
     }
 
-    // A double click fires two valid requests. The first consumes the token;
-    // the second finds it gone and is dropped here, before anything is created
-    // or emailed. No flash is set, so the result of the first submission is
-    // what the visitor ends up seeing.
+    // A double click fires two valid requests.
     if (!CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {
         header('Location: /admin/team');
         exit;
@@ -117,10 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'invite') {
         $email = trim($_POST['email'] ?? '');
 
-        // The whitelist lives in InviteModel::ROLES, and normalizeRoles()
-        // drops anything not on it. Only an owner can reach this branch at
-        // all (Auth::requireOwner() above), which is what satisfies the
-        // model's "only an owner may invite" caller contract.
+        // The whitelist lives in InviteModel::ROLES, and normalizeRoles() drops anything not on it.
         $roles = InviteModel::normalizeRoles($_POST['roles'] ?? []);
         $isCoordinator = in_array('membership_coordinator', $roles, true);
         $chapters = $isCoordinator ? InviteModel::normalizeChapters($_POST['chapters'] ?? []) : [];
@@ -132,8 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($isCoordinator && !$chapters) {
             team_flash('error', 'Pick at least one chapter for a membership coordinator, or they will see nothing.');
         } elseif ($invites->emailHasAccount($email)) {
-            // The reader is an owner-trusted colleague, so naming the reason
-            // is helpful here rather than an account-enumeration risk.
+            // The reader is an owner-trusted colleague.
             team_flash('error', $email . ' already has an account.');
         } else {
             $invite = $invites->create($email, $roles, Auth::id(), Auth::email(), $chapters, $_POST['name'] ?? '');
@@ -156,9 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($sent) {
                 team_flash('success', 'Invitation sent to ' . $email . '.');
             } else {
-                // The invitation is valid; only delivery failed. Hand the owner
-                // the link so a mail outage cannot strand it. This is the one
-                // and only time the raw token is shown.
+                // The invitation is valid; only delivery failed.
                 team_flash(
                     'warning',
                     'Invitation created, but the email could not be sent. Copy this link and give it to '
@@ -182,10 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $result = $invites->setRoles($_POST['admin_id'] ?? 0, $newRoles, Auth::id());
 
         if ($result['ok']) {
-            // Roles are saved. Chapters go through MemberModel::setChapters().
-            // Chapters are left untouched when the coordinator role is
-            // removed: access is role-gated, and the owner will see the old
-            // ticks again if the role is re-added.
+            // Roles are saved.
             $chapterError = null;
             if ($isCoordinator) {
                 try {
@@ -239,8 +218,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ok ? 'Invitation revoked.' : 'That invitation was already used or revoked.'
         );
     } elseif ($action === 'reset_2fa') {
-        // Lost phone and no recovery codes. The person is signed out everywhere and, if their role needs two-factor,
-        // sets it up again at their next sign-in (nothing else can get them past Auth::check()).
+        // Lost phone and no recovery codes.
         $targetId = (int) ($_POST['admin_id'] ?? 0);
         if ($targetId === (int) Auth::id()) {
             team_flash('error', 'Use Account security to change your own two-factor sign-in.');
@@ -559,9 +537,7 @@ engage_header([
 </section>
 
 <script nonce="<?= Csp::nonce() ?>">
-    // Show the chapter picker only while "Membership coordinator" is ticked
-    // in that form. With scripting off the picker just stays visible, and
-    // the server ignores chapters unless the role is ticked.
+    // Show the chapter picker only while "Membership coordinator" is ticked in that form.
     document.querySelectorAll('.chapter-box').forEach(function (box) {
         var form = box.closest('form');
         var coordinator = form && form.querySelector('input[value=membership_coordinator]');
@@ -571,15 +547,13 @@ engage_header([
         sync();
     });
 
-    // Progressive enhancement only. With scripting off, the single-use
-    // submit token on the server still makes a second POST a no-op.
+    // Progressive enhancement only.
     document.querySelectorAll('form').forEach(function (form) {
         form.addEventListener('submit', function () {
             var button = form.querySelector('button[type=submit]');
             if (!button || button.disabled) return;
 
-            // Width is pinned before the label changes so the button does
-            // not resize and shift the row underneath it.
+            // Width is pinned before the label changes so the button does not resize and shift the row underneath it.
             button.style.minWidth = button.offsetWidth + 'px';
             button.disabled = true;
             if (button.classList.contains('send')) {

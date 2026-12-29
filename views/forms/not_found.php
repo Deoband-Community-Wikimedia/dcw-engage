@@ -1,28 +1,18 @@
 <?php
-/**
- * Generic 404 page for the whole Engage site: a form slug that does not exist, a mistyped address,
- * a removed page, anything. Include it (or call it from the router's fallback) and exit.
- *
- * Expects engage_page.php to be loaded already. The require_once below is only a safety net.
- *
- * Optional: $notFoundWhat (string) is a short note for the server log, e.g. "form slug: abc".
- * It is never printed on the page.
- */
+/** Generic 404 page for the whole Engage site. */
 
 if (!function_exists('engage_header')) {
     require_once __DIR__ . '/engage_page.php';
 }
 
-// Status and robots headers must go out before any output. If output has already started they cannot be
-// changed, so skip them quietly rather than raise a warning on top of the page.
+// Status and robots headers must go out before any output.
 if (!headers_sent()) {
     http_response_code(404);
     header('X-Robots-Tag: noindex, nofollow');
     header('Cache-Control: no-store');   // something may exist at this address later
 }
 
-// One log line makes dead links easy to find. Path only (no query string, which could hold tokens),
-// stripped of control characters and cut short so it cannot forge log lines.
+// One log line makes dead links easy to find.
 $nfPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $nfNote = (isset($notFoundWhat) && is_string($notFoundWhat)) ? ' (' . $notFoundWhat . ')' : '';
 require_once __DIR__ . '/../../includes/not_found_log.php';
@@ -31,9 +21,7 @@ if (nf_should_log($nfLine)) {   // repeats are sampled: once an hour per address
     app_log('404 ' . $nfLine);
 }
 
-// Signed-in members see their chapter colours and menu, like on every other member page. The member
-// session is read only if a session is already running (this file must never start one), and any failure
-// falls back to the default DCW look, so this page cannot break because of the session.
+// Signed-in members see their chapter colours and menu, like on every other member page.
 $nfMember = null;
 if (class_exists('MemberSession') && session_status() === PHP_SESSION_ACTIVE) {
     try {

@@ -3,31 +3,7 @@ require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/engage_page.php';
 require_once __DIR__ . '/../models/MemberModel.php';   // static helpers only; no DB connection is opened here
 
-/**
- * /membership: picks the right membership form. No data is stored here;
- * each target is an ordinary builder form served by views/forms/renderer.php,
- * so email verification, drafts, uploads and tracking all come for free.
- *
- * Renewal runs on a per-term slug (UNIQUE(form_id, email) allows one
- * application per email per form). Change it once per cycle.
- *
- * To renew more than one chapter in a cycle, a person needs one form per chapter, since a form takes
- * one application per email. Create a form named membership-renewal-<chapter>-<year> (for example
- * membership-renewal-amu-2026) for each chapter that needs it. When the member picks that chapter,
- * they are sent to its form if it exists, and to the shared form otherwise.
- *
- * One person, one Member ID, whichever chapter it was first issued for:
- *   - Renewing: Member ID given and well formed (letter + 8 digits, e.g. A48213977) -> renewal form
- *   - Joining another chapter (Generic -> club, club -> Generic, club -> club): always the
- *     chapter's OWN form. A signed-in member needs to type nothing: the renderer uses their
- *     session. A guest may type their Member ID; it is parked in the session here and checked
- *     against their verified email on submit, so approval reuses the ID instead of making a new one.
- *   - ID left blank -> a normal application for the chosen membership
- *
- * Signed-in members never get an application form for a membership they already hold
- * (any status except rejected). They see a notice and a renewal link instead. The renderer
- * sends them back here with ?held=<chapter> if they reach the form URL directly.
- */
+/** /membership: picks the right membership form. */
 // Display names come from MemberModel::CHAPTER_NAMES (loaded above), the one list of chapter names.
 const MEMBERSHIP_NEW = [   // chapter key => [display name, application form slug]
     'generic'       => [MemberModel::CHAPTER_NAMES['generic'],       'membership-generic'],
@@ -39,7 +15,6 @@ const MEMBERSHIP_RENEWAL_SLUG = 'membership-renewal-2026';
 const MEMBERSHIP_RENEWAL_YEAR = '2026';   // change with the slug above, once per cycle
 
 // Public page; a signed-in member gets their name in the top bar and is never asked for an ID.
-// Loaded first because the routing below depends on it.
 $member = null;
 try {
     require_once __DIR__ . '/../includes/member_session.php';
@@ -83,8 +58,7 @@ if ($type === 'renewal') {
     if ($memberId !== '') {
         if (MemberModel::chapterFromMemberId($memberId) !== null) {
             $slug = MEMBERSHIP_RENEWAL_SLUG;
-            // A chapter was picked: use that chapter's own renewal form when one exists, so the same
-            // person can renew several chapters in one cycle.
+            // A chapter was picked: use that chapter's own renewal form when one exists.
             if (isset(MEMBERSHIP_NEW[$chapter])) {
                 try {
                     require_once __DIR__ . '/../models/FormModel.php';
@@ -213,8 +187,6 @@ engage_header([
 
 <script nonce="<?= Csp::nonce() ?>">
     // When to ask for a Member ID (never when signed in: the session already knows it):
-    //  - Renewal: the ID is needed, and with it the chapter dropdown is hidden (the form asks inside).
-    //  - New applicant, any membership: optional, for someone who already holds a membership in another chapter.
     const loggedIn = <?= $loggedIn ? 'true' : 'false' ?>;
     const type = document.getElementById('type');
     const idRow = document.getElementById('member-id-row');
@@ -235,7 +207,6 @@ engage_header([
         // Only the hint that is showing is read out with the field.
         idInput.setAttribute('aria-describedby', renewal ? 'hint-renewal' : 'hint-club');
         // Renewing with an ID: the chapter is optional (it picks that chapter's own renewal form).
-        // Otherwise it is required: it is the membership being applied for.
         document.getElementById('hint-chapter').classList.toggle('u-display-none', !hasId);
         document.getElementById('chapter-label').firstChild.textContent = hasId ? 'Membership to renew ' : 'Membership ';
         chapter.required = !hasId;

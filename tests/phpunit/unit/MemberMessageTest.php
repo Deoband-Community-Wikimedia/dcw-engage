@@ -1,14 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the attachment file name in includes/mail/MemberMessageMail.php. No framework, no database, no
- * config.php needed (attachmentName() is pure):
- *
- * The name is what the member receives AND what the audit log records, because both come from
- * attachmentName(); these checks pin down what that name is. Exits with status 1 if any check fails.
- * Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the attachment file name in includes/mail/MemberMessageMail.php. */
 /** @preserveGlobalState disabled */
 final class MemberMessageTest extends TestCase
 {

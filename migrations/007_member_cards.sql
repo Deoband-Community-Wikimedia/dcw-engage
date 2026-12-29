@@ -1,7 +1,4 @@
 -- Membership QR cards and the public card-check rate limiter.
--- Schema only. Safe to run on an install that already has these tables
--- (CREATE TABLE IF NOT EXISTS). Needs admin_users / forms / members from
--- database.sql or earlier migrations where foreign keys point at them.
 
 CREATE TABLE IF NOT EXISTS `member_cards` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,

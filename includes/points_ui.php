@@ -1,13 +1,7 @@
 <?php
 require_once __DIR__ . '/dates.php';
 
-// includes/points_ui.php
-// Shared by /member/goodies (latest activity and the full history) and /member/dashboard (Goodies card).
-// Turns the rows from PointsModel::ledgerDetailed() / pendingForMember() into something a member can read:
-// a plain title, one line of detail, a month heading with a subtotal, and repeats folded into one row.
-//
-// Award notes are NOT shown to members: reviewers may write internal remarks there. The only event detail
-// shown comes from the Conversation Hour session an award belongs to (its title and date).
+// includes/points_ui.php Shared by /member/goodies and /member/dashboard.
 
 function points_h($s): string
 {
@@ -39,7 +33,6 @@ function points_event_detail(array $r): string
 /**
  * How one ledger (or pending) row reads to the member.
  * @return array{title:string, sub:string, kind:string, emoji:string, hue:int, points:int, type:string, collapse:bool}
- *   kind: earn | spend | pending
  */
 function points_entry_view(array $r): array
 {
@@ -100,8 +93,7 @@ function points_entry_view(array $r): array
 }
 
 /**
- * Newest-first ledger rows grouped by month (India time). Inside a month, awards for the same activity and
- * the same points fold into one slot with the individual rows as children.
+ * Newest-first ledger rows grouped by month (India time).
  * @return array<string, array{label:string, earned:int, spent:int, slots:list<array{v:array, children:list<array>}>}>
  */
 function points_months(array $rows): array

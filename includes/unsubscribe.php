@@ -1,19 +1,5 @@
 <?php
-/**
- * DCW Engage - the unsubscribe link in bulk announcement emails.
- *
- * What it covers: ONLY bulk announcements (/admin/email-bulk). Emails about a member's own account (sign-in codes,
- * password and Member ID reminders, membership and reimbursement mail) and one-to-one messages from staff are not
- * announcements, so they are not affected and carry no link.
- *
- * The link is  /unsubscribe?m=<Member ID>&t=<token>. The token is a keyed hash of the Member ID (Crypto::hmac, so it
- * needs a valid security.field_encryption_key) cut to 128 bits. It cannot be made or guessed without the key, it
- * holds nothing personal, and it does not expire: an unsubscribe link in an old email must keep working. It lets
- * whoever holds it unsubscribe or re-subscribe THAT member, and nothing else.
- *
- * Who is left out of a bulk email is stored in member_bulk_optout (migrations/033_member_bulk_optout.sql);
- * MemberBulkMailModel::recipients() skips them, and the cron checks again just before each send.
- */
+/** The unsubscribe link in bulk announcement emails. */
 require_once __DIR__ . '/crypto.php';
 
 class BulkUnsubscribe {

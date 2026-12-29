@@ -1,19 +1,10 @@
 <?php
-/**
- * Shown when a form exists but has been closed (by an organizer, or automatically
- * by its deadline).
- * Expects $closedTitle to be set by the caller (renderer.php). $closedDeadline is
- * set only when the form closed because its deadline passed.
- *
- * engage_page.php is already loaded by renderer.php before this file is
- * included, so it is not required again here.
- */
+/** Shown when a form exists but has been closed (by an organizer, or automatically by its deadline). */
 
 $closedTitle = $closedTitle ?? 'This form';
 $closedDeadline = $closedDeadline ?? null;   // set by renderer.php when the form closed by deadline
 
-// The old page had <meta name="robots" content="noindex">; the shared header has no such
-// option, so send the equivalent as an HTTP header instead.
+// The old page had <meta name="robots" content="noindex">.
 if (!headers_sent()) {
     header('X-Robots-Tag: noindex');
 }

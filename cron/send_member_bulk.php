@@ -1,10 +1,5 @@
 <?php
-/**
- * Sends queued bulk emails to members (queued from /admin/email-bulk), a few at a time.
- * A message with a PDF sends it to everyone, named for each member; the PDF is deleted once the message is done or cancelled.
- * Run every 5 minutes from cron. At most BULK_PER_RUN emails per run, so 30 per run is 360 an hour;
- * set it to fit your mail host's hourly limit. Safe to run twice at once: a lock lets only one run send.
- */
+/** Sends queued bulk emails to members (queued from /admin/email-bulk), a few at a time. */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit("CLI only.\n");

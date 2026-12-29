@@ -1,6 +1,5 @@
 <?php
-// includes/mail/ContestMail.php
-// Email to a contest winner, and questions to participants.
+// includes/mail/ContestMail.php Email to a contest winner, and questions to participants.
 require_once __DIR__ . '/CoreMail.php';
 
 class ContestMail {

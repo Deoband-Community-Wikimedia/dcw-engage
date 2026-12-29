@@ -5,14 +5,10 @@ require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/reimbursement_receipt_template.php';
 require_once __DIR__ . '/../../models/ReimbursementModel.php';
 
-// Same boundary as the rest of finance: this document contains payment
-// details (masked account number, UPI ID, transaction reference), so it
-// gets the same access as reimbursement_queue.php, not the wider
-// owner/organizer review access.
+// Same boundary as the rest of finance: this document contains payment details.
 requireRole(['finance', 'owner']);
 
-// $requestId comes from the router — see the
-// /finance/reimbursements/receipt/{id} route in index.php.
+// $requestId comes from the router — see the /finance/reimbursements/receipt/{id} route in index.php.
 global $reimbursementReceiptId;
 $requestId = (int) $reimbursementReceiptId;
 
@@ -34,10 +30,7 @@ try {
     $mpdf->WriteHTML(reimbursement_receipt_html($data));
 
     $filename = 'DCW-Reimbursement-' . $data['tracking_id'] . '.pdf';
-    // 'D' forces a download rather than an inline preview — this is meant
-    // to be saved as a record, not just glanced at in the browser. The PDF
-    // is generated entirely in memory and streamed here; nothing about it
-    // is ever written to disk on the server.
+    // 'D' forces a download rather than an inline preview.
     $mpdf->Output($filename, \Mpdf\Output\Destination::DOWNLOAD);
 } catch (\Throwable $e) {
     require_once __DIR__ . '/../../includes/app_log.php';

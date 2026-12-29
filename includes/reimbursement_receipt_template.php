@@ -1,39 +1,10 @@
 <?php
 require_once __DIR__ . '/staff_name.php';
-/**
- * DCW Engage - Reimbursement payment confirmation (PDF content)
- *
- * Returns the styled HTML that reimbursement_receipt.php hands to mPDF.
- * Kept as plain HTML/CSS (not raw PDF drawing calls) so it can reuse this
- * app's existing look — same header colour, same font — and so a future
- * change to the layout is a normal HTML edit, not repositioning cells by
- * coordinate.
- *
- * The PDF itself is generated on demand and streamed straight to the
- * browser (see reimbursement_receipt.php's Output(..., DOWNLOAD)) — nothing
- * about the finished document ever touches disk. The logo below is fetched
- * fresh into memory on every call for the same reason: no cache file, no
- * server-side footprint, at the cost of one small outbound request per PDF.
- *
- * Includes an itemised expense breakdown (category, description, amount —
- * no receipt file links, this is a printed record, not a file browser). See
- * the note on ReimbursementModel::getPaidRequestForReceipt() for why this
- * document itemises where the finance queue deliberately doesn't.
- *
- * AMOUNTS: the headline figure is what was actually PAID. When the approved
- * or paid amount differs from the claim, the Payment section also lists the
- * claimed, approved and paid amounts with the reasons staff gave for the
- * applicant. Internal notes are never included.
- */
+/** Reimbursement payment confirmation (PDF content) */
 
 require_once __DIR__ . '/dates.php';
 
-/**
- * Fetches the DCW logo into memory as a base64 data URI. Never throws — a
- * missing or unreachable logo shouldn't block a finance officer from
- * getting their payment confirmation, so this returns null on any failure
- * and the caller falls back to a text wordmark instead.
- */
+/** Fetches the DCW logo into memory as a base64 data URI. */
 function reimbursement_receipt_logo_data_uri(): ?string {
     $config = require __DIR__ . '/config.php';
     $logoUrl = $config['app']['logo_url']
@@ -49,10 +20,7 @@ function reimbursement_receipt_logo_data_uri(): ?string {
     return 'data:image/png;base64,' . base64_encode($bytes);
 }
 
-/**
- * Claimed / approved / paid, falling back so rows paid before approved and
- * paid amounts existed print exactly as they used to.
- */
+/** Claimed, approved and paid amounts, with fallbacks for older rows. */
 function reimbursement_receipt_amounts(array $data): array {
     $claimed  = (int) $data['total_amount_paise'];
     $approved = ($data['approved_amount_paise'] ?? null) !== null ? (int) $data['approved_amount_paise'] : $claimed;
@@ -65,9 +33,7 @@ function reimbursement_receipt_amounts(array $data): array {
     ];
 }
 
-/**
- * $data is the array returned by ReimbursementModel::getPaidRequestForReceipt().
- */
+/** $data is the array returned by ReimbursementModel::getPaidRequestForReceipt(). */
 function reimbursement_receipt_html(array $data): string {
     $logo = reimbursement_receipt_logo_data_uri();
     $logoHtml = $logo
@@ -98,8 +64,7 @@ function reimbursement_receipt_html(array $data): string {
           . "<tr><td class='label'>Account Number</td><td>" . htmlspecialchars($data['bank_account_number_masked'] ?? '—') . "</td></tr>"
           . "<tr><td class='label'>IFSC</td><td>" . htmlspecialchars($data['bank_ifsc']) . "</td></tr>";
 
-    // Amounts. The extra rows only appear when the figures differ, so a
-    // receipt where everything matches looks exactly as it did before.
+    // Amounts.
     $amt = reimbursement_receipt_amounts($data);
     $totalLabel = $amt['differs'] ? 'Total claimed' : 'Total';
 
@@ -123,9 +88,7 @@ function reimbursement_receipt_html(array $data): string {
     $eventDate = ist_format($data['event_date'] ?? null, 'j F Y', '—');
     $decidedAt = ist_format($data['decided_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
     $paidAt = ist_format($data['paid_at'] ?? null, 'j F Y, H:i', '—') . ' IST';
-    // "Generated" is the current moment, not a stored value — built directly
-    // in IST rather than converted from UTC, so there's no ambiguity about
-    // which timezone "now" started in.
+    // "Generated" is the current moment, not a stored value.
     $generatedAt = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('j F Y, H:i') . ' IST';
 
     return "

@@ -1,12 +1,4 @@
 // Browser checks for assets/js/email-member.js, the script on /admin/email-member:
-//   - the formatting buttons
-//   - the live preview (a pause after typing, one request at a time, stale answers ignored, errors shown)
-// Runs in CI (verify.yml); to run it by hand:
-//
-//     npm install --no-save jsdom && node tests/js/email_toolbar_test.js
-//
-// Runs the real script file against a copy of the page's markup, with a fake fetch. Exits with status 1 if any
-// check fails.
 const {JSDOM} = require('jsdom');
 const fs = require('fs');
 const path = require('path');

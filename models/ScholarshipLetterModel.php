@@ -1,14 +1,5 @@
 <?php
-/**
- * DCW Engage - Scholarship letters
- *
- * The committee-written award and decline emails for a scholarship program. They live in the
- * database and are written in the admin dashboard (Application review), never in code or Git.
- * When a program has them switched on, Accept sends the award letter and Reject sends the decline
- * letter INSTEAD of the standard status email, so an applicant never gets two emails.
- *
- * Until the migration has been run, allByForm() returns [] and the whole feature stays off.
- */
+/** Scholarship letters */
 class ScholarshipLetterModel {
     public const SUBJECT_MAX = 150;
     public const BODY_MAX = 5000;
@@ -43,10 +34,7 @@ class ScholarshipLetterModel {
             && trim((string) ($row['decline_body'] ?? '')) !== '';
     }
 
-    /**
-     * Save both letters for one program. Drafts may be saved while switched off; switching on needs
-     * both letters complete. Throws an Exception with a message that is safe to show the organizer.
-     */
+    /** Save both letters for one program. */
     public function save($formId, $enabled, $awardSubject, $awardBody, $declineSubject, $declineBody, $by): void {
         $subj = fn($s) => trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $s));
         $body = fn($s) => trim(str_replace(["\r\n", "\r"], "\n", (string) $s));
@@ -96,10 +84,7 @@ class ScholarshipLetterModel {
                  ->execute(['id' => (int) $applicationId]);
     }
 
-    /**
-     * Claim an unsent letter before resending it. Returns true for exactly one caller, so a double
-     * click (or two organizers) cannot send the same letter twice. A failed resend marks it failed again.
-     */
+    /** Claim an unsent letter before resending it. */
     public function claimResend($applicationId): bool {
         $stmt = $this->db->prepare("UPDATE applications SET letter_failed = 0 WHERE id = :id AND letter_failed = 1");
         $stmt->execute(['id' => (int) $applicationId]);

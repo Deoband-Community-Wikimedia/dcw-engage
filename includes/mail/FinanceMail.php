@@ -1,6 +1,5 @@
 <?php
-// includes/mail/FinanceMail.php
-// Notifies an organiser of the decision on a funding request for an activity.
+// includes/mail/FinanceMail.php Notifies an organiser of the decision on a funding request for an activity.
 require_once __DIR__ . '/CoreMail.php';
 
 class FinanceMail {
@@ -10,10 +9,7 @@ class FinanceMail {
         return 'Rs ' . preg_replace('/\B(?=(\d\d)*\d{3}$)/', ',', $whole) . '.' . $part;
     }
 
-    /**
-     * $r is the fund request as decided: name, category, amount_paise, planned_on, decision_note and, when funds were
-     * reserved, reserved_paise. $name is the organiser's name, or '' if not available. Returns true only if dispatch succeeded.
-     */
+    /** Emails the decision on a fund request. */
     public static function fundDecision(string $email, string $name, string $project, array $r, bool $reserved) {
         $e = fn($s) => CoreMail::e($s);
         $greeting = 'Dear ' . ($name !== '' ? $name : 'Organiser') . ',';

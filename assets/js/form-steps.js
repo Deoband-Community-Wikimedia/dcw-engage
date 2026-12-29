@@ -1,7 +1,4 @@
-/* Multi-step application forms. A form marked data-multistep shows one titled section per step.
- * It stays one <form> with one submit: nothing is disabled or removed, so drafts, uploads and server
- * validation work as on a single page. Without this script every section shows on one page.
- * Load it after conditional-sections.js: a section hidden by an earlier answer is not counted as a step. */
+/* Multi-step application forms. */
 (function () {
     var form = document.querySelector('form[data-multistep]');
     if (!form) return;
@@ -93,8 +90,7 @@
         return lead.length && Array.prototype.some.call(lead, function (n) { return n.contains(node); }) ? 0 : -1;
     }
 
-    // "Next" checks this step only. checkValidity() raises the same "invalid" events as a submit, so
-    // a11y.js prints the messages and the summary.
+    // "Next" checks this step only. checkValidity raises the same "invalid" events as a submit.
     function forward() {
         var ok = true;
         Array.prototype.forEach.call(form.elements, function (control) {

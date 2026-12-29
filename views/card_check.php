@@ -5,25 +5,7 @@ require_once __DIR__ . '/../includes/engage_page.php';
 require_once __DIR__ . '/../models/MemberAuthModel.php';
 require_once __DIR__ . '/../models/MemberCardModel.php';
 
-/**
- * DCW Engage - public membership check (/card/<token>), opened by scanning a member's QR code.
- *
- * PUBLIC: no sign-in, and it does not use the session at all. A scan usually comes from a camera or another
- * app, so there is no session cookie to rely on.
- *
- * What it shows is deliberately small: the member's verified Wikimedia username (never their real name),
- * each chapter (with its logo), and whether it is current. Never an email, phone, Member ID or real name.
- * A member with no verified username is shown without a name line. An unknown token (never issued,
- * replaced when the member replaced their card, or the member was struck off) gets the same plain "not valid"
- * page, so nothing can be learned by guessing.
- *
- * Office-bearers (MemberCardModel::OFFICE_BEARERS) get a role statement instead of the routine membership
- * check: no chapter list, no Active/Expired pills. The model decides who is an office-bearer; this page only
- * displays what lookup() returns in 'office'.
- *
- * Not indexed and not cached, so an old answer is never shown and search engines never keep one.
- * $cardToken comes from the router (the /card/{token} route in index.php).
- */
+/** Public membership check (/card/<token>), opened by scanning a member's QR code. */
 global $cardToken;
 $token = (string) $cardToken;
 

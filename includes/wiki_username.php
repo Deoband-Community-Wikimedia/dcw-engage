@@ -1,17 +1,8 @@
 <?php
-/**
- * Wikimedia username helpers.
- *
- * MediaWiki always capitalises the first letter of a username, turns underscores into
- * spaces and collapses repeated spaces, so "jane_doe" and "Jane doe" are the same account.
- * normalize() applies those same rules so what we store matches what Wikimedia shows.
- */
+/** Wikimedia username helpers. */
 final class WikiUsername
 {
-    /**
-     * Exact form-field names that hold a Wikimedia username. The form builder derives the
-     * name from the question label, so add the real key here if the pattern below misses it.
-     */
+    /** Exact form-field names that hold a Wikimedia username. */
     private const FIELD_NAMES = [
         'wikimedia_username',
         'wikimedia_user_name',
@@ -45,10 +36,7 @@ final class WikiUsername
         return preg_match(self::FIELD_PATTERN, $name . ' ' . (string) ($field['label'] ?? '')) === 1;
     }
 
-    /**
-     * Normalise every username field in an answers array, using the form schema to find them.
-     * Returns the array with the fields fixed. Non-string values are left alone.
-     */
+    /** Normalise every username field in an answers array, using the form schema to find them. */
     public static function normalizeAnswers(array $schema, array $answers): array
     {
         foreach ($schema['fields'] ?? [] as $f) {

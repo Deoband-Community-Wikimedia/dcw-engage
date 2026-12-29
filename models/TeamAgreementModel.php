@@ -1,8 +1,5 @@
 <?php
-/**
- * Who has accepted the team confidentiality agreement (includes/team_agreement.php).
- * One row per account and version; rows stay when an account is removed, so the record is kept.
- */
+/** Who has accepted the team confidentiality agreement (includes/team_agreement.php). */
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/team_agreement.php';
 
@@ -12,10 +9,7 @@ class TeamAgreementModel
 
     public function __construct(?PDO $db = null) { $this->db = $db ?? DB::getInstance()->getConnection(); }
 
-    /**
-     * Must this account still accept the current version? False while the table does not exist (the migration has
-     * not been run), so a deploy cannot lock everyone out. Any other database error is thrown: no access.
-     */
+    /** Must this account still accept the current version? */
     public function needsAcceptance(int $adminId): bool
     {
         try {

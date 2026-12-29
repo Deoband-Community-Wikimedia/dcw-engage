@@ -12,21 +12,7 @@ require_once __DIR__ . '/../../models/ReimbursementModel.php';
 require_once __DIR__ . '/../../models/InternetSupportModel.php';
 require_once __DIR__ . '/../../models/InternalNoteModel.php';
 
-// Combined finance queue: reimbursement payments + internet support recharges
-// and receipt checks. Same boundary as before: finance and owners. Organizers
-// review claim substance elsewhere but never execute payment.
-//
-// Finance may pay (or recharge) a DIFFERENT amount than the reviewer approved,
-// for example when the operator's real price differs or a figure was mistaken.
-// A reason is then required and the applicant is told. A reimbursement can never be
-// paid above the LARGER of what the applicant claimed and what the reviewer approved
-// (a reviewer may approve more than was claimed, e.g. when the claim was mistyped
-// against the receipt), and recharges never above the programme limit; both are typo
-// guards, not policy: change them below if needed.
-//
-// Finance may also SEND A REQUEST BACK to the reviewers (for example an accidental
-// approval) with a reason. It returns to the reviewers' queue as if new; the applicant
-// is not emailed. Receipts that fail checks use the separate "Send receipt back" button.
+// Combined finance queue: reimbursement payments + internet support recharges and receipt checks.
 requireRole(['finance', 'owner']);
 
 const FINANCE_TABS = ['reimbursement', 'internet'];
@@ -61,15 +47,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         engage_error('This page expired. Go back, reload it and try again.', 403);
     }
 
-    // Paying out is the one thing here that cannot be taken back. It needs a sign-in or password confirmation from
-    // recently (Auth::requireSensitiveAuth()). Before the token below is used: the confirm page repeats this
-    // form, token included, so the amount and reference are not retyped. Sending back and notes need nothing extra.
+    // Paying out is the one thing here that cannot be taken back.
     if (in_array((string) ($_POST['result'] ?? ''), ['paid', 'done'], true)) {
         Auth::requireSensitiveAuth();
     }
 
-    // Double-submit guard (a double click on "Mark paid" / "Recharge done"
-    // must never fire twice). The model methods are idempotent as well.
+    // Double-submit guard (a double click on "Mark paid" / "Recharge done" must never fire twice).
     if (!CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) {
         header('Location: /finance' . ($requestedTab ? '?tab=' . urlencode($requestedTab) : ''));
         exit;
@@ -92,9 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // ==================================================================
     // Internal notes (staff only; never shown to the applicant)
-    // ==================================================================
     if ($result === 'internal_note' && in_array($queueName, FINANCE_TABS, true)) {
         $requestedTab = $queueName;
         try {
@@ -107,9 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $queueName = ''; // nothing else to do for this POST
     }
 
-    // ==================================================================
     // Reimbursements
-    // ==================================================================
     if ($queueName === 'reimbursement') {
         $requestedTab = 'reimbursement';
 
@@ -117,8 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $reference = trim($_POST['payment_reference'] ?? '');
             $receiptsDownloaded = !empty($_POST['receipts_downloaded']);
 
-            // The amount actually paid. It defaults (in the form) to what the
-            // reviewer approved; finance may change it, with a reason.
+            // The amount actually paid.
             $paidPaise     = rupees_to_paise($_POST['paid_amount'] ?? '');
             $approvedPaise = $reimbursementModel->approvedAmountPaise($requestId);
             $claimedPaise  = $reimbursementModel->claimedAmountPaise($requestId);
@@ -128,8 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $differs       = $paidPaise !== null && $paidPaise !== $approvedPaise;
             $paidNote      = $differs ? $amountNote : '';
 
-            // Every payment is a UPI or bank transfer, so there is always a
-            // UTR / transaction ID. It is emailed to the applicant.
+            // Every payment is a UPI or bank transfer, so there is always a UTR / transaction ID.
             if ($reference === '') {
                 $error = "Enter the UTR / transaction reference before marking this paid. It is emailed to the applicant so they can find the payment on their statement.";
             } elseif (mb_strlen($reference) > 255) {
@@ -142,8 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = "This differs from the approved amount (" . rupees_label($approvedPaise) . "). Add a reason: the applicant will see it.";
             } elseif (mb_strlen($amountNote) > 500) {
                 $error = "The reason is too long (500 characters max).";
-            // Receipts attached: finance must confirm they've saved them, which
-            // is what allows the purge cron to delete the files afterwards.
+            // Receipts attached: finance must confirm they've saved them.
             } elseif ($reimbursementModel->hasReceipts($requestId) && !$receiptsDownloaded) {
                 $error = "This request has receipts attached. Download them and tick the confirmation box before marking it paid — they are deleted from the server afterwards.";
             } elseif ($reimbursementModel->markPaid($requestId, Auth::email(), $reference, $receiptsDownloaded, $paidPaise, $paidNote)) {
@@ -168,9 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         } elseif ($result === 'failed') {
             if ($reimbursementModel->markPaymentFailed($requestId, Auth::email(), $notes)) {
-                // Deliberately no applicant email: this is a finance-to-admin
-                // signal. It surfaces in reimbursement_review.php's
-                // "Payment Failed" section for an admin to act on.
+                // Deliberately no applicant email: this is a finance-to-admin signal.
                 $info = $reimbursementModel->getForNotification($requestId);
                 AuditLog::record('reimbursement.payment_failed', Auth::id(), Auth::email(), $info['email'], 'Tracking: ' . $info['tracking_id'] . ($notes ? ' | ' . $notes : ''));
                 app_log("Reimbursement payment failed: #{$info['tracking_id']} ({$info['event_name']}) by " . Auth::email() . " — $notes");
@@ -192,17 +166,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-    // ==================================================================
     // Internet support
-    // ==================================================================
     } elseif ($queueName === 'internet') {
         $requestedTab = 'internet';
 
         if ($result === 'done') {
             $reference = trim($_POST['recharge_reference'] ?? '');
 
-            // The amount actually recharged. It defaults (in the form) to what
-            // the reviewer approved; finance may change it, with a reason.
+            // The amount actually recharged.
             $paidPaise     = rupees_to_paise($_POST['paid_amount'] ?? '');
             $approvedPaise = $internetModel->approvedAmountPaise($requestId);
             $settings      = $internetModel->getSettings();

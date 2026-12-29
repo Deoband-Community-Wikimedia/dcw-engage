@@ -1,10 +1,5 @@
 <?php
-/**
- * DCW Engage - aggregate application counts per form, for /admin/stats.
- *
- * Counts only, no personal data. They are read from the applications themselves: scrubbing removes what people
- * wrote but keeps each row and its status. Deleting a form deletes its applications, and so its counts.
- */
+/** Aggregate application counts per form, for /admin/stats. */
 require_once __DIR__ . '/../includes/retention.php';
 
 class ApplicationStatsModel {

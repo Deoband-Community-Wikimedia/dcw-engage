@@ -7,10 +7,7 @@ require_once __DIR__ . '/ContestModeration.php';
 
 class ContestModel
 {
-    /**
-     * A page counts when it meets the contest's size rule and the participant added a reference.
-     * refs IS NULL: saved before references were required and not checked since, so left as it was.
-     */
+    /** A page counts when it meets the contest's size rule and the participant added a reference. refs IS NULL. */
     public const ELIGIBLE = '(((p.is_new = 1 AND p.words >= c.min_new_words) OR (p.is_new = 0 AND p.words >= c.min_expand_words))
         AND (p.refs IS NULL OR p.refs > 0)
         AND NOT EXISTS (SELECT 1 FROM contest_blocks b JOIN contest_participants bp ON bp.contest_id = p.contest_id AND bp.member_id = p.member_id
@@ -175,11 +172,7 @@ class ContestModel
         return $wikis[0];
     }
 
-    /**
-     * Checks the typed details and returns them ready for the database (dates in UTC).
-     * $c = the contest being edited, or null for a new one. Once a contest is open, the slug, wiki and start date
-     * are taken from $c and anything typed for them is ignored: entries depend on them.
-     */
+    /** Checks the typed details and returns them ready for the database (dates in UTC). */
     private function clean(array $in, ?array $c = null): array
     {
         $locked = $c !== null && $c['status'] !== 'draft';
@@ -236,10 +229,7 @@ class ContestModel
         return $v['slug'];
     }
 
-    /**
-     * Edits a contest. Draft: everything. Open: everything except slug, wiki and start date (kept as they are).
-     * Closed: nothing. What changed is written to the audit log.
-     */
+    /** Edits a contest. */
     public function update(array $c, array $in, string $by): void
     {
         if ($c['status'] === 'closed') throw new InvalidArgumentException('A closed contest cannot be edited.');
@@ -460,8 +450,7 @@ class ContestModel
     }
 
     /**
-     * Check one page against the rules and save it. Entries can only be added while the contest runs.
-     * A page that is not eligible yet is not saved (unless it is already an entry, which is updated).
+     * Check one page against the rules and save it.
      * @return array{title:string, words:int, refs:int, new:bool, eligible:bool, min:int}
      */
     public function submit(array $c, array $u, string $input): array
@@ -479,11 +468,7 @@ class ContestModel
         return $this->measure($c, $u, $wiki, $title, $api);
     }
 
-    /**
-     * Counts one person's edits on a page inside the contest dates and saves the result. The caller has checked
-     * that the person may do this now. With $onlyPageId, a title that now leads to a different page is refused,
-     * so a refresh never turns one entry into another.
-     */
+    /** Counts one person's edits on a page inside the contest dates and saves the result. */
     private function measure(array $c, array $u, string $wiki, string $title, WikiActivityModel $api, ?int $onlyPageId = null): array
     {
         $iso = fn($t) => str_replace(' ', 'T', $t) . 'Z';
@@ -504,8 +489,7 @@ class ContestModel
         } while ($next);
         if (!$edits) throw new InvalidArgumentException('You have no counted edits on this page during the contest.');
 
-        // Back-to-back edits are compared as one, from the text before the first to the text after the last, so
-        // removing something and putting it back earns nothing.
+        // Back-to-back edits are compared as one, from the text before the first to the text after the last.
         $runs = [];
         foreach ($edits as $e) {
             $last = count($runs) - 1;
@@ -551,9 +535,7 @@ class ContestModel
     }
 
     /**
-     * Counts a participant's saved entries again, for cron/fetch_contests.php. It runs for a short while after the
-     * end too: only edits made inside the contest dates are counted. It never adds entries. One failing page does
-     * not stop the others.
+     * Counts a participant's saved entries again, for cron/fetch_contests.php.
      * @return array{checked:int, failed:list<string>}
      */
     public function refresh(array $c, array $participant, ?WikiActivityModel $api = null): array
@@ -624,13 +606,7 @@ class ContestModel
              GROUP BY cp.member_id, cp.username ORDER BY points DESC, new_pages DESC, cp.username', [$contestId])->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Accept or reject one entry. Used by staff (organiser, owner) and by the jury.
-     * Staff can also put an entry back to pending, to undo a decision.
-     * $selfKey: the reviewer's own contest key when it is a juror. Only an Engage owner may review their own entry.
-     * A jury decision is final: once an entry is accepted or rejected, only staff can change it.
-     * Staff are checked by email instead, as before. Review stops once the results are published.
-     */
+    /** Accept or reject one entry. */
     public function review(array $c, int $pageId, string $decision, string $comment, string $by, ?string $selfKey = null): void
     {
         $allowed = $selfKey === null ? ['accepted', 'rejected', 'pending'] : ['accepted', 'rejected'];

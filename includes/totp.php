@@ -1,20 +1,5 @@
 <?php
-/**
- * DCW Engage - time-based one-time passwords (TOTP, RFC 6238) for staff two-factor sign-in.
- *
- * Works with Google Authenticator, Microsoft Authenticator, Authy, 1Password, Aegis and the like:
- * HMAC-SHA1, 6 digits, a new code every 30 seconds, secret shown as base32 or as a QR code.
- *
- * Pure functions, no session and no database, so tests can run them anywhere.
- *
- *   Totp::generateSecret()              20 random bytes as base32 (what the authenticator app stores)
- *   Totp::code($secret, $time)          the 6-digit code for a moment
- *   Totp::verify($secret, $input, $afterStep, &$matchedStep)
- *                                       is the typed code right now (one step either side, for clock drift),
- *                                       and newer than the last one accepted ($afterStep)? Codes are never
- *                                       accepted twice: the caller stores $matchedStep and passes it next time.
- *   Totp::uri($secret, $account, $issuer)   the otpauth:// text that goes in the QR code
- */
+/** Time-based one-time passwords (TOTP, RFC 6238) for staff two-factor sign-in. */
 class Totp {
     public const DIGITS = 6;
     public const PERIOD = 30;
@@ -70,12 +55,7 @@ class Totp {
         return self::codeForStep($secret, intdiv($time ?? time(), self::PERIOD));
     }
 
-    /**
-     * Checks a typed code. Spaces and dashes are ignored ("123 456" is fine). Returns true when it matches a step
-     * within WINDOW of $time AND that step is later than $afterStep (the last step already used, or null), and puts
-     * that step in $matchedStep. Every step in the window is compared, so the time taken does not show which
-     * one matched.
-     */
+    /** Checks a typed code. */
     public static function verify(string $secret, string $input, ?int $afterStep = null, ?int &$matchedStep = null, ?int $time = null): bool {
         $matchedStep = null;
         $input = str_replace([' ', '-'], '', trim($input));
@@ -99,13 +79,7 @@ class Totp {
              . '&issuer=' . rawurlencode($issuer) . '&algorithm=SHA1&digits=' . self::DIGITS . '&period=' . self::PERIOD;
     }
 
-    /**
-     * A shorter otpauth:// address that fits the project's small QR encoder (106 bytes). It leaves out algorithm,
-     * digits and period, which every authenticator app assumes to be SHA1, 6 and 30 (the values used here), and uses
-     * the short issuer name. The label is "issuer:account"; for a long email address, where that would not fit, it
-     * is the issuer alone, so a code can always be drawn (the person still sees which account in the app's own
-     * naming, and the full address stays on the page).
-     */
+    /** A shorter otpauth:// address that fits the project's small QR encoder (106 bytes). */
     public static function compactUri(string $secret, string $account, string $issuer = 'DCW', int $maxBytes = 106): string {
         $make = function (string $label) use ($secret, $issuer): string {
             return 'otpauth://totp/' . $label . '?secret=' . rawurlencode($secret) . '&issuer=' . rawurlencode($issuer);

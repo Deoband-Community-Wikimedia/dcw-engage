@@ -15,11 +15,7 @@ global $formType;
 if (!$formType)
     $formType = $_GET['type'] ?? '';
 
-/**
- * Delete files that were moved into /uploads during a submission that then
- * failed, so a rejected or errored submission never leaves an orphan behind.
- * Paths are the 'uploads/...' strings returned by FileUploader.
- */
+/** Delete files that were moved into /uploads during a submission that then failed. */
 function cleanupUploads(array $paths)
 {
     foreach ($paths as $p) {
@@ -33,36 +29,25 @@ function cleanupUploads(array $paths)
 }
 
 
-// An admin previewing an in-progress, unsaved form schema (see #47) sets
-// this global before including this file — views/admin/preview_form.php.
-// When set, the DB lookup below is skipped entirely, and — combined with
-// the guard added to the POST branch further down — a preview can never
-// touch the database or send email no matter what gets POSTed here.
+// An admin previewing an in-progress, unsaved form schema sets this global before including this file.
 global $previewSchema;
 
 if (!empty($previewSchema)) {
     $form = ['id' => null, 'schema' => $previewSchema];
 } else {
     $formModel = new FormModel();
-    // getFormByType() returns false for a form that is switched off OR past its
-    // deadline, so both land in the closed branch below.
+    // GetFormByType returns false for a form that is switched off OR past its deadline.
     $form = $formModel->getFormByType($formType);
 
     if (!$form) {
-        // Note whether the form is closed rather than non-existent, ensuring that a form
-        // which was live and is now closed displays an appropriate message instead of a plain 404.
+        // A closed form shows a closed message rather than a 404.
         $inactiveForm = $formModel->getAnyFormByType($formType);
 
         if ($inactiveForm) {
-            // Do NOT send a 403 status here. Hosts, CDNs, and browsers treat a 403 as a block
-            // and replace the response body with their own error page (such as Chrome's "Access to
-            // ... was denied"), preventing closed.php from reaching the visitor. Send a 200 instead;
-            // closed.php already includes an "X-Robots-Tag: noindex" header to keep it out of
-            // search results.
+            // Do NOT send a 403 status here.
             http_response_code(200);
             $closedTitle = $inactiveForm['schema']['title'] ?? 'This form';
-            // Set only when the form closed because its deadline passed, allowing closed.php
-            // to display when it closed. A form manually disabled by an organizer displays the generic message.
+            // Set only when the form closed because its deadline passed, allowing closed.php to display when it closed.
             $closedDeadline = FormModel::closedByDeadline($inactiveForm) ? $inactiveForm['deadline_at'] : null;
             require __DIR__ . '/closed.php';
         } else {
@@ -78,8 +63,6 @@ $schemaSections = FormModel::schemaSections(is_array($schema) ? $schema : []);
 $schema['fields'] = FormModel::schemaFields(is_array($schema) ? $schema : []);
 
 // Feedback forms (schema "kind": "feedback") are a different kind of form, unlike applications.
-// No drafts, magic links, tracking ID or applications row. They have their own view and their own table.
-// The closed / missing cases above have already been handled, so this only sees open forms (and previews).
 if (($schema['kind'] ?? 'application') === 'feedback') {
     require __DIR__ . '/feedback.php';
     exit;
@@ -88,10 +71,7 @@ if (($schema['kind'] ?? 'application') === 'feedback') {
 $errors = [];
 $success = '';
 
-// A signed-in member (Member ID + password) is already verified: their email was validated when
-// their account was approved, and the session confirms their identity. Therefore, on EVERY form, they bypass
-// the email gate and use the email address recorded in their member profile. This bypass is never applied for a Member ID
-// that was simply keyed in: only an active member session is considered valid.
+// A signed-in member's email is already verified.
 $loggedMember = null;
 if (empty($previewSchema)) {
     try {
@@ -105,10 +85,7 @@ $isMembershipForm = str_starts_with((string) $formType, 'membership-');
 $isRenewalForm = str_starts_with((string) $formType, 'membership-renewal');
 $memberAutoVerified = $loggedMember !== null;
 
-// A signed-in member should not be presented with an application form for a membership category they already hold
-// (with any status except rejected). Redirect them to /membership, which provides details and renewal links.
-// Applicable to join forms only: the renewal form remains accessible. Guest users are handled by the email check
-// further below, since only an active member session reliably establishes identity.
+// A signed-in member should not be presented with an application form for a membership category they already hold.
 if ($loggedMember !== null && $isMembershipForm && !$isRenewalForm) {
     try {
         require_once __DIR__ . '/../../models/MemberModel.php';
@@ -123,27 +100,7 @@ if ($loggedMember !== null && $isMembershipForm && !$isRenewalForm) {
     }
 }
 
-// Email verification takes precedence (#67). No user — whether intending to submit
-// or simply save a draft — can access the form until they have proven ownership of
-// the email address, preventing junk entries from creating database records or triggering magic links to
-// unverified addresses. Proof of verification is maintained in the session on a per-form basis.
-//
-// Verification is a ONE-TIME CODE (OTP), not a link:
-//   1. gate   name + email  -> POST action=request_verification -> an 8-character code is emailed
-//   2. code   the person types it on the page they already have open -> POST action=verify_code
-//   3. form   the application fields
-// The email being verified is kept in the SESSION ($_SESSION['otp_pending']), not in a hidden field, so it
-// cannot be swapped between steps. There is no link to click, so mail-security link scanners (Safe Links,
-// Proofpoint, ...) have nothing to burn, and old ?verify=<token> URLs still in inboxes are simply ignored.
-// Wrong guesses are capped per code inside EmailVerificationModel::consume().
-//
-// The code screen looks the same whether or not a code was really issued (rate limit hit, the address
-// already holds this membership, or the address belongs to a member and is asked to sign in instead), so
-// the page does not reveal what the system knows about an address.
-//
-// NAME: asked once, at the gate, and carried forward (verified_names in the session). The form's own
-// name field is taken out of the form below, so nobody types it twice. Signed-in members use the name
-// on their member record.
+// Email verification takes precedence (#67).
 $verifiedEmail = '';
 $verifiedName = '';   // name entered at the gate, carried forward with the verified code
 $verifyName = '';     // name entered in the current gate request (to repopulate the field)
@@ -174,11 +131,6 @@ if (empty($previewSchema)) {
 }
 
 // The name that goes forward: the member's own name when signed in, otherwise the one typed at the gate.
-// When we have one, the form's own name field is removed (not shown, not required), and the value is
-// written into the answers again on save, so reviewers, exports and emails still see it.
-// The admin preview (no session, no name yet) hides it as well, so organizers see what applicants will see.
-// schemaWithoutField() removes it from $schema['fields'], $schema['sections'] and $schemaSections, so
-// validation (which reads the stored sections) does not require a field nobody can see.
 $carriedName = $memberAutoVerified
     ? trim((string) ($loggedMember['full_name'] ?? ''))
     : trim($verifiedName);
@@ -190,19 +142,7 @@ if ($carriedName !== '' || !empty($previewSchema)) {
     }
 }
 
-/**
- * Send a verification for this address, whichever way applies. Used by the gate and by "Resend".
- *
- *  - NON-membership form and the address belongs to a member (the visitor is logged out, or the gate would
- *    not be showing): no code is issued. The member gets a private email asking them to sign in, with a
- *    link back to this form. The caller shows the same code screen either way.
- *  - Membership JOIN form and the address already holds THIS chapter: no application is needed, so no code is
- *    issued; the person gets the "account details" email instead (sign in or renew).
- *  - Membership JOIN form and the address holds ANOTHER chapter: a code is issued as usual, and the email
- *    also explains their existing Member ID will be kept.
- *  - Everything else: the normal verification-code email.
- * A rate-limited address (cooldown / hourly cap) or IP simply gets no email; the caller shows the same screen.
- */
+/** Send a verification for this address, whichever way applies. */
 $sendVerification = function (string $email, string $name) use ($form, $formType, $schema, $isMembershipForm, $isRenewalForm) {
     if (!EmailVerificationModel::allowSendFromIp()) {
         return;
@@ -210,9 +150,7 @@ $sendVerification = function (string $email, string $name) use ($form, $formType
     require_once __DIR__ . '/../../includes/mailer.php';
     $formTitle = $schema['title'] ?? $formType;
 
-    // Normal (non-membership) forms: a logged-out visitor whose address already has a member account gets no
-    // code, only a private nudge to sign in. Membership forms keep their own flow below (a guest may join a
-    // second chapter with a code).
+    // A member's address gets no code, only a nudge to sign in.
     if (!$isMembershipForm) {
         try {
             require_once __DIR__ . '/../../models/MemberModel.php';
@@ -277,7 +215,6 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = $verifiedEmail;
     } elseif ($postAction === 'request_verification') {
         // Name entered at the gate: strip control characters, trim whitespace, enforce requirements, and cap the length.
-        // Named verify_name to prevent naming collisions with schema fields named "name".
         $verifyName = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($_POST['verify_name'] ?? '')));
 
         if ($verifyName === '' || mb_strlen($verifyName) > 100) {
@@ -289,8 +226,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $email = strtolower($email);
                 $sendVerification($email, $verifyName);
 
-                // Maintain the same screen appearance regardless of whether a code was successfully dispatched (handling rate limits
-                // or mail delivery failures): the interface must not reveal the underlying outcome.
+                // Maintain the same screen appearance regardless of whether a code was successfully dispatched.
                 $otpPending = ['email' => $email, 'name' => $verifyName, 'at' => time(), 'sent_at' => time()];
                 $_SESSION['otp_pending'][$form['id']] = $otpPending;
             } catch (Exception $e) {
@@ -333,9 +269,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['otp_pending'][$form['id']]);
             $otpPending = null;
         } else {
-            // The cooldown is tracked in the session so it behaves the same for every address (including ones
-            // that hold this membership and have no code on file). EmailVerificationModel enforces its own
-            // cooldown and hourly cap on top of this.
+            // The cooldown is tracked in the session so it behaves the same for every address.
             $left = EmailVerificationModel::RESEND_COOLDOWN_SECONDS - (time() - (int) ($otpPending['sent_at'] ?? 0));
             if ($left > 0) {
                 $errors['system'] = "Wait a moment before requesting another code.";
@@ -361,15 +295,11 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($verifiedEmail === '') {
         $errors['system'] = "Verify your email address first.";
     } else {
-        // Beyond this point, the email address originally typed by the applicant is disregarded. The
-        // verified email address is what gets saved and processed, preventing request tampering from
-        // substituting an unverified address.
+        // Beyond this point, the email address originally typed by the applicant is disregarded.
         $email = $verifiedEmail;
         $gatePassed = true;
 
-        // Backstop: a logged-out visitor cannot submit with an address that belongs to a member, even if
-        // they verified it before it became one, or hold a stale verified session. They are sent back to
-        // the gate, and sign in. The visitor has already proven they control this address, so saying so is safe.
+        // Logged-out visitors cannot submit with a member's email.
         if (!$memberAutoVerified && !$isMembershipForm) {
             try {
                 require_once __DIR__ . '/../../models/MemberModel.php';
@@ -407,18 +337,11 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } else {
-        // Two distinct actions share the same "Submit Application"
-        // interface: saving an incomplete draft (which generates a resume magic link)
-        // versus a final submission (which yields a confirmation receipt).
-        // Default to 'submit' so that stray or legacy POST requests lacking this field never
-        // silently default to a draft.
+        // Two distinct actions share the same "Submit Application" interface.
         $intent = ($_POST['intent'] ?? 'submit') === 'draft' ? 'draft' : 'submit';
         $isDraft = $intent === 'draft';
 
-        // By definition, drafts are permitted to be incomplete; therefore, required
-        // fields are not enforced for them. (The form's own name field has been removed from both
-        // $schema['fields'] and $schema['sections'] when a verified name is being carried forward,
-        // so it is not required here either.)
+        // By definition, drafts are permitted to be incomplete; therefore, required fields are not enforced for them.
         $errors = $formModel->validateSubmission($schema, $_POST, $isDraft);
 
         if (empty($email)) {
@@ -440,15 +363,10 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $postData[$nameFieldKey] = $carriedName;
         }
 
-        // Wikimedia usernames: MediaWiki always capitalises the first letter (and treats underscores
-        // as spaces), so store them that way. This sits before the save, so it covers both
-        // drafts and final submissions.
+        // Wikimedia usernames: MediaWiki always capitalises the first letter, so store them that way.
         $postData = WikiUsername::normalizeAnswers($schema, $postData);
 
-        // Membership forms (excluding renewals, which collect the ID directly): applicants who
-        // already hold a membership in another chapter retain a single Member ID. This ID is assigned here,
-        // on the server side, and is never accepted from submitted form inputs: it is sourced from the signed-in member session,
-        // or from the value entered by a guest on /membership (subsequently validated against their verified email below).
+        // Membership forms: applicants who already hold a membership in another chapter retain a single Member ID.
         require_once __DIR__ . '/../../models/MemberModel.php';
         if ($isMembershipForm && !$isRenewalForm) {
             unset($postData[MemberModel::JOIN_ID_FIELD]);
@@ -460,17 +378,10 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // The applicant's name: the one carried from verification when there is one. Otherwise (a preview,
-        // or a verified session that somehow has no name) fall back to the name field on the form, found
-        // through the schema rather than a hardcoded full_name, so builder-generated forms still work.
+        // The applicant's name: the one carried from verification when there is one.
         $applicantName = $carriedName !== '' ? $carriedName : resolveApplicantName($postData, $schema);
 
-        // Membership forms: validate the Member ID immediately (renewal form: the ID entered on the form;
-        // other forms: the ID assigned above), ensuring typos or unauthorized IDs are identified here
-        // rather than only after a reviewer accesses the application. Applies to final submissions only;
-        // drafts may remain incomplete. No ID is permitted (making the individual a new applicant),
-        // but invalid IDs are rejected. The error message remains consistent whether the ID does not exist or belongs
-        // to another user. The email address evaluated is the verified address.
+        // Checks the Member ID at submission, not only at review.
         if (empty($errors) && !$isDraft && $isMembershipForm) {
             try {
                 (new MemberModel())->verifyRenewalMember([
@@ -489,9 +400,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // Reject duplicates BEFORE processing any files. Uploading files first and
-        // checking for duplicates second leaves orphaned files on disk without an associated application
-        // record, which the PII scrubber would be unable to purge.
+        // Reject duplicates BEFORE processing any files.
         if (empty($errors)) {
             $existing = $appModel->getApplicationByEmail($form['id'], $email);
             if ($existing) {
@@ -501,7 +410,6 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Only proceed to store uploaded files when the submission is otherwise valid and non-duplicate.
-        // Track successfully saved files so changes can be reverted if the subsequent database save fails.
         $uploadedPaths = [];
         if (empty($errors)) {
             require_once __DIR__ . '/../../models/FileUploader.php';
@@ -526,8 +434,7 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // If a file fails validation after others have already uploaded successfully, remove
-            // the successful uploads to prevent orphaned files.
+            // Removes already uploaded files if a later one fails.
             if (!empty($errors)) {
                 cleanupUploads($uploadedPaths);
             }
@@ -542,15 +449,12 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 require_once __DIR__ . '/../../includes/mailer.php';
 
                 if ($isDraft) {
-                    // Draft submissions receive a resume-by-email magic link, utilizing the
-                    // extended draft expiration window.
+                    // Draft submissions receive a resume-by-email magic link, utilizing the extended draft expiration window.
                     $token = $appModel->generateMagicLink($appId, true);
                     Mailer::sendMagicLink($email, $applicantName, $token);
                     $success = "Draft saved successfully! Your tracking ID is: $trackingId";
                 } else {
-                    // Final submissions receive a standard confirmation receipt instead —
-                    // without an edit token. Returning applicants requiring modifications
-                    // can utilize the "Resend Magic Link" option above.
+                    // Final submissions receive a standard confirmation receipt instead — without an edit token.
                     $formTitle = $schema['title'] ?? $formType;
                     Mailer::sendApplicationReceived($email, $applicantName, $trackingId, $formTitle);
                     $success = "Application submitted successfully! Your tracking ID is: $trackingId";
@@ -558,33 +462,17 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     unset($_SESSION['join_member_id'][$formType]);
                 }
 
-                // Notify the designated organizer(s) responsible for this form — strictly for
-                // final submissions rather than every incomplete draft save.
-                // The verification address is consumed once recorded against an
-                // application; subsequent submissions require fresh verification.
+                // Notify the designated organizer responsible for this form.
                 unset($_SESSION['verified_emails'][$form['id']], $_SESSION['verified_names'][$form['id']], $_SESSION['otp_pending'][$form['id']]);
 
                 if (!$isDraft) {
-                    // $form is retrieved directly from FormModel::getFormByType(),
-                    // which does not include a 'title' key (only 'schema'), meaning
-                    // Mailer::sendOrganizerAlert()'s fallback would otherwise default
-                    // to $form['form_type'] — the URL slug — instead of the
-                    // actual title. Synchronize it with the title resolved above for the applicant email.
+                    // $form is retrieved directly from FormModel::getFormByType.
                     $form['title'] = $formTitle;
                     $form['notify_emails'] = FormModel::alertRecipients($schema, $postData, $form['notify_emails'] ?? '');
                     Mailer::sendOrganizerAlert($form, $email, $applicantName, $trackingId);
                 }
             } catch (Exception $e) {
-                // The save operation failed (including the UNIQUE(form_id, email) constraint
-                // capturing duplicates that bypassed prior checks, or
-                // the deadline constraint in saveApplication() if the form closed
-                // while the applicant was completing it).
-                // Delete any transferred files to prevent leaving them orphaned.
-                //
-                // Previously, exceptions were swallowed silently — applicants saw a
-                // generic error message while the root cause was never logged, leaving live incidents (such as 2026-09-16) without a diagnostic trail.
-                // Log the underlying exception while presenting the applicant with a generic message,
-                // excepting "form closed" rejections where the specific message is intended for display.
+                // The save operation failed.
                 app_log("Application save failed for form '$formType' <$email>: " . $e->getMessage());
                 cleanupUploads($uploadedPaths);
                 $errors['system'] = ($e instanceof InvalidArgumentException)
@@ -595,16 +483,12 @@ if (empty($previewSchema) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Until the email address is verified, only the verification steps are displayed: the gate, then (once a
-// code has been sent) the code-entry screen. Previews lack session/database connectivity and therefore
-// always display the form.
+// Until the email address is verified, only the verification steps are displayed.
 $showCode = empty($success) && empty($previewSchema) && $verifiedEmail === '' && $otpPending !== null;
 $showGate = empty($success) && empty($previewSchema) && $verifiedEmail === '' && !$showCode;
 $isDraftPost = ($_POST['intent'] ?? '') === 'draft';
 
-// Errors for fields that are not on the page cannot be printed next to a field, so they are listed in
-// the notice box instead. Without this a failed submit can reload the page with no message at all.
-// 'system', 'email' and 'verify' are already printed in the notice box; 'show_resend' is a flag.
+// Errors for fields that are not on the page cannot be printed next to a field.
 $hiddenErrors = hiddenFieldErrors($errors, $schemaSections, ['system', 'email', 'verify', 'show_resend']);
 $primaryError = (string) ($errors['system'] ?? $errors['email'] ?? $errors['verify'] ?? '');
 
@@ -614,24 +498,17 @@ $otpWait = $showCode
     : 0;
 
 // The banner, deadline line and program description appear on the first screen only.
-// The short "enter your code" screen omits them.
 $hideIntro = $showCode;
 
 // Signed-in members have their name displayed in the top bar (consistent with /membership).
 $member = $loggedMember;
 
-// Link-only forms (schema flag "unlisted", set with the "Link only" checkbox in the builder) are
-// not listed on the home page, and are also kept out of search results. This must run before
-// engage_header(), which starts the page output.
+// Link-only forms are not listed on the home page, and are also kept out of search results.
 if (!empty($schema['unlisted'])) {
     header('X-Robots-Tag: noindex, nofollow');
 }
 
 // Same page frame as the member dashboard: the slim hero with a left-aligned heading.
-//   'back'   a quiet "← Home" link above the heading. It replaces the breadcrumb pills.
-//   'crumbs' [] switches the breadcrumb trail off. Without this the form title was printed twice:
-//            once as the big heading and again as the last breadcrumb.
-//   'tools'  signed-in members get the shared member menu (avatar + three lines) in the top bar.
 engage_header([
     'page'        => 'form-apply',
     'title'       => $schema['title'],
@@ -1009,8 +886,7 @@ engage_header([
         document.getElementById(fieldId + '_preview').style.display = 'none';
     }
 
-    // Wikimedia username fields: show the corrected form (first letter capitalised, underscores
-    // as spaces) when the person leaves the field. The server applies the same rules on save.
+    // Wikimedia username fields: show the corrected form when the person leaves the field.
     document.querySelectorAll('input[data-wikiuser]').forEach(el => {
         el.addEventListener('blur', () => {
             const v = el.value.trim().replace(/[\s_]+/g, ' ');

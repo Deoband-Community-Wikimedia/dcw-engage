@@ -12,35 +12,7 @@ require_once __DIR__ . '/../../models/MemberMessageModel.php';
 require_once __DIR__ . '/../../includes/mail/MemberMessageMail.php';
 require_once __DIR__ . '/../../includes/member_email_flow.php';        // EM_* limits and the compose, upload and preview rules
 
-/**
- * DCW Engage - email a member (/admin/email-member).
- *
- * A support reviewer or owner finds a member by name, Member ID or Wikimedia username, writes a subject and a
- * message, optionally attaches ONE PDF (for example a support letter), and the email goes to the member's inbox.
- *
- * Rules:
- *   - The member's address is never shown or typed: it is looked up on the server from the Member ID.
- *   - No Reply-To. The email tells the member to sign in and write to DCW Support instead.
- *   - The PDF is read from PHP's temporary upload file while the email is sent. It is never moved, copied or
- *     stored; PHP deletes it when the request ends. Only a PDF up to 2 MB is accepted: its real content is
- *     checked, not just the file name. (It is not virus-scanned, so keep this page to people you trust.)
- *   - A struck-off member is shown in the search but cannot be emailed.
- *   - At most EM_HOURLY_MAX emails per person per hour (counted from the audit log).
- *   - A send is only reported as done when the mailer says it really went out. On a failure the typed text is
- *     kept, but the file is not (nothing is stored), so the PDF has to be attached again.
- *   - The attachment is named "<Member name> - <Document type>.pdf" from the Document type dropdown (or the typed
- *     name for "Other"); the uploaded file's own name is ignored. doc_type is checked against
- *     MemberMessageMail::documentTypes() and doc_other is trimmed to EM_DOC_OTHER_MAX characters.
- *   - The audit log records who, which Member ID, the subject, and the PDF's final sent name (the name the member
- *     received), size and a short hash. It never records the message text or the file.
- *
- * Live preview: the page's script posts the typed text to /admin/email-member?preview=1 (a pause after typing),
- *   and shows the answer in a sandboxed frame. It uses the same builder as the send, writes no audit row, logs no
- *   message text and does not count towards EM_HOURLY_MAX. A chosen PDF is not uploaded for it. The Preview
- *   button below still works without JavaScript.
- *
- * Role check: support_reviewer or owner (the same as Goodies).
- */
+/** Email a member (/admin/email-member). */
 // The live preview answers JSON (401/403 instead of a redirect), so it runs before the page's own sign-in check.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_GET['preview'] ?? '') === '1') {
     em_live_preview_endpoint();   // sends its answer and stops

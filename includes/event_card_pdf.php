@@ -6,12 +6,7 @@ require_once __DIR__ . '/event_card_template.php';
 require_once __DIR__ . '/../models/EventCardModel.php';
 require_once __DIR__ . '/../models/MemberCardModel.php';
 
-/**
- * Decode a logo data URI into [bytes, width/height ratio]; [null, 0.0] when there is no usable logo.
- * Same idea as member_card_logo_prepare(): a PNG's ratio comes from its pixels, an SVG's from its viewBox.
- * (The DCW logo is assets/chapters/generic.svg, so the SVG path is the one used for it. mPDF's SVG support
- * is partial, and the membership cards pass the same file to mPDF as it is.)
- */
+/** Decode a logo data URI into [bytes, width/height ratio]; [null, 0.0] when there is no usable logo. */
 function event_card_logo_prepare(?string $uri): array
 {
     if ($uri === null || $uri === '' || strpos($uri, ',') === false) {
@@ -33,14 +28,7 @@ function event_card_logo_prepare(?string $uri): array
     return [$bytes, $ratio];
 }
 
-/**
- * The jali frame in one role's colour, as PNG bytes; '' when it cannot be made (the card then gets a plain
- * border in the role colour, so printing never fails because of the artwork).
- *
- * assets/event-cards/jali-frame.png is an 8-bit indexed PNG whose palette
- * is a grey ramp: 0 = darkest stone ... 254 = lightest hole, 255 = the white panel. Re-colouring is just
- * rewriting the 256 palette entries, so there is no per-pixel work. One result per colour per request.
- */
+/** The jali frame in one role's colour, as PNG bytes; '' when it cannot be made. */
 function event_card_frame_png(string $colour): string
 {
     static $cache = [];
@@ -90,15 +78,7 @@ function event_card_fields(array $event, array $p): array
     ];
 }
 
-/**
- * Build the print file for an event and stream it as a download: for each person a front page, then a back
- * page, at the exact card size (EVENT_CARD_W_MM x EVENT_CARD_H_MM), no margins. Print double-sided, flipping
- * on the long edge. Nothing is saved on the server.
- *
- * $event is a card_events row; $people is a list of card_participants rows (all of them, or just one).
- * File name: one person => "person, event name.pdf"; several => "Event cards, event name.pdf".
- * Throws on failure; the caller decides what to show.
- */
+/** Build the print file for an event and stream it as a download. */
 function event_cards_pdf_send(array $event, array $people): void
 {
     if (!$people) {
@@ -167,13 +147,7 @@ function event_cards_pdf_send(array $event, array $people): void
     $mpdf->Output($filename, \Mpdf\Output\Destination::DOWNLOAD);
 }
 
-/**
- * One card side as a standalone HTML page for the in-page preview (shown in an iframe). It uses the same
- * template as the PDF, with data: URIs in place of mPDF's "var:" images, scaled to fit whatever frame holds it.
- *
- * $p may be a saved participant row or a draft (name, role, affiliation); a draft without a token gets a sample QR.
- * $side is 'front' or 'back'.
- */
+/** One card side as a standalone HTML page for the in-page preview (shown in an iframe). */
 function event_card_preview_html(array $event, array $p, string $side): string
 {
     $png = static fn(string $bytes): string => 'data:image/png;base64,' . base64_encode($bytes);

@@ -1,13 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for upload checks and stored file names (models/FileUploader.php). No framework needed:
- *
- * Detects real content types from small files written to the temp folder, and checks file names without
- * moving anything. Touches no database. Exits with status 1 if any check fails. Meant to be ported to
- * PHPUnit when that is added.
- */
+/** Tests for upload checks and stored file names (models/FileUploader.php). */
 /** @preserveGlobalState disabled */
 final class FileUploaderTest extends TestCase
 {

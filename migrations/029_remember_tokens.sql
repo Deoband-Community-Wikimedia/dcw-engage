@@ -1,15 +1,4 @@
--- "Keep me signed in": one row per remembered device (organizer or member). See includes/remember.php.
---
---   user_type       'admin' (user_id = admin_users.id) or 'member' (user_id = members.id).
---                   No foreign key, because two different tables are referenced.
---   selector        public half of the cookie; looked up here. Unique.
---   validator_hash  SHA-256 of the secret half of the cookie. The secret itself is never stored.
---   pw_stamp        the account's password stamp when the device was remembered
---                   (admin_users.password_changed_at / members.password_set_at). A changed password makes the
---                   token useless, because it no longer matches.
---   expires_at      about 6 months after last use; moved forward on use (at most once a day).
--- All dates are UTC. Expired rows are removed whenever someone ticks "Keep me signed in".
--- Safe to run twice.
+-- "Keep me signed in": one row per remembered device (organizer or member).
 
 CREATE TABLE IF NOT EXISTS `remember_tokens` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,

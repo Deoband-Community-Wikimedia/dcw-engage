@@ -1,13 +1,6 @@
 <?php
-/**
- * Part of views/admin/application_review.php, moved out unchanged (#391): the award confirmation CSV.
- * Required from there, so it shares that page's variables. Not a route of its own.
- */
-// ---------------------------------------------------------------------------
+/** Part of views/admin/application_review.php, moved out unchanged (#391): the award confirmation CSV. */
 // CSV of one program's awardees and their confirmation answers (organizers and owners only, like this page).
-// Must run before any output. Only accepted applications are listed. Names and answers are typed by people, so
-// a cell that starts with = + - @ is prefixed with an apostrophe to stop a spreadsheet running it as a formula.
-// ---------------------------------------------------------------------------
 if (!$id && isset($_GET['export_confirm'])) {
     $ef = (int) $_GET['export_confirm'];
     if (!isset($allowed[$ef])) { engage_error('Program not found.', 404); }

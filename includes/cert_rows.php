@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - shared certificate row, used by /member/dashboard and /member/certificates
- * so both pages look and behave the same.
- *
- * Needs ist_format() from includes/dates.php (loaded by includes/init.php).
- * Call cert_rows_css() once inside the page, cert_row() per certificate, cert_rows_js() before </body>.
- */
+/** Shared certificate row, used by /member/dashboard and /member/certificates so both pages look and behave the same. */
 
 /** Small inline icon. */
 function cert_icon(string $key): string
@@ -21,10 +15,7 @@ function cert_icon(string $key): string
     return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' . ($paths[$key] ?? '') . '</svg>';
 }
 
-/**
- * One certificate row: title and details on the left, Download plus a "more" menu on the right.
- * Verify, Copy link and Copy ID live in the menu so each row stays a single line on desktop.
- */
+/** One certificate row: title and details on the left, Download plus a "more" menu on the right. */
 function cert_row(array $c, string $defaultBase): void
 {
     $h    = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');

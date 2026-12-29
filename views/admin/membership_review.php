@@ -24,8 +24,7 @@ $canLinkIds = Auth::hasAnyRole(['membership_reviewer', 'owner']);
 // Striking members off and reinstating them: reviewers and owners only.
 $canStrike = $canLinkIds;
 
-// Profile rights: reviewers and owners for everyone; a coordinator for a person who holds at least
-// one membership in a chapter assigned to them. Every profile write goes through this check.
+// Profile rights: reviewers and owners for everyone.
 $mayEditProfile = function (string $memberId) use ($model, $scope, $canLinkIds): bool {
     if ($canLinkIds || $scope === null) return true;
     if (!$scope) return false;
@@ -93,8 +92,7 @@ $chapChip = function (?string $key, string $text) use ($h, $chapColor): string {
 // Whole days since a timestamp.
 $daysSince = fn($ts) => max(0, (int) floor((time() - (int) strtotime((string) $ts)) / 86400));
 
-// Queue URL that keeps the active filters, with some of them overridden. Paging is NOT kept unless passed
-// ('page' => '3'), so changing a filter always goes back to page 1.
+// Queue URL that keeps the active filters, with some of them overridden.
 $qUrl = function (array $over) use ($fSlug, $fStatus, $tab, $search): string {
     $q = array_filter(array_merge(
         ['form' => $fSlug, 'status' => $fStatus, 'tab' => $tab === 'apps' ? '' : $tab, 'q' => $search], $over), 'strlen');
@@ -116,8 +114,7 @@ $pager = function (array $res) use ($qUrl, $h): string {
 $wmLinks = fn(string $u) => '<a class="dl" href="' . $h(MemberProfileModel::globalUrl($u)) . '" target="_blank" rel="noopener">Global account</a>'
     . ' &middot; <a class="dl" href="' . $h(MemberProfileModel::contribsUrl($u)) . '" target="_blank" rel="noopener">Contributions</a>';
 
-// Chapter name for a queue row: from the slug, or from the answer on renewals
-// (MemberModel::chapterOf handles both). Falls back to the raw slug if unknown.
+// Chapter name for a queue row: from the slug, or from the answer on renewals (MemberModel::chapterOf handles both).
 $chapterLabel = function (array $r): string {
     $key = MemberModel::chapterOf($r);
     return ($key !== null ? (MemberModel::CHAPTER_NAMES[$key] ?? null) : null) ?? (string) $r['form_type'];

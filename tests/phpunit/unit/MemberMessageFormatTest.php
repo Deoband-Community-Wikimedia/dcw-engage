@@ -1,12 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the message formatting in includes/mail/MemberMessageMail.php (**bold**, *italic*, lists, links).
- * No framework needed:
- *
- * Touches no database. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the message formatting in includes/mail/MemberMessageMail.php (**bold**, *italic*, lists, links). */
 /** @preserveGlobalState disabled */
 final class MemberMessageFormatTest extends TestCase
 {
@@ -16,8 +11,7 @@ final class MemberMessageFormatTest extends TestCase
         $failures = $checks = $passed = $failed = 0;
         require ENGAGE_TESTS_DIR . '/../includes/mail/MemberMessageMail.php';
 
-        // build() reads the site address from includes/config.php. When there is none (a fresh checkout, CI), use the
-        // example file for this run and remove it again afterwards; a real config.php is never touched.
+        // build() reads the site address from includes/config.php.
         $configFile = ENGAGE_TESTS_DIR . '/../includes/config.php';
         if (!is_file($configFile) && copy(ENGAGE_TESTS_DIR . '/../includes/config.example.php', $configFile)) {
             register_shutdown_function(static function () use ($configFile) { @unlink($configFile); });

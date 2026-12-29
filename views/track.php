@@ -1,30 +1,5 @@
 <?php
-/**
- * Public "check my status" lookup for applications (tracking IDs start with "DCW-").
- *
- * Requires BOTH the tracking ID and the email address it was submitted with: an email is often
- * not confidential, so the pair prevents a single leaked value from being sufficient. Status only.
- *
- * Signed-in members: a link like /track?id=DCW-XXXXXXXX (used by "My applications" on the member
- * dashboard) is looked up with the member's own session email, so they do not need to retype it. The email
- * still has to match the application, so a member can only ever open their own applications this way.
- * For anyone else, the link simply pre-fills the tracking ID.
- *
- * Internet support (IS-) and reimbursement (RB-) requests are member-only. Those IDs are sent to
- * /member/request, which asks for sign-in and checks ownership against the session.
- *
- * What the applicant sees is deliberately not the raw internal status:
- *   New / Submitted -> "Received"              Draft -> "More information needed" (the link was emailed to them)
- *   Discarded       -> "Received"              (a discard is never announced to the applicant, so it must not show here)
- *   Dispatched      -> "Dispatched"            (swag) with the courier, consignment number and tracking link; never the address
- * For an accepted application on a programme that uses award confirmation, the page also shows where their
- * confirmation stands (confirmed / declined / awaiting / overdue). It never shows or builds the private
- * confirmation link: that stays in the award email, so knowing a tracking ID and an email is not enough to answer for someone.
- *
- * Two layers limit guessing. The session cooldown (mirrors Auth::attempt()) only slows casual guessing, because
- * clearing cookies resets it. The database limits (includes/rate_limiter.php) do not reset: per IP, and per tracking
- * ID across all addresses. Both count any failed lookup, so what they do never reveals whether an ID exists.
- */
+/** Public "check my status" lookup for applications (tracking IDs start with "DCW-"). */
 require_once __DIR__ . '/../includes/init.php';
 require_once __DIR__ . '/../includes/engage_page.php';
 require_once __DIR__ . '/../models/ApplicationModel.php';
@@ -93,8 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && trackIsMemberRequest($_GET['id'] ?? 
     exit;
 }
 
-// Tracking is public; a signed-in member just gets their name in the top bar
-// (and can open their own applications from the dashboard without retyping the email).
+// Tracking is public; a signed-in member just gets their name in the top bar.
 $member = null;
 try {
     require_once __DIR__ . '/../includes/member_session.php';
@@ -109,9 +83,7 @@ $error = '';
 $trackingId = strtoupper(trim((string) ($_POST['tracking_id'] ?? ($_GET['id'] ?? ''))));
 $email = trim((string) ($_POST['email'] ?? ''));
 
-// Link from the member dashboard: /track?id=DCW-XXXXXXXX. Looked up with the session email, so only
-// the member's own application can match. No match (or not signed in): the form below is simply
-// pre-filled, with no error and no failed attempt counted.
+// Link from the member dashboard: /track?id=DCW-XXXXXXXX.
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $trackingId !== '' && $memberEmail !== '') {
     try {
         $application = (new ApplicationModel())->getApplicationByTrackingIdAndEmail($trackingId, $memberEmail);

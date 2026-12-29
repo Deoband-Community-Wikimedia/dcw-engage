@@ -1,6 +1,5 @@
 <?php
-// includes/staff_name.php
-// Team members' names. Records and logs keep the email address; only what people read shows the name.
+// includes/staff_name.php Team members' names.
 
 /** The team member's name for an email address, or the value unchanged when no name is known. */
 function staff_name($email): string {

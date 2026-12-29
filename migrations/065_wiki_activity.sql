@@ -1,5 +1,4 @@
--- Wikimedia activity for members with a verified username. Safe to re-run.
--- Days are UTC. Also add these to database.sql for fresh installs.
+-- Wikimedia activity for members with a verified username.
 
 CREATE TABLE IF NOT EXISTS `wiki_activity_members` (
   `member_id` varchar(32) NOT NULL,
