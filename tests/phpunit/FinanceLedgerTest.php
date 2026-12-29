@@ -48,9 +48,10 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2026-07-01'], 'f@x');
         $this->l->changeEndDate($this->id, '2099-12-31', 'test', '', 'f@x');
         $this->l->setBudgetLine($this->id, $this->cat('Prizes and awards'), 'project', '50000', '50000', 'f@x');
-        $ask = ['project_id' => $this->id, 'amounts' => [$this->cat('Prizes and awards') => '5000', $this->cat('Food and beverages') => ''], 'name' => 'Contest', 'planned_on' => '2099-01-01'];
+        $ask = ['project_id' => $this->id, 'amounts' => [$this->cat('Prizes and awards') => '5000', $this->cat('Food and beverages') => ''], 'name' => 'Contest', 'details' => 'Prizes for winners', 'planned_on' => '2099-01-01'];
         $this->refused(fn() => $this->l->requestFunds(['amounts' => [$this->cat('CA fees') => '1']] + $ask, 'o@x'));
         $this->refused(fn() => $this->l->requestFunds(['amounts' => []] + $ask, 'o@x'));
+        $this->refused(fn() => $this->l->requestFunds(['details' => '  '] + $ask, 'o@x'));
         $this->l->requestFunds($ask, 'o@x');
         $this->assertCount(1, $this->l->fundRequests($this->id));   // the blank line asks for nothing
         $r = (int) $this->l->fundRequests($this->id)[0]['id'];
@@ -91,7 +92,7 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->l->changeEndDate($this->id, '2099-12-31', 'test', '', 'f@x');
         $this->l->setBudgetLine($this->id, $this->cat('Travel and accommodation'), 'project', '50000', '50000', 'f@x');
         $this->l->setBudgetLine($this->id, $this->cat('Food and beverages'), 'project', '50000', '50000', 'f@x');
-        $ask = ['project_id' => $this->id, 'name' => 'Meetup', 'planned_on' => $today,
+        $ask = ['project_id' => $this->id, 'name' => 'Meetup', 'details' => 'District meetup', 'planned_on' => $today,
             'amounts' => [$this->cat('Travel and accommodation') => '3000', $this->cat('Food and beverages') => '2000']];
         $this->l->requestFunds($ask, 'o@x');
         $this->assertCount(2, $this->l->fundRequests($this->id));

@@ -65,7 +65,7 @@ if (!empty($_SESSION['fundflash'])) { echo '<div class="alert success">' . $h($_
     <div class="row">
         <div class="field"><label for="planned_on">Planned date</label><input id="planned_on" type="date" name="planned_on" required min="<?= $h($today) ?>" value="<?= $old('planned_on') ?>"></div>
     </div>
-    <div class="field"><label for="details">What it is for (optional)</label><textarea id="details" name="details" maxlength="1000" rows="3"><?= $old('details') ?></textarea></div>
+    <div class="field"><label for="details">Reason for the request</label><textarea id="details" name="details" required maxlength="1000" rows="3" placeholder="What the money is for"><?= $old('details') ?></textarea></div>
     <div class="qactions"><button class="btn-ok">Send request</button></div>
 </form>
 <?php endif; ?><?php endif; ?>

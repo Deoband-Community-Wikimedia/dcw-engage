@@ -531,7 +531,7 @@ class FinanceLedger
         $name = self::text($in['name'] ?? '', 200, 'The activity name');
         $on = self::date($in['planned_on'] ?? '', 'Planned date');
         if ($on < $today || $on > $p['ends_on']) throw new InvalidArgumentException('The planned date must be from today to the end of the project.');
-        $details = self::text($in['details'] ?? '', 1000);
+        $details = self::text($in['details'] ?? '', 1000, 'The reason');
         $categories = $this->requestableCategories((int) $p['id']);
         $asked = [];   // category id => paise
         foreach ((array) ($in['amounts'] ?? []) as $category => $amount) {
