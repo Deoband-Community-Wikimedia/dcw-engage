@@ -123,7 +123,7 @@ Finance and owners track each funded project at `/finance/projects`.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
 - **Dashboard:** finance and owners see the money of projects running today (India time). Upcoming and ended projects stay on `/finance/projects`.
 
-The **Reserved** tab holds back money in the bank for a planned activity (name, amount, date). "Available now" leaves it out. An expense can be paid from a reservation, and one that would use reserved money asks for confirmation. Closing a reservation frees the rest. Organisers ask for money at `/admin/fund-requests` for a project, budget line, activity and date; finance reserves it (the amount can be changed) or declines on the Reserved tab, and the organiser is emailed. CA fees, administration and staff lines cannot be requested; change this under Manage categories. Needs `migrations/067_project_reservations.sql`.
+The **Reserved** tab holds back money in the bank for a planned activity (name, amount, date). "Available now" leaves it out. An expense can be paid from a reservation, and one that would use reserved money asks for confirmation. Closing a reservation frees the rest. Organisers ask for money at `/admin/fund-requests` for a project, budget line, activity and date; finance reserves it (the amount can be changed) or declines on the Reserved tab, and the organiser is emailed the details and next steps. CA fees, administration and staff lines cannot be requested; change this under Manage categories. Needs `migrations/067_project_reservations.sql`.
 
 Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/041_project_ledger.sql`, `042_project_approved_total.sql`, `043_project_interest.sql` and `044_project_drive_folder.sql`, in that order.
 
@@ -275,7 +275,7 @@ For production, deploy behind a web server configured to use the repository's re
 
 ### Releases
 
-A push to `main` runs all the checks in `verify.yml`, then uploads over FTP. The upload cannot run migrations. If `migrations/` has changed since the last successful deploy, it stops before uploading: apply the files on production (`php bin/migrate.php up` where you have a shell), then run **Deploy to DCW Production** by hand with **migrations applied** ticked.
+A push to `main` runs all the checks in `verify.yml`, then uploads over FTP. The upload does not run migrations and does not check for them: when a release adds a file to `migrations/`, apply it on production (`php bin/migrate.php up` where you have a shell). Pages that need the new tables fail until you do.
 
 ## Optional integrations
 
