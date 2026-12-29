@@ -47,6 +47,7 @@ final class FinanceLedgerTest extends DatabaseTestCase
     {
         $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2026-07-01'], 'f@x');
         $this->l->changeEndDate($this->id, '2099-12-31', 'test', '', 'f@x');
+        $this->l->setBudgetLine($this->id, $this->cat('Prizes and awards'), 'project', '50000', '50000', 'f@x');
         $ask = ['project_id' => $this->id, 'amounts' => [$this->cat('Prizes and awards') => '5000', $this->cat('Food and beverages') => ''], 'name' => 'Contest', 'planned_on' => '2099-01-01'];
         $this->refused(fn() => $this->l->requestFunds(['amounts' => [$this->cat('CA fees') => '1']] + $ask, 'o@x'));
         $this->refused(fn() => $this->l->requestFunds(['amounts' => []] + $ask, 'o@x'));
@@ -88,14 +89,36 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
         $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2026-07-01'], 'f@x');
         $this->l->changeEndDate($this->id, '2099-12-31', 'test', '', 'f@x');
+        $this->l->setBudgetLine($this->id, $this->cat('Travel and accommodation'), 'project', '50000', '50000', 'f@x');
+        $this->l->setBudgetLine($this->id, $this->cat('Food and beverages'), 'project', '50000', '50000', 'f@x');
         $ask = ['project_id' => $this->id, 'name' => 'Meetup', 'planned_on' => $today,
             'amounts' => [$this->cat('Travel and accommodation') => '3000', $this->cat('Food and beverages') => '2000']];
         $this->l->requestFunds($ask, 'o@x');
         $this->assertCount(2, $this->l->fundRequests($this->id));
+        $this->assertCount(2, $this->l->requestableCategories($this->id));   // only the budgeted lines
+        $this->l->setBudgetLine($this->id, $this->cat('Food and beverages'), 'project', '0', '0', 'f@x');
+        $this->assertSame([$this->cat('Travel and accommodation')], array_keys($this->l->requestableCategories($this->id)));
+        $this->refused(fn() => $this->l->requestFunds($ask, 'o@x'));
 
         $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2099-01-01'], 'f@x');
         $this->refused(fn() => $this->l->requestFunds(['planned_on' => '2099-02-01'] + $ask, 'o@x'));
         $this->assertCount(2, $this->l->fundRequests($this->id));
+    }
+
+    public function testCategoriesBelongToEachProject(): void
+    {
+        $other = $this->l->createProject(['name' => 'Next', 'starts_on' => '2027-01-31', 'ends_on' => '2027-06-30', 'drive_url' => 'https://drive.google.com/y'], 'f@x');
+        $this->l->addCategory($this->id, 'Venue deposits', 'f@x');
+        $has = fn(int $p) => in_array('Venue deposits', array_column($this->l->categories(false, $p), 'name'), true);
+        $this->assertTrue($has($this->id));
+        $this->assertFalse($has($other));
+        $this->refused(fn() => $this->l->setBudgetLine($other, $this->cat('Venue deposits'), 'project', '1', '1', 'f@x'));
+        $this->refused(fn() => $this->l->addCategory($this->id, 'venue deposits', 'f@x'));
+
+        $food = $this->cat('Food and beverages');
+        $this->l->setCategoryActive($this->id, $food, false, 'f@x');
+        $this->assertNotContains($food, array_column($this->l->categories(true, $this->id), 'id'));
+        $this->assertContains($food, array_column($this->l->categories(true, $other), 'id'));
     }
 
     public function testReservationsHoldMoneyInTheBank(): void

@@ -568,3 +568,30 @@ body.admin .top-tabs .vtabs:has(.vsub)::after { content: ""; order: 1; flex-basi
 .fund-lines legend { font-weight: 700; padding: 0; }
 .fund-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 14px; }
 .fund-lines .hint { margin: 2px 0 10px; }
+.fund-projects a { display: inline-block; margin: 0 6px 6px 0; padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; }
+.fund-projects a[aria-current] { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* Project ledger: one card per project (views/finance/projects.php) */
+.lg-projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-bottom: 20px; }
+.lg-project, body.admin a.lg-project { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px; background: #fff; border: 1px solid var(--border); border-radius: 14px; color: inherit; text-decoration: none; }
+.lg-project:hover { border-color: var(--primary); }
+.lg-state { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #eef1f5; color: var(--muted); }
+.lg-state.running { background: #e3f4ea; color: #1d6b43; }
+.lg-state.upcoming { background: var(--primary-tint); color: var(--primary); }
+.lg-name { font-size: 17px; line-height: 1.35; }
+.lg-dates { color: var(--muted); font-size: 13px; }
+.lg-free { margin-top: 6px; color: var(--muted); }
+.lg-free b { font-size: 26px; color: #172942; margin-right: 4px; }
+.lg-figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); font-weight: 600; font-size: 14px; }
+.lg-figs small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+
+/* A project's categories (Budget tab) */
+.lg-cats { list-style: none; padding: 0; margin: 8px 0 12px; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.lg-cats li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--border); }
+.lg-cats li:first-child { border-top: 0; }
+.lg-cats li > span { flex: 1 1 200px; font-weight: 600; }
+.lg-cats form { margin: 0; }
+.lg-switch { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--muted); cursor: pointer; }
+.lg-switch.on { border-color: #b9dcc8; background: #e3f4ea; color: #1d6b43; }
+.lg-addcat { display: flex; gap: 8px; max-width: 420px; }
+.lg-addcat input[type=text] { flex: 1; min-width: 0; }

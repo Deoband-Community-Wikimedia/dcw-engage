@@ -106,6 +106,8 @@ class FinanceLedger
             $this->q('INSERT INTO finance_projects (name, wmf_ref, iiith_ref, starts_on, ends_on, original_ends_on, approved_total_paise, created_by, drive_url) VALUES (?,?,?,?,?,?,?,?,?)',
                 [$name, self::text($in['wmf_ref'] ?? '', 100), self::text($in['iiith_ref'] ?? '', 100), $start, $end, $end, $approved, $by, $drive]);
             $id = (int) $this->db->lastInsertId();
+            $this->q('INSERT INTO finance_project_categories (project_id, category_id, active, requestable)
+                      SELECT ?, id, 1, requestable FROM finance_categories WHERE standard = 1 AND active = 1', [$id]);
             $this->log('project_created', $id, "$name, $start to $end" . ($approved === null ? '' : ', approved ' . self::money($approved)), $by);
             foreach (array_keys(self::COMPONENTS) as $comp) {
                 $net = trim((string) ($in["received_$comp"] ?? ''));
@@ -159,31 +161,44 @@ class FinanceLedger
 
     public function dateChanges(int $id): array { return $this->rows('SELECT * FROM finance_date_changes WHERE project_id = ? ORDER BY id', [$id]); }
 
-    public function categories(bool $activeOnly = false): array
+    /** A project's own categories, with its settings. Without a project: every name, for labels. */
+    public function categories(bool $activeOnly = false, ?int $project = null): array
     {
-        return $this->rows('SELECT * FROM finance_categories' . ($activeOnly ? ' WHERE active = 1' : '') . ' ORDER BY id');
+        if ($project === null) return $this->rows('SELECT * FROM finance_categories' . ($activeOnly ? ' WHERE active = 1' : '') . ' ORDER BY id');
+        return $this->rows('SELECT c.id, c.name, pc.active, pc.requestable FROM finance_project_categories pc JOIN finance_categories c ON c.id = pc.category_id
+            WHERE pc.project_id = ?' . ($activeOnly ? ' AND pc.active = 1' : '') . ' ORDER BY c.id', [$project]);
     }
 
-    public function addCategory($name, string $by): void
+    /** Adds a category to this project only. A name another project uses is shared, its settings are not. */
+    public function addCategory(int $project, $name, string $by): void
     {
+        $this->need($project);
         $name = self::text($name, 100, 'A category name');
-        foreach ($this->categories() as $c) {
-            if (mb_strtolower($c['name']) === mb_strtolower($name)) throw new InvalidArgumentException('That category already exists.');
-        }
-        $this->q('INSERT INTO finance_categories (name) VALUES (?)', [$name]);
-        AuditLog::activity('finance.category_added', $name, null, $by);
+        $same = fn($c) => mb_strtolower($c['name']) === mb_strtolower($name);
+        if (array_filter($this->categories(false, $project), $same)) throw new InvalidArgumentException('This project already has that category.');
+        $this->atomically(function () use ($project, $name, $same) {
+            $known = current(array_filter($this->categories(), $same));
+            if ($known) {
+                $id = (int) $known['id'];
+            } else {
+                $this->q('INSERT INTO finance_categories (name, standard) VALUES (?, 0)', [$name]);
+                $id = (int) $this->db->lastInsertId();
+            }
+            $this->q('INSERT INTO finance_project_categories (project_id, category_id) VALUES (?, ?)', [$project, $id]);
+        });
+        $this->log('category_added', $project, $name, $by);
     }
 
     /** Hidden categories keep their past entries; they are just not offered for new ones. */
-    public function setCategoryActive(int $id, bool $active, string $by): void
+    public function setCategoryActive(int $project, int $id, bool $active, string $by): void
     {
-        $this->q('UPDATE finance_categories SET active = ? WHERE id = ?', [(int) $active, $id]);
-        AuditLog::activity($active ? 'finance.category_shown' : 'finance.category_hidden', 'Category #' . $id, null, $by);
+        $this->q('UPDATE finance_project_categories SET active = ? WHERE project_id = ? AND category_id = ?', [(int) $active, $project, $id]);
+        $this->log($active ? 'category_shown' : 'category_hidden', $project, "category #$id", $by);
     }
 
-    private function categoryId($id): int
+    private function categoryId($id, int $project): int
     {
-        $found = $this->q('SELECT id FROM finance_categories WHERE id = ?', [(int) $id])->fetchColumn();
+        $found = $this->q('SELECT category_id FROM finance_project_categories WHERE project_id = ? AND category_id = ?', [$project, (int) $id])->fetchColumn();
         if (!$found) throw new InvalidArgumentException('Choose a category.');
         return (int) $found;
     }
@@ -194,7 +209,7 @@ class FinanceLedger
     public function setBudgetLine(int $project, $category, $component, $requested, $approved, string $by): void
     {
         $this->need($project);
-        $cat = $this->categoryId($category);
+        $cat = $this->categoryId($category, $project);
         $comp = self::component($component);
         $ask = self::amount($requested === '' ? '0' : $requested, 'Requested', true);
         $ok = trim((string) $approved) === '' ? null : self::amount($approved, 'Approved', true);
@@ -230,7 +245,7 @@ class FinanceLedger
             $rows[$l['category_id'] . '/' . $l['component']] = $l;
         }
         $listed = array_column($rows, 'category_id');
-        foreach ($this->categories(true) as $c) {
+        foreach ($this->categories(true, $project) as $c) {
             if (in_array($c['id'], $listed)) continue;
             $comp = $c['name'] === 'Staff related expenses' ? 'staff' : 'project';
             $rows[$c['id'] . '/' . $comp] = ['value' => null, 'revised' => 0, 'id' => 0, 'category_id' => (int) $c['id'], 'component' => $comp,
@@ -380,7 +395,7 @@ class FinanceLedger
         if (!is_numeric($rate) || (float) $rate <= 0 || (float) $rate > 100000) throw new InvalidArgumentException('Enter the exchange rate (rupees per US dollar).');
         $mode = (string) ($in['payment_mode'] ?? '');
         return [
-            'spent_on' => $on, 'category_id' => $this->categoryId($in['category_id'] ?? 0), 'component' => self::component($in['component'] ?? ''),
+            'spent_on' => $on, 'category_id' => $this->categoryId($in['category_id'] ?? 0, (int) $p['id']), 'component' => self::component($in['component'] ?? ''),
             'description' => self::text($in['description'] ?? '', 500, 'A description'), 'location' => self::text($in['location'] ?? '', 200),
             'units' => $units, 'unit_paise' => $unit, 'total_paise' => (int) round((float) $units * $unit), 'inr_per_usd' => number_format((float) $rate, 4, '.', ''),
             'vendor' => self::text($in['vendor'] ?? '', 200), 'payment_mode' => in_array($mode, self::PAYMENT_MODES, true) ? $mode : 'Other',
@@ -481,16 +496,20 @@ class FinanceLedger
         return $rows;
     }
 
-    public function setCategoryRequestable(int $id, bool $on, string $by): void
+    public function setCategoryRequestable(int $project, int $id, bool $on, string $by): void
     {
-        $this->q('UPDATE finance_categories SET requestable = ? WHERE id = ?', [(int) $on, $id]);
-        AuditLog::activity($on ? 'finance.category_requestable' : 'finance.category_not_requestable', 'Category #' . $id, null, $by);
+        $this->q('UPDATE finance_project_categories SET requestable = ? WHERE project_id = ? AND category_id = ?', [(int) $on, $project, $id]);
+        $this->log($on ? 'category_requestable' : 'category_not_requestable', $project, "category #$id", $by);
     }
 
-    /** Categories organisers may ask money from. */
-    public function requestableCategories(): array
+    /** Categories organisers may ask money from in this project. */
+    public function requestableCategories(int $project): array
     {
-        return array_column($this->rows('SELECT id, name FROM finance_categories WHERE active = 1 AND requestable = 1 ORDER BY id'), 'name', 'id');
+        $allowed = array_column(array_filter($this->categories(true, $project), fn($c) => $c['requestable']), 'name', 'id');
+        // Only categories with budget neither spent nor reserved.
+        $left = [];
+        foreach ($this->budget($project) as $line) $left[(int) $line['category_id']] = ($left[(int) $line['category_id']] ?? 0) + $line['remaining'];
+        return array_filter($allowed, fn($id) => ($left[$id] ?? 0) > 0, ARRAY_FILTER_USE_KEY);
     }
 
     /** Requests with their project and category names, newest first. Filter by project, by requester, or neither. */
@@ -513,7 +532,7 @@ class FinanceLedger
         $on = self::date($in['planned_on'] ?? '', 'Planned date');
         if ($on < $today || $on > $p['ends_on']) throw new InvalidArgumentException('The planned date must be from today to the end of the project.');
         $details = self::text($in['details'] ?? '', 1000);
-        $categories = $this->requestableCategories();
+        $categories = $this->requestableCategories((int) $p['id']);
         $asked = [];   // category id => paise
         foreach ((array) ($in['amounts'] ?? []) as $category => $amount) {
             if (trim((string) $amount) === '') continue;
@@ -565,16 +584,16 @@ class FinanceLedger
     }
 
     /** "category/component", as the Budget tab keys its lines. */
-    private function budgetLineKey($line): array
+    private function budgetLineKey($line, int $project): array
     {
         [$category, $component] = explode('/', (string) $line, 2) + [1 => ''];
-        return [$this->categoryId($category), self::component($component)];
+        return [$this->categoryId($category, $project), self::component($component)];
     }
 
     /** Puts an open reservation under a budget line, or moves it to another one. */
     public function setReservationLine(int $project, int $id, $line, string $by): void
     {
-        [$category, $component] = $this->budgetLineKey($line);
+        [$category, $component] = $this->budgetLineKey($line, $project);
         $open = $this->q('SELECT id FROM finance_reservations WHERE id = ? AND project_id = ? AND closed_at IS NULL', [$id, $project])->fetchColumn();
         if (!$open) throw new InvalidArgumentException('That reservation is closed or does not exist.');
         $this->q('UPDATE finance_reservations SET category_id = ?, component = ? WHERE id = ?', [$category, $component, $id]);
@@ -588,7 +607,7 @@ class FinanceLedger
         $name = self::text($name, 200, 'The activity name');
         $paise = self::amount($amount, 'Amount');
         $on = self::date($on, 'Planned date');
-        [$category, $component] = $this->budgetLineKey($line);
+        [$category, $component] = $this->budgetLineKey($line, $project);
         $this->atomically(function () use ($project, $name, $paise, $on, $category, $component, $by) {
             $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
             $free = max(0, $this->totals($project)['free']);
@@ -641,7 +660,7 @@ class FinanceLedger
         fwrite($h, preg_replace('/^\xEF\xBB\xBF/', '', $csv));
         rewind($h);
         $cats = [];
-        foreach ($this->categories() as $c) $cats[mb_strtolower($c['name'])] = (int) $c['id'];
+        foreach ($this->categories(false, (int) $p['id']) as $c) $cats[mb_strtolower($c['name'])] = (int) $c['id'];
         if (isset($cats['merchandise'])) $cats['merchendize'] = $cats['merchandise'];   // as spelled in the old dropdown
 
         $have = [];
