@@ -383,17 +383,23 @@ if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
 if ($canRunContests)  $vtabs[] = ['contests', 'Contests', 'trophy', 0];
 $groups = [
     'People'    => ['review', 'people', 'membership'],
-    'Programs'  => ['forms', 'scholarships', 'swag', 'contests', 'events', 'goodies'],
-    'Resources' => ['support', 'assets'],
+    'Programs'  => ['forms', 'scholarships', 'contests', 'events'],
+    'Resources' => ['support', 'assets', 'goodies', 'swag'],
     'Support'   => ['tech', 'feedback'],
 ];
-$byId = array_column($vtabs, null, 0); $vtabs = []; $groupStart = [];
+// Which groups sit in which column of the workspace home.
+$columns = [['People', 'Support'], ['Programs'], ['Resources']];
+// The short line under each section's name.
+$about = [
+    'review' => 'Applications and membership requests', 'people' => 'Member list and history', 'membership' => 'Joining and renewal forms',
+    'forms' => 'Program application forms', 'scholarships' => 'Scholarship forms', 'contests' => 'Wiki contests', 'events' => 'Event cards',
+    'support' => 'Reimbursements and internet', 'assets' => 'Inventory and loans', 'goodies' => 'Goodies for members', 'swag' => 'Swag forms',
+    'tech' => 'Member and technical queries', 'feedback' => 'Feedback forms and responses',
+];
+$byId = array_column($vtabs, null, 0); $vtabs = []; $grouped = [];
 foreach ($groups as $name => $ids) {
-    $first = true;
     foreach ($ids as $gid) {
-        if (!isset($byId[$gid])) continue;
-        if ($first) { $groupStart[$gid] = $name; $first = false; }
-        $vtabs[] = $byId[$gid];
+        if (isset($byId[$gid])) { $grouped[$name][] = $byId[$gid]; $vtabs[] = $byId[$gid]; }
     }
 }
 
@@ -515,6 +521,34 @@ engage_header([
 ]);
 ?>
 
+        <div id="ws-ledger">
+        <?php if ($canProcessFinance):
+            // Money of the projects running today. Upcoming and ended ones stay on the ledger page.
+            // Left out quietly if the ledger tables are not there yet.
+            $ledger = null; $projects = [];
+            try {
+                $fin = new FinanceLedger();
+                $projects = $fin->projects();
+                $ledger = array_map(fn($p) => $p + $fin->totals((int) $p['id']), array_values(array_filter($projects, 'finance_is_active')));
+            } catch (Throwable $e) { app_log_ignored('dashboard:ledger', $e); }
+            if ($ledger !== null): ?>
+            <section aria-labelledby="ledger-h">
+                <h2 class="sec-title" id="ledger-h">Project ledger</h2>
+                <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
+                <?php if (!$projects): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p>
+                <?php elseif (!$ledger): ?><p>No project is running today. <a href="/finance/projects">See all projects</a></p>
+                <?php endif;
+                foreach ($ledger as $p) {
+                    $url = '/finance/projects/view?id=' . (int) $p['id'];
+                    $actions = '<a class="btn-ok" href="' . $url . '&amp;tab=expenses">Add expense</a><a class="btn-ghost" href="' . $url . '&amp;tab=releases">Add money received</a><a class="btn-ghost" href="' . $url . '">Open ledger</a>'
+                        . ($p['missing_receipts'] ? '<span class="lg-flag">' . (int) $p['missing_receipts'] . ($p['missing_receipts'] === 1 ? ' receipt' : ' receipts') . ' pending</span>' : '');
+                    finance_panel($p, $p, $actions, $p['name'], $url);
+                } ?>
+            </section>
+        <?php endif; endif; ?>
+
+        </div>
+
         <?php if ($attention): ?>
             <section class="needs"><h2>Needs action</h2><ul>
                 <?php foreach ($attention as [$label, $n, $href, $late]): ?>
@@ -535,19 +569,24 @@ engage_header([
             <div class="empty-note">Nothing is assigned to your account yet. Ask an owner to give you a role.</div>
         <?php else: ?>
         <nav class="ws-home" id="ws-home" aria-label="Workspace sections">
-            <?php $inGroup = false; foreach ($vtabs as [$id, $label, $icon, $num]): ?>
-                <?php if (isset($groupStart[$id])): ?>
-                    <?php if ($inGroup): ?></div><?php endif; $inGroup = true; ?>
-                    <h2><?= htmlspecialchars($groupStart[$id]) ?></h2>
-                    <div class="ws-grid">
-                <?php endif; ?>
-                <a class="ws-card" id="t-<?= $id ?>" href="<?= htmlspecialchars($links[$id] ?? '#' . $id) ?>">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg>
-                    <span><?= htmlspecialchars($label) ?></span>
-                    <?php if ($num > 0): ?><span class="chip attn"><?= (int) $num ?> waiting</span><?php endif; ?>
-                </a>
+            <?php foreach ($columns as $column):
+                $column = array_intersect($column, array_keys($grouped));
+                if (!$column) continue; ?>
+                <div class="ws-col">
+                    <?php foreach ($column as $name): ?>
+                        <section class="ws-group">
+                            <h2><?= htmlspecialchars($name) ?></h2>
+                            <?php foreach ($grouped[$name] as [$id, $label, $icon, $num]): ?>
+                                <a class="ws-row" id="t-<?= $id ?>" href="<?= htmlspecialchars($links[$id] ?? '#' . $id) ?>">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg>
+                                    <span><b><?= htmlspecialchars($label) ?></b><small><?= htmlspecialchars($about[$id] ?? '') ?></small></span>
+                                    <?php if ($num > 0): ?><span class="chip attn"><?= (int) $num ?> waiting</span><?php endif; ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </section>
+                    <?php endforeach; ?>
+                </div>
             <?php endforeach; ?>
-            <?php if ($inGroup): ?></div><?php endif; ?>
         </nav>
 
         <div class="adm-main ws-open" id="ws-open" hidden>
@@ -776,34 +815,6 @@ engage_header([
 
         </div>
         <?php endif; ?>
-
-        <div id="ws-ledger">
-        <?php if ($canProcessFinance):
-            // Money of the projects running today. Upcoming and ended ones stay on the ledger page.
-            // Left out quietly if the ledger tables are not there yet.
-            $ledger = null; $projects = [];
-            try {
-                $fin = new FinanceLedger();
-                $projects = $fin->projects();
-                $ledger = array_map(fn($p) => $p + $fin->totals((int) $p['id']), array_values(array_filter($projects, 'finance_is_active')));
-            } catch (Throwable $e) { app_log_ignored('dashboard:ledger', $e); }
-            if ($ledger !== null): ?>
-            <section aria-labelledby="ledger-h">
-                <h2 class="sec-title" id="ledger-h">Project ledger</h2>
-                <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
-                <?php if (!$projects): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p>
-                <?php elseif (!$ledger): ?><p>No project is running today. <a href="/finance/projects">See all projects</a></p>
-                <?php endif;
-                foreach ($ledger as $p) {
-                    $url = '/finance/projects/view?id=' . (int) $p['id'];
-                    $actions = '<a class="btn-ok" href="' . $url . '&amp;tab=expenses">Add expense</a><a class="btn-ghost" href="' . $url . '&amp;tab=releases">Add money received</a><a class="btn-ghost" href="' . $url . '">Open ledger</a>'
-                        . ($p['missing_receipts'] ? '<span class="lg-flag">' . (int) $p['missing_receipts'] . ($p['missing_receipts'] === 1 ? ' receipt' : ' receipts') . ' pending</span>' : '');
-                    finance_panel($p, $p, $actions, $p['name'], $url);
-                } ?>
-            </section>
-        <?php endif; endif; ?>
-
-        </div>
 
 <script nonce="<?= Csp::nonce() ?>">
 // The page opens on the section cards. A card sets the address (#forms) and shows that section alone, so Back,
