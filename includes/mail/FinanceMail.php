@@ -1,6 +1,6 @@
 <?php
 // includes/mail/FinanceMail.php
-// Tells an organiser what happened to their request for activity money.
+// Notifies an organiser of the decision on a funding request for an activity.
 require_once __DIR__ . '/CoreMail.php';
 
 class FinanceMail {
@@ -11,14 +11,16 @@ class FinanceMail {
     }
 
     /**
-     * $r is the fund request as decided: name, category, amount_paise, planned_on, decision_note and, when money was
-     * reserved, reserved_paise. $name is the organiser's name, or '' when not known. True only when the message went out.
+     * $r is the fund request as decided: name, category, amount_paise, planned_on, decision_note and, when funds were
+     * reserved, reserved_paise. $name is the organiser's name, or '' if not available. Returns true only if dispatch succeeded.
      */
     public static function fundDecision(string $email, string $name, string $project, array $r, bool $reserved) {
         $e = fn($s) => CoreMail::e($s);
         $greeting = 'Dear ' . ($name !== '' ? $name : 'Organiser') . ',';
         $rows = [
-            'Activity' => $r['name'], 'Project' => $project, 'Budget head' => $r['category'],
+            'Activity' => $r['name'],
+            'Project' => $project,
+            'Budget head' => $r['category'],
             'Amount requested' => self::rupees((int) $r['amount_paise']),
         ];
         if ($reserved) $rows['Amount reserved'] = self::rupees((int) $r['reserved_paise']);
@@ -31,20 +33,23 @@ class FinanceMail {
                 'Greetings from Deoband Community Wikimedia.',
                 'We are pleased to inform you that funds have been reserved for your planned activity. The details are given below for your reference.',
             ];
-            $after = array_merge($less ? ['Kindly note that the amount reserved is less than the amount requested. We request you to plan your expenses accordingly.'] : [], [
-                'The amount has been set aside for this activity. It has not been transferred to you.',
-                'Kindly keep your expenses within the reserved amount, preserve all bills and receipts, and share them with the Finance Team soon after each expense.',
-                'In case the date, scale or plan of the activity changes, or it is cancelled, please inform the Finance Team at the earliest so that the funds can be adjusted.',
-                'We wish you all the best for the activity.',
-            ]);
+            $after = array_merge(
+                $less ? ['Please note that the reserved amount is less than the amount requested; kindly plan your expenses accordingly.'] : [],
+                [
+                    'This amount has been earmarked for the activity and has not been transferred to you.',
+                    'Please keep expenses within the reserved amount, retain all bills and receipts, and share them with the Finance Team promptly after each expense.',
+                    'If the date, scope or plan of the activity changes, or if it is cancelled, please inform the Finance Team at the earliest so the reservation can be updated.',
+                    'Wishing you a smooth and successful activity.',
+                ]
+            );
         } else {
             $before = [
                 'Greetings from Deoband Community Wikimedia.',
-                'Thank you for your fund request. After review, we regret to inform you that it has not been approved at this time. The details are given below for your reference.',
+                'Thank you for submitting your funding request. Following review, we regret to inform you that it could not be approved at this stage. The details are given below for your reference.',
             ];
             $after = [
-                'You are welcome to submit a fresh request after addressing the reason mentioned above. For any clarification, kindly get in touch with the Finance Team.',
-                'We appreciate your efforts for the community.',
+                'You are welcome to submit a fresh request once the reason noted above has been addressed. For any clarification, please contact the Finance Team.',
+                'Thank you for your continued contributions to the community.',
             ];
         }
 
@@ -55,10 +60,11 @@ class FinanceMail {
 
         return CoreMail::send([
             'to' => $email,
-            'subject' => ($reserved ? 'Funds reserved for your activity: ' : 'Update on your fund request: ') . $r['name'],
+            'subject' => ($reserved ? 'Funds reserved for your activity: ' : 'Update on your funding request: ') . $r['name'],
             'html' => $p(array_merge([$greeting], $before)) . $table . $p($after) . '<p>Warm regards,<br>Finance Team<br>Deoband Community Wikimedia</p>',
             'alt' => implode("\n\n", array_merge([$greeting], $before, [$text], $after, ["Warm regards,\nFinance Team\nDeoband Community Wikimedia"])),
-            'dev_result' => false, 'dev_log' => "Fund request decision for $email",
+            'dev_result' => false,
+            'dev_log' => "Funding request decision for $email",
         ]);
     }
 }
