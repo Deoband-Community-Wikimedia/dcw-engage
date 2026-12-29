@@ -1807,6 +1807,8 @@ CREATE TABLE IF NOT EXISTS `finance_reservations` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `project_id` int(10) UNSIGNED NOT NULL,
   `name` varchar(200) NOT NULL,
+  `category_id` int(10) UNSIGNED DEFAULT NULL,
+  `component` enum('project','staff') DEFAULT NULL,
   `amount_paise` bigint(20) NOT NULL,
   `planned_on` date NOT NULL,
   `created_by` varchar(255) NOT NULL,
