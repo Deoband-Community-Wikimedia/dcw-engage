@@ -58,6 +58,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 ## Recent changes
 
 - ✅ Writing contests: the jury and organisers can disallow a participant (their entries stop counting) and email them through Engage. Needs `migrations/066_contest_moderation.sql`.
+- ✅ The workspace opens on an overview of all sections instead of the Review tab; a section opens on its own and Back returns to the overview. The sidebar is gone.
 - ✅ Membership review sections are tabs across the top, giving the list the full width.
 - ✅ Simpler Members list in membership review: four columns, no clipped buttons, readable on a phone.
 - ✅ Removed the 15-minute re-check: password and two-factor code are asked again only on a new device or after 30 days.
@@ -182,6 +183,7 @@ Audit follow-up (#314) and one shared layout (#255):
 **Project ledger**
 
 - Check every tab in a browser, on desktop and phone.
+- Check the workspace overview and each section on desktop and phone, with owner and limited roles.
 - Check the dashboard with a running, an upcoming and an ended project, and with none running.
 - Add each project's Drive folder link and limit folder access to finance and owners.
 - Confirm that entries marked "Uploaded to Drive" have their file there.

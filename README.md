@@ -125,6 +125,8 @@ Finance and owners track each funded project at `/finance/projects`.
 
 Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/041_project_ledger.sql`, `042_project_approved_total.sql`, `043_project_interest.sql` and `044_project_drive_folder.sql`, in that order.
 
+The staff workspace (`/admin/dashboard`) opens on one card per section, grouped, with waiting counts. A card opens its section alone, at an address such as `/admin/dashboard#assets`.
+
 Membership review has its sections as tabs across the top and keeps only open applications in its queue. Accepted people are listed under Members, one row each with chapters, Member ID, expiry and a card PDF link (also linked from the dashboard's Members and records), and rejected applications under the Rejected filter.
 
 ### Events, community records and support
