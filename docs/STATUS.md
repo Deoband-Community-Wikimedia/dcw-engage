@@ -57,6 +57,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 ## Recent changes
 
+- ✅ Project ledger: every reservation has a budget category, and the Budget tab shows what is reserved in each. Needs `migrations/068_reservation_categories.sql`.
 - ✅ Writing contests: the jury and organisers can disallow a participant (their entries stop counting) and email them through Engage. Needs `migrations/066_contest_moderation.sql`.
 - ✅ The workspace opens on an overview of all sections instead of the Review tab; a section opens on its own and Back returns to the overview. The sidebar is gone.
 - ✅ The overview lists sections as rows in three columns, below the project ledger. Goodies and Swag are under Resources.

@@ -59,11 +59,33 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->refused(fn() => $this->l->declineRequest($this->id, $r, 'late', 'f@x'));
     }
 
+    public function testReservationsShowInTheirBudgetLine(): void
+    {
+        $food = $this->cat('Food and beverages'); $travel = $this->cat('Travel and accommodation');
+        $this->l->addRelease($this->id, ['released_on' => '2026-07-01', 'component' => 'project', 'net' => '50000', 'tds' => '0'], '', 'f@x');
+        $this->l->setBudgetLine($this->id, $food, 'project', '', '10000', 'f@x');
+        $this->l->addExpense($this->id, $this->expense(), '', 'f@x');   // 1,000 on food
+        $line = fn(int $cat) => array_column($this->l->budget($this->id), null, 'category_id')[$cat] ?? null;
+        $this->refused(fn() => $this->l->reserve($this->id, 'Meetup', '100', '2026-09-01', '', 'f@x'));
+
+        $this->l->reserve($this->id, 'Meetup', '3000', '2026-09-01', "$food/project", 'f@x');
+        $this->assertSame([300000, 590000], [$line($food)['reserved'], $line($food)['remaining']]);   // 9,900 less 1,000 and 3,000
+
+        $r = (int) $this->l->reservations($this->id)[0]['id'];
+        $this->l->addExpense($this->id, $this->expense(['reservation_id' => $r]), '', 'f@x');
+        $this->assertSame([200000, 200000, 590000], [$line($food)['spent'], $line($food)['reserved'], $line($food)['remaining']]);
+
+        $this->l->setReservationLine($this->id, $r, "$travel/project", 'f@x');   // a line with no budget yet
+        $this->assertSame([0, 200000], [$line($food)['reserved'], $line($travel)['reserved']]);
+        $this->l->closeReservation($this->id, $r, 'f@x');
+        $this->assertNull($line($travel));
+    }
+
     public function testReservationsHoldMoneyInTheBank(): void
     {
         $this->l->addRelease($this->id, ['released_on' => '2026-07-01', 'component' => 'project', 'net' => '10000', 'tds' => '0'], '', 'f@x');
-        $this->refused(fn() => $this->l->reserve($this->id, 'Contest', '10001', '2026-09-01', 'f@x'));
-        $this->l->reserve($this->id, 'Contest', '8000', '2026-09-01', 'f@x');
+        $this->refused(fn() => $this->l->reserve($this->id, 'Contest', '10001', '2026-09-01', $this->cat('Prizes and awards') . '/project', 'f@x'));
+        $this->l->reserve($this->id, 'Contest', '8000', '2026-09-01', $this->cat('Prizes and awards') . '/project', 'f@x');
         $r = (int) $this->l->reservations($this->id)[0]['id'];
         $this->assertSame([800000, 200000], [$this->l->totals($this->id)['reserved'], $this->l->totals($this->id)['free']]);
 

@@ -241,7 +241,7 @@ class FinanceLedger
             if (in_array($c['id'], $listed)) continue;
             $comp = $c['name'] === 'Staff related expenses' ? 'staff' : 'project';
             $rows[$c['id'] . '/' . $comp] = ['value' => null, 'revised' => 0, 'id' => 0, 'category_id' => (int) $c['id'], 'component' => $comp,
-                'category' => $c['name'], 'approved_paise' => null, 'moved' => 0, 'spent' => 0];
+                'category' => $c['name'], 'approved_paise' => null, 'moved' => 0, 'spent' => 0, 'reserved' => 0, 'remaining' => 0];
         }
         return $rows;
     }
@@ -291,6 +291,14 @@ class FinanceLedger
             $out[$k] = $out[$k] ?? $blank($s['category_id'], $s['component'], $s['category']);
             $out[$k]['spent'] = (int) $s['spent'];
         }
+        // What open reservations still hold in each line.
+        $names = array_column($this->categories(), 'name', 'id');
+        foreach ($this->reservations($project) as $r) {
+            if (!$r['left'] || !$r['category_id']) continue;
+            $k = $r['category_id'] . '/' . $r['component'];
+            $out[$k] = $out[$k] ?? $blank($r['category_id'], $r['component'], $names[$r['category_id']]);
+            $out[$k]['reserved'] = ($out[$k]['reserved'] ?? 0) + $r['left'];
+        }
         $moves = $this->moves($project);
         foreach ($out as &$l) {
             foreach ($moves as $m) {
@@ -299,7 +307,8 @@ class FinanceLedger
             }
             $l['value'] = $l['approved_paise'] !== null ? (int) $l['approved_paise'] : ((int) $l['requested_paise'] ?: null);
             $l['revised'] = self::afterTds((int) $l['value'], $l['component']) + $l['moved'];
-            $l['remaining'] = $l['revised'] - $l['spent'];
+            $l['reserved'] = $l['reserved'] ?? 0;
+            $l['remaining'] = $l['revised'] - $l['spent'] - $l['reserved'];
         }
         unset($l);
         return array_values($out);
@@ -316,7 +325,7 @@ class FinanceLedger
         $lines = array_column($this->budget($project), null, 'id');
         if ($from === $to || !$from || !$to || !isset($lines[$from], $lines[$to])) throw new InvalidArgumentException('Choose two different budget lines.');
         $free = $lines[$from]['remaining'];
-        if ($sum > $free) throw new InvalidArgumentException('Only ₹' . self::money(max(0, $free)) . ' is unspent in that line.');
+        if ($sum > $free) throw new InvalidArgumentException('Only ₹' . self::money(max(0, $free)) . ' in that line is neither spent nor reserved.');
         $this->q('INSERT INTO finance_budget_moves (project_id, from_line, to_line, amount_paise, moved_on, reason, attachment, created_by) VALUES (?,?,?,?,?,?,?,?)',
             [$project, $from, $to, $sum, $date, $why, $attachment, $by]);
         $this->log('budget_moved', $project, '₹' . self::money($sum) . " from line #$from to line #$to: $why", $by);
@@ -540,7 +549,10 @@ class FinanceLedger
         $note = self::text($note, 500);
         return $this->atomically(function () use ($project, $id, $paise, $note, $by) {
             $r = $this->pendingRequest($project, $id);
-            $this->reserve($project, $r['name'], self::money($paise), $r['planned_on'], $by);
+            // The line the Budget tab shows for the category the organiser chose.
+            $line = current(preg_grep('~^' . (int) $r['category_id'] . '/~', array_keys($this->budgetSheet($project))));
+            $line = $line ?: (int) $r['category_id'] . '/project';   // the category has since been hidden
+            $this->reserve($project, $r['name'], self::money($paise), $r['planned_on'], $line, $by);
             $this->q("UPDATE finance_fund_requests SET status = 'Reserved', reserved_paise = ?, decision_note = ?, decided_by = ?, decided_at = NOW() WHERE id = ?", [$paise, $note, $by, $id]);
             return ['reserved_paise' => $paise, 'decision_note' => $note] + $r;
         });
@@ -557,18 +569,37 @@ class FinanceLedger
         });
     }
 
-    /** Holds back money that is in the bank and not already reserved. */
-    public function reserve(int $project, $name, $amount, $on, string $by): void
+    /** "category/component", as the Budget tab keys its lines. */
+    private function budgetLineKey($line): array
+    {
+        [$category, $component] = explode('/', (string) $line, 2) + [1 => ''];
+        return [$this->categoryId($category), self::component($component)];
+    }
+
+    /** Puts an open reservation under a budget line, or moves it to another one. */
+    public function setReservationLine(int $project, int $id, $line, string $by): void
+    {
+        [$category, $component] = $this->budgetLineKey($line);
+        $open = $this->q('SELECT id FROM finance_reservations WHERE id = ? AND project_id = ? AND closed_at IS NULL', [$id, $project])->fetchColumn();
+        if (!$open) throw new InvalidArgumentException('That reservation is closed or does not exist.');
+        $this->q('UPDATE finance_reservations SET category_id = ?, component = ? WHERE id = ?', [$category, $component, $id]);
+        $this->log('reservation_category', $project, "reservation #$id: category #$category $component", $by);
+    }
+
+    /** Holds back money that is in the bank and not already reserved, under one budget line. */
+    public function reserve(int $project, $name, $amount, $on, $line, string $by): void
     {
         $this->need($project);
         $name = self::text($name, 200, 'The activity name');
         $paise = self::amount($amount, 'Amount');
         $on = self::date($on, 'Planned date');
-        $this->atomically(function () use ($project, $name, $paise, $on, $by) {
+        [$category, $component] = $this->budgetLineKey($line);
+        $this->atomically(function () use ($project, $name, $paise, $on, $category, $component, $by) {
             $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
             $free = max(0, $this->totals($project)['free']);
             if ($paise > $free) throw new InvalidArgumentException('Only ₹' . number_format($free / 100, 2) . ' in the bank is free to reserve.');
-            $this->q('INSERT INTO finance_reservations (project_id, name, amount_paise, planned_on, created_by) VALUES (?, ?, ?, ?, ?)', [$project, $name, $paise, $on, $by]);
+            $this->q('INSERT INTO finance_reservations (project_id, name, category_id, component, amount_paise, planned_on, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [$project, $name, $category, $component, $paise, $on, $by]);
             $this->log('reservation_added', $project, "$name: " . self::money($paise), $by);
         });
     }
