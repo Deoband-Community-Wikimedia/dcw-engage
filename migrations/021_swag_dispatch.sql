@@ -1,16 +1,4 @@
--- ============================================================================
--- Swag "Dispatched" status and form kinds
--- Run ONCE on an install that already exists. A fresh install uses database.sql instead.
---
--- BEFORE YOU RUN IT
---   1. Take a backup export.
---   2. Click your database in phpMyAdmin (so it is the selected one), then check that every status in use
---      is one of the six kept below:
---          SELECT status, COUNT(*) FROM applications GROUP BY status;
---      (Expected: Draft, New, Under Review, Accepted, Rejected, Discarded.)
---
--- Safe to run twice: MODIFY, CREATE IF NOT EXISTS and the form UPDATEs can all be repeated.
--- ============================================================================
+-- Swag "Dispatched" status and form kinds Run ONCE on an install that already exists.
 
 SET NAMES utf8mb4;
 
@@ -18,8 +6,7 @@ SET NAMES utf8mb4;
 ALTER TABLE `applications`
   MODIFY COLUMN `status` ENUM('Draft','New','Under Review','Accepted','Rejected','Discarded','Dispatched') DEFAULT 'New';
 
--- 2. Courier details of a dispatched swag application: one row per application.
---    Deleted with the application (ON DELETE CASCADE), and by the PII scrub (cron/scrub_pii.php).
+-- 2. Courier details of dispatched swag.
 CREATE TABLE IF NOT EXISTS `application_dispatches` (
   `application_id` int(11) NOT NULL,
   `courier` varchar(60) NOT NULL,
@@ -33,8 +20,7 @@ CREATE TABLE IF NOT EXISTS `application_dispatches` (
   CONSTRAINT `fk_dispatch_application` FOREIGN KEY (`application_id`) REFERENCES `applications` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Give the existing forms a kind (the builder locks the type of a form after it is created).
---    Check the slugs first:  SELECT form_type FROM forms WHERE form_type LIKE '%swag%' OR form_type LIKE 'call-for-fellows%';
+-- 3. Give existing forms a kind.
 UPDATE `forms` SET `schema_json` = JSON_SET(`schema_json`, '$.kind', 'swag')
  WHERE `form_type` = 'visual-communication-principles-and-practice-for-digital-design-swag';
 

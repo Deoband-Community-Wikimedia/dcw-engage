@@ -1,7 +1,4 @@
-/*
- * Project ledger: a receipt status saves as soon as it is chosen, then shows as text with a "Change" link.
- * Without this script each status is an ordinary form with a Save button.
- */
+/* Project ledger: a receipt status saves as soon as it is chosen, then shows as text with a "Change" link. */
 (function () {
     'use strict';
     Array.prototype.forEach.call(document.querySelectorAll('.rcpt'), function (box) {

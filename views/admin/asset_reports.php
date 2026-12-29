@@ -7,12 +7,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';   // ms_* helpers: CSRF, flash, double-click guard
 require_once __DIR__ . '/../../models/AssetModel.php';
 
-/**
- * DCW Engage - quarterly gadget reports, staff side (/admin/asset-reports, and ?id=N for one report).
- * Tabs: Needs attention (flagged and not yet looked at, or overdue), Not submitted yet, All.
- * Reports are never "approved": staff mark a flagged one as reviewed once they have dealt with it.
- * Role check: support_reviewer or owner.
- */
+/** Quarterly gadget reports, staff side (/admin/asset-reports, and ?id=N for one report). */
 requireRole(['support_reviewer', 'owner']);
 
 $actor = strtolower(currentAdminIdentifier());

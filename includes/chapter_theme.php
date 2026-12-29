@@ -1,29 +1,7 @@
 <?php
-/**
- * Chapter color schemes for the member area.
- *
- * A signed-in member's row (MemberSession::current()) has a `chapter` key such as 'amu', 'jamia',
- * 'photographers' or 'generic'. This file turns that key into:
- *   - a set of CSS variables that override the DCW blue/crimson tokens in assets/css/engage.css, and
- *   - the chapter's logo (assets/chapters/<key>.svg).
- *
- * 'generic' (the DCW seal), an unknown key, or no key at all means "no theme": the page keeps the
- * default DCW look.
- *
- * The one place to edit is engage_chapter_themes() below.
- */
+/** Chapter color schemes for the member area. */
 
-/**
- * Chapter color schemes: the ONE place to edit.
- *
- *   primary    main brand color (buttons, hero band, links, focus rings). Required.
- *              If white text on it would be hard to read, it is darkened automatically.
- *   accent     optional second color (Membership banner, sign-out, highlights). Leave out to keep DCW crimson.
- *   logo_zoom  optional. How far the logo is enlarged inside the round top-bar badge to crop away white
- *              margin (1 = no crop; the default is 1.12, set in engage.css).
- *
- * !! The colors below are PLACEHOLDERS. Replace each with the real brand color of that chapter's logo.
- */
+/** Chapter color schemes: the ONE place to edit. */
 function engage_chapter_themes(): array {
     return [
         'jamia'         => ['primary' => '#1F7A4D'],
@@ -73,11 +51,7 @@ function engage_white_contrast(array $c): float {
     return 1.05 / (engage_lum($c) + 0.05);
 }
 
-/**
- * engage.css puts white text on the primary and accent colors (buttons, tabs, hero band), and uses the
- * same colors as link text on white. Darken the color in small steps until white-on-color reaches
- * WCAG AA (4.5:1), so a pale brand color can never make text unreadable.
- */
+/** engage.css puts white text on the primary and accent colors, and uses the same colors as link text on white. */
 function engage_ensure_white_contrast(array $c): array {
     for ($i = 0; $i < 40 && engage_white_contrast($c) < 4.5; $i++) {
         $c = engage_mix($c, [0, 0, 0], 0.06);
@@ -85,11 +59,7 @@ function engage_ensure_white_contrast(array $c): array {
     return $c;
 }
 
-/**
- * The light end of the hero gradient. White text (the heading and the lead) sits on the whole band, so
- * this end must stay readable too. Start with a 25% mix toward white and step back toward the primary
- * until white-on-color reaches 3.5:1 (the primary itself is already at 4.5:1 or better).
- */
+/** The light end of the hero gradient. */
 function engage_hero_end(array $p): array {
     $white = [255, 255, 255];
     for ($t = 0.25; $t > 0.001; $t -= 0.05) {
@@ -99,11 +69,7 @@ function engage_hero_end(array $p): array {
     return $p;
 }
 
-/**
- * CSS variables for this member's chapter, e.g. ['--primary' => '#1F7A4D', ...].
- * Returns [] when there is no theme. Use this directly (not the var() names) for PDFs: Dompdf and mPDF
- * generally ignore CSS variables, so print the hex values straight into the PDF's inline CSS.
- */
+/** CSS variables for this member's chapter, e.g. ['--primary' => '#1F7A4D', ...]. */
 function engage_chapter_theme_vars(?array $member): array {
     $key    = engage_chapter_key($member);
     $themes = engage_chapter_themes();
@@ -155,11 +121,7 @@ function engage_chapter_theme_css(?array $member): string {
     return engage_theme_vars_css(engage_chapter_theme_vars($member));
 }
 
-/* ----------------------------------------------------------------------
-   Owner preview: let owners see the member pages as each chapter sees them.
-   Used by the owner-only page views/admin/chapter-themes.php (/admin/chapter-themes). Nothing here reads
-   or shows real member data: the preview uses a made-up sample member.
-   ---------------------------------------------------------------------- */
+/* Owner preview: let owners see the member pages as each chapter sees them. */
 
 /** Chapter keys an owner can preview: 'generic' (the DCW default) first, then every key in engage_chapter_themes(). */
 function engage_chapter_choices(): array {

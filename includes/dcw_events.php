@@ -1,20 +1,5 @@
 <?php
-// includes/dcw_events.php
-// Upcoming events for the "What's on" section of the Engage home page.
-// Each event shows: day, date, time (Indian Standard Time), title and the DCW's short description,
-// and links to its page on dcwwiki.org.
-//
-// HOW IT WORKS: Engage asks the DCW's public API (api.php?action=cargoquery) for upcoming events.
-// No database login is involved and nothing on dcwwiki.org is changed: it is a plain read-only HTTP request,
-// the same one a browser could make.
-//
-// Never throws. If the wiki can't be reached, dcw_upcoming_events() returns [] (or the last good copy)
-// and the home page simply omits the section.
-//
-// CONFIGURATION (all optional): includes/events_db.php, copied from includes/events_db.example.php.
-//   Keys: api   (default https://dcwwiki.org/api.php)
-//         table (default 'events', the Cargo table name as listed on Special:CargoTables)
-//   There are no secrets in it, but it can stay out of git like the other *_db.php files.
+// includes/dcw_events.php Upcoming events for the "What's on" section of the Engage home page.
 
 if (!defined('DCW_WIKI_BASE')) define('DCW_WIKI_BASE', 'https://dcwwiki.org');
 
@@ -42,11 +27,7 @@ function dcw_events_clean_text(string $s, int $max = 150): string {
     return mb_strimwidth($s, 0, $max, '…');
 }
 
-/**
- * Read upcoming events from the DCW's Cargo API. Returns a list of
- * ['page','start','stime','end','etime','desc'] or null on any failure.
- * Days are Y-m-d and times are H:i, all in Indian time. A time is '' when the wiki holds only a date.
- */
+/** Read upcoming events from the DCW's Cargo API. */
 function dcw_events_fetch(int $rows = 10): ?array {
     try {
         $api   = dcw_events_setting('API', DCW_WIKI_BASE . '/api.php');
@@ -54,8 +35,7 @@ function dcw_events_fetch(int $rows = 10): ?array {
         if (!preg_match('/^[A-Za-z0-9_]+$/', $table)) return null;
         if (!preg_match('#^https://#i', $api)) return null;
 
-        // Loose lower bound (three days of slack, so an event still running "today" in India is never
-        // lost); the exact "has it finished?" test is done in dcw_upcoming_events(), in India time.
+        // Loose lower bound; the exact "has it finished?" test is done in dcw_upcoming_events, in India time.
         $since = gmdate('Y-m-d', time() - 3 * 86400);
 
         // Cargo does not allow field aliases that start with an underscore, so every alias is plain.
@@ -89,9 +69,7 @@ function dcw_events_fetch(int $rows = 10): ?array {
         $json = json_decode((string) $body, true);
         if (!is_array($json) || !isset($json['cargoquery']) || !is_array($json['cargoquery'])) return null;
 
-        // Times on the wiki are stored in UTC. A value with a time is shifted to India time (day and clock).
-        // Cargo precision 1 to 3 means year, month or day only: there is no time, so nothing is shifted.
-        // (Precision 0 is reported for full date-and-time values.)
+        // Times on the wiki are stored in UTC.
         $ist = new DateTimeZone('Asia/Kolkata');
         $utc = new DateTimeZone('UTC');
         $toLocal = function ($v, $prec) use ($ist, $utc): array {
@@ -145,21 +123,7 @@ function dcw_events_page_url(string $page): string {
     return DCW_WIKI_BASE . '/' . str_replace(['%2C', '%3A'], [',', ':'], $slug);
 }
 
-/**
- * Upcoming events, ready to print. The request is cheap, so the cache is short and only saves repeating it
- * on every page view:
- *   - a good answer is reused for 5 minutes
- *   - after a failure the wiki is not asked again for 1 minute (a hiccup never slows the home page)
- *   - on failure the last good copy is kept for up to 1 day
- * Events that have already finished (in India time, down to the minute) are filtered out every time,
- * even from the cache.
- *
- * Each returned event: title, url, wday ("FRI"), day ("30"), month ("OCT"),
- *   time  ("7:00 PM IST", "7:00 PM – 8:30 PM IST", "Starts 7:00 PM IST", or '' if the wiki has no time),
- *   range ("30 Oct – 1 Nov 2026" for events over several days, else ''),
- *   desc  (the wiki's short description; '' when it is missing or just repeats the title),
- *   label (full sentence for screen readers).
- */
+/** Upcoming events, ready to print. */
 function dcw_upcoming_events(int $limit = 3): array {
     try {
         $now   = time();

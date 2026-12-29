@@ -1,23 +1,5 @@
 <?php
-/**
- * DCW Engage - shared rules for staff emails to members
- * (/admin/email-member and /admin/email-bulk).
- *
- * Kept out of the views so the rules live in one place and a test can run them without a browser:
- *
- *   em_clean_subject() / em_clean_message()   the same tidy-up the send applies
- *   em_compose_error()                        the checks every send and preview shares
- *   em_apply_doc_type() / em_read_upload()    the PDF: document type and content check
- *   em_audit_detail()                         the audit text for a sent email (names the PDF as the member got it)
- *   em_preview_payload()                      what the live preview returns, as [http status, payload]
- *   em_live_preview_gate()                    who may use the live preview: the refusal to send, or null
- *   em_live_preview_throttle()                per-account rate limit on the live preview
- *   em_live_preview_endpoint()                POST /admin/email-member?preview=1: asks the gate, then answers
- *
- * The live preview and the Preview button use the same builder as the real send (MemberMessageMail), so what
- * is shown is what is sent. A preview writes no audit row, logs no message text and does not count towards
- * EM_HOURLY_MAX (that limit is counted from the audit rows of real sends).
- */
+/** Shared rules for staff emails to members (/admin/email-member and /admin/email-bulk). */
 require_once __DIR__ . '/mail/MemberMessageMail.php';
 require_once __DIR__ . '/rate_limiter.php';
 
@@ -42,11 +24,7 @@ function em_clean_message(string $message): string
     return trim(str_replace(["\r\n", "\r"], "\n", $message));
 }
 
-/**
- * The checks a send and a preview share. Returns an error text, or '' when fine.
- * $recipient is MemberMessageModel::recipientFor()'s answer (null = no such member).
- * $needSubject false is for the live preview, which runs while the subject is still being typed.
- */
+/** The checks a send and a preview share. */
 function em_compose_error(?array $recipient, string $subject, string $message, bool $needSubject = true): string
 {
     if (!$recipient) return 'Choose a member first.';
@@ -63,10 +41,7 @@ function em_compose_error(?array $recipient, string $subject, string $message, b
     return '';
 }
 
-/**
- * Adds the document type to an attachment and checks it. Returns an error text, or '' when fine.
- * An unknown type is rejected; $other is cleaned of control characters, trimmed and limited in length.
- */
+/** Adds the document type to an attachment and checks it. */
 function em_apply_doc_type(array &$att, string $type, string $other): string
 {
     if (!array_key_exists($type, MemberMessageMail::documentTypes())) return 'Choose a valid document type.';
@@ -76,10 +51,7 @@ function em_apply_doc_type(array &$att, string $type, string $other): string
     return '';
 }
 
-/**
- * Checks the uploaded file and returns [attachment|null, error]. No file chosen is fine: [null, ''].
- * The attachment points at PHP's own temporary file; nothing is moved or saved here.
- */
+/** Checks the uploaded file and returns [attachment|null, error]. */
 function em_read_upload($f): array
 {
     if (!is_array($f) || (int) ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return [null, ''];
@@ -102,8 +74,7 @@ function em_read_upload($f): array
     $mime = class_exists('finfo') ? (string) (new finfo(FILEINFO_MIME_TYPE))->file($tmp) : 'application/pdf';
     if ($head !== '%PDF-' || $mime !== 'application/pdf') return [null, 'Only a PDF can be attached.'];
 
-    // The upload's own name, cleaned. Used only internally: the member sees the name built by
-    // MemberMessageMail::attachmentName() from the Document type instead.
+    // The upload's own name, cleaned.
     $orig = basename(str_replace('\\', '/', (string) ($f['name'] ?? '')));
     $base = trim((string) preg_replace('/[^A-Za-z0-9._ -]+/', '_', (string) preg_replace('/\.pdf$/i', '', $orig)), " ._-");
     if ($base === '') $base = 'document';
@@ -118,10 +89,7 @@ function em_read_upload($f): array
     ], ''];
 }
 
-/**
- * The audit text for an email that really went out: the subject, and the PDF's final name (the name the
- * member received, from MemberMessageMail::attachmentName()), size and a short hash. Never the message text.
- */
+/** The audit text for an email that really went out: the subject, and the PDF's final name, size and a short hash. */
 function em_audit_detail(string $recipientName, string $subject, ?array $att): string
 {
     $detail = 'Subject: ' . mb_strimwidth($subject, 0, 120, '…')
@@ -131,11 +99,7 @@ function em_audit_detail(string $recipientName, string $subject, ?array $att): s
     return mb_strimwidth($detail, 0, 500, '…');
 }
 
-/**
- * What the live preview answers: [http status, payload]. Pure (no session, no database), so a test can call it.
- * A chosen PDF is not uploaded while typing: $hasFile only says one is chosen, so the preview shows the
- * attachment row and name exactly as the send will.
- */
+/** What the live preview answers: [http status, payload]. */
 function em_preview_payload(?array $recipient, string $subjectRaw, string $messageRaw, string $docType, string $docOther, bool $hasFile): array
 {
     // Stop before any work on a body that cannot be valid (4 bytes is the most one character takes).
@@ -171,10 +135,7 @@ function em_json(int $status, array $payload): void
     exit;
 }
 
-/**
- * Who may use the live preview. Pure, so a test can check each refusal. Returns [status, payload] to send, or
- * null when the request may go ahead. Order matters: signed out (401) before wrong role (403) before a bad token.
- */
+/** Who may use the live preview. */
 function em_live_preview_gate(bool $signedIn, bool $roleOk, bool $csrfOk): ?array
 {
     if (!$signedIn) return [401, ['ok' => false, 'error' => 'You are signed out. Reload the page and sign in again.']];
@@ -183,10 +144,7 @@ function em_live_preview_gate(bool $signedIn, bool $roleOk, bool $csrfOk): ?arra
     return null;
 }
 
-/**
- * Counts one live preview against the account. Returns [429, payload] when the limit is reached, or null when
- * the request may go ahead. Refused requests are not counted. Fails open, like every RateLimiter rule.
- */
+/** Counts one live preview against the account. */
 function em_live_preview_throttle(int $adminId): ?array
 {
     $rules = [RateLimiter::rule('acct:' . $adminId, EM_PREVIEW_MAX, EM_PREVIEW_WINDOW)];
@@ -198,11 +156,7 @@ function em_live_preview_throttle(int $adminId): ?array
     return null;
 }
 
-/**
- * POST /admin/email-member?preview=1. Same people as the page (support reviewer or owner), CSRF-checked, and the
- * recipient's name is looked up here from the Member ID. Answers JSON, never a redirect, so the page's script
- * can show a message. Not logged and not audited: the text a reviewer types is not recorded anywhere.
- */
+/** POST /admin/email-member?preview=1. */
 function em_live_preview_endpoint(): void
 {
     require_once __DIR__ . '/auth.php';

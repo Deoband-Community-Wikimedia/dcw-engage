@@ -7,13 +7,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';   // ms_* helpers: CSRF, flash, double-click guard
 require_once __DIR__ . '/../../models/AssetModel.php';
 
-/**
- * DCW Engage - gadget borrow requests, staff side (/admin/asset-requests, and ?id=N for one request).
- * A member asks for one available gadget; staff approve, reject or ask a question. Approving does not hand anything
- * over: it tells the member the handover will be arranged, and the gadget page then offers "Record the handover".
- * Nobody decides their own request (AssetModel::staffDecide). The email to the member never contains the staff note.
- * Role check: support_reviewer or owner.
- */
+/** Gadget borrow requests, staff side (/admin/asset-requests, and ?id=N for one request). */
 requireRole(['support_reviewer', 'owner']);
 
 $actor = strtolower(currentAdminIdentifier());

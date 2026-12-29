@@ -1,13 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for includes/csp.php. No framework, no database, no config.php:
- *
- * Covers the policy text (a nonce for scripts, no 'unsafe-inline' for scripts, the other safety rules kept), the nonce,
- * the mode setting, the header name and the log line made from a violation report. Exits with status 1 if any check
- * fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for includes/csp.php. */
 /** @preserveGlobalState disabled */
 final class CspTest extends TestCase
 {

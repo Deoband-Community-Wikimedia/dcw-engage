@@ -8,32 +8,7 @@ require_once __DIR__ . '/MemberProfileModel.php';
 require_once __DIR__ . '/MemberStrikeModel.php';
 require_once __DIR__ . '/../includes/dates.php';
 
-/**
- * DCW Engage - membership cards (the QR code a member shows).
- *
- * A card is a random 32-character token in the link /card/<token>. The token says nothing about the member;
- * it only points to a row in member_cards. A member has one live card (replaced_at IS NULL). Replacing the
- * card retires the old token, so a printed or screenshotted old code stops working at once. Striking a member
- * off (MemberStrikeModel) retires it too, and lookup() refuses struck members as well.
- *
- * What the public check shows is decided by lookup(): the member's verified Wikimedia username (never their
- * real name), each chapter (with its logo) and whether it is current. Nothing else leaves this class for the
- * public page. A member with no verified username is shown without a name line.
- *
- * Office-bearers: a person listed in OFFICE_BEARERS (matched on the VERIFIED Wikimedia username only) gets an
- * 'office' entry from lookup()/summary(). The public page then shows their role instead of a routine
- * membership check. The role is a statement about the person, so it does not depend on chapter expiry dates.
- * A struck-off member is still refused, office or not.
- *
- * "Current" uses MemberAuthModel::isActive(), the same rule the rest of the app uses: members.status is
- * 'active' and expires_at (a UTC datetime) is in the future. Status 'active' with a past date is "expired".
- *
- * Logos: assets/chapters/<chapter key>.svg and/or .png. A chapter with no file of its own (for now the
- * Photographers club) uses the generic file, the DCW logo. The screen and the public page prefer the SVG
- * (sharp at any size); the PDF prefers the PNG, because mPDF's SVG support is only partial.
- *
- * Tables: member_cards and member_card_hits (member_cards.sql).
- */
+/** Membership cards (the QR code a member shows). */
 class MemberCardModel
 {
     /** Public checks allowed per connection per minute. */
@@ -42,12 +17,7 @@ class MemberCardModel
     /** Where chapter logos live, under the project root (also the public path). */
     private const LOGO_DIR = '/assets/chapters/';
 
-    /**
-     * Office-bearers shown with a role statement instead of a routine membership check.
-     * Key: verified Wikimedia username, lower-case, spaces as underscores (Wikimedia treats them as the same).
-     * Value: 'title' (the headline) and 'detail' (the line under it).
-     * To add someone, add a line. Remove a line to return that person to the routine check.
-     */
+    /** Office-bearers shown with a role statement instead of a routine membership check. */
     public const OFFICE_BEARERS = [
         'aafi' => [
             'title'  => 'Founder, Deoband Community Wikimedia',
@@ -74,10 +44,7 @@ class MemberCardModel
 
     // ---- Logos -----------------------------------------------------------------------------------
 
-    /**
-     * File name of the logo for a chapter. Tries each extension in order for the chapter's own file first,
-     * then for generic. Null if nothing exists.
-     */
+    /** File name of the logo for a chapter. */
     private static function logoFile(string $chapter, array $exts): ?string
     {
         $dir = engage_public_dir() . self::LOGO_DIR;
@@ -134,10 +101,7 @@ class MemberCardModel
         return mb_strtolower(str_replace(' ', '_', trim($username)), 'UTF-8');
     }
 
-    /**
-     * The office held by a person, ['title' => ..., 'detail' => ...], or null for an ordinary member.
-     * Pass only a VERIFIED username (summary() does); an empty username never matches.
-     */
+    /** The office held by a person, ['title' => ..., 'detail' => ...], or null for an ordinary member. */
     public static function officeFor(string $username): ?array
     {
         $key = self::usernameKey($username);
@@ -149,11 +113,7 @@ class MemberCardModel
 
     // ---- Public page helpers ---------------------------------------------------------------------
 
-    /**
-     * Rate limit for the public check page. Counts requests per connection per minute.
-     * The address is only stored as a hash that changes every day. If the database cannot be reached
-     * this lets the request through (the lookup that follows will report the real problem).
-     */
+    /** Rate limit for the public check page. */
     public static function allow(): bool
     {
         try {
@@ -178,13 +138,7 @@ class MemberCardModel
         }
     }
 
-    /**
-     * What /card/<token> shows, or null if the token is unknown, was replaced, or the member is struck off
-     * (all three look the same to the visitor). Shape: ['overall' => valid|expired|inactive,
-     * 'name' => 'Aafi' (the verified Wikimedia username, or '' if there is none),
-     * 'office' => ['title', 'detail'] for an office-bearer, or null,
-     * 'memberships' => [['name', 'state' => active|expired|inactive, 'date', 'logo']]]
-     */
+    /** What /card/<token> shows, or null if the token is unknown, was replaced, or the member is struck off. */
     public function lookup(string $token): ?array
     {
         if (!preg_match('/^[a-f0-9]{32}$/', $token)) {
@@ -254,17 +208,7 @@ class MemberCardModel
         });
     }
 
-    /**
-     * Everything the member's own card page and PDF need, or null if the Member ID has no usable membership:
-     *   member_id, full_name, short_name, overall (valid|expired|inactive),
-     *   username (the VERIFIED Wikimedia username, or ''),
-     *   office (['title', 'detail'] if the verified username is in OFFICE_BEARERS, else null),
-     *   primary     => ['chapter', 'name', 'logo', 'state']   the chapter shown on the card header
-     *   memberships => [['chapter', 'name', 'state', 'date', 'logo']]   primary first, then current, expired, other
-     *
-     * Primary = the earliest membership under the ID that is still current, or the earliest overall if none
-     * is (the same "first joined" idea the login uses for the password).
-     */
+    /** Everything the member's own card page and PDF need, or null if the Member ID has no usable membership. */
     public function summary(string $memberId): ?array
     {
         $st = $this->db->prepare(
@@ -361,10 +305,7 @@ class MemberCardModel
         return $token;
     }
 
-    /**
-     * Run $work with the member's rows locked, so two requests at once cannot make two live cards.
-     * Also proves the Member ID exists and is not struck off.
-     */
+    /** Run $work with the member's rows locked, so two requests at once cannot make two live cards. */
     private function inTransaction(string $memberId, callable $work): string
     {
         $memberId = trim($memberId);

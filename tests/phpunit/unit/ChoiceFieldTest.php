@@ -1,9 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * DCW Engage - radio and rating questions: server validation and markup. No database, no network.
- */
+/** Radio and rating questions: server validation and markup. */
 /** @preserveGlobalState disabled */
 final class ChoiceFieldTest extends TestCase
 {

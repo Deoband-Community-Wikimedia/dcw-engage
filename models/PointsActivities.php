@@ -1,19 +1,8 @@
 <?php
-/**
- * DCW Engage - activities (what can earn points, and how many).
- * Part of PointsModel, moved out unchanged (#391). It uses PointsModel's $pdo, constants and private helpers.
- */
+/** Activities (what can earn points, and how many). */
 trait PointsActivities
 {
-    // ---- Activities (what can earn points, and how many) ---------------------------------------
-    //
-    // Managed on /admin/goodies?tab=activities, so nothing about points is hard-coded (#208).
-    // Changing an activity's points REVISES every award already made for it: each award's points are set to
-    // the new value, and each member's balance moves by the difference through a 'revaluation' ledger row
-    // (the ledger stays append-only). Awards waiting for a second reviewer are revised too; rejected ones
-    // are left alone. A Conversation Hour host award keeps its tier: one made under the minimum attendance
-    // follows below_min_points. Bulk edits (savePointChanges) behave exactly the same, for many activities
-    // in one transaction.
+    // Activities (what can earn points, and how many)
 
     /** Approved and waiting awards per activity: [activity_type_id => count]. */
     public function activityUsage(): array
@@ -26,9 +15,7 @@ trait PointsActivities
     }
 
     /**
-     * Create ($id = null) or update an activity. $in holds the form fields: name, category, points,
-     * needs_evidence, one_time, min_attendees, below_min_points, is_active, member_claimable and
-     * cooldown_days (a member can claim it again only after this many days).
+     * Create ($id = null) or update an activity.
      * @return array{ok:bool, error?:string, revised?:int, members?:int, change?:int}
      */
     public function saveActivity(?int $id, array $in, string $actorEmail): array
@@ -113,13 +100,7 @@ trait PointsActivities
 
     /**
      * Bulk edit, step 1: what changing the points of several activities would do, without doing it.
-     * $changes is [activity id => ['points' => int, 'below' => ?int]]; unchanged activities are ignored.
-     * Past awards ARE revised on save (see above), so the preview counts them.
      * @return array{rows:list<array>, changes:array, errors:list<string>, awards:int, members:int, net:int, negative:int}
-     *   rows      one per changed activity: id, name, old, new, revised (awards), members, net (points), crosses
-     *   changes   the cleaned changes to pass to savePointChanges()
-     *   negative  members whose balance would end up below zero because of a cut
-     *   crosses   the activity now reaches SECOND_APPROVAL_AT: past awards are revised without a second reviewer
      */
     public function previewPointChanges(array $changes): array
     {
@@ -179,8 +160,7 @@ trait PointsActivities
     }
 
     /**
-     * Bulk edit, step 2: save the new points of several activities in ONE transaction, revising past awards
-     * exactly as saveActivity() does. All or nothing. Only points (and the host "under the minimum" points) change.
+     * Saves new points for several activities in one transaction.
      * @return array{ok:bool, error?:string, activities?:int, revised?:int, members?:int, change?:int}
      */
     public function savePointChanges(array $changes, string $actorEmail): array
@@ -217,10 +197,7 @@ trait PointsActivities
         return ['ok' => true, 'activities' => count($pv['changes']), 'revised' => $revised, 'members' => $pv['members'], 'change' => $change];
     }
 
-    /**
-     * Inside saveActivity()'s transaction: set every non-rejected award of this activity to the new value,
-     * and move approved awards' balances by the difference with one 'revaluation' ledger row each.
-     */
+    /** Revalues existing awards of an activity and adjusts balances. */
     private function revalue(int $typeId, string $name, int $points, ?int $below, string $actorEmail): array
     {
         $st = $this->pdo->prepare("SELECT id, member_id, points, tier, status FROM point_awards

@@ -1,22 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/password_breach.php';
 
-/**
- * DCW Engage - Member login (Member ID + password).
- *
- * Members sign in with the Member ID they were given on approval (e.g. A48213977) and a
- * password they choose themselves. Nobody is ever given a password: after approval the member
- * gets a one-time link to set one, and the same kind of link handles "forgot password".
- *
- * One Member ID can cover several memberships (the DCW Generic Community plus clubs, joined in
- * any order), so several members rows can share it. The PRIMARY row is the one that holds the
- * password (the first membership approved under the ID). If none has a password yet, the Generic
- * Community row, then the oldest row, is used. It is the row used for login, password reset and
- * set-password links, so joining another chapter later never moves or loses the password.
- *
- * Needs the password columns on `members` and the `member_password_tokens` table (both in database.sql).
- * This class only deals with credentials; sessions, pages and CSRF belong in the views.
- */
+/** Member login (Member ID + password). */
 require_once __DIR__ . '/MemberStrikeModel.php';
 require_once __DIR__ . '/../includes/dates.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
@@ -24,8 +9,7 @@ require_once __DIR__ . '/../includes/rate_limiter.php';
 class MemberAuthModel {
     const MIN_PASSWORD_LENGTH = 10;
     const MAX_PASSWORD_BYTES  = 72;     // bcrypt ignores everything after 72 bytes, so refuse longer ones
-    // Wrong passwords are counted three ways. The tight limit is per Member ID AND address, so a stranger who
-    // knows an ID pauses only their own attempts, not the member's.
+    // Wrong passwords are counted three ways.
     const MAX_PER_ID_AND_IP   = 5;      // in LOCK_MINUTES
     const MAX_PER_IP          = 50;     // in LOCK_MINUTES, across all IDs
     const MAX_FAILED_LOGINS   = 25;     // in a row from anywhere before the account itself is locked
@@ -33,12 +17,7 @@ class MemberAuthModel {
     const RESET_COOLDOWN_SECONDS = 120; // at most one link email per member in this time
     const TOKEN_TTL = ['set' => '+7 days', 'reset' => '+1 hour'];
 
-    /**
-     * Time zones. Every date and time stored in the database is UTC (the server runs on UTC, and these
-     * helpers use UTC explicitly, so the code does not depend on PHP's default time zone).
-     * Anything shown to a person is converted to Indian Standard Time (UTC+5:30, no daylight saving)
-     * with ist_label().
-     */
+    /** Time zones. */
     const DISPLAY_TZ = 'Asia/Kolkata';
 
     private $db;
@@ -84,11 +63,7 @@ class MemberAuthModel {
         return null;
     }
 
-    /**
-     * The row used for login under a Member ID. With a shared ID, the row that already holds the
-     * password wins (so a chapter joined later, in any order, never takes over and loses the
-     * password); otherwise the Generic Community row, then the oldest. Never depends on row order.
-     */
+    /** The row used for login under a Member ID. */
     public function findByMemberId(string $memberId): ?array {
         $st = $this->db->prepare("SELECT * FROM members WHERE member_id = :m
             ORDER BY (password_hash IS NOT NULL AND password_hash <> '') DESC,
@@ -117,14 +92,7 @@ class MemberAuthModel {
         return !empty($member['password_hash']);
     }
 
-    /**
-     * Check a Member ID and password.
-     * Returns ['status' => 'ok' | 'invalid' | 'locked', 'member' => row or null]; 'locked' also has
-     * 'until', the time the lock ends in IST (e.g. '3:45 PM IST').
-     * 'invalid' covers an unknown ID, a member who has not set a password yet and a wrong password,
-     * so the page can show one message for all of them and nobody can use it to find valid IDs.
-     * The caller starts the session (and regenerates its id) on 'ok'.
-     */
+    /** Check a Member ID and password. */
     public function authenticate(string $memberId, string $password): array {
         $m = $this->findByMemberId($memberId);
         $rules = self::limits($memberId);
@@ -143,8 +111,7 @@ class MemberAuthModel {
         if ($m && self::hasPassword($m)) {
             $ok = password_verify($password, $m['password_hash']);
         } else {
-            // Unknown ID or no password yet: do about the same amount of work, so the
-            // response time does not give away whether the Member ID exists.
+            // Unknown ID or no password yet: do about the same amount of work.
             password_hash($password, PASSWORD_DEFAULT);
             $ok = false;
         }
@@ -196,11 +163,7 @@ class MemberAuthModel {
 
     // ---- one-time links: set a first password, or reset a forgotten one --------------------------
 
-    /**
-     * New one-time token for a member. $purpose: 'set' | 'reset'. Returns the raw token, which goes
-     * into the emailed link and is never stored (only its SHA-256 hash is). Earlier unused
-     * tokens for the same member stop working.
-     */
+    /** New one-time token for a member. */
     public function createToken(int $memberRowId, string $purpose): string {
         if (!isset(self::TOKEN_TTL[$purpose])) throw new InvalidArgumentException('Unknown token purpose.');
         $now = self::utcNow();
@@ -216,12 +179,7 @@ class MemberAuthModel {
         return $raw;
     }
 
-    /**
-     * "Forgot password" / first-time set from the login page. The member must give BOTH their Member ID
-     * and the email on file. Returns ['member', 'purpose', 'token'] when a link should be emailed, or
-     * null when nothing should be sent (no match, or a link was sent a moment ago). The page shows
-     * the same "if those details match, we have emailed a link" message either way.
-     */
+    /** "Forgot password" / first-time set from the login page. */
     public function requestLink(string $memberId, string $email): ?array {
         $m = $this->findByMemberId($memberId);
         if (!$m || strcasecmp((string) $m['email'], trim($email)) !== 0) return null;
@@ -235,12 +193,7 @@ class MemberAuthModel {
         return ['member' => $m, 'purpose' => $purpose, 'token' => $this->createToken((int) $m['id'], $purpose)];
     }
 
-    /**
-     * Called right after an approval: if the member has no password yet, make a 'set' link for them
-     * and return ['member' => row, 'token' => raw token] to email. Returns null when they already have
-     * a password (a renewal, or another chapter joined under an existing Member ID), so those members
-     * are not asked to set one again.
-     */
+    /** After approval, makes a set-password link if the member has no password. */
     public function setLinkIfNeeded(string $memberId): ?array {
         $m = $this->findByMemberId($memberId);
         if (!$m || self::hasPassword($m)) return null;
@@ -258,12 +211,7 @@ class MemberAuthModel {
         return $row ?: null;
     }
 
-    /**
-     * Set the password using a one-time link. The link works once. Clears any lock and failed-login
-     * count, and cancels the member's other unused links. Also signs the member out of every
-     * "remember me" device. Throws InvalidArgumentException with a message that is safe to show.
-     * Returns the token row (member details) on success.
-     */
+    /** Set the password using a one-time link. */
     public function setPassword(string $rawToken, string $password): array {
         $t = $this->findValidToken($rawToken);
         if (!$t) throw new InvalidArgumentException('This link is no longer valid. Please request a new one.');

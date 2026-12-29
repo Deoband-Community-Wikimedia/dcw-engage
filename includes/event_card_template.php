@@ -2,38 +2,7 @@
 require_once __DIR__ . '/member_card_template.php';   // member_card_theme(): the DCW colours
 require_once __DIR__ . '/../models/EventCardModel.php';
 
-/**
- * DCW Engage - event participation card (front and back), as HTML for mPDF and for the in-page preview.
- *
- * Portrait, A6 by default. A band of jali lattice (assets/event-cards/jali-frame.png, tinted with the person's
- * role colour at print time) runs round the edge, the lanyard slot goes through its top, and everything else
- * sits on a white panel inside it. The three DCW colours (member_card_theme('generic')) are the thin rules.
- *
- * Everything is placed with position:absolute in millimetres, so the card is exactly EVENT_CARD_W_MM x
- * EVENT_CARD_H_MM whatever the content. The same markup is used for the PDF (mPDF) and the preview (browser);
- * the only difference is what the image sources are: "var:name" for mPDF, data: URIs for the browser.
- *
- *   FRONT   0-8 mm        jali band (lanyard slot at the top)
- *           12-38         logos: event logo left + DCW logo right, or DCW alone, centred
- *           40            rule in the three DCW colours
- *           42-58         event name (bold) and edition
- *           60-88         the person's name, large; affiliation under it (89-100) when there is one
- *           103-118       role band, full width of the panel
- *           120-134       theme line (some events) and "Knowledge is Human."
- *           136           rule
- *   BACK    13-29 event name, 31 rule, 34-84 QR code, 85-92 "Scan to verify", 93-106 name,
- *           108-118 role band, 120-134 theme line and tagline, 136 rule
- *
- * $c = [
- *   'name', 'role', 'role_color', 'affiliation' (already resolved, may be ''), 'event_name', 'edition',
- *   'theme'      => the event's theme line ('' for none),
- *   'frame'      => 'var:jaliXXXXXX' or data URI, '' for a plain coloured border,
- *   'event_logo' => 'var:evlogo' or data URI or '', 'event_logo_ratio' => w/h (0 = unknown),
- *   'dcw_logo'   => same,                          'dcw_logo_ratio'   => w/h,
- *   'qr'         => image source (back only),
- *   'guides'     => true on the preview only: marks the lanyard slot,
- * ]
- */
+/** Event participation card (front and back), as HTML for mPDF and for the in-page preview. */
 
 if (!defined('EVENT_CARD_W_MM'))      define('EVENT_CARD_W_MM', 105);
 if (!defined('EVENT_CARD_H_MM'))      define('EVENT_CARD_H_MM', 148);
@@ -58,10 +27,7 @@ function event_card_on(string $background): string
     return (0.299 * $r + 0.587 * $g + 0.114 * $b) > 170 ? '#0f172a' : '#ffffff';
 }
 
-/**
- * The affiliation line to print. What was typed wins. Only people who are officially DCW (organisers and
- * volunteers) fall back to the DCW name; for everyone else the line stays empty and is left off the card.
- */
+/** The affiliation line to print. */
 function event_card_affiliation(string $role, string $typed): string
 {
     $typed = trim($typed);

@@ -1,11 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the key checks in includes/crypto.php. No framework, no database, no config.php needed:
- *
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the key checks in includes/crypto.php. */
 /** @preserveGlobalState disabled */
 final class CryptoTest extends TestCase
 {
@@ -33,8 +29,7 @@ final class CryptoTest extends TestCase
         check('not base64: invalid', Crypto::validateEncodedKey('CHANGE-ME-generate-with-the-command-above') === 'invalid');
         check('a raw 32-character string: invalid', Crypto::validateEncodedKey(str_repeat('k', 32)) === 'invalid');
 
-        // --- the template must never ship a usable key --------------------------------------------------------------
-        // If someone pastes a real key into config.example.php, every copy of the repository would share it.
+        // The config template must never ship a usable key.
         $example = require ENGAGE_TESTS_DIR . '/../includes/config.example.php';
         check('config.example.php has a field_encryption_key entry', array_key_exists('field_encryption_key', $example['security'] ?? []));
         check('config.example.php does not contain a usable key',

@@ -12,24 +12,7 @@ require_once __DIR__ . '/../../includes/mail/MemberMessageMail.php';
 require_once __DIR__ . '/../../includes/member_email_flow.php';   // the PDF checks and limits shared with /admin/email-member
 require_once __DIR__ . '/../../includes/unsubscribe.php';         // every announcement ends with an unsubscribe link
 
-/**
- * DCW Engage - email many members (/admin/email-bulk). Owners only.
- *
- * The message is queued with its recipients and sent a few at a time by cron/send_member_bulk.php, so it
- * can take a while to finish. Active members only, one email per address, struck-off members and members who
- * unsubscribed (includes/unsubscribe.php) left out. Every email ends with each member's own unsubscribe link.
- *
- * Audience: a chapter or everyone, optionally narrowed by hand ("Choose recipients": a list with a tick per
- * member, a filter and select all / none). The picked Member IDs are intersected with the audience on the
- * server, so a pick can only remove people, never add them.
- *
- * Optional PDF (up to 2 MB, content checked), named "<member name> - <document type>.pdf" for each member. It is
- * kept until the message is done or cancelled and then deleted. After Preview the PDF has to be chosen again,
- * as on /admin/email-member: a file input cannot be filled in by the page.
- *
- * The audit log records who queued it, the audience, how many people, the subject and the PDF's type, size and
- * short hash, never the text. A queued message can be cancelled; emails already sent cannot be taken back.
- */
+/** Email many members (/admin/email-bulk). */
 requireRole(['owner']);
 
 const EB_SUBJECT_MAX = EM_SUBJECT_MAX;
@@ -65,9 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: ' . $self); exit;
     }
 
-    // Mailing many members needs a sign-in or password confirmation that is still recent (Auth::requireSensitiveAuth()). Asked at Preview, so a
-    // PDF chosen there is only lost once (a chosen file cannot be carried through the confirm page), and again at Queue
-    // if it is no longer recent. Cancel is not gated: it only stops mail. Choosing recipients changes nothing.
+    // Mailing many members needs a sign-in or password confirmation that is still recent (Auth::requireSensitiveAuth()).
     if ($act === 'preview' || $act === 'queue') {
         Auth::requireSensitiveAuth();
     }

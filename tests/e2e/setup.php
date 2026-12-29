@@ -1,12 +1,5 @@
 <?php
-/**
- * Prepares a THROWAWAY database and includes/config.php for the end-to-end scripts in this folder.
- *
- *     mysql -e "CREATE DATABASE engage"     # empty, reachable with the mysql client's own settings
- *     E2E_DB_USER=... E2E_DB_PASSWORD=... php tests/e2e/setup.php
- *
- * It refuses to run if includes/config.php already exists, so it cannot overwrite a real installation.
- */
+/** Prepares a THROWAWAY database and includes/config.php for the end-to-end scripts in this folder. */
 if (PHP_SAPI !== 'cli') exit;
 $root = dirname(__DIR__, 2);
 require $root . '/includes/team_agreement.php';

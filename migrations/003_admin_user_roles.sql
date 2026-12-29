@@ -1,7 +1,4 @@
 -- Multiple roles per organizer account.
--- Schema only. Safe to run on an install that already has these tables
--- (CREATE TABLE IF NOT EXISTS). Needs admin_users / forms / members from
--- database.sql or earlier migrations where foreign keys point at them.
 
 CREATE TABLE IF NOT EXISTS `admin_user_roles` (
   `admin_id` int(11) NOT NULL,

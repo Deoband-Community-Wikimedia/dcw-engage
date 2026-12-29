@@ -1,18 +1,5 @@
 <?php
-/**
- * DCW Engage - Member session (Member ID + password login).
- *
- * The member-side counterpart of Auth (which is for organizers). It uses its own session keys,
- * so a member login and an organizer login never interfere, and logging out of one leaves the
- * other alone. Do NOT call Auth::logout() for members: it destroys the whole session.
- *
- * Gate a page with MemberSession::requireLogin() (see member/support.php, member/request.php).
- * MemberAuthModel checks credentials; this class only keeps the session.
- *
- * KEEP ME SIGNED IN: a login can be remembered for up to 6 months from last use (includes/remember.php).
- * With no live session, check() restores one from that cookie and then runs its usual checks, so a password
- * change or a strike-off still ends it at once.
- */
+/** Member session (Member ID + password login). */
 require_once __DIR__ . '/../models/MemberAuthModel.php';
 require_once __DIR__ . '/../models/MemberStrikeModel.php';
 require_once __DIR__ . '/remember.php';
@@ -24,14 +11,7 @@ class MemberSession {
     /** Memberships held under the signed-in Member ID, cached for this request. */
     private static $held = null;
 
-    /**
-     * Start a member session after MemberAuthModel::authenticate() returned 'ok'.
-     * The session id changes on login so a fixated cookie is useless. The password stamp is
-     * remembered so that changing the password ends sessions that were opened before it.
-     *
-     * $remember = true also remembers this device for up to 6 months (the "Keep me signed in" checkbox).
-     * False clears any earlier remembered login on this device.
-     */
+    /** Start a member session after MemberAuthModel::authenticate() returned 'ok'. */
     public static function login(array $member, bool $remember = false): void {
         session_regenerate_id(true);
         $_SESSION['member_row_id']  = (int) $member['id'];
@@ -62,8 +42,7 @@ class MemberSession {
             return false;
         }
 
-        // Struck off: end the session at once. This runs on every request, so a strike takes effect
-        // immediately on every device and on every gated page.
+        // Struck off: end the session at once.
         if ((new MemberStrikeModel())->isStruck((string) $row['member_id'])) {
             self::logout();
             return false;
@@ -73,13 +52,7 @@ class MemberSession {
         return true;
     }
 
-    /**
-     * Rebuild a session from the "keep me signed in" cookie. Returns true when one was restored.
-     *
-     * Needs the session started and no output sent yet (the session id is renewed and the cookie's expiry is
-     * extended), so it quietly does nothing otherwise. The checks in check() (password stamp, strike) run
-     * right after, on the restored session.
-     */
+    /** Rebuild a session from the "keep me signed in" cookie. */
     private static function restoreFromCookie(): bool {
         if (headers_sent() || session_status() !== PHP_SESSION_ACTIVE) return false;
 
@@ -109,13 +82,7 @@ class MemberSession {
         return self::check() ? self::$row : null;
     }
 
-    /**
-     * Memberships the signed-in Member ID already has, keyed by chapter key:
-     *   ['amu' => ['status' => 'approved', 'expires_at' => '2027-03-31'], ...]
-     * Rejected rows are ignored (that application never took effect). Expired and pending rows
-     * DO count: an expired member should renew, and a pending one should not apply twice.
-     * Empty array when nobody is signed in. Used by /membership and by the form renderer.
-     */
+    /** Memberships the signed-in Member ID already has, keyed by chapter key. */
     public static function heldChapters(): array {
         if (self::$held !== null) return self::$held;
         $m = self::current();
@@ -143,11 +110,7 @@ class MemberSession {
         return self::$held = $held;
     }
 
-    /**
-     * Active = approved and not past the expiry date, on ANY membership under this Member ID
-     * (the Generic Community or a club). Use this, not just check(), for anything that is only
-     * for current members (such as support requests).
-     */
+    /** Active = approved and not past the expiry date, on ANY membership under this Member ID. */
     public static function isActive(): bool {
         $m = self::current();
         return $m !== null && (MemberAuthModel::isActive($m)
@@ -162,10 +125,7 @@ class MemberSession {
         exit;
     }
 
-    /**
-     * End the member session only (organizer login, if any, stays), and forget this device's
-     * "keep me signed in" login so signing out really signs out.
-     */
+    /** End the member session only, and forget this device's "keep me signed in" login so signing out really signs out. */
     public static function logout(): void {
         Remember::forget('member');
         unset($_SESSION['member_row_id'], $_SESSION['member_pw_stamp']);
@@ -174,14 +134,7 @@ class MemberSession {
         if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
     }
 
-    /**
-     * Sign out on ALL devices, then this one.
-     *
-     * Deletes every remembered login of this member, and moves password_set_at forward, which is the stamp
-     * every open session carries (see check()): sessions still open on other devices stop working on their
-     * very next request. This reuses the password stamp, so if a page ever shows "password set on", it will
-     * show this moment.
-     */
+    /** Sign out on ALL devices, then this one. */
     public static function logoutEverywhere(): void {
         $rowId = (int) ($_SESSION['member_row_id'] ?? 0);
 
@@ -192,8 +145,7 @@ class MemberSession {
                 $st->execute(['id' => $rowId]);
                 $cur = $st->fetchColumn();
 
-                // Stored as UTC, like every date written by MemberAuthModel. At least one second past the old
-                // stamp, so the new value always differs from it.
+                // Stored as UTC, like every date written by MemberAuthModel.
                 $new = gmdate('Y-m-d H:i:s');
                 if ($cur && strtotime($cur . ' UTC') >= strtotime($new . ' UTC')) {
                     $new = gmdate('Y-m-d H:i:s', strtotime($cur . ' UTC') + 1);
@@ -209,9 +161,7 @@ class MemberSession {
         self::logout();
     }
 
-    /**
-     * Dashboard
-     */
+    /** Dashboard */
     public static function isSafeNext($next): bool {
         if (!is_string($next)) return false;
         if (strpos($next, "\n") !== false || strpos($next, "\r") !== false) return false;

@@ -7,14 +7,10 @@ require_once __DIR__ . '/../../models/FormModel.php';
 require_once __DIR__ . '/../../models/FeedbackModel.php';   // applyLengthRules() reads its answer caps
 
 // Creating and editing forms (and their schemas): organizers and owners for ordinary forms.
-// Membership coordinators get in too, but only for membership forms of their OWN chapters
-// (FormModel::userCanEdit decides, for the form being edited and for the slug being saved).
-// Before this, any signed-in account could open the builder.
 Auth::requireLogin();
 requireRole(['owner', 'organizer', 'membership_coordinator']);
 
-// Form types the builder can create. Membership is not one of them: it comes from the URL slug.
-// 'application' stores no "kind" key; every other type is stored as the schema's "kind".
+// Form types the builder can create.
 const BUILDER_KINDS = ['application', 'scholarship', 'swag', 'feedback'];
 
 $formModel = new FormModel();
@@ -33,9 +29,7 @@ $existingSuccessMessage = '';  // wikitext shown after a final submission instea
 $existingKind = in_array($_GET['kind'] ?? '', BUILDER_KINDS, true) ? (string) $_GET['kind'] : 'application';
 if (isset($_GET['edit'])) {
     $form = $formModel->getFormById($_GET['edit']);
-    // Same response for "missing" and "not yours to open", so nobody can tell
-    // whether a form they can't edit exists. Membership forms: owners, and
-    // coordinators of that form's chapter.
+    // Same response for "missing" and "not yours to open", so nobody can tell whether a form they can't edit exists.
     if (!$form || !FormModel::userCanEdit($form)) {
         engage_error("Form not found.", 404);
     }
@@ -76,16 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $successMessageRaw = trim(str_replace("\r\n", "\n", (string) ($_POST['success_message'] ?? '')));
     $successMessageValue = $successMessageRaw;
 
-    // Editing an existing form is identified by its stable form_id,
-    // not by matching form_type — matching on form_type meant that
-    // renaming a form's slug found no existing row to match against
-    // and silently INSERTed a brand new form instead of updating the
-    // one being edited (see #56).
+    // Editing an existing form is identified by its stable form_id, not by matching form_type.
     $formId = !empty($_POST['form_id']) ? (int) $_POST['form_id'] : null;
 
-    // The form being edited must be one this user may edit. This is checked
-    // on the POST itself, not just on page load, since a crafted POST skips
-    // the page.
+    // The form being edited must be one this user may edit.
     $savedDeadlineInput = '';
     $savedKind = null;
     if ($formId) {
@@ -98,15 +86,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $savedKind = $k === 'membership' ? 'application' : $k;
     }
 
-    // Form type: an existing form keeps the type it was created with (its responses live in a table
-    // that depends on it, and its review tools depend on it); only a new form takes the type from the
-    // select. The select is disabled when editing, so it is not even posted then.
+    // Form type: an existing form keeps the type it was created with; only a new form takes the type from the select.
     $postedKind = (string) ($_POST['form_kind'] ?? '');
     $kind = $savedKind ?? (in_array($postedKind, BUILDER_KINDS, true) ? $postedKind : 'application');
     $kindValue = $kind;
 
     // Normalise the comma-separated recipients and validate each one.
-    // Empty is allowed — a form with no recipients simply sends no alerts.
     $notifyEmails = '';
     $badEmail = null;
     if ($notifyEmailsRaw !== '') {
@@ -120,8 +105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $notifyEmails = implode(', ', $parts);
     }
 
-    // Deadline: optional. Typed in IST, stored in UTC. A new deadline must be in the future;
-    // an unchanged one is left alone even if it has already passed (the form is just closed).
+    // Deadline: optional.
     $deadlineUtc = null;
     $deadlineError = null;
     if ($deadlineRaw !== '') {
@@ -140,13 +124,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!preg_match('/^[a-z0-9_-]+$/', $formType)) {
         $error = "Invalid URL Slug. Use only lowercase letters, numbers, hyphens, and underscores.";
     } elseif (!FormModel::userCanEdit(['form_type' => $formType])) {
-        // The NEW slug counts too: otherwise an organizer could rename a form
-        // into a membership slug (or a coordinator into another chapter's), or
-        // create one, and bypass the rule above.
+        // Checks the new slug too, so renaming cannot bypass the rule above.
         $error = htmlspecialchars(FormModel::editDeniedMessage($formType));
     } elseif (FormModel::slugConflictsWithKind($formType, $kind)) {
-        // A membership slug makes the form a membership form (FormModel::kindOf), so it cannot also be a
-        // scholarship, swag or feedback form: other pages read the schema's kind and would disagree.
+        // A membership slug makes the form a membership form.
         $error = "Membership forms (URL slugs starting with membership-) must use the Application type.";
     } elseif ($badEmail !== null) {
         $error = "Notification email '" . htmlspecialchars($badEmail) . "' is not a valid address.";
@@ -176,8 +157,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = htmlspecialchars($lengthError);
         } else {
             // "Link only" is set here, on the server, from the checkbox, rather than by builder.js.
-            // That way the flag is always exactly what the checkbox says, and a builder that only
-            // rebuilds the known keys can never silently drop it.
             if ($unlistedChecked) {
                 $decodedSchema['unlisted'] = true;
             } else {
@@ -192,8 +171,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // The after-submission message is set here too, from its own box, for the same reason.
-            // An empty box (or a feedback form, which has no application receipt to customise)
-            // removes the key, so the built-in text is used.
             if ($successMessageRaw !== '' && $kind !== 'feedback') {
                 $decodedSchema['success_message'] = $successMessageRaw;
             } else {
@@ -201,14 +178,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // Same for the form type: "kind" is written here, not by builder.js.
-            // Applications carry no "kind" key at all, so every existing form stays an application.
             if ($kind === 'application') {
                 unset($decodedSchema['kind']);
             } else {
                 $decodedSchema['kind'] = $kind;
             }
-            // Preserve the legacy flat field list for review pages and filters that still read schema['fields'];
-            // sections remains available for layout and display order.
+            // Preserve the legacy flat field list for review pages and filters that still read schema['fields'].
             $decodedSchema['fields'] = FormModel::schemaFields($decodedSchema);
             $schemaJson = json_encode($decodedSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
@@ -222,14 +197,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt = $db->prepare("INSERT INTO forms (form_type, schema_json, notify_emails, deadline_at, is_active) VALUES (?, ?, ?, ?, 1)");
                     $stmt->execute([$formType, $schemaJson, $notifyEmails !== '' ? $notifyEmails : null, $deadlineUtc]);
                 }
-                // Back to the workspace dashboard on success (see #47) — a
-                // standard Post/Redirect/Get, same pattern already used by every
-                // other admin page's POST handler in this codebase.
+                // Back to the workspace dashboard on success.
                 header('Location: /admin/dashboard');
                 exit;
             } catch (PDOException $e) {
-                // form_type is UNIQUE — this fires if the new/renamed slug
-                // collides with a different, already-existing form.
+                // Form_type is UNIQUE — this fires if the new/renamed slug collides with a different, already-existing form.
                 if ($e->getCode() === '23000') {
                     $error = "That URL slug is already in use by another form. Please choose a different one.";
                 } else {
@@ -448,10 +420,7 @@ engage_header([
     const existingFormType = <?= isset($existingFormType) ? json_encode($existingFormType) : 'null' ?>;
 </script>
 <script nonce="<?= Csp::nonce() ?>">
-    // Preview: builder.js builds the schema, but "kind" and "unlisted" are written by the SERVER on
-    // save, so the preview payload would not carry them and a feedback form would preview with the
-    // application layout. Add them from the form-type select and the "Link only" checkbox just
-    // before the preview form is sent. Works whether builder.js calls submit() or requestSubmit().
+    // Preview: builder.js builds the schema, but "kind" and "unlisted" are written by the SERVER on save.
     (function () {
         var pf = document.getElementById('previewForm');
         var out = document.getElementById('preview_schema_json_input');

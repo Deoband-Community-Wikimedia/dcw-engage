@@ -1,26 +1,19 @@
-# ----------------------------------------------------------------------
 # DCW Engage Portal - Secure .gitignore
-# ----------------------------------------------------------------------
 
-# Security: Never commit environment variables or configuration files.
-# config.php holds the DB and SMTP passwords, field_encryption_key, otp_secret
-# and the Wikimedia OAuth client_id / client_secret (wikimedia_oauth section).
-# The committed template is config.example.php.
+# Never commit configuration files that hold secrets.
 config.php
 includes/config.php
 .env
 .env.*
 !.env.example
 
-# Security: Certificates database credentials (real file lives only on the server)
-# The committed template is includes/certs_db.example.php
+# Security: Certificates database credentials The committed template is includes/certs_db.example.php
 includes/certs_db.php
 
 # Optional events settings (the real file stays local; the committed template is includes/events_db.example.php)
 includes/events_db.php
 
 # Security: Ignore all log files (prevents leaking sensitive errors/PII).
-# With app.debug on, app_errors.log holds unredacted emails, codes and sign-in links.
 *.log
 logs/
 error_log
@@ -66,21 +59,18 @@ uploads/*
 ehthumbs.db
 Thumbs.db
 
-# Participant lists (names), contest winner / prize exports (names, UPI IDs, emails)
-# and downloaded card PDFs (names + live QR tokens)
+# Participant lists, contest winner / prize exports and downloaded card PDFs
 *.csv
 *.xlsx
 Event-Cards-*.pdf
 DCW-Membership-Card-*.pdf
 
-# Plain SQL dumps can contain PII. The schema and migrations are the only .sql files that belong in git.
-# (A stray file such as contests_oauth.sql in the project root is ignored: put it in migrations/.)
+# Plain SQL dumps can contain PII.
 *.sql
 !database.sql
 !migrations/*.sql
 
 # Membership card private data: titles per Member ID, and the Board's signature image.
-# The card.signature_file in config.php must point inside config/ so this rule covers it.
 config/card_titles.php
 config/board_signature.*
 *signature*.svg

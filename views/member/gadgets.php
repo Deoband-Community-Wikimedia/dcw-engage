@@ -5,15 +5,7 @@ require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';   // ms_* helpers: CSRF, flash, double-click guard
 require_once __DIR__ . '/../../models/AssetModel.php';
 
-/**
- * DCW Engage - My gadgets (/member/gadgets). Signed-in members only.
- *   - the gadget they hold, its condition at handover, and the loan agreement they accept before the loan starts
- *   - the quarterly usage report, when one is open
- *   - borrowing: ask for an available gadget (?borrow=TAG opens the request form), follow a request, answer a question
- *   - a recalled gadget: one message thread shared with the DCW team and, if DCW names one, the member collecting it
- *   - "Pickups for you": gadgets this member was asked to collect on DCW's behalf (accept or decline, chat, confirm collection)
- * Everything is read by the Member ID from the session, never from the address, and every action re-checks it.
- */
+/** My gadgets (/member/gadgets). */
 MemberSession::requireLogin();
 $member = MemberSession::current();
 $mid    = (string) $member['member_id'];

@@ -1,8 +1,5 @@
 <?php
-/**
- * DCW Engage - members, shared Member IDs: lookups, linking and moving records.
- * Part of MemberModel, moved out unchanged. It uses that class's $db and constants.
- */
+/** Members, shared Member IDs: lookups, linking and moving records. */
 trait MemberLinking
 {
     // ---- Shared IDs: reviewer tools and lookups ---------------------------------------------
@@ -31,13 +28,7 @@ trait MemberLinking
         return $st->fetchAll();
     }
 
-    /**
-     * The account behind an email address (Generic Community row first), or null when the address
-     * holds no membership. Used by the application form gate: a logged-out visitor whose address
-     * belongs to a member is asked to sign in instead of being sent a verification code.
-     * Returns member_id, full_name and status. Every status counts, struck-off included, so a
-     * struck-off member cannot get past the gate as a guest.
-     */
+    /** The account behind an email address (Generic Community row first), or null when the address holds no membership. */
     public function accountForEmail(string $email): ?array {
         $st = $this->db->prepare("SELECT member_id, full_name, status FROM members
             WHERE email = :e ORDER BY (chapter = 'generic') DESC, id ASC LIMIT 1");
@@ -71,12 +62,7 @@ trait MemberLinking
         try { return self::applicationMemberId($app); } catch (InvalidArgumentException $e) { return null; }
     }
 
-    /**
-     * What approval will do about the Member ID, for the reviewer:
-     *   ['id' => 'A48213977', 'error' => null]  this ID is kept / reused (no new one is made)
-     *   ['id' => null,        'error' => null]  nothing held yet: a new ID will be generated
-     *   ['id' => null,        'error' => '...'] the ID on the application does not check out; approval would fail
-     */
+    /** What approval will do about the Member ID, for the reviewer. */
     public function idOutcome(array $app): array {
         if (self::chapterOf($app) === null) return ['id' => null, 'error' => null];
         try {
@@ -89,13 +75,7 @@ trait MemberLinking
         }
     }
 
-    /**
-     * Numbers for the home page, from one aggregate query (no member rows are loaded):
-     *   people       distinct Member IDs ever issued (one ID is one person, whatever clubs it covers)
-     *   active       distinct Member IDs with at least one membership whose expires_at is still in the future
-     *   memberships  membership rows (an ID in three clubs counts three times)
-     * expires_at is stored in UTC. $nowUtc exists so tests can fix the clock; leave it out in real code.
-     */
+    /** Numbers for the home page, from one aggregate query. */
     public function memberStats(?string $nowUtc = null): array {
         return self::statsFrom($this->db, $nowUtc);
     }
@@ -186,10 +166,7 @@ trait MemberLinking
         $this->db->prepare('DELETE FROM membership_id_links WHERE application_id = :a')->execute(['a' => $appId]);
     }
 
-    /**
-     * Already approved club membership (an old request that got its own ID): move it onto the
-     * Generic ID. Returns the ID it had before. The member keeps their dates, and their profile, strikes, tickets, points, attendance and loans move with the ID.
-     */
+    /** Already approved club membership (an old request that got its own ID): move it onto the Generic ID. */
     public function relinkApproved(array $app, string $memberId, string $by, bool $confirmOtherEmail): string {
         $chapter = $this->clubChapterOrFail($app);
         if ($app['status'] !== 'Accepted') throw new Exception('Only an approved membership can have its ID changed.');
@@ -215,11 +192,7 @@ trait MemberLinking
     }
 
 
-    /**
-     * Moves everything a member has done from their old ID to the new one. Runs inside the caller's
-     * transaction, so either all of it moves or none of it does. If the new ID already has its own
-     * row where only one may exist (a profile, say), it stops and names the table rather than merge.
-     */
+    /** Moves everything a member has done from their old ID to the new one. */
     private function moveMemberRecords(string $old, string $new): void {
         foreach (self::MEMBER_ID_COLUMNS as [$table, $col]) {
             try {

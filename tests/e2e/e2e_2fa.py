@@ -266,8 +266,7 @@ try:
     r = o.post('/admin/security', {'csrf_token': tok, 'submit_token': sub, 'action': 'disable', 'password': GPW, 'code': totp(osecret)})
     T('organizer can turn it off', r.status_code == 302 and sql("SELECT COUNT(*) FROM admin_2fa WHERE admin_id=3") == '0' and sql("SELECT COUNT(*) FROM admin_recovery_codes WHERE admin_id=3") == '0')
 
-    # ======================================================================== 9. owner resets someone else's 2FA
-    # finance sets up (forced), then owner resets it
+    # 9. owner resets someone else's 2FA finance sets up (forced), then owner resets it
     f = C(); f.login(FIN, FPW); ft = f.csrf(f.get('/admin/2fa').text)
     page = f.get('/admin/2fa').text
     fsecret = re.search(r'class="tf-key">([A-Z2-7 ]+)<', page).group(1).replace(' ', '')

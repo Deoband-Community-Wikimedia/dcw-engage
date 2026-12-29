@@ -5,19 +5,7 @@ require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/qr.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 
-/**
- * DCW Engage - account security (/admin/security): password and two-factor sign-in for the signed-in person's own account.
- *
- * Everyone may turn two-factor on. Owners and finance must have it (they cannot turn it off, and cannot hold a session
- * without it: Auth::check()). Every change here asks for the password again, and for a current code when two-factor is
- * already on, so a borrowed or hijacked session cannot lock the person out or weaken the account.
- *
- * Recovery codes are shown once, right after they are made (kept in the session for exactly one page view).
- * The secret being set up lives in the session until a correct code proves the app has it; it is saved, encrypted,
- * only then (TwoFactorModel::enroll()).
- *
- * Another person's two-factor is reset from /admin/team (owner only), not from here.
- */
+/** Account security (/admin/security): password and two-factor sign-in for the signed-in person's own account. */
 Auth::requireLogin();
 
 $me       = (int) Auth::id();

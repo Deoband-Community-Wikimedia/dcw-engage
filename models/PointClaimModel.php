@@ -1,45 +1,5 @@
 <?php
-/**
- * DCW Engage - Goodies: members claiming points (tables point_claims, point_claim_messages;
- * migrations/026_goodies_claims.sql).
- *
- * A claim is a request. It never touches the ledger itself. Approving one creates an ordinary award through
- * PointsModel::insertSourceAward() with source_ref 'claim-<id>', so everything that protects awards applies:
- * the second-approval rule (150+ points by a non-owner waits for a different reviewer), struck-off members,
- * the unique key (member, activity, source) that stops a double award, and the audit log.
- *
- * Rules enforced when a member submits (submit()):
- *  - the activity is active, switched on for claiming (activity_types.member_claimable) and not built in
- *  - not struck off. Expired members CAN claim, like they can redeem.
- *  - the event date is a real date, not in the future, and at most WINDOW_DAYS ago (India time, inclusive)
- *  - an evidence link when the activity needs one; any link must be http(s)
- *  - a one-time activity the member already has (or has a live claim for) cannot be claimed again
- *  - the same evidence link cannot back two claims or awards for the same activity (not for a repeating claim)
- *  - the same activity on the same event date cannot be claimed twice
- *  - at most MAX_OPEN claims waiting at once
- *  - a repeating activity (cooldown_days, e.g. "100+ edits in the last 30 days"): the date is always today, and
- *    it can be claimed again only after the cooldown. Only claims that are waiting or approved start the cooldown.
- *
- * Rules enforced when a reviewer decides:
- *  - nobody approves a claim made by their own Member ID, owner or not. (Awards an owner makes themselves
- *    are allowed elsewhere; a claim is the member vouching for their own work, so someone else looks.)
- *  - a decision is one atomic status change, so two reviewers cannot decide the same claim twice
- *  - rejecting and asking for more information both need words, which the member sees
- *  - the claim window is not re-checked here: it limits what a member can submit, not what a reviewer may approve
- *    (reviewer discretion; late cases go to DCW Support and a reviewer can also award on the Award tab)
- *
- * Reviewer privacy: members never learn who the reviewer is. The member-side methods (forMember(),
- * findForMember(), messages()) strip reviewer emails (decided_by, message author) before returning, so a member's
- * page cannot show them. Reviewer-side methods (queue(), approve() ...) keep them, and the audit log records them.
- *
- * Statuses: Submitted (waiting for a reviewer) > Needs info (waiting for the member, who replies and it goes
- * back to Submitted) > Approved | Rejected. The member can Withdraw while it is open.
- *
- * Emails: decisions call Mailer::sendPointClaimUpdate($email, $name, $trackingId, $kind) when that method
- * exists ($kind: approved | rejected | info). Until it is added nothing is sent and nothing breaks.
- *
- * Assumes PDO is in ERRMODE_EXCEPTION. Every query is a prepared statement.
- */
+/** Goodies: members claiming points (tables point_claims, point_claim_messages; migrations/026_goodies_claims.sql). */
 require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/MemberStrikeModel.php';
@@ -105,10 +65,7 @@ class PointClaimModel
         return $out;
     }
 
-    /**
-     * The India-time date a member may claim a cooldown activity again, or null when they may claim now.
-     * Only claims that are waiting or approved start the cooldown: a rejected or withdrawn claim does not.
-     */
+    /** The India-time date a member may claim a cooldown activity again, or null when they may claim now. */
     private function cooldownUntil(string $memberId, int $typeId, int $days): ?DateTimeImmutable
     {
         $st = $this->pdo->prepare("SELECT MAX(created_at) FROM point_claims WHERE member_id = :m AND activity_type_id = :t AND status IN ('Submitted','Needs info','Approved')");
@@ -152,8 +109,7 @@ class PointClaimModel
             $ist   = new DateTimeZone('Asia/Kolkata');
             $today = new DateTimeImmutable('today', $ist);
 
-            // A repeating claim ("100+ edits in the last 30 days"): the date is always today, whatever the form sent,
-            // so it cannot be backdated; and it can be made again only after the cooldown.
+            // A repeating claim: the date is always today, whatever the form sent.
             $cool = ($type['cooldown_days'] ?? null) === null ? null : (int) $type['cooldown_days'];
             if ($cool !== null) {
                 $eventDate = $today->format('Y-m-d');
@@ -275,10 +231,7 @@ class PointClaimModel
         return $row ? self::forMemberView($row) : null;
     }
 
-    /**
-     * The conversation on a claim. By default it is the member's view: sender, text and time, never who wrote it.
-     * Pass $withAuthor = true only from a reviewer page.
-     */
+    /** The conversation on a claim. */
     public function messages(int $claimId, bool $withAuthor = false): array
     {
         $cols = $withAuthor ? 'sender, author, body, created_at' : 'sender, body, created_at';
@@ -341,11 +294,7 @@ class PointClaimModel
         return (int) $this->pdo->query("SELECT COUNT(*) FROM point_claims WHERE status = 'Submitted'")->fetchColumn();
     }
 
-    /**
-     * The queue. $status: 'open' (Submitted and Needs info, oldest first), one status, or '' for all (newest first).
-     * Each row carries the member's name, the activity, the award it created, the verified Wikimedia username,
-     * the member's previous claim for the same activity, and its messages (with their authors: reviewers only).
-     */
+    /** The queue. */
     public function queue(string $status = 'open'): array
     {
         $where = ''; $args = [];
@@ -389,9 +338,7 @@ class PointClaimModel
     }
 
     /**
-     * Approve a claim: it becomes an award (see the class note). The claim window is not checked here.
-     * $ownIds are the reviewer's own Member IDs; a claim from one of them is refused, owner or not.
-     * $actorIsOwner is true only when the page has checked it: it lets the award skip the second-approval wait.
+     * Approve a claim: it becomes an award (see the class note).
      * @return array{ok:bool, error?:string, awaiting_second?:bool}
      */
     public function approve(int $claimId, string $actorEmail, bool $actorIsOwner, array $ownIds = []): array
@@ -508,10 +455,7 @@ class PointClaimModel
         $st->execute([':c' => $claimId, ':s' => $sender, ':a' => $author, ':b' => $body]);
     }
 
-    /**
-     * Email the member about a decision. Never contains the reviewer's words or name (they read the words signed in).
-     * Needs Mailer::sendPointClaimUpdate(); until that exists, nothing is sent.
-     */
+    /** Email the member about a decision. */
     private function notify(string $memberId, string $tracking, string $kind): void
     {
         try {

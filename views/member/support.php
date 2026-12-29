@@ -13,35 +13,9 @@ require_once __DIR__ . '/../../models/ReimbursementModel.php';
 require_once __DIR__ . '/../../models/MemberProfileModel.php';
 require_once __DIR__ . '/../../models/CommunityRecordsModel.php';
 
-/**
- * DCW Engage - unified support entry point (/member/support).
- *
- * MEMBERS ONLY. A volunteer signs in with their Member ID and password (/member/login), and the
- * email on their membership is used for every request, so there is no email verification step:
- * the login already proves who they are. Old ?verify= links still in inboxes are simply ignored.
- *
- * One page, then the member picks what they need. Type is chosen with ?type=internet|reimbursement.
- * All validation, privacy rules and state machines stay in InternetSupportModel / ReimbursementModel;
- * this file only does routing, sign-in checks and rendering.
- *
- * Internet support also needs a Wikimedia username that a reviewer or coordinator has verified
- * (member_profile). The username on the request always comes from that profile, never from the form.
- *
- * REIMBURSEMENT: when the form comes back with an error, the expense rows (category, description,
- * amount) are put back from what was posted, and uploaded receipts are KEPT. A browser never lets a
- * page refill a file input, so a receipt that already reached the server is held as a "pending
- * receipt" in the member's session (token => file path) and the form carries only the random token.
- * A path is never accepted from the form, so one member cannot point a row at another member's file.
- * Pending files are deleted when they are replaced or removed, when the claim is saved (they then
- * belong to the request), and when they have sat unused for RECEIPT_PENDING_TTL.
- *
- * The old /support URL is kept as a redirect stub (support.php at the site root).
- */
+/** Unified support entry point (/member/support). */
 
-/**
- * true  = only members whose membership is active (approved and not expired) can request support.
- * false = any signed-in member can.
- */
+/** True  = only members whose membership is active can request support. false = any signed-in member can. */
 const SUPPORT_REQUIRES_ACTIVE_MEMBER = true;
 
 /** Session key holding receipts that were uploaded but not yet attached to a saved claim. */
@@ -68,9 +42,7 @@ if (!in_array(true, $typeOpen, true)) {
     die();
 }
 
-// ------------------------------------------------------------------
 // Members only: not signed in means off to /member/login (and back here afterwards).
-// ------------------------------------------------------------------
 MemberSession::requireLogin();
 $member = MemberSession::current();
 // Any active membership under this Member ID counts (same rule as the dashboard tiles).
@@ -90,8 +62,7 @@ if ($memberActive) {
     }
 }
 
-// Conversation Hour attendance and the technical list are ALWAYS checked on the server. If the
-// lookup fails, the form is not offered (fail closed): there is no self-declared fallback.
+// Conversation Hour attendance and the technical list are ALWAYS checked on the server.
 $elig = null;
 $chError = false;
 if ($memberActive && $verifiedUsername !== '') {
@@ -114,9 +85,7 @@ $typeMeta = [
     ],
 ];
 
-// ------------------------------------------------------------------
-// Which type is the person on? A submission decides for itself; otherwise ?type=.
-// ------------------------------------------------------------------
+// Which type is the person on?
 $action = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string) ($_POST['action'] ?? '') : '';
 $requested = (string) ($_GET['type'] ?? '');
 if ($action === 'submit_internet_request') {
@@ -131,9 +100,7 @@ $errors = [];
 $success = null;
 $successType = null;
 
-// ------------------------------------------------------------------
 // Submission: internet support
-// ------------------------------------------------------------------
 if ($action === 'submit_internet_request' && $type === 'internet') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
         engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
@@ -149,8 +116,7 @@ if ($action === 'submit_internet_request' && $type === 'internet') {
         try {
             $applicantName = trim($_POST['applicant_name'] ?? '');
 
-            // Eligibility and narrative answers are validated inside the model,
-            // so the rules live in one place.
+            // Eligibility and narrative answers are validated inside the model, so the rules live in one place.
             AuditLog::activity('internet.request_submitted', (string) $member['member_id'],
                 'attended=' . var_export($elig['attended_ch'] ?? null, true) . ' tech=' . var_export($elig['tech'] ?? null, true), (string) $member['member_id']);
             $result = $internetModel->createRequest(
@@ -192,9 +158,7 @@ if ($action === 'submit_internet_request' && $type === 'internet') {
     }
 }
 
-// ------------------------------------------------------------------
 // Pending receipts (reimbursement): uploaded files held between a failed submit and the retry
-// ------------------------------------------------------------------
 
 /** Delete one stored upload. Only ever touches files under uploads/, whatever the string says. */
 function reimbursementDeleteUpload($path) {
@@ -227,16 +191,13 @@ function reimbursementPendingLoad() {
 }
 
 // Rows to put back into the form after an error (category, description, amount, kept receipt).
-// Payment details are deliberately not part of this: they are never echoed back.
 $formRows = [];
 
 if ($type === 'reimbursement' && $action !== 'submit_reimbursement') {
     reimbursementPendingLoad();   // housekeeping: drop expired leftovers whenever the page is opened
 }
 
-// ------------------------------------------------------------------
 // Submission: reimbursement
-// ------------------------------------------------------------------
 if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
         engage_forbidden('This page expired. Go back, reload it and try again.', '/member/dashboard', 'Back to my dashboard');
@@ -249,8 +210,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
     if ($verifiedEmail === '') {
         $errors['system'] = "Support requests are exclusively for members with an active membership.";
     } else {
-        // Checks that do not depend on the expenses. They are only REPORTED after the expense rows and
-        // receipts have been handled, so a member who trips one still keeps what they entered.
+        // Checks that do not depend on the expenses.
         $preError = null;
         if ($dcwEvent === '') {
             $preError = "Please indicate whether this was a DCW-aligned, DCW-organised, or DCW-associated event.";
@@ -275,8 +235,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
         $lineItems  = [];
         $rowError   = null;
 
-        // One ID per claim, used in its receipt file names. Receipts kept from a failed attempt remember it,
-        // so a retry uses the same one. It comes from the session only, never from the form.
+        // One ID per claim, used in its receipt file names.
         $claimId = '';
         foreach ($pending as $entry) {
             if (($entry['member_id'] ?? '') === $memberId && !empty($entry['ref'])) {
@@ -294,8 +253,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
                 $description  = trim((string) ($descriptions[$i] ?? ''));
                 $amountRupees = trim((string) ($amounts[$i] ?? ''));
 
-                // A receipt this row already holds from an earlier attempt. Only a token that is in
-                // THIS member's own pending list counts; anything else is ignored.
+                // A receipt this row already holds from an earlier attempt.
                 $token = is_string($tokens[$i] ?? null) ? $tokens[$i] : '';
                 if ($token === '' || !preg_match('/^[a-f0-9]{32}$/', $token)
                     || !isset($pending[$token]) || ($pending[$token]['member_id'] ?? '') !== $memberId) {
@@ -310,8 +268,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
                     continue;
                 }
 
-                // Receipts are optional. A new file replaces the one kept from before.
-                // The file name carries the claim's tracking ID, never a name, email or Member ID.
+                // Receipts are optional.
                 if ($hasNewFile) {
                     try {
                         if ($claimId === '') {
@@ -430,9 +387,7 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
     }
 }
 
-// ------------------------------------------------------------------
 // View state
-// ------------------------------------------------------------------
 $old = function ($key) {
     return htmlspecialchars((string) ($_POST[$key] ?? ''));
 };
@@ -443,8 +398,7 @@ $oldName = function () use ($memberName) {
 $checked = function ($key, $value) {
     return (($_POST[$key] ?? '') === $value) ? 'checked' : '';
 };
-// Reimbursement: keep the non-sensitive answers after a validation error. Bank/UPI details are
-// deliberately not echoed back; the expense rows and kept receipts are (see $formRows).
+// Reimbursement: keep the non-sensitive answers after a validation error.
 $postedDcw    = (string) ($_POST['dcw_event'] ?? '');
 $postedMethod = (string) ($_POST['payment_method'] ?? 'upi');
 if (!in_array($postedMethod, ['upi', 'bank'], true)) $postedMethod = 'upi';
@@ -463,13 +417,11 @@ $maxAmountRupees = $internetSettings ? (int) ($internetSettings['max_amount_pais
 $askQuestions = [
     'edits_80' => 'Have you made 80 or more edits to Wikimedia projects in the past month, excluding automated tools such as Depictor?',
 ];
-// They can't qualify by either route (not on the technical list, and not at all of the last 3
-// sessions): ask nothing and block the form straight away. The server still re-checks.
+// They can't qualify by either route: ask nothing and block the form straight away.
 $chBlocked = $elig !== null && empty($elig['tech']) && empty($elig['attended_ch']);
 if ($chBlocked) $askQuestions = [];
 
-// Internet support: the date picker for "when does your current pack end" uses the same window the
-// model enforces (InternetSupportModel::cleanPackEndDate), in India time.
+// The internet-pack date picker uses the model's window, in India time.
 $_tz = new DateTimeZone('Asia/Kolkata');
 $_today = new DateTimeImmutable('today', $_tz);
 $packEndMin = $_today->modify('-' . InternetSupportModel::PACK_END_MAX_PAST_DAYS . ' days')->format('Y-m-d');
@@ -858,8 +810,7 @@ engage_header([
 
             <script nonce="<?= Csp::nonce() ?>">
                 const UPI_MAX_RUPEES = <?= json_encode($upiMaxRupees) ?>;
-                // Rows to restore after a validation error (empty on a fresh page). Receipt files themselves
-                // cannot be refilled by a browser, so a kept receipt is represented by a server-side token.
+                // Rows to restore after a validation error (empty on a fresh page).
                 const INITIAL_ROWS = <?= json_encode($formRows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
                 // A cloned row cannot carry fixed ids, so each label is tied to its field here.
@@ -912,8 +863,7 @@ engage_header([
                     renumberReceipts();
                 }
 
-                // The server pairs row N with the file field line_item_receipt_N, so the
-                // file inputs must always be numbered by their current position.
+                // The server pairs row N with the file field line_item_receipt_N.
                 function renumberReceipts() {
                     document.querySelectorAll('#line-items .line-item input[type="file"]').forEach(function (el, i) {
                         el.name = 'line_item_receipt_' + i;
@@ -959,8 +909,7 @@ engage_header([
                 document.getElementById('dcw-event').addEventListener('change', toggleDcwNotice);
                 document.getElementById('reimbursement-form').addEventListener('submit', renumberReceipts);
 
-                // One click, one request: a second click or Enter press while the first is in flight would
-                // file the claim twice. The page reloads on any answer; pageshow re-arms it for the back button.
+                // One click, one request: a second click or Enter press while the first is in flight would file the claim twice.
                 var reimbursementForm = document.getElementById('reimbursement-form');
                 var reimbursementSending = false;
                 reimbursementForm.addEventListener('submit', function (ev) {

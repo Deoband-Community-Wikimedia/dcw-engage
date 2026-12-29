@@ -1,41 +1,5 @@
 <?php
-/**
- * DCW Engage - public feedback form.
- *
- * Included by views/forms/renderer.php when the form's schema has "kind": "feedback".
- * Runs in the renderer's scope, so it uses $form, $schema, $formType and $previewSchema from there.
- * The renderer has already dealt with closed / missing forms.
- *
- * SIGNED-IN MEMBERS skip verification entirely. Their email was already verified when they signed in,
- * so they go straight to the feedback fields and the response is stored under their member name and
- * email from the session. Everyone else (guests) goes through the flow below.
- *
- * Guest flow (email verification happens BEFORE the form opens, with a one-time code):
- *   1. gate     name + email  -> POST fb_action=request -> 8-character code emailed
- *   2. code     "enter your code" screen -> POST fb_action=verify. The email being verified is kept in the
- *               SESSION (not in a hidden field), so it cannot be swapped between the two steps.
- *               Resend (fb_action=resend) is rate-limited by EmailVerificationModel (2-minute cooldown, hourly
- *               cap); "use a different email" (fb_action=change) goes back to the gate.
- *   3. form     the feedback fields; POST fb_action=submit
- *
- * There is no link to click any more, so mail-security link scanners have nothing to burn, and the
- * old ?verify=TOKEN URLs that may still sit in inboxes are simply ignored (the visitor lands on the gate).
- * Wrong guesses are capped per code inside EmailVerificationModel::consume().
- *
- * The name and email stored with the response are the VERIFIED ones (from the member session, or from
- * the verified guest session), never values posted with the final form, so an address cannot be
- * swapped out at submit time.
- *
- * What is still different from an application:
- *   - no draft, no magic link, no tracking ID, no duplicate check, no member-ID logic
- *   - the response goes to feedback_responses, not applications
- *   - the person gets a receipt email and nothing else
- *
- * The abuse limits (FeedbackModel::MAX_PER_EMAIL_PER_HOUR / MAX_PER_FORM_PER_10_MIN) apply to members too.
- *
- * Page frame: the slim hero (left-aligned heading, quiet "Home" back link, no breadcrumb pills), the same
- * as the member dashboard. Signed-in members also get the shared member menu in the top bar.
- */
+/** Public feedback form. */
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/field_errors.php';
 require_once __DIR__ . '/../../includes/choice_field.php';
@@ -64,13 +28,7 @@ $fbErrors  = [];
 $fbName    = '';   // gate form values (kept when re-showing the gate with errors)
 $fbEmail   = '';
 
-// ---------------------------------------------------------------------------------------------
-// Signed-in member? Their login already verified the email, so no verification step is needed.
-// Guarded so a problem with the member session can never break the public form: on any failure the
-// visitor is simply treated as a guest. Not used in preview mode.
-// $sessionMember is kept (not just $fbMember) because the page header needs the full session row
-// for the member menu and chapter theme.
-// ---------------------------------------------------------------------------------------------
+// Signed-in member?
 $sessionMember = null;
 $fbMember = null;
 if (!$isPreview) {
@@ -89,7 +47,6 @@ if (!$isPreview) {
 }
 
 // Code-entry state for guests: which address a code was sent to (kept server-side).
-// ['email' => '', 'name' => '', 'at' => unix time, 'msg' => one-off notice]
 $fbOtp = null;
 if (!$isPreview && !$fbMember) {
     $o = $_SESSION['fb_otp'][$fbFormId] ?? null;
@@ -115,9 +72,7 @@ if ($fbMember) {
     $fbVerified = ['name' => 'Preview Person', 'email' => 'preview@example.org'];
 }
 
-// ---------------------------------------------------------------------------------------------
 // POST
-// ---------------------------------------------------------------------------------------------
 if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) {
         engage_error('This page expired. Go back, reload it and try again.', 403);
@@ -156,7 +111,6 @@ if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     : null;
 
                 // $issued is null when this address or IP asked too often.
-                // Respond exactly the same either way.
                 if ($issued) {
                     FeedbackMailer::sendVerification(
                         $fbEmail,
@@ -291,9 +245,7 @@ if (!$isPreview && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
 // Which screen to show
-// ---------------------------------------------------------------------------------------------
 $fbSent = false;
 if (!$isPreview && !empty($_SESSION['fb_sent'][$fbFormId])) {
     unset($_SESSION['fb_sent'][$fbFormId]);
@@ -328,10 +280,6 @@ if (!empty($schema['unlisted'])) {
 }
 
 // Same page frame as the member dashboard: the slim hero with a left-aligned heading.
-//   'back'   a quiet "← Home" link above the heading. It replaces the breadcrumb pills.
-//   'crumbs' [] switches the breadcrumb trail off. Without this the form title was printed twice:
-//            once as the big heading and again as the last breadcrumb.
-//   'tools'  signed-in members get the shared member menu (avatar + three lines) in the top bar.
 engage_header([
     'page'        => 'form-feedback',
     'title'       => $fbTitle,

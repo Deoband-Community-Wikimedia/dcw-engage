@@ -1,12 +1,6 @@
 <?php
-/**
- * Part of views/admin/application_review.php, moved out unchanged (#391): saving and previewing scholarship letters and award confirmation.
- * Required from there, so it shares that page's variables. Not a route of its own.
- */
-// ---------------------------------------------------------------------------
+/** Part of views/admin/application_review.php, moved out unchanged. */
 // Scholarship letters and award confirmation: save, or preview (nothing is sent or saved by a preview).
-// The program must be one this person may review, so editing the request cannot reach any other form.
-// ---------------------------------------------------------------------------
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
     && in_array($_POST['action'] ?? '', ['save_letters', 'preview_award', 'preview_decline', 'save_confirm', 'preview_confirm'], true)) {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
@@ -60,8 +54,6 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST'
         }
     } elseif ($_POST['action'] === 'preview_confirm') {
         // The confirmation page as an awardee sees it, built from what is typed in the panel (saved or not).
-        // Uses the real engage_header / engage_footer and the same MiniWikiText rendering as /confirm/<token>.
-        // Nothing is saved or sent, and the form on the preview page does not submit.
         $ph = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');   // local: $h is defined further down
         $pform = $formModel->getFormById($lf);
         $ptitle = CoreMail::eventTitle((string) (($pform['schema']['title'] ?? '') ?: ($pform['form_type'] ?? '')));

@@ -1,12 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the India-time display helpers (includes/dates.php) and the older formatters that now call them.
- * No framework needed:
- *
- * Touches no database. Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the India-time display helpers (includes/dates.php) and the older formatters that now call them. */
 /** @preserveGlobalState disabled */
 final class DatesTest extends TestCase
 {

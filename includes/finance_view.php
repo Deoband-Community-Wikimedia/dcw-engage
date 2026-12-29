@@ -27,11 +27,7 @@ function finance_days_left(string $endsOn, ?string $today = null, ?string $start
     return $days > 0 ? $count($days) . ' left' : 'Ended ' . $count($days) . ' ago';
 }
 
-/**
- * The balance panel of one project: what is available, and one bar showing where the approved money is.
- * $t = FinanceLedger::totals(). $actions is trusted HTML (links) for the strip underneath.
- * $title is shown as a link to $url when both are given.
- */
+/** The balance panel of one project: what is available, and one bar showing where the approved money is. */
 function finance_panel(array $p, array $t, string $actions, string $title = '', string $url = ''): void
 {
     $h = fn($v) => htmlspecialchars((string) $v);

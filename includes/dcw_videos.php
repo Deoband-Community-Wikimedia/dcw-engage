@@ -1,22 +1,5 @@
 <?php
-// includes/dcw_videos.php
-// Latest videos from the DCW YouTube channel, for the "Latest videos" section of the Engage home page.
-//
-// HOW IT WORKS: YouTube publishes a public RSS feed for every channel. No API key, no login and no quota.
-// Engage reads the channel's uploads-only playlist feed (the playlist id is the channel id with "UC"
-// replaced by "UULF"), which leaves Shorts out. If that feed is unavailable, the plain channel feed is read
-// instead and any entry whose link points at /shorts/ is skipped.
-//
-// Nothing from YouTube runs in the visitor's browser: the home page shows plain links with a thumbnail image
-// from i.ytimg.com (no cookies, no player, no scripts).
-//
-// Never throws. If YouTube can't be reached, dcw_latest_videos() returns the last good copy (kept up to
-// 30 days), or [] and the home page simply leaves the section out.
-//
-// CONFIGURATION (all optional): includes/videos_db.php, an array like includes/events_db.php.
-//   Keys: channel (the UC... channel id; default below)
-//         pinned  (an 11-character video id to always show first, as long as it is in the feed)
-//   There are no secrets in it.
+// Latest DCW YouTube videos for the home page.
 
 if (!defined('DCW_YT_CHANNEL')) define('DCW_YT_CHANNEL', 'UCeg3RQvoLmzMs0o6W7lGNLQ');
 
@@ -57,10 +40,7 @@ function dcw_videos_http(string $url): ?string {
     return ($body !== false && $code === 200) ? (string) $body : null;
 }
 
-/**
- * Reads a YouTube Atom feed. Returns [['id','title','ts'], ...] newest first, Shorts left out, or null if the
- * text is not a usable feed.
- */
+/** Reads a YouTube Atom feed. */
 function dcw_videos_parse(string $xml): ?array {
     if (!function_exists('simplexml_load_string')) return null;
     $prev = libxml_use_internal_errors(true);
@@ -112,13 +92,7 @@ function dcw_videos_ago(int $ts, int $now): string {
     return $fmt(intdiv($d, 86400 * 365), 'year');
 }
 
-/**
- * Latest videos, ready to print. Cache: a good answer is reused for 3 hours; after a failure YouTube is not
- * asked again for 10 minutes; on failure the last good copy is kept for up to 30 days.
- *
- * Each returned video: id, title, url, thumb (480x360 image, cropped to 16:9 by CSS), ago ("3 days ago"), new (true if under 7 days old),
- * label (sentence for screen readers).
- */
+/** Latest videos, ready to print. */
 function dcw_latest_videos(int $limit = 3): array {
     try {
         $now   = time();

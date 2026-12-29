@@ -10,19 +10,7 @@ require_once __DIR__ . '/../../models/MemberProfileModel.php';
 require_once __DIR__ . '/../../models/PublicDirectoryModel.php';
 require_once __DIR__ . '/../../includes/mail/membership_mailer.php';
 
-/**
- * DCW Engage - member profile (/member/profile).
- * Signed-in members only. This page is about WHO the member is: identity, memberships (names and join
- * dates only; status and Renew live on the dashboard), the Wikimedia username and its verification,
- * whether the username is on the public members list, optional "About you" details, and account actions.
- * Anything time-sensitive stays on the dashboard.
- *
- * Name and email are read-only here: they appear on certificates and are the key requests and
- * certificates are matched on, so they are changed through DCW Support.
- *
- * Everything on this page is read with the signed-in member's own Member ID. Nothing here is shown to
- * other members.
- */
+/** Member profile (/member/profile). */
 MemberSession::requireLogin();
 $member   = MemberSession::current();
 $memberId = (string) $member['member_id'];
@@ -61,8 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: /member/profile?saved=about#about');
             exit;
         } elseif ($act === 'password_link') {
-            // Same flow as /member/forgot, without retyping anything: the member is already signed in.
-            // requestLink() sends nothing if a link went out a moment ago; the message below covers both.
+            // Same flow as /member/forgot, without retyping anything.
             try {
                 $link = (new MemberAuthModel())->requestLink($memberId, $email);
                 if ($link) {

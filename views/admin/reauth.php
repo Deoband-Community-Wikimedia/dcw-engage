@@ -1,16 +1,5 @@
 <?php
-/**
- * DCW Engage - "confirm your password" page, shown by Auth::requireRecentAuth() (not a route of its own).
- *
- * Variables from Auth::requireRecentAuth():
- *   $replay       hidden inputs that repeat the form the person just sent (already escaped)
- *   $needCode     true when the account has two-factor, so a code is asked for too
- *   $error        what was wrong with the last try, or ''
- *   $droppedFile  true when the form held a chosen file, which cannot be repeated
- *
- * Posting this form sends the SAME request again, plus the two reauth_ fields; the handler's own checks all run
- * again (CSRF, one-time submit token, roles). Nothing has been saved before this page.
- */
+/** "confirm your password" page, shown by Auth::requireRecentAuth() (not a route of its own). */
 $action = (string) ($_SERVER['REQUEST_URI'] ?? '/admin/dashboard');
 if ($action === '' || $action[0] !== '/' || strpos($action, '//') === 0) {
     $action = '/admin/dashboard';

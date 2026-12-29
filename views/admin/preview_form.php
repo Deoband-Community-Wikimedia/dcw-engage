@@ -1,24 +1,11 @@
 <?php
-/**
- * Renders an in-progress, unsaved form schema exactly as the public
- * renderer would (see #47) — no separate preview template to keep in sync
- * with renderer.php over time. The builder POSTs its live, not-yet-saved
- * schema here; nothing is read from or written to the `forms` table, and
- * renderer.php itself refuses to run its submission-handling branch
- * whenever $previewSchema is set (see the guard there), so this can never
- * accidentally create a real application no matter what's in the POST body.
- *
- * Because the preview goes through renderer.php, it also shows the form the way applicants
- * will see it: the applicant's name is asked once, at the email gate, and carried forward, so a
- * question that only asks for the name is left out of the preview too.
- */
+/** Renders an in-progress, unsaved form schema exactly as the public renderer would. */
 require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../models/FormModel.php';
 
 // Same people who can open the builder (builder.php): owners, organizers and membership coordinators.
-// Nothing is read from or written to the database here, so this grants no access to any form.
 Auth::requireLogin();
 requireRole(['owner', 'organizer', 'membership_coordinator']);
 

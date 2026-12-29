@@ -5,13 +5,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../models/PublicDirectoryModel.php';
 
-/**
- * DCW Engage - the public members list for staff (/admin/public-directory).
- * Shows how many people are listed, who opted out, and how many members are not listed because they
- * have no verified Wikimedia username. Membership reviewers and owners can also edit (username, clubs)
- * or remove the "Listed before Engage" entries. Opting in or out is the member's own choice
- * (/member/profile).
- */
+/** The public members list for staff (/admin/public-directory). */
 requireRole(['membership_reviewer', 'owner']);
 
 $model = new PublicDirectoryModel();

@@ -7,17 +7,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';
 require_once __DIR__ . '/../../models/MemberTicketModel.php';
 
-/**
- * DCW Engage - DCW Support queue for member complaints, suggestions and questions
- * (/admin/member-support, and ?id=N for one conversation).
- *
- * Role check: DCW Support or owner. DCW Support never sees conversations flagged about_staff;
- * that is enforced in MemberTicketModel's queries, so a guessed ID returns "not found".
- * The audit log records who did what, never what was written.
- *
- * Design: same shell as the workspace dashboard (slim band, who + sign-out in the top bar, white cards on the
- * overlap). The .ms-* styles live in assets/css/engage.css; this file prints no style block of its own.
- */
+/** DCW Support queue for member complaints, suggestions and questions. */
 requireRole([MemberTicketModel::SUPPORT_ROLE, 'owner']);
 
 $isOwner    = Auth::isOwner();
@@ -34,8 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ms_flash('error', 'Your session expired. Please try again.');
         header('Location: ' . $back); exit;
     }
-    // A double click fires two valid requests. Only the first gets through; the duplicate is
-    // dropped before anything is saved or emailed, with no flash of its own.
+    // A double click fires two valid requests.
     if (!ms_submit_once()) {
         header('Location: ' . $back); exit;
     }

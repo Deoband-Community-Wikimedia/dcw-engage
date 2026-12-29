@@ -5,18 +5,11 @@ require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/InviteModel.php';
 
-/**
- * Public page — the visitor has no account yet, so this is the one route
- * under /admin that must not call Auth::requireLogin().
- *
- * Holding the token is the proof of identity. It came from an email we sent
- * to that address, which is why there is no separate verification step.
- */
+/** Public page — the visitor has no account yet. */
 
 $invites = new InviteModel();
 
-// The token arrives on the query string on first click, then rides the POST
-// so a failed password attempt does not lose it.
+// Carries the token through the POST so a failed attempt keeps it.
 $token = $_GET['token'] ?? $_POST['token'] ?? '';
 
 // Someone already signed in has no business creating a second account.
@@ -47,13 +40,11 @@ if ($invite && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $account = $invites->redeem($token, $password);
 
         if (!$account) {
-            // Only reachable if the invite was revoked or consumed between
-            // loading this page and submitting it.
+            // Only reachable if the invite was revoked or consumed between loading this page and submitting it.
             $error = 'This invitation is no longer valid. Ask an owner to send a new one.';
             $invite = null;
         } else {
-            // The actor is the new account itself — a self-serve event, not an
-            // owner action — so it is logged under their own identity.
+            // The actor is the new account itself — a self-serve event, not an owner action.
             try {
                 (new TeamAgreementModel())->accept((int) $account['id'], (string) $account['email']);
                 AuditLog::record('agreement.accepted', $account['id'], $account['email'], $account['email'], 'Confidentiality agreement v' . TEAM_AGREEMENT_VERSION);
@@ -63,15 +54,12 @@ if ($invite && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
             AuditLog::record('invite.accepted', $account['id'], $account['email'], $account['email'], 'Account created from invitation');
 
-            // Sign them straight in. They have just proved control of the
-            // inbox and chosen the password, so a login form here would only
-            // ask for what they typed thirty seconds ago.
+            // Sign them straight in.
             session_regenerate_id(true);
             $_SESSION['admin_id']    = $account['id'];
             $_SESSION['admin_email'] = $account['email'];
             $_SESSION['admin_role']  = $account['role'];
-            // A brand new account has never changed its password, so the
-            // stamp starts null and matches what Auth::check() will read.
+            // A brand new account has never changed its password.
             $_SESSION['admin_pw_stamp'] = null;
 
             $done = true;

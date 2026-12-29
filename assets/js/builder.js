@@ -7,8 +7,6 @@ const OPTION_TYPES = ['select', 'radio', 'checkbox_group'];
 const LENGTH_TYPES = ['text', 'textarea'];
 
 // Every field key that was ever loaded from a saved schema in this session.
-// Never shrinks, so a trashed question's key can't be handed to a new question
-// (which would silently attach the old question's answers to it).
 const savedFieldNames = new Set();
 
 function createFieldCard(fieldData = null, targetContainer = null) {
@@ -18,7 +16,6 @@ function createFieldCard(fieldData = null, targetContainer = null) {
     card.id = `field_${fieldCounter}`;
 
     // The saved key is fixed for the life of the field; the label is display-only.
-    // Editing the label must never change the key answers are stored under.
     if (fieldData && fieldData.name) {
         card.dataset.fieldName = fieldData.name;
         savedFieldNames.add(fieldData.name);
@@ -126,11 +123,7 @@ window.moveField = function (id, direction) {
     }
 };
 
-// --- Question label and section title formatting toolbar (wikitext syntax, see #61) ---
-// Same Bold/Italic/Link syntax as the description toolbar below, but
-// deliberately without heading/indent/list — those are block-level
-// constructs that don't make sense inside a single-line question label.
-// Delegated on the sections container so dynamic field cards share one listener.
+// Formatting toolbar for question labels and section titles.
 sectionsContainer.addEventListener('click', function(e) {
     const wrapBtn = e.target.closest('.label-fmt-btn');
     const linkBtn = e.target.closest('.label-fmt-link');
@@ -162,12 +155,7 @@ sectionsContainer.addEventListener('click', function(e) {
     input.focus();
     input.setSelectionRange(start + cursorOffset, start + cursorOffset + selectLength);
 });
-// --- Wikitext formatting toolbar (wikitext syntax, see #44) ---
-// Wires one toolbar's buttons to one <textarea>. It's a plain <textarea>, not
-// contenteditable, so there's no execCommand to lean on: everything works on the
-// textarea's selection. Used for the form description and for every section
-// introduction, so there is a single copy of this logic. A function declaration
-// (not a const) so createSection(), which runs earlier, can call it.
+// Wikitext formatting toolbar (wikitext syntax, see #44) Wires one toolbar's buttons to one <textarea>.
 function wireWikiToolbar(toolbar, textarea) {
     const getLineBounds = function (value, pos) {
         const start = value.lastIndexOf('\n', pos - 1) + 1;
@@ -176,8 +164,7 @@ function wireWikiToolbar(toolbar, textarea) {
         return { start: start, end: end };
     };
 
-    // Replaces [start, end) with `replacement`, then places the cursor
-    // (or a selection, if selectLength is given) at start + selectOffset.
+    // Replaces [start, end) with `replacement`, then places the cursor at start + selectOffset.
     const replaceRange = function (start, end, replacement, selectOffset, selectLength) {
         const value = textarea.value;
         textarea.value = value.slice(0, start) + replacement + value.slice(end);
@@ -193,8 +180,7 @@ function wireWikiToolbar(toolbar, textarea) {
         replaceRange(start, end, marker + selected + marker, marker.length, selected.length);
     };
 
-    // Re-clicking a heading button on an already-headinged line swaps the
-    // level instead of nesting a second pair of markers onto it.
+    // Clicking a heading button again swaps the level instead of nesting markers.
     const toggleHeadingLine = function (marker) {
         const pos = textarea.selectionStart;
         const bounds = getLineBounds(textarea.value, pos);
@@ -225,10 +211,7 @@ function wireWikiToolbar(toolbar, textarea) {
         replaceRange(start, end, replacement, replacement.length, 0);
     };
 
-    // Prefixes the current line with the list marker, e.g. '* ' or '# '
-    // (see #47). Re-clicking the same marker removes it (toggle off);
-    // clicking the other marker swaps it, same "one marker per line" rule
-    // MiniWikiText::render() applies when grouping lines into a list.
+    // Prefixes the current line with the list marker, e.g. '* ' or '# ' (see #47).
     const toggleListLine = function (marker) {
         const pos = textarea.selectionStart;
         const bounds = getLineBounds(textarea.value, pos);
@@ -258,7 +241,6 @@ function wireWikiToolbar(toolbar, textarea) {
 }
 
 // After-submission message box: same toolbar as the description, built from its buttons.
-// Hidden for feedback forms, which have no application receipt to customise.
 (function () {
     const src = document.getElementById('description_toolbar');
     const bar = document.getElementById('success_message_toolbar');
@@ -281,8 +263,7 @@ if (descriptionToolbar) {
     const descriptionTextarea = document.getElementById('form_description');
     wireWikiToolbar(descriptionToolbar, descriptionTextarea);
 
-    // Auto-grow the textarea to fit its content instead of a fixed height
-    // with an inner scrollbar (see #47).
+    // Auto-grow the textarea to fit its content instead of a fixed height with an inner scrollbar (see #47).
     const autoGrowDescription = function () {
         descriptionTextarea.style.height = 'auto';
         descriptionTextarea.style.height = descriptionTextarea.scrollHeight + 'px';
@@ -407,7 +388,6 @@ const addQuestionBtn = document.getElementById('add_question_btn');
 const useSectionsToggle = document.getElementById('use_sections');
 
 // Existing forms with saved sections default to ON.
-// New forms and legacy flat forms default to OFF.
 const hasSavedSections = typeof existingSchema !== 'undefined'
     && existingSchema
     && Array.isArray(existingSchema.sections)
@@ -462,10 +442,7 @@ if (formTitleInput) {
     });
 }
 
-// --- Conditional sections (#241) ---
-// Each section can be limited to applicants who gave certain answers to a dropdown question that
-// lives in another, always-shown section. State is kept on the section element (section._cond);
-// buildSchemaFromForm() turns it into schema section.show_if.
+// Conditional sections, shown only for certain dropdown answers.
 function plainLabel(text) {
     return String(text || '').replace(/'{2,}/g, '').replace(/\[(https?:\/\/\S+)\s+([^\]]*)\]/g, '$2').trim();
 }
@@ -523,8 +500,7 @@ function refreshConditions() {
             });
         });
 
-        // A rule is never dropped silently: if its question was deleted, changed type or moved into a
-        // conditional section, the rule stays and the box below warns until the organiser fixes it.
+        // A broken rule is kept and flagged until the organiser fixes it.
         const gone = cond.cardId && !candidates.some(c => c.id === cond.cardId);
 
         select.innerHTML = '';
@@ -611,10 +587,7 @@ const condKindSelect = document.getElementById('form_kind');
 if (condKindSelect) condKindSelect.addEventListener('change', refreshConditions);
 refreshConditions();
 
-// Reads the builder's current state (title/description/banner/fields) into
-// the same schema shape the backend stores — shared by the real save
-// (submit handler below) and the Preview button (see #47), so there's only
-// one place that knows how to read a field card off the DOM.
+// Reads the builder's current state into the same schema shape the backend stores.
 
 function buildSchemaFromForm() {
     const title = document.getElementById('form_title').value;
@@ -687,8 +660,7 @@ function buildSchemaFromForm() {
         if (OPTION_TYPES.includes(type)) {
             const alerts = Object.create(null);
             card.querySelector('.field-alerts').value.split('\n').map(line => line.trim()).filter(Boolean).forEach(line => {
-                // The last "=" separates them: an answer may contain one. A line without it is sent as it is,
-                // so the server can say what is wrong instead of it vanishing.
+                // The last "=" separates them: an answer may contain one.
                 const at = line.lastIndexOf('=');
                 const answer = (at < 0 ? line : line.slice(0, at)).trim();
                 const emails = at < 0 ? '' : line.slice(at + 1).trim();
@@ -718,8 +690,7 @@ function buildSchemaFromForm() {
             schema.sections.push(sectionData);
         });
 
-        // "Show only when" rules, resolved after every question has its saved key (a new question only
-        // gets one while the schema is being built). The server checks them again before saving.
+        // "Show only when" rules, resolved after every question has its saved key.
         const kindSelect = document.getElementById('form_kind');
         if (!kindSelect || kindSelect.value !== 'feedback') {
             const sectionEls = document.querySelectorAll('.form-section-card');
@@ -733,7 +704,6 @@ function buildSchemaFromForm() {
         }
     } else {
         // A flat schema deliberately has no "sections" key.
-        // The existing FormModel handles this format.
         schema.fields = cards.map(buildFieldData);
     }
 
@@ -741,8 +711,7 @@ function buildSchemaFromForm() {
 }
 
 
-// A rule that can't be saved as written must stop the save, not be dropped (a dropped rule would
-// quietly show the section to everyone).
+// A rule that can't be saved as written must stop the save, not be dropped.
 function conditionProblem() {
     const kindSelect = document.getElementById('form_kind');
     if (kindSelect && kindSelect.value === 'feedback') return null;
@@ -780,10 +749,7 @@ if (builderForm) {
     });
 }
 
-// Preview button — opens the real public-form template in a new tab against
-// the builder's current, unsaved schema (see #47).
-// Preview button — opens the real public-form template in a new tab
-// against the builder's current, unsaved schema.
+// Preview button — opens the real public-form template in a new tab against the builder's current, unsaved schema.
 const previewFormBtn = document.getElementById('preview_form_btn');
 const previewForm = document.getElementById('previewForm');
 

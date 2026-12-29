@@ -1,21 +1,8 @@
 <?php
-/**
- * DCW Engage - recalls, gadgets lost on loan, and defaults.
- * Part of AssetModel, moved out unchanged (#391). It uses AssetModel's $pdo and private helpers.
- */
+/** Recalls, gadgets lost on loan, and defaults. */
 trait AssetRecalls
 {
-    // ======================================================================================================
     // Phase 3: recalls, lost on loan, returns, export
-    // ======================================================================================================
-    //
-    // Staff recall a gadget (reason + due date, 7 days by default). The gadget becomes "Return requested", an
-    // asset_recalls row is opened, and the holder is emailed and sees a banner in My gadgets with the recall chat.
-    // Staff can ask another member to collect it (assignPickup, below). Staff record the return with receive().
-    // Reminders: 2 days before the due date, the day after, and 7 days after (that last one also alerts the owners).
-    // They go to whoever has the gadget: the holder, or the picker once the picker has collected it.
-    // A recall can be cancelled (not after a collection: reverse that first). Every type is handover-only today.
-    // DCW does not cover courier costs, so no type allows shipping today; handovers happen in person (at a Mehfil-e-Wiki, not at an online Conversation Hour).
 
     public const RECALL_REASONS = [
         'inactive'      => 'Not in active use',
@@ -94,10 +81,7 @@ trait AssetRecalls
         return ['ok' => true, 'emailed' => $emailed];
     }
 
-    /**
-     * Staff withdraw a recall. The gadget goes back to "Issued". Refused once a picker has collected it (reverse that first).
-     * The open pickup is cleared and the picker is told. The chat is kept until the retention job deletes it.
-     */
+    /** Staff withdraw a recall. */
     public function cancelRecall(int $loanId, string $actor): array
     {
         $l0 = $this->getLoan($loanId);
@@ -174,11 +158,7 @@ trait AssetRecalls
     }
 
     /**
-     * Daily: remind whoever has a recalled gadget (the holder, or the picker once they have collected it), once each:
-     * 2 days before the due date, the day after, and 7 days after. Only the latest stage is emailed if the job was down.
-     * A recall made within 2 days of the due date skips the "soon" stage (the notice already gave the date).
-     * The owners' alert at 7 days after is claimed on its own, so it goes out once. A failed email is tried again the next
-     * day; the last stage for 3 days, then it is given up and logged.
+     * Daily: remind whoever has a recalled gadget, once each.
      * @return array{sent:int, final:list<array>}
      */
     public function sendRecallReminders(): array
@@ -330,10 +310,7 @@ trait AssetRecalls
         }
     }
 
-    /**
-     * Daily: flag recalled loans still with their holder DEFAULT_AFTER_DAYS after the due date. Once per loan. Returns the staff
-     * alert rows (tag, gadget, issue) for the loans flagged now.
-     */
+    /** Daily: flag recalled loans still with their holder DEFAULT_AFTER_DAYS after the due date. */
     public function defaultFlags(): array
     {
         $out = [];
@@ -417,10 +394,7 @@ trait AssetRecalls
         return ['ok' => true];
     }
 
-    /**
-     * Staff lift a confirmed default. A default never expires by itself: the member writes to DCW Support first, and $note
-     * records what they said or what staff decided. Returning the gadget does NOT lift it.
-     */
+    /** Staff lift a confirmed default. */
     public function clearDefault(int $loanId, string $actor, string $note): array
     {
         $note = trim($note);

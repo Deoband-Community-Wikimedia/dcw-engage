@@ -33,8 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if ($error === null) {
-            // A correct password for an account with two-factor (or that must set it up) is not a sign-in yet:
-            // the second step finishes it. Everyone else is signed in now.
+            // A correct password for an account with two-factor is not a sign-in yet: the second step finishes it.
             header('Location: ' . (Auth::pending() ? '/admin/2fa?next=' . urlencode($next) : $next));
             exit;
         }

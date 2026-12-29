@@ -1,10 +1,6 @@
 <?php
-/**
- * Part of views/admin/application_review.php, moved out unchanged (#391): the queue of applications.
- * Required from there, so it shares that page's variables. Not a route of its own.
- */
-    // ---- The queue -------------------------------------------------------------------------------------------
-    // One query gives every program's count per status. Rows are then read per program, a few at a time.
+/** Part of views/admin/application_review.php, moved out unchanged (#391): the queue of applications. */
+    // The queue One query gives every program's count per status.
     $counts = $model->statusCountsByForm();                       // form id => [status => n]
     // A closed or test program is listed once it has an open application; the program named in ?form= is always listed.
     $listedForms = []; $hiddenForms = [];
@@ -433,8 +429,7 @@
             return true;
         }
 
-        // n = how many applications, nl = how many of them are on a program with scholarship letters
-        // (those get the committee letter right now instead of the standard status email).
+        // N = how many applications, nl = how many of them are on a program with scholarship letters.
         function confirmText(act, n, nl) {
             var plural = n + ' application' + (n === 1 ? '' : 's');
             var mail = nl === 0 ? 'Each applicant is emailed'
@@ -470,8 +465,7 @@
             apply.disabled = true; apply.textContent = 'Working…';
         });
 
-        // Per-row Apply uses the same checks. (Restore, Resend, Reminder and Mark declined rows have no dropdown:
-        // they submit straight away, and Mark declined asks for its own confirmation.)
+        // Per-row Apply uses the same checks.
         document.querySelectorAll('.rowform').forEach(function (f) {
             f.addEventListener('submit', function (e) {
                 var sel = f.querySelector('select');

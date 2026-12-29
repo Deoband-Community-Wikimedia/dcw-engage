@@ -1,34 +1,5 @@
 <?php
-/**
- * DCW Engage - Database-backed rate limiting.
- *
- * The old limits lived in $_SESSION, so clearing cookies reset them. These live in the database
- * (migrations/030_rate_limits.sql, table rate_limit_hits), keyed by account AND by IP, so a script that
- * throws its cookies away still hits the wall.
- *
- * How it works: a sliding window. Each failed (or counted) attempt adds one row. A rule such as
- * "10 hits in 900 seconds" is full when the 10th most recent hit is still inside the window; the person is told
- * to wait until that hit falls out of it.
- *
- *   $rules = [
- *       RateLimiter::rule('acct:' . strtolower($email), 10, 900),
- *       RateLimiter::rule('ip:' . RateLimiter::ip(),    20, 900),
- *   ];
- *   $wait = RateLimiter::retryAfter('admin_login', $rules);   // seconds, 0 = go ahead
- *   ...on a failure:   RateLimiter::hit('admin_login', $rules);
- *   ...on a success:   RateLimiter::clear('admin_login', 'acct:' . strtolower($email));
- *
- * Design choices worth knowing:
- *   - Keys are stored as an HMAC, never as the plain email or IP, so the table holds no personal data.
- *   - A success clears the ACCOUNT key only, never the IP key. Otherwise someone could reset their own IP
- *     counter by signing in to an account they legitimately own between guesses.
- *   - Fails open: if the table does not exist yet (migration not run) or the database errors, nobody is
- *     locked out and the problem is logged. The old per-session limits stay in place as a second layer.
- *   - The IP is REMOTE_ADDR, with IPv6 grouped by /64. Behind a CDN or proxy every visitor can look like one
- *     address: set security.trusted_ip_header in config.php (for example 'HTTP_CF_CONNECTING_IP') ONLY if the
- *     host really sets that header, because anyone can forge it otherwise.
- *   - Old rows are deleted now and then while the limiter is used, so no cron job is needed.
- */
+/** Database-backed rate limiting. */
 class RateLimiter {
     /** Rows older than this are deleted. Must be at least the longest window used anywhere. */
     private const KEEP_SECONDS = 86400;
@@ -52,10 +23,7 @@ class RateLimiter {
         return ['key' => $key, 'max' => max(1, $max), 'window' => max(1, $window)];
     }
 
-    /**
-     * The caller's IP address, normalised for use as a key: IPv6 is cut to its /64 (one household or
-     * network gets one address's worth of attempts, not 2^64 of them). 'unknown' if nothing usable.
-     */
+    /** The caller's IP address, normalised for use as a key: IPv6 is cut to its /64. */
     public static function ip(): string {
         $ip = '';
         $header = self::config('security', 'trusted_ip_header');
@@ -82,10 +50,7 @@ class RateLimiter {
         return $ip;
     }
 
-    /**
-     * Seconds the caller must wait before trying again, or 0 if no rule is full.
-     * With several rules the longest wait wins. Never throws.
-     */
+    /** Seconds the caller must wait before trying again, or 0 if no rule is full. */
     public static function retryAfter(string $bucket, array $rules): int {
         $wait = 0;
         try {
@@ -93,8 +58,7 @@ class RateLimiter {
             $now = time();
             foreach ($rules as $r) {
                 $since = gmdate('Y-m-d H:i:s', $now - $r['window']);
-                // The $max-th most recent hit inside the window. If it exists the rule is full, and it
-                // stops counting when it is $window seconds old.
+                // The $max-th most recent hit inside the window.
                 $st = $db->prepare('SELECT hit_at FROM rate_limit_hits
                     WHERE bucket = :b AND key_hash = :k AND hit_at > :since
                     ORDER BY hit_at DESC LIMIT 1 OFFSET ' . ((int) $r['max'] - 1));
@@ -179,10 +143,7 @@ class RateLimiter {
         return $cfg[$section][$name] ?? null;
     }
 
-    /**
-     * Log loudly, including a missing table: app_log_ignored() stays quiet about those, but here a missing
-     * table means rate limiting is silently OFF, which someone must notice (run the migration).
-     */
+    /** Log loudly: a missing table means rate limiting is off. */
     private static function logProblem(string $where, Throwable $e): void {
         if (function_exists('app_log')) {
             app_log("$where: rate limiting is NOT working (failing open): " . get_class($e) . ': ' . $e->getMessage());

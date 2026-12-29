@@ -4,14 +4,12 @@ require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 
-// The audit log records who can grant and remove access, so reading it is
-// itself an owner-level concern.
+// The audit log records who can grant and remove access, so reading it is itself an owner-level concern.
 Auth::requireOwner();
 
 $entries = AuditLog::recent(200);
 
-// Human-readable labels for the stored action keys. An unknown key falls back
-// to itself, so a newly added action still shows rather than vanishing.
+// Human-readable labels for the stored action keys.
 $labels = [
     'invite.created'         => 'Invitation sent',
     'invite.revoked'         => 'Invitation revoked',

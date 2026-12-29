@@ -4,8 +4,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/MemberAuthModel.php';
 require_once __DIR__ . '/../../includes/member_session.php';
 
-// Where to land after a successful sign in. Members now land on their dashboard.
-// MemberSession::isSafeNext() must allow /member/dashboard (and /support) as targets.
+// Where to land after a successful sign in.
 $next = $_GET['next'] ?? $_POST['next'] ?? '';
 if (!MemberSession::isSafeNext($next)) {
     $next = '/member/dashboard';
@@ -37,8 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . $next);
             exit;
         }
-        // One message for an unknown ID, no password yet, a wrong password and a locked account: only a real
-        // member can be locked, so a separate "locked" message would tell a stranger that the ID exists.
+        // One message for an unknown ID, no password yet, a wrong password and a locked account.
         if ($result['status'] === 'struck') {
             $error = 'This membership has been struck off, so it can no longer be used to sign in. If you think this is a mistake, please contact DCW.';
         } else {

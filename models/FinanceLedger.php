@@ -2,11 +2,7 @@
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/audit.php';
 
-/**
- * The project ledger: budgets (asked and approved), money released by IIIT-H (TDS already deducted) and expenses.
- * Money is integer paise. Nothing is deleted: a wrong release or expense is voided, and stays on record.
- * Who may use it is decided by the pages (finance and owner).
- */
+/** The project ledger: budgets (asked and approved), money released by IIIT-H (TDS already deducted) and expenses. */
 class FinanceLedger
 {
     public const COMPONENTS = ['project' => 'Project', 'staff' => 'Staff'];
@@ -97,10 +93,7 @@ class FinanceLedger
         return $p;
     }
 
-    /**
-     * Optional with a new project: the approved total, and what has already arrived after TDS for each component
-     * (received_project, received_staff, on received_on), which become the first releases.
-     */
+    /** Optional with a new project: the approved total, and what has already arrived after TDS for each component. */
     public function createProject(array $in, string $by): int
     {
         $name = self::text($in['name'] ?? '', 200, 'A project name');
@@ -269,12 +262,7 @@ class FinanceLedger
         });
     }
 
-    /**
-     * One row per category and component that has a budget or an expense: requested, approved, moved,
-     * value (the budget before TDS), revised (value less TDS, plus moved), spent and remaining.
-     * Reallocations are amounts after TDS: they change what a line can spend, not its approved budget.
-     * Voided expenses do not count.
-     */
+    /** One row per category and component that has a budget or an expense. */
     public function budget(int $project): array
     {
         $out = [];
@@ -333,10 +321,7 @@ class FinanceLedger
 
     // ---- money in -----------------------------------------------------------------------------------
 
-    /**
-     * Either the amount received after TDS ('net', what the bank shows) or the 'gross' amount. TDS left empty is
-     * worked out from the usual rate for the component.
-     */
+    /** Either the amount received after TDS ('net', what the bank shows) or the 'gross' amount. */
     public function addRelease(int $project, array $in, string $attachment, string $by): int
     {
         $this->need($project);
@@ -638,10 +623,7 @@ class FinanceLedger
 
     // ---- import of the old spreadsheet (CSV) --------------------------------------------------------
 
-    /**
-     * Reads the WMF expense sheet saved as CSV. Nothing is stored. Returns ['rows' => [...]], each row with
-     * 'line', 'data' (ready to store, or null), 'error', 'warnings' and 'duplicate'.
-     */
+    /** Reads the WMF expense sheet saved as CSV. */
     public function readCsv(int $project, string $csv, $fallbackRate, string $defaultComponent): array
     {
         $p = $this->need($project);

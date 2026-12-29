@@ -1,17 +1,5 @@
 <?php
-/**
- * DCW Engage - Remove one account's two-factor sign-in (a lost phone with no recovery codes)
- *
- * Terminal only, like bin/create_admin.php: reaching it already needs shell access to the server. It is the way back in
- * when the ONLY owner has lost both their phone and their recovery codes (an owner can reset anyone else from
- * the Team page, but not themselves).
- *
- *   php bin/reset_2fa.php organiser@dcwwiki.org
- *
- * It removes the authenticator and recovery codes, ends every session and remembered device of that account, and writes an
- * audit entry. An owner or finance account is then asked to set two-factor up again at its next sign-in (the password is
- * still needed first). If two-factor itself is broken for everyone, set 'two_factor_required' => false in config.php instead.
- */
+/** Remove one account's two-factor sign-in (a lost phone with no recovery codes) */
 if (php_sapi_name() !== 'cli') {
     die("ERROR: This script can only be executed via terminal.");
 }

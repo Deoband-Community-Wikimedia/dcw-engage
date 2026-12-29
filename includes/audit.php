@@ -1,30 +1,10 @@
 <?php
-/**
- * DCW Engage - Audit Log
- *
- * An append-only record of sensitive workspace actions — who invited or
- * removed whom, who accepted an invitation, who reset a password.
- *
- * Writing is deliberately best-effort. A logging failure must never break the
- * action being logged (removing an organizer has to succeed even if the audit
- * insert somehow fails), so record() swallows its own errors to the PHP error
- * log rather than throwing. The trade-off is accepted on purpose: the action
- * matters more than its footnote.
- */
+/** Audit Log */
 require_once __DIR__ . '/app_log.php';
 
 class AuditLog {
-    /**
-     * Record one action. $actorId may be null for a self-serve event (a
-     * password reset, an accepted invitation) where the actor is the subject
-     * rather than a signed-in owner. $actorEmail is always stored so the row
-     * still names someone after their account is gone.
-     */
-    /**
-     * Record something that happened, from code that doesn't know who is signed in (models).
-     * The actor is the signed-in staff account when there is one, otherwise $by (e.g. a member's own
-     * Member ID when they edit their profile), otherwise 'system'.
-     */
+    /** Record one action. */
+    /** Record something that happened, from code that doesn't know who is signed in (models). */
     public static function activity(string $action, ?string $target = null, ?string $detail = null, string $by = ''): void {
         $id = null;
         $who = $by;
@@ -55,11 +35,7 @@ class AuditLog {
         }
     }
 
-    /**
-     * Most recent entries first, for the audit view. The limit is clamped and
-     * cast to an int so it can be inlined safely — LIMIT does not bind
-     * reliably with emulated prepares turned off.
-     */
+    /** Most recent entries first, for the audit view. */
     public static function recent($limit = 100) {
         try {
             $db = DB::getInstance()->getConnection();

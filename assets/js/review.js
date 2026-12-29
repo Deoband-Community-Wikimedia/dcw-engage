@@ -1,7 +1,4 @@
-/*
- * The jury queue (includes/contest_review.php): save a decision without reloading, open the next pending entry,
- * undo (organisers), and search, filter and sort. Without this script every decision is an ordinary form post.
- */
+/* The jury queue: save a decision without reloading, open the next pending entry, undo, and search, filter and sort. */
 (function () {
     'use strict';
     var list = document.querySelector('.jlist');

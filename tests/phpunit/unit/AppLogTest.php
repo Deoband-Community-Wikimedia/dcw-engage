@@ -1,12 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the log rotation in includes/app_log.php. No framework, no database; it works in a throwaway
- * folder in the system temp directory and removes it afterwards:
- *
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the log rotation in includes/app_log.php. */
 /** @preserveGlobalState disabled */
 final class AppLogTest extends TestCase
 {

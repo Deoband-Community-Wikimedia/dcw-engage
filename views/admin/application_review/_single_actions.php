@@ -1,11 +1,6 @@
 <?php
-/**
- * Part of views/admin/application_review.php, moved out unchanged (#391): an action on one application.
- * Required from there, so it shares that page's variables. Not a route of its own.
- */
-// ---------------------------------------------------------------------------
+/** Part of views/admin/application_review.php, moved out unchanged (#391): an action on one application. */
 // Single-application action
-// ---------------------------------------------------------------------------
 if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $act = (string) ($_POST['action'] ?? '');
@@ -16,8 +11,7 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // "Create a new link": emails the applicant the new one-time link, with an optional note.
             if ($app['status'] !== 'Draft') throw new Exception('Only an application waiting on the applicant can be sent a new link.');
             $msg = trim((string) ($_POST['message'] ?? ''));
-            // The earlier request goes out with the link, so the applicant is reminded what is outstanding even when
-            // no note is typed. An application sent back before history existed has none: only the typed note then.
+            // The earlier request goes out with the link.
             $original = (string) $model->lastInfoMessage((int) $app['id']);
             $token = $model->generateMagicLink((int) $app['id'], true);
             $emailed = $emailResumeLink($app, $msg, $token, $original);
@@ -52,9 +46,7 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($confState($app) === 'declined') throw new Exception('This awardee has already declined.');
             $confModel->recordReviewerDecline((int) $app['id'], trim((string) ($_POST['reason'] ?? '')), $by);
         } elseif ($act === 'dispatch') {
-            // Swag only: Accepted -> Dispatched. Either by courier (courier + AWB, optional https tracking link)
-            // or by hand (nothing else needed). ApplicationModel::dispatch() validates the details; it needs the
-            // form id as well as the application id, and returns false when the application is no longer Accepted.
+            // Swag only: Accepted -> Dispatched.
             if (!isset($swagForms[(int) $app['form_id']])) throw new Exception('Only swag applications can be marked as dispatched.');
             if ($app['status'] !== 'Accepted') throw new Exception('Only an accepted application can be marked as dispatched.');
             if (($_POST['method'] ?? 'courier') === 'hand') {

@@ -1,11 +1,4 @@
 -- Feedback form responses.
---
--- Run once on existing installs, and append to database.sql for fresh ones.
--- IMPORTANT: form_id must have EXACTLY the same type as forms.id (check database.sql:
--- INT vs INT UNSIGNED vs BIGINT), or the foreign key will be refused.
---
--- Deliberately has no tracking_id, status, token, or magic link: feedback is not tracked.
--- name/email/answers_json are nulled by cron/scrub_feedback.php after the retention period.
 
 CREATE TABLE IF NOT EXISTS feedback_responses (
     id           INT UNSIGNED NOT NULL AUTO_INCREMENT,

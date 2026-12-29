@@ -1,13 +1,5 @@
 <?php
-/**
- * Database migrations. Server command line only.
- *
- *   php bin/migrate.php                 list pending files (changes nothing but creating the record table)
- *   php bin/migrate.php baseline        once: record every file present as already applied, running none
- *   php bin/migrate.php up              run the pending files (take a database backup first)
- *   php bin/migrate.php mark NAME.sql   record a file you ran by hand
- *   php bin/migrate.php forget NAME.sql remove a record, so the file is pending again
- */
+/** Database migrations. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
 require __DIR__ . '/../includes/db.php';

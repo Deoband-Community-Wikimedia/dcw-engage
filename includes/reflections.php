@@ -1,10 +1,5 @@
 <?php
-// includes/reflections.php
-// Manually approved community reflections for the DCW@5 Anniversary Showcase.
-// Copy of dcwwiki/reflections5/reflections.php. Keep the two in sync, or edit only this one.
-//
-// Each entry: "name" (plain text; a leading "User:" is turned into a link to the wiki user page)
-//             "text" (trusted HTML: only hand-approved text belongs here, because it is printed as-is)
+// includes/reflections.php Manually approved community reflections for the DCW@5 Anniversary Showcase.
 
 $selected_reflections = [
     [

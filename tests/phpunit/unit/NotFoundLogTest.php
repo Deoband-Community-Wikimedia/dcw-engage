@@ -1,9 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for includes/not_found_log.php, on an in-memory SQLite database:
- */
+/** Tests for includes/not_found_log.php, on an in-memory SQLite database: */
 /** @preserveGlobalState disabled */
 final class NotFoundLogTest extends TestCase
 {

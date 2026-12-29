@@ -1,13 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the policy parts of includes/auth.php that need no database: how long a remembered login may last,
- * when a password confirmation counts as recent, the waiting two-factor sign-in, and the hidden-field replay used by
- * the "confirm your password" page. No framework, no config.php:
- *
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the policy parts of includes/auth.php that need no database. */
 /** @preserveGlobalState disabled */
 final class AuthPolicyTest extends TestCase
 {

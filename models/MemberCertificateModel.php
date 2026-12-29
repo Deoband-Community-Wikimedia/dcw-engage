@@ -1,24 +1,5 @@
 <?php
-/**
- * DCW Engage - read-only list of certificates issued on certificates.dcwwiki.org.
- *
- * Reads ONLY the database view `member_certificates_v` (created on the certificates
- * database, see docs/member_certificates_view.sql). Because Engage never touches the
- * portal's own tables, changes to the portal's schema (multi-organisation work and so on)
- * only mean updating the view's SQL, never this file.
- *
- * Columns the view must provide:
- *   certificate_id, email, event_name, role_name, issued_at
- * Optional columns, shown automatically when present:
- *   org_name, base_url
- *
- * Methods:
- *   countForMember()   total number of certificates (dashboard chip and "View all" link)
- *   latestForMember()  the newest few (dashboard preview)
- *   searchForMember()  filtered, paginated list (/member/certificates)
- *   yearsForMember()   years that have at least one certificate (year filter)
- *   listForMember()    everything, kept for any older callers
- */
+/** Read-only list of certificates issued on certificates.dcwwiki.org. */
 class MemberCertificateModel
 {
     private PDO $pdo;
@@ -87,12 +68,7 @@ class MemberCertificateModel
         return $st->fetchAll();
     }
 
-    /**
-     * Filtered, paginated list.
-     *   $q     matches event name or certificate ID (case-insensitive, partial)
-     *   $year  0 = any year, otherwise the year of issue
-     * Returns ['rows' => [...], 'total' => int] where total counts ALL matches (for the pager).
-     */
+    /** Filtered, paginated list. */
     public function searchForMember(string $email, string $q = '', int $year = 0, int $limit = 20, int $offset = 0): array
     {
         $email = strtolower(trim($email));

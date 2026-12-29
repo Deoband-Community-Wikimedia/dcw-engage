@@ -58,15 +58,7 @@ function contest_score_table(array $c, array $tiers): void
     echo '</table></div>';
 }
 
-/**
- * One collapsed group per submitter, holding one collapsible row per entry. $rows must already be filtered to the queue being shown.
- * Without JavaScript it still works: rows are <details> and each decision is an ordinary form post.
- * Options: locked   results are published, no buttons
- *          redecide organisers: keep Accept / Reject on decided entries, and offer Undo
- *          blocked  callable($row), true when this viewer may not review it (their own)
- *          person   callable($memberId, $username), prints tools for a submitter inside their group
- *          open     id of a row to show expanded, along with its group (where a no-JavaScript decision lands)
- */
+/** One collapsed group per submitter, holding one collapsible row per entry. */
 function contest_review_cards(array $rows, string $f, array $opt = []): void
 {
     $h = fn($v) => htmlspecialchars((string) $v);

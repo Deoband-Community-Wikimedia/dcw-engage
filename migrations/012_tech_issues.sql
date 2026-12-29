@@ -1,7 +1,4 @@
 -- Tech issues and their messages.
--- Schema only. Safe to run on an install that already has these tables
--- (CREATE TABLE IF NOT EXISTS). Needs admin_users / forms / members from
--- database.sql or earlier migrations where foreign keys point at them.
 
 CREATE TABLE IF NOT EXISTS `tech_issues` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,

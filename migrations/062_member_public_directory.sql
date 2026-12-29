@@ -1,13 +1,4 @@
--- DCW Engage - public members directory (/members).
--- Upgrade script for an install that was created before these tables existed.
--- (A fresh install gets both tables from database.sql. Running this on top is harmless: IF NOT EXISTS.)
---
--- member_directory_optout: a row = "this Member ID asked not to be listed". Delete the row to list them again.
--- legacy_members: people imported once from the old Meta-Wiki list (Template:DCW/Members). See
---                 legacy_members_import.sql. Hidden automatically once the same username is on Engage.
---
--- Collation matches the rest of the schema (utf8mb4_unicode_ci) so joins with members/member_profile are safe.
--- legacy_members.username is utf8mb4_bin on purpose: Wikimedia usernames are case-sensitive.
+-- Public members directory (/members).
 
 CREATE TABLE IF NOT EXISTS `member_directory_optout` (
   `member_id` varchar(32) NOT NULL,

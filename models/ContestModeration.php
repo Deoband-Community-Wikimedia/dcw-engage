@@ -4,10 +4,7 @@ require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/../includes/mail/ContestMail.php';
 require_once __DIR__ . '/ContestClaim.php';
 
-/**
- * Stopping a participant from writing contests, and writing to participants. Who may call what is decided here
- * by the $staff flag: organisers and owners are staff, a juror is not.
- */
+/** Stopping a participant from writing contests, and writing to participants. */
 class ContestModeration
 {
     /** Questions one person can be sent about one contest in a day, so nobody is flooded. */

@@ -5,11 +5,7 @@ require_once __DIR__ . '/member_card_template.php';
 require_once __DIR__ . '/../models/MemberCardModel.php';
 require_once __DIR__ . '/../models/MemberProfileModel.php';
 
-/**
- * Cut the empty margin (transparent or near-white) off a logo PNG so the card shows the artwork itself.
- * Needs PHP's GD extension; without it, or if anything fails, the logo is used as it is.
- * Only used for PNG logos; an SVG is passed to mPDF as it is.
- */
+/** Cut the empty margin (transparent or near-white) off a logo PNG so the card shows the artwork itself. */
 function trim_logo(string $png): string
 {
     if (!function_exists('imagecreatefromstring') || !function_exists('imagecropauto')) {
@@ -36,11 +32,7 @@ function trim_logo(string $png): string
     return $out !== '' ? $out : $png;
 }
 
-/**
- * Decode a logo data URI into [bytes, width/height ratio]. Returns [null, 0.0] when there is no usable logo.
- * PNGs are trimmed first, so the ratio describes the artwork and not its empty margin. For an SVG the
- * ratio comes from its viewBox (or width/height); 0.0 means unknown and the template treats it as square.
- */
+/** Decode a logo data URI into [bytes, width/height ratio]. */
 function member_card_logo_prepare(?string $uri): array
 {
     if ($uri === null || $uri === '') {
@@ -63,13 +55,7 @@ function member_card_logo_prepare(?string $uri): array
     return [$bytes, $ratio];
 }
 
-/**
- * Build one member's card as a PDF and stream it as a download. Used by the member's own page
- * (/member/card/pdf) and by the staff page (/admin/membership-card), so both print the same card.
- *
- * $token is the card's current token (its QR points at it); $data is MemberCardModel::summary().
- * Nothing is saved on the server. Throws on failure; the caller decides what to show.
- */
+/** Build one member's card as a PDF and stream it as a download. */
 function member_card_pdf_send(string $memberId, string $token, array $data): void
 {
     $png = QrCode::png(MemberCardModel::url($token), 10);
@@ -83,7 +69,6 @@ function member_card_pdf_send(string $memberId, string $token, array $data): voi
     }
 
     // Title (replaces the Member ID) and main project both come from the profile.
-    // A lookup failure must never stop the card from printing.
     $title   = '';
     $project = '';
     try {
@@ -116,8 +101,7 @@ function member_card_pdf_send(string $memberId, string $token, array $data): voi
         $logoRef = 'var:logo';
     }
 
-    // The DCW logo goes on the right of club cards. If a club has no logo of its own yet, the model falls
-    // back to the DCW logo; then the same logo would appear twice, so the right one is left off.
+    // The DCW logo goes on the right of club cards.
     $dcwRef = '';
     $dcwRatio = 0.0;
     $dcwUri = MemberCardModel::logoDataUri('generic');

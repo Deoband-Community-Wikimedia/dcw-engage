@@ -5,64 +5,7 @@ require_once __DIR__ . '/ReimbursementReview.php';
 require_once __DIR__ . '/ReimbursementSendBack.php';
 require_once __DIR__ . '/ReimbursementFinance.php';
 
-/**
- * DCW Engage - Reimbursement Requests
- *
- * Handles the applicant-facing submission (eligibility, server-computed
- * total, encrypted bank details) and the two-stage approval flow:
- *   - an ADMIN/ORGANIZER decides whether the claim is valid (Approved for
- *     Payment / Rejected / Discarded) — see reject() vs discard() below
- *   - FINANCE (which includes owners), a separate role, decides whether the
- *     transfer actually went through (Paid / Payment Failed) — see
- *     listForFinanceQueue(), which deliberately excludes line items and
- *     receipts. Finance needs to know how much and where to send it, not
- *     what was bought.
- *
- * AMOUNTS. Three figures can exist for one request:
- *   - claimed:  total_amount_paise, summed from the applicant's line items
- *   - approved: approved_amount_paise, set by the reviewer when approving.
- *               It may be below OR above the claimed total (for example when
- *               the claim was mistyped against the receipt), but a reason is
- *               then required. NULL means "approved as claimed"
- *               (see approvedAmountPaise()).
- *   - paid:     paid_amount_paise, set by finance when marking the request paid.
- *               NULL means "paid as approved" (older rows).
- * Whenever a figure differs from the one before it, a reason is stored
- * (approved_amount_note, paid_amount_note). Those reasons ARE shown to the
- * applicant; staff-only remarks live in internal_notes (InternalNoteModel).
- *
- * Send-back-as-draft: a reviewer may return a claim with a question
- * (requestInfo(): Submitted/Under Review -> Info Requested). The applicant
- * then sees the question plus their own editable claim
- * (getDraftForApplicant()), corrects it, adds a note and resubmits in one
- * step (resubmitDraft(): Info Requested -> Submitted). The applicant may
- * change the event name/date and, for the expenses, the category,
- * description, amount and receipt, and may add or remove expenses.
- * Payment details are never shown or changed from there, and receipt
- * PATHS are never handed to the applicant (only whether a receipt is on
- * file). While Info Requested, a claim can only be rejected or discarded;
- * it cannot be approved until it comes back. If the applicant does not
- * reply within INFO_EXPIRY_DAYS days, autoCloseStaleInfoRequests() (run
- * daily by bin/expire_info_requests.php) closes it as unsuccessful.
- *
- * The class is split by subject, one trait per file: ReimbursementSubmission, ReimbursementReview,
- * ReimbursementSendBack and ReimbursementFinance. Constants, eligibility, amounts and the applicant's
- * status lookups stay here.
- *
- * One global form now, not one per event: the applicant types the event
- * name themselves (event_name, free text) rather than this being scoped to
- * a specific row in `forms`. That's why nothing here takes a $formId or
- * $reimbursementFormId anymore, and why there's no join back to `forms` —
- * event_name lives directly on reimbursement_requests.
- *
- * isEligible() is no longer a submission gate — any verified email can
- * submit a request now. It stays here as an informational signal for the
- * admin/organizer review queue (see listForAdminReview()'s use of it in
- * reimbursement_review.php), so a reviewer can see at a glance whether a
- * request came from someone with a prior accepted application or an
- * explicit allowlist entry, versus someone with neither — the latter is
- * exactly the case discard() exists for.
- */
+/** Reimbursement Requests */
 class ReimbursementModel {
     use ReimbursementSubmission;
     use ReimbursementReview;
@@ -100,17 +43,9 @@ class ReimbursementModel {
         $this->db = DB::getInstance()->getConnection();
     }
 
-    // ------------------------------------------------------------------
     // Eligibility (informational only — see class docblock)
-    // ------------------------------------------------------------------
 
-    /**
-     * True if either: accepted into ANY event's application process
-     * (status = 'Accepted' on any form), or an owner/organizer explicitly
-     * added this email to the global eligibility list. No longer used to
-     * block submission — see class docblock — but still useful context for
-     * whoever is reviewing the claim.
-     */
+    /** True if accepted into any event or added to the eligibility list. */
     public function isEligible($email) {
         $email = strtolower(trim($email));
 
@@ -129,26 +64,12 @@ class ReimbursementModel {
         return (bool) $stmt->fetchColumn();
     }
 
-    /**
-     * One spelling of an event name for storing and comparing: trimmed, and any run of whitespace
-     * (spaces, tabs, line breaks, non-breaking spaces) collapsed to a single space. Without this,
-     * "Wiki Meetup" and "Wiki  Meetup" counted as two different events.
-     */
+    /** One spelling of an event name for storing and comparing. */
     public static function normalizeEventName($name) {
         return trim(preg_replace('/\s+/u', ' ', (string) $name));
     }
 
-    /**
-     * True if this email already has a non-Rejected, non-Discarded request
-     * for THIS event name specifically. Scoped per (email, event_name)
-     * rather than globally per email, since the same person can legitimately
-     * claim reimbursement for two different events they attended — the
-     * duplicate-payment risk this guards against is filing twice for the
-     * *same* event, not ever submitting more than once at all.
-     *
-     * Names are compared after normalizeEventName(). Requests saved before names were normalized can
-     * still hold doubled spaces, so the member's other open requests are compared the same way.
-     */
+    /** True if this email already has a non-Rejected, non-Discarded request for THIS event name specifically. */
     public function hasOpenOrPaidRequest($email, $eventName) {
         $email = strtolower(trim($email));
         $eventName = self::normalizeEventName($eventName);
@@ -177,9 +98,7 @@ class ReimbursementModel {
         return false;
     }
 
-    // ------------------------------------------------------------------
     // Amounts
-    // ------------------------------------------------------------------
 
     /** What the applicant claimed (the sum of their line items). */
     public function claimedAmountPaise($requestId) {
@@ -198,29 +117,7 @@ class ReimbursementModel {
         return (int) $stmt->fetchColumn();
     }
 
-    /**
-     * For the public /track lookup. Requires BOTH the tracking ID and the
-     * email it was submitted with — same reasoning as
-     * ApplicationModel::getApplicationByTrackingIdAndEmail(): a tracking ID
-     * alone is unguessable, but an email address often isn't a secret, so
-     * the pair is what keeps a single leaked/guessed value from being
-     * enough to pull up someone's request.
-     *
-     * Status-only, deliberately: no payment_method, upi_id, bank_account_*,
-     * or bank_ifsc. An applicant checking on their own request doesn't need
-     * those echoed back, and payment_reference is only ever surfaced once
-     * Paid — that's on your own successful payment, not a preview of it.
-     *
-     * approved_paise / paid_paise always hold a figure (falling back to the
-     * claimed total) so callers can compare them; the page decides when each
-     * is meaningful for the current status. The two *_amount_note columns are
-     * the reasons the applicant is meant to see. Staff-only internal notes
-     * are never selected here.
-     *
-     * Excludes 'Discarded' requests on purpose — see discard()'s docblock.
-     * A discarded request must look exactly like "no record found" here,
-     * the same way it never generates a notification.
-     */
+    /** For the public /track lookup. */
     public function getStatusForApplicant($trackingId, $email) {
         $stmt = $this->db->prepare(
             "SELECT tracking_id, event_name, event_date, total_amount_paise, status,
@@ -241,14 +138,7 @@ class ReimbursementModel {
         return $stmt->fetch() ?: null;
     }
 
-    /**
-     * Every reimbursement request this email has made, newest first, for
-     * the member dashboard. Same privacy rules as getStatusForApplicant():
-     * no payment details and no line items, and Discarded requests are left
-     * out so they look like "no record".
-     *
-     * paid_paise is only filled once the request is Paid; it is NULL before that.
-     */
+    /** Every reimbursement request this email has made, newest first, for the member dashboard. */
     public function listForMember($email) {
         $stmt = $this->db->prepare(
             "SELECT tracking_id, event_name, total_amount_paise, status, created_at,
@@ -264,14 +154,7 @@ class ReimbursementModel {
         return $stmt->fetchAll();
     }
 
-    /**
-     * For an APPLICANT looking up their own request by tracking ID — this
-     * is the one place payment fields are legitimately returned in full,
-     * since it's the applicant's own data. Never call this from an
-     * admin/organizer/finance-facing view; those go through
-     * listForAdminReview() or listForFinanceQueue() instead, which are
-     * scoped to what each role should see.
-     */
+    /** For an APPLICANT looking up their own request by tracking ID. */
     public function getByTrackingId($trackingId) {
         $stmt = $this->db->prepare("SELECT * FROM reimbursement_requests WHERE tracking_id = :t");
         $stmt->execute(['t' => $trackingId]);

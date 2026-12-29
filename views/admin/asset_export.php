@@ -6,12 +6,7 @@ require_once __DIR__ . '/../../includes/audit.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';
 require_once __DIR__ . '/../../models/AssetModel.php';
 
-/**
- * DCW Engage - gadget CSV export (/admin/asset-export?kind=reports|loans|inventory&period=2027-Q1).
- * Staff only (support_reviewer or owner). The file holds member names, serial numbers and costs, so every
- * download is written to the audit log. Nothing is stored on the server: the CSV is built and streamed.
- * Cells that start with = + - or @ get a leading apostrophe, so a spreadsheet never runs them as a formula.
- */
+/** Gadget CSV export (/admin/asset-export?kind=reports|loans|inventory&period=2027-Q1). */
 requireRole(['support_reviewer', 'owner']);
 
 $kind   = (string) ($_GET['kind'] ?? '');

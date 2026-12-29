@@ -1,41 +1,5 @@
 <?php
-/**
- * DCW Engage - Minimal, safe wikitext formatting for form descriptions
- * (see #44, reworking #41/#15 to match https://en.wikipedia.org/wiki/Help:Cheatsheet)
- *
- * Most of DCW's work is around wikis, so form descriptions use wikitext-style
- * syntax instead of Markdown — but still a small, closed subset of it, not a
- * full parser and not raw HTML, so admin-entered text can never put arbitrary
- * markup or CSS on a public page.
- *
- * Safety model: the input is htmlspecialchars()'d FIRST, so any literal
- * <, >, ", ' the admin typed becomes inert text/entities before any of our
- * own markup is inserted on top of it. Every pattern below only ever matches
- * on punctuation that survives escaping (', =, :, [, ], the escaped &#039;
- * entity), and only our own fixed set of replacement tags is ever emitted —
- * nothing an admin types can produce a tag or attribute of their own. Links
- * are restricted to http(s) URLs specifically so a javascript: URL can't
- * slip through.
- *
- * Supported syntax:
- *   '''bold'''
- *   ''italic''
- *   '''''bold italic'''''
- *   [https://example.com link text]   — http(s) only, opens in a new tab
- *   == Large heading ==               — must start and end the line
- *   === Medium heading ===            — must start and end the line
- *   : first indent                    — up to 3 levels (:, ::, :::)
- *   :: second indent
- *   ::: third indent
- *   * bullet item                     — consecutive * lines become one list
- *   # numbered item                   — consecutive # lines become one list
- *
- * This is intentionally not the real MediaWiki parser — no internal
- * [[links]], no nested lists (a run of `*`/`#` lines is always a single
- * flat list, regardless of how many stack up), no nested/overlapping
- * apostrophe runs beyond the three fixed widths above. Just enough of the
- * cheatsheet to cover what form descriptions need.
- */
+/** Minimal, safe wikitext formatting for form descriptions */
 class MiniWikiText {
     /** How far margin-left grows per indent level, in pixels. */
     const INDENT_STEP_PX = 24;
@@ -43,9 +7,7 @@ class MiniWikiText {
     /** Indent nests at most this many levels (see #44). */
     const MAX_INDENT_LEVEL = 3;
 
-    /**
-     * Render admin-entered description text to safe HTML.
-     */
+    /** Render admin-entered description text to safe HTML. */
     public static function render($text) {
         $lines = explode("\n", (string) $text);
         $htmlLines = [];
@@ -55,8 +17,7 @@ class MiniWikiText {
         foreach ($lines as $line) {
             $escaped = htmlspecialchars($line, ENT_QUOTES, 'UTF-8');
 
-            // '*'/'#' lines group into one <ul>/<ol>; switching marker or
-            // hitting any non-list line closes whatever's currently open.
+            // '*' and '#' lines group into one list.
             if (preg_match('/^([*#])\s*(.*)$/', $escaped, $m)) {
                 $listType = $m[1] === '*' ? 'ul' : 'ol';
                 if ($openListType !== null && $openListType !== $listType) {
@@ -96,9 +57,7 @@ class MiniWikiText {
                 continue;
             }
 
-            // Mirrors the plain nl2br() this replaced: a <br> between lines,
-            // but skipped right after a block line (heading/indent), which
-            // is already block-level and doesn't need one.
+            // Mirrors the plain nl2br this replaced: a <br> between lines, but skipped right after a block line.
             if (!$prevWasBlock && !empty($htmlLines)) {
                 $htmlLines[] = '<br>';
             }
@@ -113,17 +72,9 @@ class MiniWikiText {
         return implode("\n", $htmlLines);
     }
 
-    /**
-     * Bold / italic / link, applied within a single already-escaped line.
-     *
-     * Bold and italic both use the apostrophe, which htmlspecialchars()
-     * turns into the &#039; entity — so these patterns match runs of that
-     * entity, not a literal quote. Widest run (bold+italic) first, so it
-     * isn't partially consumed by the narrower bold/italic patterns.
-     */
+    /** Bold / italic / link, applied within a single already-escaped line. */
     public static function inline($escaped) {
-        // Links first, so a URL's own punctuation, or the link text's own
-        // apostrophes, never get misread as bold/italic markers afterward.
+        // Links first, so URL punctuation is not read as formatting.
         $escaped = preg_replace_callback(
             '/\[(https?:\/\/[^\s\]]+)\s+([^\]]+)\]/',
             function ($m) {
@@ -143,16 +94,7 @@ class MiniWikiText {
         return $escaped;
     }
 
-    /**
-     * Strip the syntax back to plain text. Used for previews — e.g. the
-     * homepage program card blurb — that truncate the description and must
-     * not show raw formatting punctuation (quotes/heading/indent/link
-     * markers) or risk cutting a tag in half.
-     *
-     * Operates on the raw (unescaped) input, since the output here is plain
-     * text, not HTML — same as render()'s inline(), just without the
-     * htmlspecialchars() detour.
-     */
+    /** Strip the syntax back to plain text. */
     public static function stripToPlainText($text) {
         $text = (string) $text;
         $text = preg_replace('/^={2,3}\s+(.*?)\s+={2,3}$/m', '$1', $text);

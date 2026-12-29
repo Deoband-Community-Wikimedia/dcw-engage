@@ -5,11 +5,7 @@ require_once __DIR__ . '/../../includes/app_log.php';
 require_once __DIR__ . '/../../models/MemberAuthModel.php';
 require_once __DIR__ . '/../../includes/mail/membership_mailer.php';
 
-/**
- * First-time password setup and "forgot password": the member gives their Member ID AND the email
- * on file, and if they match, a one-time link is emailed. The page says the same thing whether or not
- * they matched, so it cannot be used to find out who is a member.
- */
+/** First-time password setup and "forgot password". */
 $error = '';
 $notice = '';
 $memberId = '';

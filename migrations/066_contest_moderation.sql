@@ -1,5 +1,4 @@
 -- People stopped from a writing contest. contest_id NULL: every writing contest not yet over when it was made.
--- Lifting keeps the row, so who did what stays on record.
 CREATE TABLE IF NOT EXISTS `contest_blocks` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `contest_id` int(10) UNSIGNED DEFAULT NULL,

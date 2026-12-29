@@ -9,39 +9,7 @@ require_once __DIR__ . '/../../models/ReimbursementSettingsModel.php';
 require_once __DIR__ . '/../../models/InternetSupportModel.php';
 require_once __DIR__ . '/../../models/CommunityRecordsModel.php';
 
-/**
- * DCW Engage - one internet support or reimbursement request (/member/request?id=IS-... / RB-...).
- * Signed-in members only. The request is looked up with the SESSION email, never a typed one,
- * so a member can only open their own requests. Not-found looks the same whether the ID does
- * not exist or belongs to someone else.
- *
- * Open to every signed-in member, including expired ones: a request already in flight
- * must be finishable (reply to a reviewer, upload a receipt).
- *
- * Never shown here: payment details, the full phone number, uploaded receipts, internal staff notes.
- * The amounts shown are requested / approved / paid, with the reasons staff wrote for the member.
- *
- * Internet support, "Info Requested": the member gets an editable copy of what they submitted
- * (name, phone, operator, pack, price, validity, pack end date, reason, contributions, plans,
- * edits answer) and corrects it together with a note to the reviewer. The phone number is shown
- * masked and left blank to keep it. NOT editable: the Wikimedia username (it comes from the
- * verified profile when the request is made) and the Conversation Hours / technical-projects
- * answers (they always come from staff records; InternetSupportModel::resubmitDraft() keeps them
- * as stored whatever is posted).
- *
- * Reimbursement, "Info Requested": the member sees the reviewer's question, the date by
- * which they need to reply (ReimbursementModel::INFO_EXPIRY_DAYS days after the question; after that
- * bin/expire_info_requests.php closes the request as unsuccessful), and an editable copy of the claim.
- * They can fix the event name/date and, for every expense, the category, description, amount and
- * receipt (attach, replace or remove), and they can add or remove expenses. NOT editable: the payment
- * details (never shown). Receipt paths are never sent to the browser; the form only knows whether a
- * receipt is on file.
- *
- * Receipt uploads on resubmit: new files are saved first, then ReimbursementModel::resubmitDraft()
- * stores the claim. If anything fails, the new files are deleted again and the member is asked to pick
- * them again (a browser cannot refill a file input). If it works, files that were replaced, removed or
- * belonged to a deleted expense are deleted.
- */
+/** One internet support or reimbursement request (/member/request?id=IS-... / RB-...). */
 MemberSession::requireLogin();
 $member = MemberSession::current();
 $email  = strtolower((string) ($member['email'] ?? ''));
@@ -285,7 +253,6 @@ if ($isRb) {
     } elseif ($internet && $isPost && $action === 'resubmit_draft') {
         $reply = trim((string) ($_POST['reply'] ?? ''));
         // No wikimedia_username here on purpose: it is not editable after the request is made.
-        // The model also re-applies the locked attended_ch / tech_contributor values from the stored request.
         $postedDraft = [
             'applicant_name'   => trim((string) ($_POST['applicant_name'] ?? '')),
             'phone'            => trim((string) ($_POST['phone'] ?? '')),
@@ -334,7 +301,6 @@ if ($isRb) {
                 $internetDraft[$k] = (string) ($internetDraft[$k] ?? '');
             }
             // These two answers are always fixed (the model enforces it too).
-            // The form shows them as read-only text, so keep them on screen if the form comes back with an error.
             $chLocked = true;
             $keep = [];
             if ($chLocked) {
@@ -378,7 +344,6 @@ $yesNoSelect = function ($name, $val) use ($e) {
     return $h . '</select>';
 };
 // Same as $yesNoSelect, but shows the stored answer as read-only text when it is locked.
-// A request from before the eligibility questions existed has no stored answer, so it stays a select.
 $yesNoOrLocked = function ($name, $val, $locked) use ($e, $yesNoSelect) {
     if ($locked && $val !== '') {
         return '<input type="text" id="is-' . $e($name) . '" value="' . ($val === 'yes' ? 'Yes' : 'No') . '" readonly>'

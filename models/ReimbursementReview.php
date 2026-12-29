@@ -1,22 +1,10 @@
 <?php
-/**
- * DCW Engage - Reimbursements: what reviewers see and decide.
- * Part of ReimbursementModel, moved out unchanged (#391). It uses ReimbursementModel's $db, constants and helpers.
- */
+/** Reimbursements: what reviewers see and decide. */
 trait ReimbursementReview
 {
-    // ------------------------------------------------------------------
     // Admin/organizer: substance review (is the claim valid?)
-    // ------------------------------------------------------------------
 
-    /**
-     * How many claims need a reviewer right now: new ones, ones being looked at, and ones whose payment
-     * failed (they come back to the reviewers). Claims sent back to the applicant ('Info Requested') are
-     * left out, because the next move is theirs. Claims finance sent back to review are 'Submitted' again,
-     * so they are counted. This is the number behind the "reimbursements to review" badge on the
-     * Workspace dashboard; it matches what reimbursement_review.php shows as needing action.
-     * One COUNT query, no rows loaded.
-     */
+    /** How many claims need a reviewer right now: new ones, ones being looked at, and ones whose payment failed. */
     public function countAwaitingReview() {
         return (int) $this->db->query(
             "SELECT COUNT(*) FROM reimbursement_requests
@@ -24,29 +12,7 @@ trait ReimbursementReview
         )->fetchColumn();
     }
 
-    /**
-     * Full detail for admin/organizer substance review: line items and
-     * receipts included, but NO payment-execution fields at all —
-     * payment_method, upi_id, bank_account_name, bank_ifsc,
-     * bank_account_number_enc, payment_reference, paid_by, paid_at are all
-     * deliberately absent from this SELECT, not just hidden in the markup.
-     * "Nobody except finance sees payment details" has to be enforced at
-     * the query level: a column that's fetched but merely not printed can
-     * still leak through a future template change, a var_dump left in by
-     * mistake, or an error trace. An admin/organizer judging whether a
-     * claim is legitimate needs the amount, the event name, and the
-     * receipts — not how or where the money will be sent.
-     *
-     * Global now, not scoped to one event's config — one form covers every
-     * event, so this lists every request across all of them, and
-     * event_name (typed by the applicant) is just another column.
-     *
-     * Each request also carries its reviewer <-> applicant conversation
-     * under 'messages' (see getMessagesForReview()).
-     *
-     * approved_amount_paise is NULL until a reviewer has approved; for a
-     * 'Payment Failed' request it holds the amount approved the first time.
-     */
+    /** Full detail for admin/organizer substance review. */
     public function listForAdminReview($status = null) {
         $sql = "SELECT id, email, applicant_name, event_name, event_date,
                        total_amount_paise, approved_amount_paise, status, tracking_id,
@@ -70,9 +36,7 @@ trait ReimbursementReview
         foreach ($requests as &$req) {
             $req['line_items'] = $this->getLineItems($req['id']);
             $req['messages'] = $this->getMessagesForReview($req['id']);
-            // Informational only (see isEligible()'s docblock) — helps a
-            // reviewer spot the requests discard() exists for, but never
-            // blocks anything itself.
+            // Informational only — helps a reviewer spot the requests discard exists for, but never blocks anything itself.
             $req['previously_eligible'] = $this->isEligible($req['email']);
         }
 
@@ -88,13 +52,7 @@ trait ReimbursementReview
         return $stmt->fetchAll();
     }
 
-    /**
-     * Approve the claim for $amountPaise (null = approve the full claimed total).
-     * The amount may be below or above the claim. $amountNote is the reason the
-     * amount differs from the claim; the applicant sees it. Pass '' when the
-     * amount is unchanged. The caller is responsible for checking $amountPaise is
-     * positive, that a reason is given when it differs, and exceedsUpiLimit().
-     */
+    /** Approve the claim for $amountPaise (null = approve the full claimed total). */
     public function approveForPayment($requestId, $adminIdentifier, $amountPaise = null, $amountNote = '') {
         $amountNote = trim((string) $amountNote);
         $stmt = $this->db->prepare(
@@ -113,12 +71,7 @@ trait ReimbursementReview
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * True if approving $amountPaise would put a UPI claim above the UPI payout cap.
-     * Returns only a yes/no, never the payment method itself, so the reviewer side still
-     * sees no payment details. A reviewer may raise an amount above the claim, but
-     * not past what the claim's payout method allows.
-     */
+    /** True if approving $amountPaise would put a UPI claim above the UPI payout cap. */
     public function exceedsUpiLimit($requestId, $amountPaise) {
         $stmt = $this->db->prepare("SELECT payment_method FROM reimbursement_requests WHERE id = :id");
         $stmt->execute(['id' => (int) $requestId]);
@@ -126,13 +79,7 @@ trait ReimbursementReview
     }
 
     /**
-     * Reviewer corrects the event name. Same cleanup, length limit and one-claim-per-event
-     * rule as submission, so a rename can't be used to slip past the duplicate check.
-     * Only while the request is still open (not Approved for Payment, Paid, Rejected or Discarded).
-     *
-     * Returns null if the request isn't renameable any more,
-     * otherwise ['old' => string, 'new' => string, 'changed' => bool].
-     *
+     * Reviewer corrects the event name.
      * @throws \InvalidArgumentException on an empty/too long name or a duplicate
      */
     public function renameEvent($requestId, $newName) {
@@ -190,20 +137,7 @@ trait ReimbursementReview
         }
     }
 
-    /**
-     * Finance sends an approved claim BACK to the reviewers (for example an
-     * accidental approval, or a claim finance has doubts about). Moves
-     * 'Approved for Payment' -> 'Submitted', so it lands in the reviewers'
-     * "Awaiting review" list as if new, where they can approve, ask the
-     * applicant for information, reject or discard it again.
-     *
-     * The earlier approval is wiped (approved amount and its reason), so the
-     * reviewer decides afresh from the claimed total. $note is shown to the
-     * reviewers only. NO applicant email: like 'Payment Failed', this is
-     * finance-to-reviewer plumbing, and on the member side the request simply
-     * reads "In review" again. Returns false if the claim is no longer
-     * 'Approved for Payment' (someone else got there first).
-     */
+    /** Finance sends an approved claim BACK to the reviewers. */
     public function sendBackToReview($requestId, $financeIdentifier, $note) {
         $stmt = $this->db->prepare(
             "UPDATE reimbursement_requests
@@ -220,14 +154,7 @@ trait ReimbursementReview
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * The claim was reviewed and found invalid on its substance (wrong
-     * amount, missing receipt, expense not covered, etc). The applicant
-     * DID plausibly belong here, so they're notified — the caller
-     * (reimbursement_review.php) sends the rejection email after this
-     * returns true. Also allowed while 'Info Requested', for an applicant
-     * who never replies.
-     */
+    /** The claim was reviewed and found invalid on its substance. */
     public function reject($requestId, $adminIdentifier, $notes) {
         $stmt = $this->db->prepare(
             "UPDATE reimbursement_requests
@@ -238,20 +165,7 @@ trait ReimbursementReview
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * The request never should have counted as a real claim in the first
-     * place — spam, a duplicate, someone with no connection to any event
-     * and no plausible reason to be submitting. Unlike reject(), this is
-     * silent: the caller must NOT send the applicant any notification.
-     * $notes is optional internal context for the audit log, not something
-     * ever shown to the applicant.
-     *
-     * Because this is meant to be invisible to the applicant, it is also
-     * excluded from getStatusForApplicant() below — a discarded request
-     * looks identical to "no record found" from the tracking page, the
-     * same as it looks identical to "no notification sent" from their
-     * inbox. Silent means silent everywhere, not just in email.
-     */
+    /** The request never should have counted as a real claim in the first place. */
     public function discard($requestId, $adminIdentifier, $notes = null) {
         $stmt = $this->db->prepare(
             "UPDATE reimbursement_requests
@@ -262,16 +176,7 @@ trait ReimbursementReview
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * Close, as unsuccessful, every sent-back claim whose applicant hasn't replied within $days.
-     * "Sent back" time is the date of the reviewer's latest message on the claim (there is no
-     * separate column), so a claim with no reviewer message is never touched. Used by
-     * bin/expire_info_requests.php.
-     *
-     * Moves 'Info Requested' -> 'Rejected' with an applicant-visible note. Re-checks status and
-     * age in the UPDATE itself, so a reply that lands mid-run wins. Returns the closed requests
-     * (getForNotification() rows plus a 'note' key) so the caller can audit-log and email each applicant.
-     */
+    /** Close, as unsuccessful, every sent-back claim whose applicant hasn't replied within $days. */
     public function autoCloseStaleInfoRequests($days = self::INFO_EXPIRY_DAYS) {
         $days = max(1, (int) $days);
         $stale = "r.status = 'Info Requested'

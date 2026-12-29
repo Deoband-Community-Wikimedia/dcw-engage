@@ -1,8 +1,4 @@
-"""
-End-to-end check of /admin/application-review: the queue, one application, every action, the scholarship
-panels, the CSV and saved filters. Needs the throwaway database from tests/e2e/setup.php.
-Set SNAPSHOT=<file> to also write every response (tokens and times masked), to compare two versions of the page.
-"""
+"""End-to-end check of /admin/application-review: the queue, one application, every action, the scholarship panels, the CSV and saved filters."""
 import os, re, subprocess, sys, time, json, requests
 
 REPO = os.environ.get('REPO', os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))

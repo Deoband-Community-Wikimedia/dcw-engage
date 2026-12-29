@@ -7,14 +7,9 @@ require_once __DIR__ . '/../../models/FormModel.php';
 require_once __DIR__ . '/../../models/ApplicationModel.php';
 require_once __DIR__ . '/../../models/NotesModel.php';
 
-// The workspace page only hides the forms grid from other roles; that is
-// tidiness, not security. This is the actual gate: everything below can read
-// every applicant's data, change statuses, email applicants, and close or
-// delete the form. Finance and support staff have no business here.
+// The workspace page only hides the forms grid from other roles; that is tidiness, not security.
 Auth::requireLogin();
-// Reviewers and chapter coordinators get in the door, but only for membership
-// forms: the per-form check below (FormModel::userCanOpen) is what keeps them
-// off the rest, and keeps a coordinator to their own chapters.
+// Reviewers and chapter coordinators get in the door, but only for membership forms.
 requireRole(['owner', 'organizer', 'membership_reviewer', 'membership_coordinator']);
 
 $formId = $_GET['id'] ?? null;
@@ -29,50 +24,32 @@ $form = $formModel->getFormById($formId);
 if (!$form)
     engage_error("Form not found.", 404);
 
-// Membership forms: membership reviewers and owners (every chapter), and
-// membership coordinators (their own chapters only). Every other form:
-// organizers and owners only. Same response as a missing form, so nobody can
-// tell whether a form they can't open exists. The dashboard hiding tiles is
-// only tidiness; this is the real check.
+// Membership forms: membership reviewers and owners, and membership coordinators.
 if (!FormModel::userCanOpen($form)) {
     engage_error("Form not found.", 404);
 }
 
-// Anyone who can open this form may close and re-open it, and set, extend or
-// remove its deadline (extending a deadline re-opens a form that closed by
-// deadline, so it carries the same permission as re-opening). Deleting stays
-// with organizers and owners (owners only for membership forms); editing the
-// schema also goes to the chapter's coordinator for membership forms.
+// Anyone who can open this form may close and re-open it, and set, extend or remove its deadline.
 $canManageForm = FormModel::userCanDelete($form);
 $canEditSchema = FormModel::userCanEdit($form);
 
-// Membership forms are view/export/notes only here; decisions happen in
-// /admin/membership-review (see the POST guard below).
+// Membership forms are view/export/notes only here; decisions happen in /admin/membership-review.
 $isMembershipForm = FormModel::isMembershipType($form['form_type']);
 
 // Statuses this page is allowed to set. Anything else in a POST is ignored.
 $allowedStatuses = ['New', 'Under Review', 'Accepted', 'Rejected'];
 
 // Ids of the applications that belong to THIS form, and each one's current status.
-// The model calls below take an application id on its own, so without this check a
-// crafted POST could change, email about, or annotate an application from another form.
-// A Draft is still being written (or was sent back) by the applicant: it cannot be decided
-// here, so Draft ids are refused by the status handlers below.
 $statusById = $appModel->statusMapByForm($formId);
 $ownedIds = array_keys($statusById);
 
-// Determine the fields with a fixed set of answers (dropdown, radio, rating) in the schema (used to build filter dropdowns).
-// Defined early so it's available both to buildFilterQueryString() below
-// and to the POST handler's redirects further down.
+// Determine the fields with a fixed set of answers in the schema.
 $selectFields = array_filter($form['schema']['fields'] ?? [], fn($f) => in_array($f['type'] ?? '', ['select', 'radio', 'rating'], true));
 foreach ($selectFields as $i => $sf) {
     if ($sf['type'] === 'rating') $selectFields[$i]['options'] = FormModel::RATING_VALUES;
 }
 
-/**
- * Rebuilds the current filter query string (status, any dynamic field filters and the page)
- * so filters can be preserved across redirects after actions like bulk update.
- */
+/** Keeps list filters across redirects. */
 function buildFilterQueryString()
 {
     global $selectFields;
@@ -89,11 +66,7 @@ function buildFilterQueryString()
     return $params ? '&' . http_build_query($params) : '';
 }
 
-/**
- * Spreadsheet apps run a cell that starts with = + - @ (or a tab/CR) as a
- * formula. Applicants and organizers control what ends up in an export, so
- * prefix those cells with an apostrophe to force them to plain text.
- */
+/** Spreadsheet apps run a cell that starts with = + - @ (or a tab/CR) as a formula. */
 function csvSafeCell($val)
 {
     if (is_string($val) && $val !== '' && strpbrk($val[0], "=+-@\t\r") !== false) {
@@ -130,15 +103,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         engage_error('This page expired. Go back, reload it and try again.', 403);
 
     if (isset($_POST['action'])) {
-        // Close/re-open is open to anyone who can open this form (so reviewers and
-        // coordinators can close and re-open membership forms). Deleting stays with managers.
+        // Close/re-open is open to anyone who can open this form.
         if ($_POST['action'] === 'delete_form' && !$canManageForm) {
             engage_error("Not allowed.", 403);
         }
 
-        // Membership applications are handled only in Membership review, which
-        // creates the member record, logs the decision and sends the right email.
-        // Status changes and notes are refused here for membership forms.
+        // Membership applications are handled only in Membership review.
         if ($isMembershipForm && in_array($_POST['action'], ['update_applicant_status', 'bulk_update_status', 'add_note'], true)) {
             engage_error("Membership applications are handled in Membership review.", 403);
         }
@@ -149,9 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header("Location: /admin/form_manager?id=" . $formId);
             exit;
         } elseif ($_POST['action'] === 'extend_deadline' || $_POST['action'] === 'remove_deadline') {
-            // The model re-checks permission and that the new deadline is in the future
-            // and later than the current one. The typed value is read as IST and stored as UTC.
-            // Its messages are written to be shown.
+            // The model re-checks permission and that the new deadline is in the future and later than the current one.
             $removing = $_POST['action'] === 'remove_deadline';
             try {
                 $formModel->extendDeadline($formId, $removing ? null : trim((string) ($_POST['new_deadline'] ?? '')));
@@ -172,9 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $applicantNote = trim($_POST['applicant_note'] ?? '');
 
             $changed = 0;
-            // Only an application of this form that is still open (New, Submitted, Under Review) can be
-            // decided here, and only if the status really changes: a decided application stays decided,
-            // so nobody gets a second or contradicting email. The model checks this in one guarded UPDATE.
+            // Only an application of this form that is still open can be decided here, and only if the status really changes.
             if (
                 in_array($targetAppId, $ownedIds, true)
                 && in_array($newStatus, $allowedStatuses, true)
@@ -182,9 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ) {
                 $changed = 1;
 
-                // Let the applicant know the moment a decision is made. Not fired
-                // for 'New' since that's just the default/unreviewed state, not
-                // an outcome.
+                // Let the applicant know the moment a decision is made.
                 if (in_array($newStatus, ['Under Review', 'Accepted', 'Rejected'])) {
                     $target = $appModel->getApplicationById($targetAppId);
                     if ($target) {
@@ -211,8 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $changedIds = [];
             if (!empty($selectedIds) && in_array($newBulkStatus, $allowedStatuses, true)) {
                 @set_time_limit(300);   // each decision sends an email
-                // Same rule as a single change: only still-open applications, and only real changes, are
-                // updated and emailed. Already-decided ones in the selection are skipped and counted.
+                // Same rule as a single change: only still-open applications, and only real changes, are updated and emailed.
                 foreach ($selectedIds as $id) {
                     if ($appModel->updateStatusIfOpen($id, $newBulkStatus, $formId)) $changedIds[] = $id;
                 }
@@ -275,8 +238,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'export') {
     $output = fopen('php://output', 'w');
 
     // Dynamic headers based on Schema + default ones.
-    // "Applicant name" comes from the applications table (the name given when the email was verified),
-    // so it is present even on forms that no longer have a name question of their own.
     $headers = ['Tracking ID', 'Applicant name', 'Email', 'Status', 'Date Submitted'];
     $fields = [];
     foreach (FormModel::schemaFields($form['schema']) as $f) {
@@ -339,9 +300,6 @@ $pageUrl = function (int $p) use ($formId, $filterStatus, $activeFieldFilters): 
 $fid = htmlspecialchars((string) $formId, ENT_QUOTES, 'UTF-8');
 
 // Deadline state for the header and the deadline section.
-// $form was loaded before any POST; after a successful change the page redirects,
-// so this always reflects the database on a normal render.
-// The stored deadline is UTC. It is shown, and typed into the extend box, in IST.
 $deadlineAt = $form['deadline_at'] ?? null;
 $hasDeadline = !empty($deadlineAt);
 $deadlinePassed = FormModel::closedByDeadline($form);                 // switched on, but past its deadline
@@ -352,8 +310,7 @@ $deadlineInputValue = ($hasDeadline && !$deadlinePassed) ? FormModel::utcToIstIn
 // Earliest time the picker allows: now, in IST.
 $deadlineMin = (new DateTimeImmutable('now', new DateTimeZone(FormModel::DISPLAY_TZ)))->format('Y-m-d\TH:i');
 
-// Public link to the form: the configured site address when there is one (so it is https on a live site),
-// otherwise the address this page was opened on.
+// Public link to the form.
 $appConfig = require __DIR__ . '/../../includes/config.php';
 $baseUrl = rtrim((string) ($appConfig['app']['url'] ?? ''), '/');
 if ($baseUrl === '') {
@@ -542,9 +499,7 @@ engage_header([
                 <?php foreach ($applications as $app):
                     $statusClass = 'status-' . str_replace(' ', '-', $app['status']);
                     $isDraft = $app['status'] === 'Draft';
-                    // Everything the "View data" window needs, as ONE JSON value in a data attribute.
-                    // htmlspecialchars() makes it safe inside the attribute, and the browser hands the exact
-                    // JSON back, so nothing an applicant typed can ever run as code.
+                    // All 'View data' content as one JSON attribute.
                     $viewPayload = json_encode([
                         'data'  => $app['form_data'],
                         'name'  => $app['applicant_name'],

@@ -1,21 +1,7 @@
 <?php
 require_once __DIR__ . '/dates.php';
 
-// includes/goodies_orders_admin.php
-// The Orders tab of /admin/goodies: moving an order along, refunding part of it, and recording HOW it is sent.
-//
-// An order can hold several goodies (a cart). Each line shows what was ordered and what is still to ship.
-//   "Refund…" on a line   refunds some or all of that line's units (for example the item is out of stock) and
-//                         the rest of the order is shipped as normal. Possible until the order is Shipped.
-//                         "Return to stock" puts the units back in stock: leave it OFF when the reason is stock.
-//   "Cancel and refund"   refunds every unit still open and cancels the order.
-// "Mark shipped" opens a small form:
-//   - Courier:  the courier, the consignment (AWB) number and, if you have one, the courier's tracking link
-//   - By hand:  who hands it over, and where or when (for example at an event)
-// The member is emailed either way (never the address) and sees the same details on My orders.
-// If that email does not go out, the order shows "Send email again".
-//
-// Needs goodies_flash() and gd_h() from goodies.php, and PointsModel (setRedemptionStatus, refundItem, resendDispatchEmail).
+// includes/goodies_orders_admin.php The Orders tab of /admin/goodies.
 
 /** Handle order_status, order_refund and order_resend. For order_refund the posted "id" is the ITEM id. */
 function goodies_orders_post(string $do, PointsModel $model, string $actor): void

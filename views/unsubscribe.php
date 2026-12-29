@@ -6,22 +6,7 @@ require_once __DIR__ . '/../includes/unsubscribe.php';
 require_once __DIR__ . '/../models/MemberBulkMailModel.php';
 require_once __DIR__ . '/../includes/engage_page.php';
 
-/**
- * DCW Engage - unsubscribe from bulk announcements (/unsubscribe?m=<Member ID>&t=<token>).
- *
- * Public: the link in an announcement email is the only way in. The signed token (includes/unsubscribe.php) is the
- * proof, so there is no sign-in and no CSRF field: a request without the right token for that Member ID changes nothing.
- *
- *   GET   shows the choice. It never changes anything, so a mail scanner that opens the link does not unsubscribe anyone.
- *   POST  action=unsubscribe | resubscribe, from the buttons on this page.
- *   POST  List-Unsubscribe=One-Click, which Gmail, Yahoo and others send for their own "Unsubscribe" button (RFC 8058).
- *
- * Only announcements are affected. Emails about the member's own account (sign-in codes, reminders, membership and
- * reimbursement mail) and one-to-one messages from staff keep coming, and the page says so.
- *
- * A bad or missing token gets one plain "not valid" page (400), the same for every reason, so it cannot be used to
- * find out which Member IDs exist. Requests per IP are limited.
- */
+/** Unsubscribe from bulk announcements (/unsubscribe?m=<Member ID>&t=<token>). */
 $memberId = BulkUnsubscribe::cleanId((string) ($_GET['m'] ?? $_POST['m'] ?? ''));
 $token    = (string) ($_GET['t'] ?? $_POST['t'] ?? '');
 

@@ -3,22 +3,7 @@ require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/PublicDirectoryCache.php';
 
-/**
- * DCW Engage - striking members off (table member_strikes, see member_strikes.sql).
- *
- * A strike belongs to a Member ID, so it covers every chapter that person holds. While it is in force:
- *   - MemberSession::check() ends their session and refuses new ones,
- *   - MemberAuthModel::authenticate() answers 'struck' (after a correct password) and sends no reset links,
- *   - their card is retired and the public check page shows "Card not valid" (same as an unknown card),
- *   - MemberModel::approve() refuses applications from them,
- *   - they are removed from the public members list (/members) at once.
- * Reinstating lifts it. They get a fresh card on their next visit (the old one stays dead).
- *
- * Who may strike is decided by the page (reviewers and owners). This class only stores and answers.
- * Reads fail soft: if the table is missing, nobody counts as struck and the problem is logged, so
- * deploying before running the SQL does not take member pages down.
- * The one exception is activeIdsStrict(), used by the public members list, which fails closed.
- */
+/** Striking members off (table member_strikes, see member_strikes.sql). */
 class MemberStrikeModel
 {
     private PDO $db;
@@ -84,10 +69,7 @@ class MemberStrikeModel
         return $out;
     }
 
-    /**
-     * [MEMBER ID => true] for every strike in force. Unlike the other reads this THROWS on failure,
-     * so a public page can fail closed instead of listing struck-off people.
-     */
+    /** Member IDs with a strike in force. */
     public function activeIdsStrict(): array
     {
         $ids = $this->db->query('SELECT member_id FROM member_strikes WHERE lifted_at IS NULL')
@@ -113,10 +95,7 @@ class MemberStrikeModel
 
     // ---- Writing ---------------------------------------------------------------------------------
 
-    /**
-     * Strike a Member ID off. In one transaction: record it, retire the live card, and cancel any unused
-     * set-password / reset links. Throws InvalidArgumentException with a plain message.
-     */
+    /** Strike a Member ID off. */
     public function strike(string $memberId, string $reason, string $by): void
     {
         $memberId = self::norm($memberId);

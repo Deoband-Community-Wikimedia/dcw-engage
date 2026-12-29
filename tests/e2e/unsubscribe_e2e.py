@@ -1,19 +1,4 @@
-"""
-Runtime check of the bulk-email unsubscribe link against a real database and web server.
-
-Starts `php -S`, then checks:
-  - GET /unsubscribe never changes anything; POST does; one-click POST (RFC 8058) works
-  - a bad token, a wrong member's token and an unknown member all get the same plain "not valid" page and change nothing
-  - the page is private (no-store, no-referrer), has no inline script, and is rate-limited per IP
-  - the opt-out table missing gives a clear 503, not a crash or a silent "done"
-  - the bulk email page shows the count, the preview shows the footer, queueing leaves opted-out members out and is
-    refused when the links could not work
-  - the cron skips a member who unsubscribes after the message was queued
-
-Needs: MariaDB with database.sql loaded, a throw-away includes/config.php (two_factor_required false), an owner
-owner@example.org / OwnerPass123 and members A00000001-A00000003 (see tests/e2e/csp_crawl.py for the same set-up).
-Run: python3 tests/e2e/unsubscribe_e2e.py        (REPO=/path/to/another/checkout)
-"""
+"""Runtime check of the bulk-email unsubscribe link against a real database and web server."""
 import os, re, subprocess, sys, time, html
 import requests
 

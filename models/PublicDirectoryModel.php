@@ -5,25 +5,7 @@ require_once __DIR__ . '/PublicDirectoryCache.php';
 require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 
-/**
- * DCW Engage - the public members directory (/members).
- *
- * Everyone with a verified Wikimedia username is listed, current members and alumni, with their clubs.
- * Left out: struck-off members, and anyone who opted out (table member_directory_optout).
- * A third group, 'legacy', holds people imported once from the old Meta-Wiki list (table legacy_members)
- * who have no verified username on Engage yet. A legacy entry disappears as soon as the same username
- * is on Engage, whether listed, struck off or opted out, so opt-outs and strikes always win.
- * Only Wikimedia usernames and club keys leave this class through build() / cached().
- * No Member ID, email, real name or date.
- *
- * People are merged by username (exact, case-sensitive, underscores read as spaces). If ANY Member ID
- * behind a username is struck off or opted out, the whole username is hidden, so a second ID can
- * never leak it. (member_profile already allows a username on one Member ID only, so this is a backstop.)
- *
- * build() fails CLOSED: if a strike or opt-out lookup fails it throws, and the page shows an error
- * rather than risk listing someone who must not be listed. The small read helpers used by the
- * profile page and the admin page fail soft.
- */
+/** The public members directory (/members). */
 class PublicDirectoryModel
 {
     const TTL = 300;   // seconds the public page may be served from cache
@@ -48,11 +30,7 @@ class PublicDirectoryModel
 
     // ---- The public list -------------------------------------------------------------------------
 
-    /**
-     * ['current' => [...], 'alumni' => [...]], each entry:
-     *   ['name' => 'Example User', 'clubs' => ['amu', 'generic'], 'former' => ['jamia']]
-     * For alumni 'clubs' is empty and 'former' lists what they belonged to.
-     */
+    /** Current and alumni members for the public directory. */
     public function build(): array
     {
         $struck   = (new MemberStrikeModel())->activeIdsStrict();   // throws on failure
@@ -149,14 +127,7 @@ class PublicDirectoryModel
         AuditLog::activity('member.directory_legacy_removed', (string) $name, null, $by);
     }
 
-    /**
-     * Change one legacy person: rename them and/or set exactly which clubs they show under.
-     * $id is any one of their legacy_members rows. Rows are matched by nameKey(), the same way
-     * build() merges them. A manual override: it lasts only until the same username appears on Engage.
-     *
-     * NOTE: the INSERT below sets only username and chapter. If legacy_members has other NOT NULL
-     * columns without a default, add them here.
-     */
+    /** Change one legacy person: rename them and/or set exactly which clubs they show under. */
     public function updateLegacy(int $id, string $username, array $chapters, string $by): void
     {
         $new = self::nameKey($username);
@@ -279,11 +250,7 @@ class PublicDirectoryModel
 
     // ---- For organisers --------------------------------------------------------------------------
 
-    /**
-     * Numbers and the opt-out list for the admin page. Fails soft: a problem in one part leaves that
-     * part empty and is logged.
-     * ['current' => int|null, 'alumni' => int|null, 'optedOut' => [rows], 'noUsername' => int|null]
-     */
+    /** Numbers and the opt-out list for the admin page. */
     public function overview(): array
     {
         $o = ['current' => null, 'alumni' => null, 'legacyShown' => null, 'legacy' => [], 'optedOut' => [], 'noUsername' => null];

@@ -1,22 +1,5 @@
 <?php
 // includes/mail/MemberMessageMail.php
-//
-// A message typed by a support reviewer or owner on /admin/email-member and sent to one member,
-// optionally with one PDF attached (for example a support letter).
-//
-// Rules this class keeps:
-//   * No Reply-To is set, so no staff address ever reaches the member. The email ends with a support block telling
-//     the member to sign in and write to DCW Support (/member/talk), with a button to it.
-//   * The standard footer ("This is an automated message; please do not reply.") is added by CoreMail, as before.
-//   * The attachment is read from the path given (PHP's own temporary upload file) while the email is sent.
-//     Nothing is copied or stored by this class.
-//   * The attachment is always named "<Member name> - <Document name>.pdf". The uploaded file's own name is ignored.
-//   * The message may use a few Markdown-style marks, written by the reviewer in plain text: **bold**, *italic*,
-//     "- " or "* " bullet lines, "1. " numbered lines and [text](https://...) links (https: and mailto: only).
-//     Everything is escaped before any mark is turned into HTML, so typed HTML or script can never reach the member.
-//     The plain-text part of the email and the inbox preview line show the same text without the marks.
-//   * Returns true only when a message really went out. dev_result is false, so the caller tells the reviewer it
-//     was not sent in dev mode instead of reporting a send that never happened.
 
 require_once __DIR__ . '/CoreMail.php';
 
@@ -38,10 +21,7 @@ class MemberMessageMail {
         ];
     }
 
-    /**
-     * The attachment's final file name, exactly as the member receives it ("<Member name> - <Document>.pdf").
-     * The controller uses this for the audit log, so the log and the email can never disagree.
-     */
+    /** The attachment's final file name, exactly as the member receives it ("<Member name> - <Document>.pdf"). */
     public static function attachmentName($memberName, array $attachment): string {
         return self::fileName((string) $memberName, self::documentLabel($attachment));
     }
@@ -140,36 +120,18 @@ class MemberMessageMail {
         return [$subject, $html, $alt, $fileName];
     }
 
-    /**
-     * What the member will see, for the Preview button: ['html' => the whole email as it is sent,
-     * 'file' => the attachment's file name or '']. Nothing is sent and no file is read.
-     */
+    /** What the member will see, for the Preview button. */
     public static function preview($name, $subject, $message, ?array $attachment = null, ?string $unsubscribeUrl = null): array {
         [, $html, , $fileName] = self::build($name, $subject, $message, $attachment, $unsubscribeUrl);
         return ['html' => CoreMail::template($html, 'A message from the DCW team'), 'file' => $fileName];
     }
 
-    /**
-     * ($email, $name, $subject, $message, $attachment = null)
-     *   $subject, $message  typed by the reviewer; escaped here (the subject is never HTML-escaped, but control
-     *                       characters are removed so it cannot carry extra headers)
-     *   $attachment         null, or [
-     *                         'path'      => temp file,
-     *                         'doc_type'  => key from documentTypes() (unknown keys fall back to "Document"),
-     *                         'doc_other' => text typed when doc_type is "other" (optional),
-     *                         'type'      => MIME type (optional, default application/pdf)
-     *                       ]
-     *   $unsubscribeUrl     null, or the member's link from BulkUnsubscribe::url() (bulk announcements only)
-     */
+    /** $subject, $message  typed by the reviewer. */
     public static function send($email, $name, $subject, $message, ?array $attachment = null, ?string $unsubscribeUrl = null) {
         return CoreMail::send(self::outgoing($email, $name, $subject, $message, $attachment, $unsubscribeUrl));
     }
 
-    /**
-     * Everything send() hands to CoreMail::send(), without sending it: recipient, subject, html, plain text and
-     * the attachment (with its final file name). send() is exactly CoreMail::send(outgoing(...)), so a test can
-     * read the file name the member will receive here and compare it with what the audit log records.
-     */
+    /** Everything send hands to CoreMail::send, without sending it. */
     public static function outgoing($email, $name, $subject, $message, ?array $attachment = null, ?string $unsubscribeUrl = null): array {
         [$subject, $html, $alt, $fileName] = self::build($name, $subject, $message, $attachment, $unsubscribeUrl);
 
@@ -209,15 +171,7 @@ class MemberMessageMail {
 
     // ---- Message formatting ---------------------------------------------------------------------------------
 
-    /**
-     * The typed message as email HTML (inline styles only). Supported: **bold**, *italic*, bullet lines
-     * ("- item" or "* item"), numbered lines ("1. item") and [text](https://example.org) or [text](mailto:a@b.org)
-     * links. A blank line starts a new paragraph; a single line break stays a line break.
-     *
-     * Safe by construction: the text is escaped first, and only then are marks turned into a fixed set of tags,
-     * so no typed HTML survives. A link whose address is not https: or mailto: is left as the text typed.
-     * Marks that are not closed (one lone "**", a "*" used as a multiplication sign) stay as typed.
-     */
+    /** The typed message as email HTML (inline styles only). */
     public static function renderMessage($message): string {
         $blocks = self::blocks((string) $message);
         $html = '';
@@ -239,10 +193,7 @@ class MemberMessageMail {
         return $html;
     }
 
-    /**
-     * The same message as plain text, for the text part of the email: marks removed, a link shown as
-     * "text (address)", bullets as "- ", numbers kept.
-     */
+    /** The same message as plain text, for the text part of the email. */
     public static function plainMessage($message): string {
         $out = [];
         foreach (self::blocks((string) $message) as [$type, $items, $start]) {
@@ -256,10 +207,7 @@ class MemberMessageMail {
         return implode("\n\n", $out);
     }
 
-    /**
-     * Splits the message into blocks: ['p'|'ul'|'ol', [line, ...], first number (for 'ol')].
-     * Control characters other than line breaks are dropped.
-     */
+    /** Splits the message into blocks: ['p'|'ul'|'ol', [line, ...], first number (for 'ol')]. */
     private static function blocks(string $message): array {
         $message = (string) preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/u', '', str_replace(["\r\n", "\r"], "\n", $message));
         $blocks = [];
@@ -284,10 +232,7 @@ class MemberMessageMail {
         return $blocks;
     }
 
-    /**
-     * One line with its marks applied. $html: escape, then produce tags; otherwise produce plain text.
-     * Links are set aside first so their addresses are never touched by the bold and italic rules.
-     */
+    /** One line with its marks applied. */
     private static function inline(string $text, bool $html): string {
         if ($html) $text = CoreMail::e($text);
         $kept = [];

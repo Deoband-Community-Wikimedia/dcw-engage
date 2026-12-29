@@ -20,28 +20,7 @@ require_once __DIR__ . '/../../includes/finance_view.php';
 
 Auth::requireLogin();
 
-// Each flag mirrors the exact requireRole() call on the page it links to, so
-// a link only ever appears for someone who can actually get past its gate:
-//   application_review.php   -> requireRole(['organizer', 'owner'])   (program, scholarship and swag forms; membership and feedback forms are left out)
-//   feedback_review.php      -> requireRole(['owner', 'organizer'])   (responses to feedback forms; has its own Feedback tab here)
-//   event_cards.php          -> requireRole(['organizer', 'owner'])   (event participation cards; has its own Events tab here)
-//   reimbursement_review.php -> requireRole(['support_reviewer', 'owner'])
-//   internet_review.php      -> requireRole(['support_reviewer', 'owner'])
-//   email_member.php         -> requireRole(['support_reviewer', 'owner'])   (email a member, optional PDF; in the Volunteer support tab)
-//   goodies.php              -> support_reviewer or owner (checked with Auth::hasAnyRole inside the view)
-//   assets.php               -> requireRole(['support_reviewer', 'owner'])   (gadgets: inventory, loans; has its own Gadgets tab here)
-//   finance/queue.php        -> requireRole(['finance', 'owner'])   (combined: reimbursements + internet support)
-//   finance/closed.php       -> requireRole(['finance', 'owner'])
-//   membership_review.php    -> requireRole(['membership_coordinator', 'membership_reviewer', 'owner'])   (organizers: forms only)
-//                               Member card PDFs are reached from there (Members tab, or inside an application).
-//   community_records.php    -> requireRole(['membership_reviewer', 'owner'])   (Conversation Hour attendance, technical contributors)
-//   public_directory.php     -> requireRole(['membership_reviewer', 'organizer', 'owner'])   (who is on the public /members page)
-//   team.php                 -> Auth::requireOwner()   (invites, roles and coordinator chapters)
-//   member_support.php       -> requireRole(['member_support', 'owner'])   (shown as "DCW Support")
-//   tech-issues.php, tech-diagnostics.php -> tech_require_staff()   (technical_manager, owner)
-//   report-problem.php       -> any signed-in team account
-// Auth::role() is only the PRIMARY role. An account can hold several, and
-// requireRole() grants access when ANY matches, so use hasAnyRole() here too.
+// Each flag mirrors the role check of the page it links to.
 $canReviewApplications   = Auth::hasAnyRole(['organizer', 'owner']);
 $canReadFeedback         = Auth::hasAnyRole(['organizer', 'owner']);   // mirrors feedback_review.php
 $canManageEventCards     = Auth::hasAnyRole(['organizer', 'owner']);   // mirrors event_cards.php
@@ -58,10 +37,7 @@ $canWorkTech             = Auth::hasAnyRole(TechIssueModel::STAFF_ROLES);
 $canManageRecords        = Auth::hasAnyRole(['membership_reviewer', 'owner']);   // mirrors community_records.php
 $canManageDirectory      = Auth::hasAnyRole(['membership_reviewer', 'organizer', 'owner']);   // mirrors public_directory.php
 
-/**
- * Runs one count. Returns null when it cannot be read (a table or migration is missing), so that badge is simply
- * left out instead of breaking the page. null = "no number shown"; 0 = "All clear".
- */
+/** Runs one count. */
 function dash_count(callable $f): ?int
 {
     try {
@@ -80,9 +56,7 @@ try {
     $techWaiting = $techModel->awaitingReporter('team', strtolower((string) Auth::email()));
 } catch (Throwable $e) { app_log_ignored('dashboard.php:47', $e); /* tables not created yet */ }
 
-// Goodies: awards waiting for a second reviewer, new orders, and members' claims for points. Each one is a number on
-// its own row, and together they are the badge on the Goodies tab. If the goodies tables (or the claims migration)
-// have not been created yet, that number is simply left out (null).
+// Goodies: awards waiting for a second reviewer, new orders, and members' claims for points.
 $goodiesAwards = $goodiesOrders = $goodiesClaims = null;
 if ($canManageGoodies) {
     try {
@@ -94,11 +68,7 @@ if ($canManageGoodies) {
 }
 $goodiesWaiting = (int) $goodiesAwards + (int) $goodiesOrders + (int) $goodiesClaims;
 
-// Gadgets: loans waiting for the member to accept the agreement, open loans, borrow requests nobody has decided yet,
-// quarterly reports that are flagged or overdue, recalled gadgets past their return date, and recall replies waiting
-// for an answer. A count that cannot be read (tables not created yet) stays null and is left out. Requests, reports,
-// overdue recalls and recall replies are the reviewer's move, so those make up the tab badge; loans waiting for the
-// member to accept the agreement are the member's move.
+// Gadget items that need attention.
 $assetsAwaiting = $assetsOpen = $assetRequests = $assetReports = $assetRecalls = $assetReplies = $assetPickups = $assetDefaults = null;
 if ($canManageAssets) {
     $assetsAwaiting = dash_count(fn() => (new AssetModel())->awaitingAckCount());
@@ -112,8 +82,7 @@ if ($canManageAssets) {
 }
 $assetsWaiting = (int) $assetRequests + (int) $assetReports + (int) $assetRecalls + (int) $assetReplies + (int) $assetPickups + (int) $assetDefaults;
 
-// Volunteer support, finance side: approved claims awaiting payment, recharges to do, receipts to check. The same
-// lists the finance queue shows, so the numbers here always match it.
+// Volunteer support, finance side: approved claims awaiting payment, recharges to do, receipts to check.
 $financeReimb = $financeRecharge = $financeReceipts = null;
 if ($canProcessFinance) {
     $financeReimb    = dash_count(fn() => count((new ReimbursementModel())->listForFinanceQueue()));
@@ -123,8 +92,7 @@ if ($canProcessFinance) {
 $financeKnown = array_filter([$financeReimb, $financeRecharge, $financeReceipts], fn($v) => $v !== null);
 $financeTotal = $financeKnown ? (int) array_sum($financeKnown) : null;
 
-// Contest prizes ready to pay: cash prizes with a UPI ID, and vouchers the winner has chosen (the same rule the
-// /finance/contest-prizes page uses to show "Mark sent"). Winners still to add their details are not counted.
+// Contest prizes ready to pay: cash prizes with a UPI ID, and vouchers the winner has chosen.
 $contestPrizes = null;
 if ($canProcessFinance) {
     $contestPrizes = dash_count(fn() => count(array_filter(
@@ -133,16 +101,7 @@ if ($canProcessFinance) {
     )));
 }
 
-// Volunteer support, reviewer side, and DCW Support conversations. Each number mirrors what the matching page lists
-// as needing someone right now, so the badge here always matches that page:
-//   reimbursements   Submitted, Under Review and Payment Failed (ReimbursementModel::countAwaitingReview). Claims sent
-//                    back to the applicant are not counted: the next move is theirs.
-//   internet support Submitted and Recharge Failed, the same split internet_review.php makes. Requests waiting on the
-//                    applicant are not counted. This reads the review list and counts it; a countAwaitingReview() on
-//                    InternetSupportModel would avoid loading the rows.
-//   conversations    not closed and the member wrote last (MemberTicketModel::countAwaitingStaff). Conversations about
-//                    staff are counted for owners only, as on the DCW Support page.
-// A count that cannot be read stays null and is simply left out.
+// Volunteer support, reviewer side, and DCW Support conversations.
 $reimbReview = $internetReview = $ticketsOpen = null;
 if ($canReviewReimbursements) {
     $reimbReview = dash_count(fn() => (new ReimbursementModel())->countAwaitingReview());
@@ -160,16 +119,11 @@ if ($canWorkMemberSupport) {
 $supportWaiting = (int) $financeTotal + (int) $reimbReview + (int) $internetReview + (int) $contestPrizes;
 $techTabWaiting = (int) $techOpen + (int) $ticketsOpen;
 
-// Who gets which forms. Mirrors FormModel::userCanOpen(), which form_manager.php enforces:
-//   membership forms -> membership_reviewer, owner (all chapters);
-//                       membership_coordinator (their own chapters only)
-//   other forms      -> organizer, owner
-// Hiding tiles is tidiness, not security.
+// Who gets which forms.
 $canManageForms        = Auth::hasAnyRole(['organizer', 'owner']);
 $isCoordinator         = Auth::hasAnyRole(['membership_coordinator']);
 $canSeeMembershipForms = Auth::hasAnyRole(['membership_reviewer', 'owner']) || $isCoordinator;
-// "New membership form": mirrors FormModel::userCanEdit() for a membership slug (owner, or a coordinator for their own
-// chapters; the builder limits the coordinator to those chapters). Reviewers and organizers cannot create them.
+// "New membership form": mirrors FormModel::userCanEdit for a membership slug.
 $canCreateMembershipForms = Auth::hasAnyRole(['owner']) || $isCoordinator;
 
 // Only a pure coordinator is limited to chapters; a reviewer sees them all.
@@ -179,14 +133,11 @@ $chapterLimited = Auth::hasAnyRole(['membership_coordinator'])
 $canReviewAny  = $canReviewReimbursements || $canReviewInternet;
 $canSeeSupport = $canReviewAny || $canEmailMembers || $canProcessFinance;
 
-// Forms. Fetched after the role flags; each user only gets the forms
-// they could actually open (FormModel::userCanOpen, same rule as form_manager.php).
+// Forms.
 $formModel = new FormModel();
 $forms = array_filter($formModel->getAllForms(), fn($f) => FormModel::userCanOpen($f));
 
-// Feedback forms keep their responses in feedback_responses, not applications, so getAllForms()'s
-// applicant_count is always 0 for them. Fetch the real counts here: form id => response count.
-// If the feedback table has not been created yet, the counts are simply left empty.
+// Feedback forms keep their responses in feedback_responses, not applications.
 $feedbackCounts = [];
 try {
     foreach ((new FeedbackModel())->feedbackForms() as $fbForm) {
@@ -194,14 +145,10 @@ try {
     }
 } catch (Throwable $e) { app_log_ignored('dashboard.php:81', $e); /* migration not run yet */ }
 
-// Group the forms by kind. FormModel::kindOf() is the one place a form's kind is decided: membership from the
-// slug, everything else from the schema's "kind", no kind = 'application' (a program form).
-// $formsByKind: kind => forms. Every kind in FormModel::KINDS has an entry, empty or not.
+// Group the forms by kind.
 $formsByKind = FormModel::groupByKind($forms);
 
-// Each kind keeps the same active/closed split. Open forms show by default; closed ones sit behind a toggle.
-// "Open" means switched on AND not past its deadline (FormModel::isOpen), so a form that closed by deadline
-// moves to the closed group on its own.
+// Each kind keeps the same active/closed split.
 $openByKind = []; $closedByKind = [];
 foreach ($formsByKind as $kind => $rows) {
     [$openByKind[$kind], $closedByKind[$kind]] = FormModel::splitByOpen($rows);
@@ -210,12 +157,7 @@ foreach ($formsByKind as $kind => $rows) {
 $fbTotal = 0;
 foreach ($formsByKind['feedback'] as $f) $fbTotal += (int) ($feedbackCounts[(int) $f['id']] ?? 0);
 
-// One tab per kind of form, in this order. The tab ids are kept ('forms', 'feedback') so old #forms and
-// #feedback links still open the same tab.
-//   see     who may open forms of this kind (same rule as FormModel::userCanOpen)
-//   always  true: the tab shows even with no forms yet (so the "New form" button is reachable);
-//           false: the tab only appears once there is a form of that kind
-//   new     "+ New ..." button target, or '' when this person cannot create forms of this kind
+// One tab per kind of form, in this order.
 $kindTabs = [
     'application' => [
         'id' => 'forms', 'label' => 'Forms', 'icon' => 'doc',
@@ -265,11 +207,7 @@ foreach ($kindTabs as $k => $t) {
     $kindTabs[$k]['show'] = $t['see'] && ($t['always'] || !empty($formsByKind[$k]));
 }
 
-// Applications waiting for a first decision (New or Submitted), across the program, scholarship and swag forms this
-// person can open (membership and feedback forms are left out). Shown as a count on the "Application review" row.
-// Closed and test programs ARE counted: the review queue lists them as soon as they have an open application, so the
-// number here always matches what the queue shows. Uses ApplicationModel::countAwaitingByForm() (one GROUP BY
-// query); if the query fails, the count is simply left out.
+// Applications waiting for a first decision, across the program, scholarship and swag forms this person can open.
 $appsWaiting = 0;
 if ($canReviewApplications) {
     try {
@@ -285,8 +223,7 @@ if ($canReviewApplications) {
     } catch (Throwable $e) { $appsWaiting = null; }
 }
 
-// Membership applications waiting for a first decision (New or Submitted), limited to the chapters this person
-// may see (a coordinator sees only their own). One COUNT query; left out if the query fails.
+// Membership applications waiting for a first decision, limited to the chapters this person may see.
 $membershipWaiting = 0;
 if ($canReviewMembership) {
     try {
@@ -296,9 +233,7 @@ if ($canReviewMembership) {
     } catch (Throwable $e) { $membershipWaiting = null; }
 }
 
-// "Waiting for you": everything above with a number greater than zero, as one line of links at the top of the page,
-// so nothing waiting is out of sight in a section that is not open. [label, count, link].
-// Gadget loans waiting for the member to accept the agreement are the member's move, so they are not listed here.
+// "Waiting for you": everything above with a number greater than zero, as one line of links at the top of the page.
 $attention = [];
 $addAttention = function (string $one, string $many, ?int $n, string $href, bool $late = false) use (&$attention): void {
     if ($n !== null && $n > 0) $attention[] = [$n === 1 ? $one : $many, $n, $href, $late];
@@ -333,7 +268,6 @@ if ($canWorkMemberSupport)    $addAttention('member conversation', 'member conve
 if ($canWorkTech)             $addAttention('open problem report', 'open problem reports', $techOpen, '/admin/tech-issues');
 
 // The "Review" tab holds the application and membership queues; records and lists are under "Members and records".
-// Feedback is read, not decided on, so it has its own tab. Everything else is its own tab too.
 $showReviewPanel = $canReviewApplications || $canReviewMembership;
 $showPeoplePanel = $canManageRecords || $canManageDirectory;
 $canRunContests  = Auth::hasAnyRole(['organizer', 'owner']);
@@ -411,10 +345,7 @@ foreach ($groups as $name => $ids) {
     }
 }
 
-/**
- * Renders one list row (one per line). $count: a number > 0 shows an amber "7 waiting" chip, 0 shows a green
- * "All clear" chip, null shows nothing. $badge (optional text, e.g. "5 open") shows an amber chip instead.
- */
+/** Renders one list row (one per line). */
 function lrow(array $icons, string $tone, string $icon, string $title, string $desc, string $href, ?int $count = null, string $badge = ''): void
 {
     ?>
@@ -438,15 +369,7 @@ function lrow(array $icons, string $tone, string $icon, string $title, string $d
     <?php
 }
 
-/**
- * Renders one form tile (open or closed). Shows when an open form closes, and
- * "Closed (deadline)" for a form that has run past its deadline.
- *
- * The kind comes from FormModel::kindOf(). Feedback forms differ in two ways: the response count comes from
- * $feedbackCounts (their responses are not in `applications`), and the tile opens the feedback page
- * (/admin/feedback-review), which is also where they are edited, closed and reopened . Every other kind
- * opens the form manager. The tile does not name the kind: each kind has its own tab.
- */
+/** Renders one form tile (open or closed). */
 function form_tile(array $icons, array $form, array $feedbackCounts = []): void
 {
     $open       = FormModel::isOpen($form);
@@ -482,11 +405,7 @@ function form_tile(array $icons, array $form, array $feedbackCounts = []): void
     <?php
 }
 
-/**
- * Renders the panel for one kind of form: heading, optional "New" button, the open forms as tiles, and the
- * closed ones behind a toggle. $tab is one entry of $kindTabs; $open and $closed are that kind's forms.
- * Every kind uses this, so they all look and behave the same.
- */
+/** Renders the panel for one kind of form. */
 function forms_panel(array $icons, array $tab, array $open, array $closed, array $feedbackCounts): void
 {
     ?>
@@ -518,8 +437,7 @@ function forms_panel(array $icons, array $tab, array $open, array $closed, array
     <?php
 }
 
-// The top bar (the menu with the email, Team, Audit log, Chapter themes and Sign out) is added by engage_header() on
-// every staff page. The Workspace is the top level, so it has no back link.
+// The top bar is added by engage_header on every staff page.
 engage_header([
     'title'   => 'Organizer workspace',
     'heading' => 'Workspace',
@@ -531,8 +449,7 @@ engage_header([
 
         <div id="ws-ledger">
         <?php if ($canProcessFinance):
-            // Money of the projects running today. Upcoming and ended ones stay on the ledger page.
-            // Left out quietly if the ledger tables are not there yet.
+            // Money of the projects running today.
             $ledger = null; $projects = [];
             try {
                 $fin = new FinanceLedger();
@@ -825,8 +742,7 @@ engage_header([
         <?php endif; ?>
 
 <script nonce="<?= Csp::nonce() ?>">
-// The page opens on the section cards. A card sets the address (#forms) and shows that section alone, so Back,
-// refresh and old links work. A plain /admin/dashboard is left as it is.
+// The page opens on the section cards.
 (function () {
     var home = document.getElementById('ws-home');
     if (!home) return;

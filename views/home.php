@@ -14,56 +14,38 @@ require_once __DIR__ . '/../models/PublicDirectoryModel.php';
 $formModel = new FormModel();
 $activeForms = $formModel->getActiveForms();
 
-// Membership forms (membership-generic, membership-amu, ..., the renewal form) are not
-// ordinary programs. They are reached through /membership, which sends new applicants
-// and renewals to the right form, so they are taken out of the programs list and shown
-// as a single Membership card instead. The card appears only while at least one
-// membership form is switched on in the form manager.
+// Membership forms (membership-generic, membership-amu, ..., the renewal form) are not ordinary programs.
 $isMembershipForm = fn($f) => str_starts_with((string) $f['form_type'], 'membership-');
 $membershipOpen = count(array_filter($activeForms, $isMembershipForm)) > 0;
 $activeForms = array_values(array_filter($activeForms, fn($f) => !$isMembershipForm($f)));
 
-// Link-only forms: live and reachable by their URL, but never listed here. A form is link-only
-// when its schema has "unlisted": true (the "Link only" checkbox in the form builder).
-// getActiveForms() returns this as the `unlisted` column.
+// Link-only forms: live and reachable by their URL, but never listed here.
 $activeForms = array_values(array_filter($activeForms, fn($f) => empty($f['unlisted'])));
 
-// Feedback forms (schema "kind": "feedback") are not applications, so they do not belong under
-// "Open programs" with an "Apply now" button. They are pulled out here and shown in their own
-// "Share your feedback" section further down, with "Give feedback" wording. A feedback form is
-// recognised by its id (FeedbackModel::feedbackForms()) or, when the row carries its schema, by the
-// schema itself. If the feedback table has not been created yet, nothing is pulled out.
+// Feedback forms are not applications, so they do not belong under "Open programs" with an "Apply now" button.
 
 $feedbackForms = array_values(array_filter($activeForms, fn($f) => FeedbackModel::isFeedbackRow($f)));
 $activeForms   = array_values(array_filter($activeForms, fn($f) => !FeedbackModel::isFeedbackRow($f)));
 
-// Is a member signed in? Guarded so the public landing page can never break, for example
-// before the members tables exist.
+// Is a member signed in?
 try {
     $signedInMember = MemberSession::current();
 } catch (Throwable $e) {
     $signedInMember = null;
 }
-// Support is a members-only service. It is listed in the member menu for every signed-in member (the
-// support page itself explains any lock) and is not shown to guests anywhere on this page.
+// Support is a members-only service.
 
-// Member numbers for the member statistics line. PEOPLE ARE COUNTED BY MEMBER ID: one ID is one
-// person, even when it covers several clubs (see includes/member_stats.php). Never throws; if the
-// numbers can't be read, the line is simply left out. Shown to everyone, public visitors included.
+// Member numbers for the member statistics line.
 $stats = member_stats();
 
-// Upcoming events from dcwwiki.org, read from the wiki's public Cargo API (api.php?action=cargoquery;
-// see includes/dcw_events.php). No database login is used and nothing on the wiki is changed.
-// Cached, never throws: if the wiki can't be reached, this is just empty and the "What's on"
-// section is left out.
+// Upcoming events from dcwwiki.org, read from the wiki's public Cargo API.
 try {
     $events = dcw_upcoming_events(10);
 } catch (Throwable $e) {
     $events = [];
 }
 
-// Engage's own contests (includes/contest_teaser.php). A contest that also has a wiki event page is listed here
-// only, so it is taken out of the events before they are cut to three.
+// Engage's own contests (includes/contest_teaser.php).
 try {
     $contests = contest_teasers(DB::getInstance()->getConnection());
 } catch (Throwable $e) {
@@ -72,7 +54,6 @@ try {
 $events = array_slice(contest_teaser_without_duplicates($events, $contests), 0, 3);
 
 // Latest videos from the DCW YouTube channel (public RSS feed, no Shorts; see includes/dcw_videos.php).
-// Cached, never throws. The section needs three videos (one large, two small): with fewer it is left out.
 try {
     $videos = dcw_latest_videos(3);
 } catch (Throwable $e) {
@@ -85,9 +66,7 @@ foreach (engage_social_links() as $sl) {
     if (strtolower($sl['name']) === 'youtube') { $youtubeUrl = $sl['url']; break; }
 }
 
-// "Meet our members" strip: a few current members picked at random on each visit, from the same public
-// directory as /members (verified usernames only; members who opted out are already left out).
-// Never throws: if the list can't be read, or has fewer than 3 people, the strip is left out.
+// A few random current members on each visit.
 $stripMembers = [];
 $stripTotal   = 0;
 try {
@@ -101,8 +80,7 @@ try {
 }
 $stripMore = max(0, $stripTotal - count($stripMembers));
 
-// Selected community reflections (DCW@5). The list is hand-approved, so the text may carry
-// trusted <a> links. If the file is missing or malformed, the card is simply left out.
+// Selected community reflections (DCW@5).
 $selected_reflections = [];
 $reflectionsFile = __DIR__ . '/../includes/reflections.php';
 if (is_file($reflectionsFile)) {
@@ -129,16 +107,13 @@ $galleryImages = [
     ['commons' => 'Group photo from DCW 5th Anniversary.jpg',         'alt' => 'Group photo from the DCW 5th Anniversary'],
     ['commons' => 'Sana Sabir at WikiWomen Summit x Wikimania 2026.jpg',      'alt' => 'Sana Sabir at WikiWomen Summit, Wikimania 2026'],
     [
-        // Embassy of Ukraine in India site: its footer says all content is CC BY 4.0, which needs the
-        // photographer's name and a link to the licence (the caption link below). This points at their
-        // server; for reliability save a copy under /assets/img/ and change 'src' to that path.
+        // Embassy of Ukraine in India site: its footer says all content is CC BY 4.0.
         'src'    => 'https://india.mfa.gov.ua/storage/app/thumbnails/29f/219/429/69ef2b793300d191148887_820x360.jpg',
         'alt'    => 'Ukrainian Diplomacy Month offline Wikipedia workshop led by DCW members at Embassy of Ukraine in New Delhi',
         'credit' => 'Photo: Volodymyr Prytula, Embassy of Ukraine in India, CC BY 4.0',
         'href'   => 'https://creativecommons.org/licenses/by/4.0/',
     ],
-    // More photos go here, for example:
-    // ['commons' => 'Some photo from a DCW event.jpg', 'alt' => 'Participants at the workshop'],
+    // Add more photos here as ['commons' => file name, 'alt' => description].
 ];
 
 $gallery = [];
@@ -175,8 +150,7 @@ $icons = [
 $cards = [];
 $programs = [];
 
-// The Membership card is for people who are not signed in yet. Signed-in members already have
-// a membership, so the card is hidden from them.
+// The Membership card is for people who are not signed in yet.
 if ($membershipOpen && !$signedInMember) {
     $cards[] = [
         'tone' => 'var(--accent)', 'tag' => 'Membership', 'icon' => 'people',
@@ -198,8 +172,7 @@ foreach ($activeForms as $form) {
     ];
 }
 
-// Feedback forms get their own cards and wording. They are shown in a separate "Share your feedback"
-// section, not under "Open programs", and are not counted as programs.
+// Feedback forms get their own cards and wording.
 $feedbackCards = [];
 foreach ($feedbackForms as $form) {
     $title = $form['title'] ?: ucwords(str_replace(['-', '_'], ' ', $form['form_type']));
@@ -213,9 +186,7 @@ foreach ($feedbackForms as $form) {
     ];
 }
 
-// Markup for the "Selected reflections" card. Built here so it can sit inside the programs grid.
-// Only ONE reflection is visible at a time; the rest wait quietly and fade in one by one.
-// Underneath: previous / next buttons and a "2 / 14" counter (easier to tap than a row of dots).
+// Markup for the "Selected reflections" card.
 $reflectionCard = '';
 if (!empty($reflections)) {
     if (!$reflectionsRotate) $reflections = array_slice($reflections, 0, 1);
@@ -264,17 +235,11 @@ if (!empty($reflections)) {
     $reflectionCard = ob_get_clean();
 }
 
-// With only one or two programs the row has spare room, so the reflection card sits beside them
-// instead of dropping to the next row. With three or more programs it keeps its own full-width row.
-// With upcoming events AND a reflection, the reflection gets its own row under the events, with the
-// heading "From our community". The events keep the full width (cards side by side), so a tall events
-// column never leaves an empty area beside a short reflection. In that case the reflection is not
-// repeated inside the programs grid.
+// With only one or two programs the row has spare room.
 $reflectionRow = $reflectionCard !== '' && !empty($events);
 $beside = !$reflectionRow && $reflectionCard !== '' && !empty($programs) && count($programs) <= 2;
 
-// A row with only one or two cards and nothing beside them: the cards share the full width instead of
-// sitting small in the middle of an empty row. A single card becomes one wide horizontal card.
+// A row with only one or two cards and nothing beside them.
 $fewCardsClass = fn(int $n): string => $n === 1 ? ' grid--fill grid--solo' : ($n === 2 ? ' grid--fill' : '');
 
 // One "Upcoming Events" card, used on its own and beside the reflection card.
@@ -303,8 +268,7 @@ $eventCard = function (array $ev): string {
     return ob_get_clean();
 };
 
-// One "Latest videos" card. A plain link with a thumbnail from i.ytimg.com: no player, no script and no
-// YouTube cookies load until the visitor chooses to open the video on YouTube.
+// One "Latest videos" card.
 $videoCard = function (array $v, bool $big): string {
     $h = fn($x) => htmlspecialchars((string) $x, ENT_QUOTES, 'UTF-8');
     ob_start();
@@ -325,13 +289,7 @@ $videoCard = function (array $v, bool $big): string {
     return ob_get_clean();
 };
 
-// ---- Header content, built from the data above --------------------------------------------
-// Everyone gets the same slim top bar, with the logo alone on the left. The rest differs:
-//   guests:  a blue band with a headline about what they can do, and "Sign in" + "Join" on the right
-//            (About DCW and Track application are in the menu)
-//   members: the band holds only the top bar (avatar + three-line menu with every member link). The
-//            greeting is plain text at the top of the page, below the band, so nothing is pitched to
-//            people who already know DCW and no heading ever sits on the blue.
+// Header content, built from the data above Everyone gets the same slim top bar, with the logo alone on the left.
 $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
 $heroHeading  = 'Deoband Community Wikimedia';   // only the <title> for members; the band shows no heading
@@ -390,7 +348,6 @@ engage_header([
 ]);
 
 // Section headings sit on the blue band only for guests with nothing above them (white text).
-// For members the greeting comes first, so every heading is normal grey on the light page.
 $onBand = false; // headings no longer sit on the blue band
 ?>
         <?php if ($signedInMember): ?>
@@ -624,8 +581,7 @@ $onBand = false; // headings no longer sit on the blue band
         <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
         <?php /* Card styles live in assets/css/engage.css (section: Selected reflections). */ ?>
         <script nonce="<?= Csp::nonce() ?>">
-            // One reflection at a time: the old one fades out, then the next fades in. Pauses while the
-            // visitor hovers or focuses the card, and never auto-advances for visitors who prefer reduced motion.
+            // One reflection at a time: the old one fades out, then the next fades in.
             (function () {
                 var root = document.getElementById('reflect');
                 if (!root) return;

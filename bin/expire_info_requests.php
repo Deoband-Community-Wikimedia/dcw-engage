@@ -1,9 +1,5 @@
 <?php
-/**
- * Closes sent-back reimbursement claims that the applicant never answered.
- *
- * Run once a day from cron.
- */
+/** Closes sent-back reimbursement claims that the applicant never answered. */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit("CLI only.\n");

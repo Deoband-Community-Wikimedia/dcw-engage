@@ -1,8 +1,4 @@
-// Browser check for the validation summary in assets/js/a11y.js. Runs in CI (verify.yml); to run it by hand:
-//
-//     npm install --no-save jsdom && node tests/js/a11y_validation_test.js
-//
-// Exits with status 1 if any check fails.
+// Browser check for the validation summary in assets/js/a11y.js.
 const {JSDOM}=require('jsdom');const fs=require('fs');
 const js=fs.readFileSync(require('path').join(__dirname,'../../assets/js/a11y.js'),'utf8');
 const html=`<body><form id="f" action="/x"><div class="error-summary" data-server>Server summary</div><div class="field"><label for="a">Event name <span class="req-star">*</span></label><input id="a" name="a" required></div>

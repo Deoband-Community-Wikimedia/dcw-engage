@@ -1,50 +1,7 @@
 <?php
-/**
- * DCW Engage membership card (PDF and on-screen share the same design).
- *
- * member_card_html() returns the HTML for mPDF; it has no output of its own.
- * member_card_theme() / member_card_accent() hold the palette of each chapter.
- *
- * The card is 85.6 mm wide on an A4 page (height follows the content). Corners stay square because
- * mPDF cannot clip child cells to a rounded border.
- *
- * Layout, top to bottom:
- *   1. White header.
- *        Community card ("generic"): the DCW logo on the left, then the name. No right logo.
- *        Club card: the club's logo on the left, the club name and "Part of Deoband Community Wikimedia" in the
- *        middle, the DCW logo on the right.
- *   2. A thin rule in the chapter's logo colours (about 0.8 mm, no longer a heavy band).
- *   3. Tinted body. Left: username, Member ID (or title), "Works on" (main project, optional),
- *      "Also a member of". Right: the QR code on plain white, no coloured frame.
- *   4. "Issued by Deoband Community Wikimedia, Executive Board" with the Board's signature, signer and role.
- *      The signature sits directly on the card tint (its white background is removed), and the whole block is
- *      left out on the signer's own card.
- *   5. Footer: the motto in the accent colour under a hairline. No solid colour block.
- *
- * $c = [
- *   'chapter'        => 'generic' | 'amu' | 'jamia' | 'photographers',
- *   'member_id'      => 'D12345678',
- *   'primary_name'   => primary chapter name,
- *   'other_chapters' => [names of the other current chapters],
- *   'username'       => verified Wikimedia username or '',
- *   'title'          => optional title shown instead of the Member ID,
- *   'project'        => optional main project (from the profile), one line, cut if too long,
- *   'logo_uri'       => 'var:logo' or '',   'logo_ratio'     => width/height of that logo (float, 0 = unknown),
- *   'dcw_logo_uri'   => 'var:dcw' or '',    'dcw_logo_ratio' => width/height of the DCW logo,
- *   'qr_uri'         => 'var:qr',
- *   'issuer'         => optional "Issued by" block with the Board's signature:
- *                       ['signature_uri' => 'var:sig', 'signature_ratio' => w/h, 'name' => 'Signer', 'title' => 'Role'],
- *                       left out of the card when not passed, and also when the card belongs to the signer.
- * ]
- */
+/** DCW Engage membership card (PDF and on-screen share the same design). */
 
-/**
- * Palette per chapter key.
- *   accent : main colour (title, labels, rule, footer text). Dark enough to read on white.
- *   ink    : dark shade used for username, Member ID and title.
- *   tint   : very light shade for the body background.
- *   stripe : colours of the thin rule under the header, left to right.
- */
+/** Palette per chapter key. accent : main colour (title, labels, rule, footer text). */
 function member_card_theme(string $chapter): array
 {
     static $themes = [
@@ -70,7 +27,6 @@ function member_card_theme(string $chapter): array
             'stripe' => ['#7bc4a0', '#1f7a5a', '#2b2b2b'],
         ],
         // DCW Photographers Club: Heritage Lens, the project the club grew out of.
-        // Crimson #A81B29 is the exact colour in the Heritage Lens SVG; the wordmark is black.
         'photographers' => [
             'accent' => '#a81b29',
             'ink'    => '#6b1019',
@@ -113,11 +69,7 @@ function member_card_project_line(string $project, int $max = 34): string
     return $p === '' ? '' : mb_strimwidth($p, 0, $max, '…', 'UTF-8');
 }
 
-/**
- * Exceptions: members whose card shows a title instead of the Member ID.
- * Read from a private PHP file returning [ 'MEMBER_ID' => 'Title' ]; see MEMBER_CARD_TITLES_FILE.
- * A caller can also pass 'title' in $c, which wins over this list.
- */
+/** Exceptions: members whose card shows a title instead of the Member ID. */
 function member_card_titles(): array
 {
     static $titles = null;
@@ -151,13 +103,7 @@ function member_card_config(): array
     return $cfg;
 }
 
-/**
- * True when the card belongs to the person who signs the cards, so it carries no signature of their own.
- * Matched by Member ID(s) and/or Wikimedia username from the 'card' config section:
- *
- *   'signer_member_id' => 'D12345678',          // string or array of strings
- *   'signer_username'  => 'Aafi',               // optional; falls back to signer_name
- */
+/** True when the card belongs to the person who signs the cards, so it carries no signature of their own. */
 function member_card_is_signer(array $c): bool
 {
     $cfg = member_card_config();
@@ -184,12 +130,7 @@ function member_card_is_signer(array $c): bool
     return false;
 }
 
-/* ------------------------------------------------------------------------------------------------
- * Signature without its white background.
- * The signature file is cleaned once (cached in the temp folder) so the ink sits straight on the
- * card's tint: SVG files lose their white background shapes, raster images (PNG/JPG/GIF/WebP, also
- * the ones embedded inside an SVG) get their white turned into transparency.
- * ---------------------------------------------------------------------------------------------- */
+/* Signature without its white background. */
 
 /** PNG bytes of a raster image with white made transparent (ink colours un-blended from white). Null on failure. */
 function member_card_raster_to_transparent_png(string $binary): ?string
@@ -306,10 +247,7 @@ function member_card_svg_strip_white(string $svg): string
     return $svg;
 }
 
-/**
- * Path of a cleaned copy of the signature file (white background removed). Cached; the original file is never
- * touched. Returns the original path when it cannot be cleaned.
- */
+/** Path of a cleaned copy of the signature file (white background removed). */
 function member_card_signature_file(string $file): string
 {
     if ($file === '' || !is_file($file)) {
@@ -348,22 +286,7 @@ function member_card_signature_file(string $file): string
     return $file;
 }
 
-/**
- * Who signs the cards, read from the 'card' section of includes/config.php:
- *
- *   'card' => [
- *       'signer_name'      => 'Aafi',
- *       'signer_title'     => 'Founder and Chair',
- *       'signature_file'   => 'config/board_signature.svg',   // optional; relative to the app root, or absolute
- *       'signer_member_id' => 'D12345678',                    // optional; the signer's own card has no signature block
- *       'signer_username'  => 'Aafi',                         // optional; defaults to signer_name
- *   ],
- *
- * Without signature_file the card looks for board_signature.png, then aafi.svg, in config/, assets/chapters/
- * and public/assets/chapters/ (under the app root). A PNG or JPG signature is cleaned of its white background.
- * With no signature file at all the card still shows the "Issued by" block and the signer line, just no image.
- * 'file' is a cleaned copy of the signature with the white background removed.
- */
+/** Who signs the cards, read from the 'card' section of includes/config.php: */
 function member_card_issuer_info(): array
 {
     $cfg = member_card_config();
@@ -399,8 +322,7 @@ function member_card_html(array $c): string
     $gap = fn(float $mm) => '<table cellpadding="0" cellspacing="0"><tr><td style="height: ' . $mm
          . 'mm; font-size: 1pt; line-height: 1pt;">&nbsp;</td></tr></table>';
 
-    // A logo fitted inside a box ($boxW x $boxH mm) whatever its shape, so wide and tall logos both sit
-    // centred and neither crowds the text. Unknown ratio: treat as square.
+    // A logo fitted inside a box whatever its shape, so wide and tall logos both sit centred and neither crowds the text.
     $fit = function (string $uri, float $ratio, float $boxW, float $boxH) use ($h): string {
         if ($uri === '') return '';
         $ratio = $ratio > 0 ? $ratio : 1.0;
@@ -421,7 +343,6 @@ function member_card_html(array $c): string
     $isOrg = $chapter === 'generic' || strcasecmp($primary, $org) === 0;
 
     // For a club the card says whose club it is; for the community itself that would only repeat the title.
-    // Only the short "Membership card" line is set in tracked capitals; the longer line would overflow.
     $sub      = $isOrg ? 'Membership card' : 'Part of ' . $org;
     $subClass = $isOrg ? 's up' : 's';
 
@@ -485,8 +406,6 @@ function member_card_html(array $c): string
     }
 
     // "Issued by" block: the community's name on the left, the Board's signature on the right.
-    // The signer's own card does not carry it. Fixed column widths and a no-wrap name keep it on one line,
-    // so the card is the same height for every chapter.
     $issuerRow = '';
     $iss = (array) ($c['issuer'] ?? []);
     if ($iss && !member_card_is_signer($c)) {

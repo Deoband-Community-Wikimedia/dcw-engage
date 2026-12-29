@@ -1,22 +1,6 @@
--- ============================================================
 -- Goodies: migration for an EXISTING database (#196, #197).
---
--- Run once in phpMyAdmin before the Goodies code is merged. It only creates the seven new
--- tables and seeds them; nothing existing is touched. Safe to re-run: CREATE TABLE IF NOT
--- EXISTS and INSERT IGNORE leave existing tables and rows alone.
---
--- This is the same as section 10 of database.sql (fresh installs). Keep the two identical.
--- ============================================================
 
--- member_id is the Member ID from the members table: one letter and 8 digits
--- (for example A48213977), shared by every chapter a person holds, so points
--- follow the person. It is VARCHAR(40) with no foreign key because members
--- has one row per chapter under the same ID. Same utf8mb4_unicode_ci
--- collation as members, so joining on member_id is safe.
---
--- Points are never edited. points_ledger is append-only: the balance
--- is SUM(points) per member, and corrections are new rows.
--- Timestamps are stored in UTC and shown in IST.
+-- Member_id is the Member ID from the members table.
 
 CREATE TABLE IF NOT EXISTS `activity_types` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -63,8 +47,6 @@ CREATE TABLE IF NOT EXISTS `event_attendance` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Everything that can become points passes through here first.
--- Under SECOND_APPROVAL_AT (150, see PointsModel) the creating reviewer's action is the approval.
--- At or over it, a different reviewer must approve before a ledger row exists.
 CREATE TABLE IF NOT EXISTS `point_awards` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `member_id` varchar(40) NOT NULL,
@@ -140,10 +122,7 @@ CREATE TABLE IF NOT EXISTS `points_ledger` (
   CONSTRAINT `fk_points_ledger_redemption` FOREIGN KEY (`redemption_id`) REFERENCES `redemptions` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Goodies starter data: a draft to adjust, not a decision. Goodies are seeded
--- INACTIVE so nothing shows to members until a support reviewer has set real
--- prices and switched them on. INSERT IGNORE (activity_types.code and
--- goodies.name are unique) means a re-run never duplicates or overwrites rows.
+-- Goodies starter data: a draft to adjust, not a decision.
 INSERT IGNORE INTO `activity_types` (`code`,`name`,`category`,`points`,`needs_evidence`,`min_attendees`,`below_min_points`,`one_time`) VALUES
   ('ch_attend',            'Attend a Conversation Hour',                'learn',      20,  0, NULL, NULL, 0),
   ('ch_host',              'Host a Conversation Hour',                  'community',  100, 0, 3,    50, 0),

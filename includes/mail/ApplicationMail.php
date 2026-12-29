@@ -1,13 +1,5 @@
 <?php
-// includes/mail/ApplicationMail.php
-// Emails for event applications (tracking IDs start "DCW-"): verification code,
-// magic link, confirmation, status updates, "sent back for more information",
-// a new resume link for a draft, committee-written decision letters, swag dispatch notices,
-// and the organizer alert.
-//
-// Emails to the applicant name the event only (CoreMail::eventTitle()), e.g. "Train-a-Wikipedian"
-// rather than "Scholarship Application Form: Train-a-Wikipedian, 4th Edition". The organizer
-// alert and the dev logs keep the full form title.
+// includes/mail/ApplicationMail.php Emails for event applications.
 require_once __DIR__ . '/CoreMail.php';
 require_once __DIR__ . '/../wikitext.php';
 
@@ -18,12 +10,7 @@ class ApplicationMail {
         return $clean !== '' ? $clean : 'Applicant';
     }
 
-    /**
-     * The verification code that opens an application form (#67). Callers must not let the result change what the visitor sees.
-     * $code is the raw 8-character code from EmailVerificationModel::request(); it is shown as ABCD-EFGH.
-     * $name is the applicant's name from the gate form; when empty the greeting falls back to "Applicant".
-     * The subject deliberately does not contain the code.
-     */
+    /** The verification code that opens an application form (#67). */
     public static function emailVerification($email, $formTitle, $code, $expiresAt, $name = '') {
         $e = fn($s) => CoreMail::e($s);
         $expiresTime = CoreMail::formatExpiryIST($expiresAt);
@@ -61,20 +48,7 @@ class ApplicationMail {
         return CoreMail::send($mail);
     }
 
-    /**
-     * Private nudge for a LOGGED-OUT visitor who typed an email address that belongs to a member.
-     * No code is issued. The visitor sees the same neutral screen as everyone else; this email is the
-     * only place the membership is mentioned, and it goes to the owner of the address.
-     *
-     * $memberName comes from the member record, NOT from the gate form: the gate name is typed by
-     * whoever entered the address, so it must never be echoed into this email.
-     * $signInUrl is the member sign-in URL carrying a return path back to the form (built by the caller;
-     * the sign-in page accepts only paths that MemberSession::isSafeNext() allows).
-     * $forgotUrl is the set/reset password page (optional): members who never set a password need it.
-     * The link carries no token, so a forwarded copy gives nothing away.
-     * dev_result is false for the same reason as emailVerification(): the caller must not let the
-     * result change what the visitor sees.
-     */
+    /** Private nudge for a LOGGED-OUT visitor who typed an email address that belongs to a member. */
     public static function memberSignInNudge($email, $memberName, $formTitle, $signInUrl, $forgotUrl = '') {
         $e = fn($s) => CoreMail::e($s);
         $name = CoreMail::cleanName($memberName);
@@ -137,14 +111,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * Plain confirmation once an applicant finishes an application (a saved
-     * draft gets the magic link instead). No edit token here: returning
-     * applicants use the "Resend Magic Link" flow on the form page.
-     *
-     * $revised = true when staff sent the application back ("Needs information") and the
-     * applicant has now resubmitted it: the wording says the revised application was received.
-     */
+    /** Plain confirmation once an applicant finishes an application (a saved draft gets the magic link instead). */
     public static function received($email, $applicantName, $trackingId, $formTitle, $revised = false) {
         $e = fn($s) => CoreMail::e($s);
         $applicantName = self::displayName($applicantName);
@@ -181,12 +148,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * Tells an applicant an organizer changed their application's status
-     * (Under Review / Accepted / Rejected). $note is an optional one-off
-     * message typed for this email only, distinct from the persisted
-     * internal organizer notes thread (NotesModel).
-     */
+    /** Tells an applicant an organizer changed their application's status (Under Review / Accepted / Rejected). */
     public static function statusUpdate($email, $applicantName, $status, $trackingId, $formTitle, $note = '') {
         $e = fn($s) => CoreMail::e($s);
         $applicantName = self::displayName($applicantName);
@@ -212,15 +174,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * An organizer sent the application back ("Needs information"). Emails the
-     * applicant what is needed, plus the one-time /resume/<token> link they use
-     * to edit and resubmit. $message is required text typed by the organizer.
-     *
-     * dev_result is false on purpose: the caller (application review) shows the
-     * link on screen when this returns false, so an unsent email in dev mode
-     * or after an SMTP failure never leaves the organizer without the link.
-     */
+    /** An organizer sent the application back ("Needs information"). */
     public static function sentBack($email, $applicantName, $trackingId, $formTitle, $message, $token) {
         $e = fn($s) => CoreMail::e($s);
         $applicantName = self::displayName($applicantName);
@@ -249,16 +203,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * A reviewer created a new one-time link for an application that is waiting on the applicant (Draft).
-     * Emails the link, with an optional note typed by the reviewer. The wording is neutral on purpose: the
-     * draft may be one the applicant saved themselves, or one that was sent back for more information.
-     * No message is required. $originalRequest is what the reviewers asked for when they sent it back (the latest
-     * stored one, if any); it is added below the typed note.
-     *
-     * dev_result is false for the same reason as sentBack(): the caller shows the link on screen when this
-     * returns false, so the organizer is never left without it.
-     */
+    /** A reviewer created a new one-time link for an application that is waiting on the applicant (Draft). */
     public static function resumeLink($email, $applicantName, $trackingId, $formTitle, $message, $token, $originalRequest = '') {
         $e = fn($s) => CoreMail::e($s);
         $applicantName = self::displayName($applicantName);
@@ -272,8 +217,7 @@ class ApplicationMail {
         $noteHtml = $message !== ''
             ? "<p><strong>Message from the reviewers:</strong><br>" . nl2br($e($message)) . "</p>"
             : '';
-        // What the reviewers asked for when they sent the application back, so the applicant is reminded without
-        // the reviewer retyping it. It goes below a note typed now.
+        // What the reviewers asked for when they sent the application back.
         if ($originalRequest !== '') {
             $noteHtml .= "<p><strong>Required Information:</strong><br>" . nl2br($e($originalRequest)) . "</p>";
         }
@@ -300,16 +244,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * Swag: tells an accepted applicant their parcel has been dispatched, with the courier and the courier's
-     * consignment (AWB) number, and an optional tracking link the organizer pasted from the courier.
-     *
-     * The email NEVER contains the delivery address. It calls the courier's number "Consignment (AWB) number" and says
-     * the application ID is a different number, so the two are not confused. The button opens the public status
-     * page (/track), which needs the tracking ID and email.
-     *
-     * dev_result is false on purpose: the caller treats false as "not sent" and shows "Send dispatch email again".
-     */
+    /** Tells an accepted applicant their swag parcel has been dispatched. */
     public static function dispatched($email, $applicantName, $trackingId, $formTitle, $courier, $awb, $trackUrl = '') {
         $e = fn($s) => CoreMail::e($s);
         $name = self::displayName($applicantName);
@@ -343,19 +278,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * Committee-written decision letter (scholarship award or decline). Replaces the standard status
-     * email on programs that have scholarship letters switched on.
-     *
-     * Only the body is the committee's: the greeting ("Dear <name>,") and the signature are added here.
-     * The system never writes an outcome word, so the email says only what the committee wrote.
-     * "{event}" in the subject or body is replaced by the short event name (CoreMail::eventTitle()).
-     * "{confirm_link}" in the body is replaced by $confirmUrl, the awardee's private confirmation link; write it as
-     * [{confirm_link} Confirm your place]. With no $confirmUrl the placeholder (and a link around it) is dropped.
-     * $body is the wikitext subset rendered by MiniWikiText.
-     *
-     * dev_result is false on purpose: the caller treats false as "not sent" and shows a resend button.
-     */
+    /** Committee-written decision letter (scholarship award or decline). */
     public static function decisionLetter($email, $applicantName, $formTitle, $subject, $body, $replyTo, $replyToName = '', $confirmUrl = '') {
         [$subj, $inner, $alt] = self::letterParts($applicantName, $formTitle, $subject, $body, (string) $confirmUrl);
         $name = self::displayName($applicantName);
@@ -409,22 +332,14 @@ class ApplicationMail {
         return [$subject, $inner, $alt];
     }
 
-    /**
-     * Signature: a short brand-colour rule, then the committee in bold and the organisation
-     * in brand-colour small caps, so it reads as a sign-off and not as more body text.
-     */
+    /** Signature: a short brand-colour rule, then the committee in bold and the organisation in brand-colour small caps. */
     private static function signatureHtml() {
         return "<div style='width:48px; height:3px; background:#106b9a; margin:32px 0 14px; line-height:3px; font-size:0;'> </div>"
              . "<p style='margin:0; font-size:17px; line-height:1.3; font-weight:bold; color:#0f172a;'>Scholarship Review Committee</p>"
              . "<p style='margin:3px 0 0; font-size:13px; line-height:1.3; font-weight:bold; letter-spacing:1px; text-transform:uppercase; color:#106b9a;'>Deoband Community Wikimedia</p>";
     }
 
-    /**
-     * Asks an awardee to confirm their scholarship (the first link for someone accepted before confirmation was
-     * switched on, or a reminder). System wording, committee sign-off, sent with the committee Reply-To.
-     * $deadlineLabel is the deadline already formatted in IST ('' when there is none).
-     * dev_result is false: the caller treats false as "not sent".
-     */
+    /** Asks an awardee to confirm their scholarship. */
     public static function confirmReminder($email, $applicantName, $formTitle, $deadlineLabel, $url, $replyTo, $replyToName = '') {
         $e = fn($s) => CoreMail::e($s);
         $name = self::displayName($applicantName);
@@ -454,14 +369,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * Receipt for an awardee's response (confirmed or declined), with the same private link so they can update
-     * their answers until the deadline. Failure to send never undoes the response: the caller only logs it.
-     *
-     * $previous is the response they had BEFORE this save ('pending', 'confirmed' or 'declined'), so the wording
-     * can tell a first confirmation, an update of details, and a decline after confirming apart.
-     * (The confirm page may choose not to call this for a plain update; the wording is kept for when it does.)
-     */
+    /** Receipt for an awardee's response, with the same private link so they can update their answers until the deadline. */
     public static function awardReceipt($email, $applicantName, $formTitle, $response, $deadlineLabel, $url, $replyTo, $replyToName = '', $previous = '') {
         $e = fn($s) => CoreMail::e($s);
         $name = self::displayName($applicantName);
@@ -503,11 +411,7 @@ class ApplicationMail {
         ]);
     }
 
-    /**
-     * Tells the program's organizers an awardee declined, so the place can be offered to someone else.
-     * $notifyEmails is the form's comma-separated notify_emails. Returns true when there is nobody to tell.
-     * The reason is the awardee's own words, so it is escaped here.
-     */
+    /** Tells the program's organizers an awardee declined, so the place can be offered to someone else. */
     public static function awardDeclinedAlert($notifyEmails, $applicantName, $trackingId, $formTitle, $reason, $reviewUrl) {
         $e = fn($s) => CoreMail::e($s);
         $recipients = array_values(array_filter(array_map('trim', explode(',', (string) $notifyEmails))));
@@ -559,16 +463,7 @@ class ApplicationMail {
         return trim($t);
     }
 
-    /**
-     * Alerts the organizer(s) in charge of a form that a new application
-     * arrived. notify_emails may be comma-separated. Returns true when there
-     * is nobody to notify.
-     * Keeps the full form title: organizers may run several forms for one event.
-     *
-     * $revised = true when the applicant resubmitted an application that staff sent back
-     * ("Needs information"): the subject and body then say a revised application arrived,
-     * so organizers can tell a resubmission from a brand-new application.
-     */
+    /** Alerts the organizer(s) in charge of a form that a new application arrived. notify_emails may be comma-separated. */
     public static function organizerAlert($form, $applicantEmail, $applicantName, $trackingId, $revised = false) {
         $e = fn($s) => CoreMail::e($s);
         $notifyEmails = trim($form['notify_emails'] ?? '');

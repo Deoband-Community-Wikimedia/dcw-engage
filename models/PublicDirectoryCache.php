@@ -1,11 +1,5 @@
 <?php
-/**
- * DCW Engage - file cache for the public members directory.
- *
- * Deliberately has no dependencies, so MemberStrikeModel, MemberProfileModel and MemberModel can call
- * PublicDirectoryCache::clear() without creating a circular require.
- * The cache only ever holds what /members shows publicly (usernames and club keys).
- */
+/** File cache for the public members directory. */
 class PublicDirectoryCache
 {
     public static function file(): string

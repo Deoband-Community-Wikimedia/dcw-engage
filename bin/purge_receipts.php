@@ -1,22 +1,5 @@
 <?php
-/**
- * DCW Engage - Receipt purge (run from cron, e.g. hourly)
- *
- * Deletes receipt files for reimbursement requests that are Paid AND whose
- * finance user confirmed they downloaded the receipts
- * (reimbursement_requests.receipts_downloaded_at). Nothing else is ever
- * touched: no confirmation, no deletion.
- *
- * Each stored path is blanked once its file is gone, so re-runs are no-ops.
- * If a file can't be deleted it is left in place and retried next run.
- *
- * Suggested crontab entry (hourly):
- *   15 * * * * /usr/bin/php /path/to/dcw-engage/bin/purge_receipts.php >> /path/to/purge_receipts.log 2>&1
- *
- * Bootstrap: this assumes includes/init.php loads config and the DB class,
- * as the web views do. If bin/create_admin.php uses a different bootstrap,
- * mirror that here instead.
- */
+/** Receipt purge (run from cron, e.g. hourly) */
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);

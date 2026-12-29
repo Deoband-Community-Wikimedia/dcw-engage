@@ -1,25 +1,5 @@
 <?php
-/**
- * DCW Engage - Content-Security-Policy.
- *
- * The header is sent from PHP (includes/init.php calls Csp::send()), not from .htaccess, because the script policy
- * uses a NONCE: a fresh random value for every response. A <script nonce="<?= Csp::nonce() ?>"> only runs if it carries that value, so a script
- * an attacker manages to inject into a page (a missing escape, a stored value) is not executed.
- *
- *   script-src 'self' 'nonce-<random>'    inline scripts need  <script nonce="<?= Csp::nonce() ?>">
- *                                         no inline event handlers (onclick=...), no javascript: links, no eval
- *   style-src  'self' 'nonce-<random>'    no style="" attributes; a <style> block needs the nonce.
- *                                         Pages that show an email or card preview call allowInlineStyles(),
- *                                         because that HTML (an iframe srcdoc inherits this policy) is styled inline.
- *
- * Mode, set in config.php as security.csp_mode:
- *   'report-only'  (default)  nothing is blocked; browsers send violations to /csp-report, which logs a short line.
- *   'enforce'                 the policy is applied. Switch to this once the log has been quiet for a while.
- *   'off'                     no header at all (an emergency way out if enforcing breaks a page).
- *
- * tests/phpunit/unit/CspLintTest.php keeps the markup compatible: every inline <script nonce="<?= Csp::nonce() ?>"> carries a nonce, and there are no
- * inline handlers, javascript: links or eval().
- */
+/** Content-Security-Policy. */
 class Csp {
     public const MODES = ['report-only', 'enforce', 'off'];
     public const DEFAULT_MODE = 'report-only';
@@ -93,14 +73,7 @@ class Csp {
         header($name . ': ' . self::policy(self::nonce(), self::REPORT_PATH, self::$inlineStyles));
     }
 
-    /**
-     * One short, safe log line for a violation report, or null when the report is unusable.
-     * Browsers send either {"csp-report": {...}} (report-uri) or a list of {"type":"csp-violation","body":{...}}
-     * (Reporting API); both are read. The script sample browsers may include is NOT logged (it could hold a token).
-     * Query strings and fragments are dropped from every URL (they can hold tokens,
-     * tracking IDs or search text), everything is cut to a short length, and control characters are removed, so a
-     * hostile report cannot forge log lines or fill the log.
-     */
+    /** One short, safe log line for a violation report, or null when the report is unusable. */
     public static function summarizeReport($data): ?string {
         if (!is_array($data)) return null;
         $r = null;

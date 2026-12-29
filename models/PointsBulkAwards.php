@@ -1,23 +1,11 @@
 <?php
-/**
- * DCW Engage - awarding one activity to many members at once.
- * Part of PointsModel, moved out unchanged (#391). It uses PointsModel's $pdo, constants and private helpers.
- */
+/** Awarding one activity to many members at once. */
 trait PointsBulkAwards
 {
-    // ---- Bulk awards -----------------------------------------------------------------------------
-    //
-    // Flow: the reviewer picks several members and ONE activity, bulkPlan() sorts them into buckets without
-    // saving anything, the page shows that preview, and bulkAward() saves the "ready" bucket on confirm.
-    // Each person is saved on their own (a failure for one does not stop the rest). Every award in a batch
-    // carries source_ref = 'bulk-' + the batch token, and the unique key (member, activity, source_ref) means
-    // a double click or a replayed form cannot award anyone twice.
-    // The second-approval rule applies per person: an owner's awards are approved at once, a non-owner's
-    // awards of SECOND_APPROVAL_AT points or more wait for a different reviewer.
+    // Bulk awards
 
     /**
-     * Split typed text into entries, one per line: "Name or Member ID or username", optionally followed by
-     * an evidence link for that person ("Asha Rao https://en.wikipedia.org/wiki/Special:Diff/123").
+     * Split typed text into entries, one per line.
      * @return list<array{typed:string, evidence:string}>
      */
     public static function parseBulkLines(string $text): array
@@ -39,7 +27,6 @@ trait PointsBulkAwards
 
     /**
      * What a bulk award would do, without doing it.
-     * $ownIds are the actor's own Member IDs: a non-owner's are left out, an owner's are awarded and flagged 'self'.
      * @return array{error?:string, type?:array, points?:int, ready:list<array{member_id:string,name:string,evidence:string,self:bool}>,
      *               ambiguous:list<array{typed:string,error:string}>, notfound:list<string>, struck:list<string>,
      *               already:list<string>, own:list<string>, invalid:list<array{name:string,error:string}>, dupes:int,
@@ -86,8 +73,7 @@ trait PointsBulkAwards
     }
 
     /**
-     * Save the "ready" people of a plan. Everything is re-checked here (strikes, one-time awards, evidence),
-     * because time may have passed since the preview.
+     * Save the "ready" people of a plan.
      * @param list<array{member_id:string,name:string,evidence:string,self:bool}> $ready
      * @return array{ok:bool, error?:string, awarded:int, pending:int, skipped:int, each:int}
      */

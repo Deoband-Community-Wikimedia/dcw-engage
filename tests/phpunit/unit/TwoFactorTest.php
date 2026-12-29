@@ -1,14 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for models/TwoFactorModel.php. No framework needed:
- *
- * Runs against an in-memory SQLite database (needs pdo_sqlite) with a throw-away encryption key, so it needs no
- * config.php and touches no real data. Covers enrolling, the authenticator code and its replay protection,
- * recovery codes (single use, per account, regenerated, never stored readable) and removal.
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for models/TwoFactorModel.php. */
 /** @preserveGlobalState disabled */
 final class TwoFactorTest extends TestCase
 {

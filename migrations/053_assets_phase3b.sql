@@ -1,6 +1,4 @@
 -- Gadgets, Phase 3b: recall conversation and pickup.
--- Run ONCE on an install that already ran assets_phase3.sql. A fresh install gets all of it from database.sql.
--- (MySQL has no ADD COLUMN IF NOT EXISTS: running the ALTER twice gives "Duplicate column name", which is harmless.)
 
 ALTER TABLE `asset_loans`
   ADD COLUMN `picker_member_id` varchar(40) DEFAULT NULL AFTER `handover_proposal`,

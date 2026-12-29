@@ -4,19 +4,7 @@ require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/MemberCardModel.php';
 
-/**
- * DCW Engage - event participation cards (Train-a-Wikipedian and any future event).
- *
- * An event has participants; each participant has a role and a card. The card's QR code points at
- * /event-card/<token>, a random 32-character token that says nothing about the person (the same idea as
- * MemberCardModel). Tables: card_events and card_participants (event_cards.sql).
- *
- * Who may use this: organizer and owner (enforced in views/admin/event_cards.php).
- *
- * Roles are a plain list with a colour each, so adding "Speaker" later is one new line here. The colours
- * come from the DCW logo (the same blue, red and green as the membership card, with the green darkened so
- * white text stays readable on it).
- */
+/** Event participation cards (Train-a-Wikipedian and any future event). */
 class EventCardModel
 {
     /** Role => band colour on the card. Order here is the order people are listed and printed in. */
@@ -182,11 +170,7 @@ class EventCardModel
 
     // ---- Importing mentees from a scholarship form -----------------------------------------------
 
-    /**
-     * Applications that could become mentees: awardees who CONFIRMED their scholarship (the /confirm/<token>
-     * step, award_confirmations.response = 'confirmed') on the chosen form, not yet in this event.
-     * Only the three columns the screen needs are read; no email, answers or documents.
-     */
+    /** Confirmed awardees of the chosen form who are not yet mentees in this event. */
     public function candidates(int $formId, int $eventId): array
     {
         $st = $this->db->prepare(
@@ -201,12 +185,7 @@ class EventCardModel
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Import the chosen applications as Mentees. Returns ['added' => n, 'skipped' => n].
-     * The name is copied from the application with anything outside English letters, spaces, dots, hyphens
-     * and apostrophes removed; an organiser can edit it afterwards. Anything that is not Accepted AND confirmed,
-     * or not on this form, is ignored even if its id was posted.
-     */
+    /** Import the chosen applications as Mentees. */
     public function importApplications(int $eventId, int $formId, array $ids, string $by): array
     {
         $this->requireEvent($eventId);
@@ -241,11 +220,7 @@ class EventCardModel
         return ['added' => $added, 'skipped' => $skipped];
     }
 
-    /**
-     * Import organisers and facilitators from a CSV: columns name, role, affiliation (optional).
-     * A header row is detected and skipped. Good rows are added; bad rows are reported by row number.
-     * Returns ['added' => n, 'errors' => [string, ...]].
-     */
+    /** Import organisers and facilitators from a CSV: columns name, role, affiliation (optional). */
     public function importCsv(int $eventId, string $path, string $by): array
     {
         $this->requireEvent($eventId);
@@ -292,10 +267,7 @@ class EventCardModel
 
     // ---- The public check ------------------------------------------------------------------------
 
-    /**
-     * What /event-card/<token> shows, or null for an unknown token. Only the first name and last initial
-     * leave this class (MemberCardModel::shortName), plus the role and the event.
-     */
+    /** What /event-card/<token> shows, or null for an unknown token. */
     public function lookup(string $token): ?array
     {
         if (!preg_match('/^[a-f0-9]{32}$/', $token)) {

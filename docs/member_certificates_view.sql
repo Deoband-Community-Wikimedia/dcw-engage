@@ -1,6 +1,4 @@
 -- DCW Engage reads this view, and nothing else, from the certificates database.
--- Run it in phpMyAdmin on the CERTIFICATES database. Re-run it after any portal schema change.
--- Multi-organisation later: add columns (org_name, base_url) and an organisation filter here.
 
 CREATE OR REPLACE VIEW member_certificates_v AS
 SELECT

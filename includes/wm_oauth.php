@@ -3,11 +3,7 @@ require_once __DIR__ . '/../models/WikiActivityModel.php';
 require_once __DIR__ . '/../models/MemberProfileModel.php';
 require_once __DIR__ . '/member_session.php';
 
-/**
- * Wikimedia OAuth 2.0 sign-in, identity only. Settings come from the 'wikimedia_oauth' section of includes/config.php
- * (client_id, client_secret, and optionally redirect; it defaults to app.url + /contests/callback).
- * The access token is used once to read the profile and is never stored.
- */
+/** Wikimedia OAuth 2.0 sign-in, identity only. */
 class WmOAuth
 {
     private const BASE = 'https://meta.wikimedia.org/w/rest.php/oauth2';
@@ -67,13 +63,7 @@ class ContestAuth
     private static bool $done = false;
     private static ?array $user = null;
 
-    /**
-     * The signed-in participant: ['key', 'username', 'email', 'member', 'portal'], or null.
-     *
-     * A member who is signed in to the portal (Member ID + password) needs no Wikimedia login: their Member ID and
-     * their VERIFIED Wikimedia username are used. Verified matters: entries are counted by username, so the portal
-     * must know the member owns that account. Everyone else signs in with Wikimedia (session key contest_user).
-     */
+    /** The signed-in participant: ['key', 'username', 'email', 'member', 'portal'], or null. */
     public static function user(): ?array
     {
         if (self::$done) return self::$user;

@@ -1,38 +1,5 @@
 <?php
-/**
- * DCW Engage - gadgets (assets): inventory, loans, borrowing eligibility.
- *
- * Phase 1: inventory, issue (handover), member acknowledgement, return, public register.
- * Phase 2: borrow requests, quarterly reports, the daily job.
- * Phase 3: recalls, lost on loan, export.
- * Phase 3c (this file): the recall chat and pickups. Holder, picker and "the DCW team" share one thread per recall,
- *   custody can move from the holder to a picker, and no address is ever shared.
- *
- * Rules this class enforces:
- *  - A gadget is on at most one open loan, and a member holds at most one gadget. Both are enforced by unique
- *    keys (asset_loans.open_asset_id / open_member_id), so a double click or two staff at once cannot break them.
- *  - A loan to a MEMBER starts as "Awaiting acknowledgement" and becomes Active only when the member accepts the
- *    loan agreement in their dashboard. A loan to a TEAM account is Active at once.
- *  - Issuing locks the gadget row. Retiring a gadget hides it from the public register.
- *  - The owner exemption (no quarterly report) is worked out live from roles: holderIsExempt().
- *  - Every change writes asset_events (append-only) and, for staff actions, the audit log.
- *
- * Recall chat and custody (new):
- *  - asset_recalls: one row per recall. asset_pickups: one row per collector DCW asks. asset_loan_messages belong to a recall.
- *  - Pickup: Assigned -> Accepted -> Collected -> Delivered (DCW received it). Or Declined / Cleared.
- *  - Custody moves ONLY when the picker confirms "collected" (with a condition). That sets asset_loans.custodian_member_id,
- *    frees the holder from the one-gadget rule (open_member_id = NULL) and stops the holder's reports. Staff can
- *    reverse a wrong confirmation until DCW receives the gadget.
- *  - Who sees what: staff see everything. The holder sees the recall's thread (not staff-only notes). A picker sees only the
- *    thread of their own current pickup. A later picker never sees an earlier pickup's messages.
- *  - Names: members see each other as the verified Wikimedia username, else first name. Staff are always "DCW team".
- *    Emails about the chat say only that there is a new message (throttled); no text, no name, no address.
- *  - Retention: chats are deleted 30 days after the recall closes (purgeChats(), in the daily job).
- *
- * Borrowing eligibility (memberEligibility) is the first of: technical contributor, attended all of the last
- * sessions of the Conversation Hour (CommunityRecordsModel::eligibilityFor, the same rule as internet support),
- * or "shown as current" on the public members list (PublicDirectoryModel). A struck-off member never qualifies.
- */
+/** Gadgets (assets): inventory, loans, borrowing eligibility. */
 require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/../includes/asset_agreement.php';
@@ -115,11 +82,7 @@ class AssetModel
         return $this->hydrate($st->fetch(PDO::FETCH_ASSOC) ?: null);
     }
 
-    /**
-     * Inventory list. Filters: status, type, visibility, q (tag, make/model or serial number).
-     * Each row also carries the open loan (loan_id, holder_type, holder_member_id, holder_email, loan_status)
-     * and 'holder_name' for a member holder.
-     */
+    /** Inventory list. */
     public function listAssets(array $f = []): array
     {
         $sql = 'SELECT a.*, l.id AS loan_id, l.holder_type, l.holder_member_id, l.holder_email, l.status AS loan_status
@@ -182,10 +145,7 @@ class AssetModel
         return $out;
     }
 
-    /**
-     * What one member is called to another member: the verified Wikimedia username, else the first name, else "Member".
-     * Never a full name, an email or a Member ID. [MEMBER ID => display name]
-     */
+    /** What one member is called to another member: the verified Wikimedia username, else the first name, else "Member". */
     public function displayNames(array $ids): array
     {
         $ids = array_values(array_unique(array_filter(array_map(fn($v) => strtoupper(trim((string) $v)), $ids))));
@@ -254,10 +214,7 @@ class AssetModel
         return $r ? $this->publicRow($r) : null;
     }
 
-    /**
-     * The public "who has it" line. A holder's verified Wikimedia username only, never a name, email or Member ID.
-     * While a picker has the gadget it says "Held by a member" with no username. '' when nobody has it.
-     */
+    /** The public "who has it" line. */
     private static function custodianLine(array $r): string
     {
         $type = $r['holder_type'] ?? null;
@@ -441,8 +398,7 @@ class AssetModel
     // ---- Who may borrow --------------------------------------------------------------------------
 
     /**
-     * Borrowing rules for one Member ID. 'basis' is null when no rule is met. Fails closed: a lookup error
-     * leaves 'basis' null and says so in 'reasons'.
+     * Borrowing rules for one Member ID.
      * @return array{basis:?string, struck:bool, holds:bool, reasons:list<string>}
      */
     public function memberEligibility(string $memberId): array
@@ -493,11 +449,7 @@ class AssetModel
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
-    /**
-     * The open loan of a gadget, for STAFF pages. Adds 'holder_name', 'exempt', 'custodian_name' (a picker who has it),
-     * 'recall' (the open recall row or null), 'pickup' (the open pickup row or null), 'last_pickup' (the latest pickup,
-     * open or not, so staff can see a decline), and 'picker_member_id' / 'picker_name' / 'pickup_note' from the open pickup.
-     */
+    /** The open loan of a gadget, for STAFF pages. */
     public function openLoan(int $assetId): ?array
     {
         $st = $this->pdo->prepare('SELECT * FROM asset_loans WHERE open_asset_id = :a LIMIT 1');
@@ -556,12 +508,7 @@ class AssetModel
         return $rows;
     }
 
-    /**
-     * All loans of one member (as holder), newest first, for the MEMBER's own page. Only the columns the page needs are
-     * selected (no staff names, no handover_by, no picker Member ID). Extra keys:
-     *   'with_picker'  true while a picker has confirmed collection ("DCW will receive it from them")
-     *   'pickup'       the open pickup as the holder may see it: id, status, note, handed_over (bool), picker_name (display name); or null
-     */
+    /** All loans of one member (as holder), newest first, for the MEMBER's own page. */
     public function loansForMember(string $memberId): array
     {
         $st = $this->pdo->prepare(
@@ -604,11 +551,7 @@ class AssetModel
         return $st->fetchColumn() !== false;
     }
 
-    /**
-     * Owner-held gadgets are exempt from quarterly reporting. A team holder is exempt when their account holds
-     * the owner role; a member holder is exempt when a team account with the same email holds it.
-     * Evaluated live, so a role change takes effect straight away.
-     */
+    /** Owner-held gadgets are exempt from quarterly reporting. */
     public function holderIsExempt(array $loan): bool
     {
         try {
@@ -630,10 +573,7 @@ class AssetModel
     }
 
     /**
-     * Record a handover. $in: holder_member_id OR holder_email, purpose, due_back_on (optional, default 12 months),
-     * condition_at_issue, accessories. A member loan waits for the member's acceptance of the agreement.
-     * $override lets staff issue to a member who meets no borrowing rule (struck-off members and members who
-     * already hold a gadget are always refused).
+     * Record a handover.
      * @return array{ok:bool, error?:string, loan_id?:int, emailed?:?bool}
      */
     public function issue(int $assetId, array $in, string $actor, bool $override = false): array
@@ -751,19 +691,13 @@ class AssetModel
         return ['ok' => true];
     }
 
-    // ---- Reminders to accept the agreement ---------------------------------------------------------
-    //
-    // A member who was handed a gadget but has not accepted the loan agreement can be reminded by staff, one at a
-    // time (the gadget page) or several at once (ticked on the Loans list). The reminder email says only "DCW" and
-    // never names the staff member. Each reminder is written to asset_events ('ack_reminded', with the staff
-    // member as actor, for the audit trail) so the staff pages can show "Last reminded ...". The same member cannot be
-    // reminded again within ACK_REMIND_COOLDOWN_HOURS, which also stops a double click from sending two emails.
+    // Reminders to accept the agreement
 
     public const ACK_REMIND_BULK_MAX       = 25;   // most members one bulk action may remind (each is an email)
     public const ACK_REMIND_COOLDOWN_HOURS = 24;
 
     /**
-     * When each of these loans was last reminded: [loan id => 'Y-m-d H:i:s' (UTC)]. Loans never reminded are absent.
+     * When each of these loans was last reminded: [loan id => 'Y-m-d H:i:s' (UTC)].
      * @param list<int|string> $loanIds
      * @return array<int,string>
      */
@@ -807,7 +741,7 @@ class AssetModel
     }
 
     /**
-     * Remind several members at once. Loans that cannot be reminded are skipped with a reason.
+     * Remind several members at once.
      * @param list<int> $loanIds
      * @return array{done:int, skipped:list<string>}
      */
@@ -824,11 +758,7 @@ class AssetModel
         return ['done' => $done, 'skipped' => $skipped];
     }
 
-    /**
-     * Record the return of a gadget (handed back in person, by the holder or by the picker who collected it).
-     * $in: condition_at_return, outcome (In stock, Under repair or Retired), note. A damaged gadget cannot go straight
-     * back to stock. Closes the recall and marks a collected pickup as Delivered.
-     */
+    /** Record the return of a gadget (handed back in person, by the holder or by the picker who collected it). */
     public function receive(int $loanId, array $in, string $actor): array
     {
         $cond = (string) ($in['condition_at_return'] ?? '');
@@ -879,11 +809,7 @@ class AssetModel
         return ['ok' => true, 'emailed' => $emailed];
     }
 
-    /**
-     * Inside a transaction: close the recall row and the open pickup of a loan.
-     * $delivered true (the gadget reached DCW): recall Completed, a Collected pickup becomes Delivered.
-     * $delivered false (the loan was closed as lost): recall Completed, a Collected pickup stays Collected, others Cleared.
-     */
+    /** Inside a transaction: close the recall row and the open pickup of a loan. */
     private function closeRecallRecords(int $loanId, string $recallStatus, bool $delivered, string $by): void
     {
         $now = gmdate('Y-m-d H:i:s');
@@ -967,13 +893,7 @@ class AssetModel
     }
 
 
-    // ---- Moving existing loans to the current agreement -------------------------------------------------
-    //
-    // A member's loan keeps the agreement version they accepted. A newer version binds them only if they accept it, so the
-    // member gets a banner, a dashboard alert and one email, and accepts in one tap. Not accepting changes nothing about the
-    // loan, except that clauses added since (the default clause) do not apply to it. A loan with an open recall is left alone:
-    // accepting then would make the default clause apply to a recall that was already under way.
-    // Accepting overwrites the loan's version and time, so the earlier acceptance is kept in asset_events.
+    // Moving existing loans to the current agreement
 
     /** Active member loans still on an older agreement, with no recall open. Each row: id, tag, make_model, agreement_version. */
     public function agreementUpdateDue(string $memberId = ''): array
@@ -1026,17 +946,7 @@ class AssetModel
         return $sent;
     }
 
-    // ======================================================================================================
     // Phase 3d: overdue recalls, reminders and default
-    // ======================================================================================================
-    //
-    // Staff can remind a holder whose recalled gadget is overdue (once per 24 hours). 3 days after the due date the daily
-    // job FLAGS the loan for staff (it never decides). A staff member then confirms the default (reason required) or
-    // dismisses the flag. A default blocks new loans, approvals and pickups for that member, is recorded on their profile
-    // (staff only) and never expires on its own: staff lift it after the member writes to DCW Support. Only loans accepted
-    // under agreement version DEFAULT_MIN_AGREEMENT or later can be flagged: an older agreement has no such clause. The recall must also have been
-    // made AFTER the holder accepted that agreement, so accepting v3 late never makes an earlier recall count.
-    // A gadget a collector has confirmed is no longer the holder's, so it is never flagged.
 
     // ---- Export ----------------------------------------------------------------------------------
 
@@ -1054,8 +964,7 @@ class AssetModel
     }
 
     /**
-     * Rows for a CSV download. $kind: 'reports' (one quarter), 'loans' (every loan) or 'inventory' (every gadget).
-     * Staff only: it includes member names, serial numbers and costs.
+     * Rows for a CSV download.
      * @return array{filename:string, headers:list<string>, rows:list<list<string>>}|null null for an unknown kind or quarter
      */
     public function exportRows(string $kind, string $period = ''): ?array

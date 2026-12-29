@@ -1,20 +1,11 @@
 <?php
-/**
- * DCW Engage - contests shown on the home page and the member dashboard.
- *
- * Listed: contests an organiser has opened that have not ended (running or upcoming), then results published in
- * the last CONTEST_RESULTS_DAYS days. Drafts are never listed. Writing and photo contests share one table.
- * Never throws: if the list cannot be read, the section is left out.
- */
+/** Contests shown on the home page and the member dashboard. */
 require_once __DIR__ . '/app_log.php';
 require_once __DIR__ . '/dates.php';
 
 const CONTEST_RESULTS_DAYS = 14;
 
-/**
- * $memberId and $username (a VERIFIED Wikimedia username, or '') mark the contests this member has joined.
- * Each row: id, name, type, url, state (open|upcoming|results), kind, dates, when, joined.
- */
+/** $memberId and $username (a VERIFIED Wikimedia username, or '') mark the contests this member has joined. */
 function contest_teasers(PDO $db, string $memberId = '', string $username = '', ?int $now = null): array
 {
     $now = $now ?? time();
@@ -92,10 +83,7 @@ function contest_teaser_when(string $state, string $at, int $now): string
     return $days === 0 ? 'Starts today' : ($days === 1 ? 'Starts tomorrow' : 'Starts in ' . $days . ' days');
 }
 
-/**
- * Leaves out wiki events that are the same thing as a listed contest, so it does not appear twice on the home page.
- * Matched on the contest's event page or its name, ignoring case, spaces and punctuation.
- */
+/** Leaves out wiki events that are the same thing as a listed contest, so it does not appear twice on the home page. */
 function contest_teaser_without_duplicates(array $events, array $contests): array
 {
     $key = fn(string $s): string => preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower($s)) ?? '';

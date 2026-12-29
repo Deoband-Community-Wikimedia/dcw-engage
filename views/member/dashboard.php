@@ -24,58 +24,7 @@ require_once __DIR__ . '/../../includes/cert_rows.php';
 require_once __DIR__ . '/../../includes/points_ui.php';
 require_once __DIR__ . '/../../includes/contest_teaser.php';
 
-/**
- * DCW Engage - member dashboard (/member/dashboard).
- * Signed-in members only. Shows membership status, latest certificates, what they can request,
- * and their own requests. Everything is read with the member's own email or Member ID,
- * so nobody sees anyone else's data.
- *
- * One Member ID can cover several memberships (the DCW Generic Community plus any clubs).
- * The identity is shown once, with the greeting; each membership is a slim row under it.
- * An active, non-struck-off membership also gets a "WhatsApp group" button when its chapter has a
- * group link (MemberModel::whatsappLinkFor()). Expired members lose it until they renew.
- *
- * Certificates: only the latest few are shown here. The full list, with search and paging,
- * is /member/certificates.
- *
- * Goodies: a card under "Requires your attention" shows the points balance, the next goal, the last three
- * events and any order on its way, with buttons to redeem and to open the full history
- * (/member/goodies, /member/goodies?view=history). The points chip in the quick links jumps to the card.
- * The card only appears once the goodies tables exist.
- *
- * Gadgets: "Requires your attention" also lists a handover waiting for the member to confirm, a report that is
- * due on an active loan, and a borrow request on which the DCW team has asked a question.
- *
- * Link-only forms (schema "unlisted": true) are never listed. Feedback forms (schema "kind": "feedback")
- * are not applications, so they are kept out of "More from DCW" and get their own "Share your feedback"
- * panel instead. Signed-in members open a feedback form without email verification.
- * Applications the member has saved as a Draft (still to be finished, or sent back) are listed under
- * "Requires your attention", with a button that emails them a fresh resume link. Applications in any
- * other status reach the applicant by email, so they are not repeated there.
- *
- * "My applications" lists every application the member has made, in any status: drafts that can be
- * resumed come first (with the same "Email me the link" button), then the rest, newest first. Each
- * one links to /track?id=..., which opens the member's own application without retyping the email.
- * Only the latest few are shown here; the full list, with search, status and year filters and paging,
- * is /member/applications. A Discarded application is shown as "Under review", like the public
- * tracking lookup: applicants are never told it was discarded (see dash_app_status() in
- * includes/member_requests.php).
- *
- * "My requests" (internet support and reimbursement) shows only open requests. Finished ones
- * (Closed, Paid, Rejected: see DASH_REQ_DONE) fold away into a collapsed "Archive" inside the same
- * panel. A request that still needs the member is never archived.
- *
- * Profile: the identity card links to /member/profile and shows the Wikimedia username status. When
- * internet support is open, a member without a verified username is also nudged from "Requires your
- * attention". Everything else about who the member is lives on the profile page, not here.
- *
- * Header: the same slim top bar as the home page, with the shared member menu (engage_member_menu()).
- * It is rendered "bare" (top bar only); the greeting lives in the identity card below.
- *
- * Shared look comes from /assets/css/engage.css. Certificate rows, buttons and icons come from
- * includes/cert_rows.php. Points titles and dates come from includes/points_ui.php. The style block
- * below only adds what the dashboard needs, scoped under .dash.
- */
+/** Member dashboard (/member/dashboard). */
 MemberSession::requireLogin();
 $member = MemberSession::current();
 
@@ -87,9 +36,7 @@ $email        = strtolower((string) ($member['email'] ?? ''));
 $fullName     = trim((string) ($member['full_name'] ?? ''));
 $firstName    = $fullName !== '' ? explode(' ', $fullName)[0] : (string) $member['member_id'];
 
-// ---- Draft applications waiting for the member -------------------------------------------------
-// Drafts on forms that are still open. Read first so the "send resume link" POST below can only
-// ever act on one of the member's own drafts. (/member/applications posts here too.)
+// Draft applications waiting for the member Drafts on forms that are still open.
 $drafts = [];
 try { $drafts = (new FormModel())->draftsForEmail($email); } catch (Throwable $e) { app_log_ignored('dashboard.php:72', $e); /* leave the list empty */ }
 
@@ -222,10 +169,6 @@ try {
 } catch (Throwable $e) { $reimbursementOpen = false; }
 
 // Open forms, split into programs ("More from DCW") and feedback forms ("Share your feedback").
-// Membership forms have their own tile and link-only forms (schema "unlisted": true) are shared by
-// link only, so neither is listed here. Feedback forms (schema "kind": "feedback") are not
-// applications, so they never appear under programs. FormModel::getActiveForms() returns each row's
-// `kind`, which FeedbackModel::isFeedbackRow() reads.
 $programs = [];
 $feedbackPrograms = [];
 try {
@@ -238,16 +181,7 @@ try {
     $programs         = array_values(array_filter($listedForms, fn($f) => !FeedbackModel::isFeedbackRow($f)));
 } catch (Throwable $e) { app_log_ignored('dashboard.php:174', $e); /* leave both lists empty */ }
 
-// ---- The member's own requests -----------------------------------------------------------------
-// Needs InternetSupportModel::listForMember() and ReimbursementModel::listForMember().
-// dash_status() / dash_money() live in includes/member_requests.php (shared with /member/request).
-// Applicants never see internal states: "Recharge Failed" and "Payment Failed" show as "In review".
-//
-// Each row carries these figures:
-//   status   the raw status string (used to decide whether the request is finished)
-//   amount   what the member requested
-//   approved what the reviewer approved (same as amount unless modified)
-//   paid     what finance actually disbursed / paid, or null until funds are transferred
+// The member's own requests.
 $requests = [];
 try {
     foreach ((new InternetSupportModel())->listForMember($email) as $r) {
@@ -278,9 +212,7 @@ try {
 usort($requests, fn($a, $b) => strcmp((string) $b['created'], (string) $a['created']));
 $needsAction = array_values(array_filter($requests, fn($r) => $r['act']));
 
-// Finished requests (Closed, Paid, Rejected) go to the archive. Anything that still needs the
-// member is never archived. Completion depends on the status alone: for internet support the money
-// is recharged before the receipt is checked, so "paid" does not mean "finished".
+// Finished requests (Closed, Paid, Rejected) go to the archive.
 $isDone = fn($r) => !$r['act'] && in_array($r['status'], DASH_REQ_DONE, true);
 $archivedRequests = array_values(array_filter($requests, $isDone));
 $requests         = array_values(array_filter($requests, fn($r) => !$isDone($r)));
@@ -288,11 +220,7 @@ $totalRequests    = count($requests);          // open ones only
 $totalArchived    = count($archivedRequests);
 $requests         = array_slice($requests, 0, 8);
 
-// ---- The member's applications (any status): drafts that can be resumed first, then newest first ----
-// Needs ApplicationModel::listForMember(). A draft is "resumable" only when it is in $drafts (its form is
-// still open), so the "Email me the link" button can only ever act on a draft the POST above accepts.
-// Applicants never see "Discarded": it shows as "Under review", like the public tracking lookup.
-// dash_app_status() lives in includes/member_requests.php (shared with /member/applications).
+// The member's applications, drafts first.
 $applications = [];
 try {
     $resumable = array_map('intval', array_column($drafts, 'id'));
@@ -320,10 +248,7 @@ $ticketsWaiting = array_values(array_filter($tickets,
 $techWaiting = [];
 try { $techWaiting = (new TechIssueModel())->awaitingReporter('member', (string) $member['member_id']); } catch (Throwable $e) { app_log_ignored('dashboard.php:245', $e); /* table not created yet */ }
 
-// ---- Certificates issued on certificates.dcwwiki.org, matched by the member's verified email -----
-// Only the total and the latest few are read here; the full list is /member/certificates.
-// Read from the view member_certificates_v. If the certificates database is unreachable or
-// includes/certs_db.php is missing, the panel just shows the empty state; the dashboard never breaks.
+// Latest certificates for the member's verified email.
 $certCount  = 0;
 $certLatest = [];
 try {
@@ -360,9 +285,7 @@ foreach (($gd['claims'] ?? []) as $gc) {
                      'href' => '/member/goodies?claim=' . rawurlencode((string) $gc['tracking_id']), 'cta' => 'Reply'];
     }
 }
-// Gadgets: a handover to confirm, a question on a request, an approved request, a report to write, recall messages and pickups.
-// The due date is formatted with ist_format(), so this page
-// does not need includes/member_support_helpers.php.
+// Gadget actions waiting for the member.
 try {
     $am = new AssetModel();
     foreach ($am->loansForMember((string) $member['member_id']) as $gl) {
@@ -488,7 +411,6 @@ function dash_request_row(array $r, array $icons): void
 $lock = fn(bool $open) => !$memberActive ? 'Renew membership' : (!$open ? 'Currently closed' : '');
 
 // Same page frame as the rest of Engage: the slim top bar with the shared member menu.
-// "bare" renders the top bar only (no heading, lead or trail); the greeting is in the identity card.
 engage_header([
      'page'    => 'member-dashboard',
     'title'   => 'My dashboard',

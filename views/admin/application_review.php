@@ -14,78 +14,7 @@ require_once __DIR__ . '/../../models/ReviewFilterModel.php';
 require_once __DIR__ . '/../../includes/mailer.php';   // Mailer::sendStatusUpdate(), Mailer::sendSentBack() and Mailer::sendResumeLink()
 require_once __DIR__ . '/../../includes/mail/ApplicationMail.php';   // ApplicationMail::decisionLetter()
 
-/**
- * /admin/application-review: one queue for the responses to every ordinary form.
- * Membership forms are deliberately left out: they are handled in Membership review.
- * Feedback forms (schema "kind": "feedback") are left out too: their responses are not applications and
- * are read in the Feedback tab (/admin/feedback-review).
- *
- * SCALE. The queue never loads every application. Counts per program come from ONE GROUP BY query
- * (ApplicationModel::statusCountsByForm()); rows are read per program without form_data
- * (ApplicationModel::reviewRows()). With "All programs" each program shows its first GROUP_PREVIEW rows and a
- * "View all" link; with one program chosen (?form=) rows are paged, REVIEW_PER_PAGE per page.
- * Award-confirmation rows are read only for the rows on screen.
- *
- * WHAT IS LISTED.
- *   - Rejected and Discarded applications are hidden unless that status is chosen in the filter.
- *   - A closed or "test" program is hidden only while it has nothing open (New, Submitted, Under Review).
- *     As soon as it has an open application it is listed (with a "closed" / "test" tag), so nothing waiting is
- *     ever out of sight. All hidden programs are still in the dropdown, and ?form= always shows its program.
- *
- * Status rules (same ones ApplicationModel::saveApplication() enforces):
- *   open       New, Submitted, Under Review   -> can be decided here
- *   waiting    Draft                          -> the applicant is editing (or was sent back); nothing to decide
- *   decided    Accepted, Rejected             -> locked
- *   discarded  Discarded                      -> spam, hidden from the queue; can be restored
- * Accept / Reject / Under Review email the applicant exactly as the form manager does (Mailer::sendStatusUpdate),
- * with the optional note added to that email.
- *
- * SCHOLARSHIP LETTERS. A program can have committee-written letters switched on (see ScholarshipLetterModel;
- * the letters are written in the "Scholarship letters" box under the program, stored in the database).
- * On such a program Accept emails the award letter and Reject emails the decline letter INSTEAD of the standard
- * status email: exactly one email per decision, never the "status updated to Accepted" one. The letter is the
- * committee's text between the automatic greeting and signature, and is sent with the committee Reply-To
- * (config mail.src_reply_to). Mark under review still sends the standard status email.
- * If a letter cannot be sent the decision stays saved, the application is flagged, and "Resend letter" appears.
- *
- * AWARD CONFIRMATION (see AwardConfirmationModel; the public page is /confirm/<token>). A program can ask its
- * awardees to confirm or decline and share travel and stay details. The award letter carries the awardee's private
- * link wherever the committee writes [{confirm_link} Confirm your place]. Each awarded row shows Confirmed /
- * Declined / Awaiting / Overdue (no answer after the deadline). Nothing changes automatically: a decline or an
- * overdue row is only FLAGGED, and a reviewer accepts whoever they choose from the applications still open.
- * "Send confirmation link / reminder" emails the private link again (it is also how people accepted before
- * confirmation was switched on get their first link). Responses download as a CSV from the program panel.
- * The introduction supports the same wiki formatting as the letters (the public page renders it with
- * MiniWikiText), and "Preview confirmation page" shows the page as an awardee sees it without saving or sending.
- *
- * "Mark as declined" records a decline that reached the committee some other way (email, phone) so it shows as
- * Declined like one made on the confirmation page. It sends NOTHING, releases no place, and works on any awarded
- * row of a program with confirmation on (also one that had already confirmed: their travel answers are removed).
- * The optional note is kept as the reason, prefixed "[Recorded by a reviewer: <who>]" (AwardConfirmationModel::
- * recordReviewerDecline()).
- *
- * "Needs information" sets the application back to Draft, makes a one-time link (/resume/<token>) and EMAILS
- * the applicant your message plus that link (Mailer::sendSentBack). If the email cannot be sent, the link and
- * message are shown on screen instead so you can pass them on yourself. The status change is kept either way.
- * "Create a new link" (Draft applications) makes a new one-time link and EMAILS it to the applicant with an
- * optional note (Mailer::sendResumeLink). The email also carries what was asked when the application was sent back
- * (the newest "Needs information" message, ApplicationModel::lastInfoMessage()), below the typed note.
- * The status does not change. If the email cannot be sent, the link
- * (and note) are shown on screen instead so you can pass them on yourself. It is not offered in the bulk bar
- * or on queue rows: only on the single-application page.
- * HISTORY. Every decision made here (under review, accepted, rejected, needs information, new link, discard,
- * restore) is recorded with who, when and the note or message (ApplicationModel::recordHistory(), table
- * application_history) and listed under "History" on the application page, for every status. Bulk actions write one
- * entry per application they really change; skipped ones write nothing. A note is kept only where one was typed and
- * emailed: not on a scholarship decision (the committee letter is sent instead), not on discard or restore.
- * "Discard" sets Discarded and sends NOTHING (that is what $notifyApplicant already does for any status
- * other than Under Review / Accepted / Rejected). "Restore" puts a discarded application back to New.
- *
- * SWAG DISPATCH. On a swag form an Accepted application is marked Dispatched with ApplicationModel::dispatch(),
- * which needs the application id AND the form id (it only changes a row that really belongs to that form).
- * Two methods: "By courier" (a courier from ApplicationModel::COURIERS, its AWB number, optional https tracking
- * link) or "Delivered by hand" (nothing else is needed: no AWB, no link). The model does all the validation.
- */
+/** /admin/application-review: one queue for the responses to every ordinary form. */
 requireRole(['organizer', 'owner']);
 
 const APP_OPEN = ['New', 'Submitted', 'Under Review'];
@@ -123,8 +52,7 @@ $confState = function (array $r) use ($confFor, $confSettings): string {
     return AwardConfirmationModel::stateOf($confFor((int) $r['id']), $confSettings[(int) $r['form_id']] ?? null, (string) $r['status']);
 };
 
-// Forms this person may review: ordinary forms only (no membership, no feedback), and only ones FormModel
-// says they can open. getAllForms() returns schema_json, which FeedbackModel::isFeedbackRow() reads.
+// Ordinary forms this person may review.
 $allForms = array_values(array_filter(
     $formModel->getAllForms(),
     fn($f) => !FormModel::isMembershipType($f['form_type'])
@@ -134,8 +62,7 @@ $allForms = array_values(array_filter(
 $allowed = [];   // form id => true
 foreach ($allForms as $f) $allowed[(int) $f['id']] = true;
 
-// Swag forms (schema "kind": "swag"). An Accepted application on one of these can be marked Dispatched.
-// schema_json may come back as a JSON string or an already-decoded array, so handle both.
+// Swag forms (schema "kind": "swag").
 $swagForms = [];   // form id => true
 foreach ($allForms as $f) {
     $sj = $f['schema_json'] ?? ($f['schema'] ?? []);
@@ -144,10 +71,7 @@ foreach ($allForms as $f) {
 }
 
 
-// Closed forms and test forms are "hidden" programs. A form counts as a test form when "test"/"testing"/"dummy"
-// is a whole word in its title or URL slug (so "Test form" and "scholarship-test" match, "Contest 2026" does not).
-// Add exact slugs to $extra to hide others.
-// A hidden program is only left out of the queue while it has no open application: see the queue below.
+// Closed forms and test forms are "hidden" programs.
 if (!function_exists('review_hidden_form')) {
     function review_hidden_form(array $form, array $extra = []): bool {
         if (empty($form['is_active'])) return true;
@@ -207,8 +131,7 @@ if (($_GET['filter'] ?? '') === 'deleted') $notice = 'Filter deleted.';
 
 require __DIR__ . '/application_review/_export_confirm.php';
 
-// One-time link(s) to hand to the applicant: the link from a send-back or "Create a new link" whose email
-// could not be sent.
+// One-time link to give the applicant when the email could not be sent.
 $manual = $_SESSION['application_link'] ?? null;
 unset($_SESSION['application_link']);
 $bulk = $_SESSION['application_bulk'] ?? null;

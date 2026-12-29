@@ -51,10 +51,7 @@ class PhotoContestModel
         return $id;
     }
 
-    /**
-     * One file's history (any order) as a row: the version standing at the deadline is the one judged.
-     * $start / $end are UTC 'Y-m-d H:i:s'.
-     */
+    /** One file's history (any order) as a row: the version standing at the deadline is the one judged. */
     public static function screen(array $versions, string $start, string $end, int $minBytes): array
     {
         $utc = fn($t) => gmdate('Y-m-d H:i:s', strtotime($t));
@@ -142,10 +139,7 @@ class PhotoContestModel
         AuditLog::activity('contest.photo', (string) $contestId, "removed all flagged ($n)", $by);
     }
 
-    /**
-     * The jury list and the rules. They can change while judging runs, also after the contest is closed (to
-     * replace a juror, say), but not once the results are published.
-     */
+    /** The jury list and the rules. */
     public function saveJuryAndRules(array $c, string $jurorList, string $rules, string $by, ?string $wikiPage = null): void
     {
         if ($this->q('SELECT COUNT(*) FROM contest_winners WHERE contest_id = ?', [$c['id']])->fetchColumn()) {

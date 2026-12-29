@@ -1,6 +1,4 @@
--- Goodies: carts (several goodies in one order), refunds per unit, order limits per goody,
--- and repeating claims (for example "100+ edits in the last 30 days", claimable every 30 days).
--- Run ONCE on an install that was set up before this change. A fresh install gets all of it from database.sql.
+-- Goodies: carts, refunds per unit, order limits per goody, and repeating claims.
 
 -- 1. An order (one row in redemptions, one GD- tracking ID) holds its goodies as items.
 CREATE TABLE IF NOT EXISTS `redemption_items` (
@@ -52,8 +50,7 @@ SELECT r.`id`, i.`id`, 1, r.`points_spent`, 'Order cancelled', 1, 'system', r.`u
  WHERE r.`status` = 'Cancelled'
    AND NOT EXISTS (SELECT 1 FROM `redemption_refunds` f WHERE f.`redemption_id` = r.`id`);
 
--- 4. Ledger: one debit per order (refund_id 0) and one row per refund (refund_id = redemption_refunds.id).
---    One ALTER, so the foreign key on redemption_id always has an index to use.
+-- 4. Ledger: one debit per order and one row per refund.
 ALTER TABLE `points_ledger` ADD COLUMN `refund_id` int(11) NOT NULL DEFAULT 0 AFTER `redemption_id`;
 ALTER TABLE `points_ledger`
   DROP INDEX `uniq_ledger_redemption`,

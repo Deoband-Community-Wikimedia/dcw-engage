@@ -1,27 +1,5 @@
 <?php
-/**
- * DCW Engage - Applicant Email Verification (OTP)
- *
- * Proving control of an email address is the first step of every application
- * (see #67). Nothing is written to `applications` until it has been done.
- *
- * An 8-character one-time code is emailed to the applicant, who types it into
- * the page they already have open. Only an HMAC of the code is stored, and it
- * works once.
- *
- * Security rests on three things: the short expiry, the per-row attempt cap,
- * and the hourly cap on codes issued per address. consume() burns an attempt
- * atomically BEFORE comparing, so concurrent guesses cannot exceed the cap.
- *
- * The applicant's name (typed on the gate form) travels with the code so later
- * emails can greet them by name. It is optional (NULL for older rows).
- *
- * $formId is nullable throughout this class: NULL means "not tied to any
- * specific event's application form" (global reimbursement flow). Every query
- * compares form_id with the NULL-safe operator (<=>) because `= NULL` never
- * matches, which would silently break rate-limiting, superseding and
- * redemption for formless verifications.
- */
+/** Applicant Email Verification (OTP) */
 
 class EmailVerificationModel {
     /** How long a code stays usable (overridable via security.email_verify_expiry). */
@@ -60,8 +38,7 @@ class EmailVerificationModel {
         $config = require __DIR__ . '/../includes/config.php';
         $this->expiry = $config['security']['email_verify_expiry'] ?? self::DEFAULT_EXPIRY;
 
-        // Refuse to run with a missing, placeholder or short key: a forgotten config line
-        // would otherwise quietly give a guessable HMAC key.
+        // Refuse to run with a missing, placeholder or short key.
         $this->secret = (string) ($config['security']['otp_secret'] ?? '');
         if ($this->secret === ''
             || $this->secret === self::PLACEHOLDER_SECRET
@@ -72,8 +49,7 @@ class EmailVerificationModel {
         }
     }
 
-    /** Keyed hash, bound to form + email so a leaked hash can't be replayed
-     *  against another address and an 8-char code can't be rainbow-tabled. */
+    /** Keyed hash bound to form and email. */
     private function hashCode($formId, $email, $code) {
         return hash_hmac(
             'sha256',
@@ -82,11 +58,7 @@ class EmailVerificationModel {
         );
     }
 
-    /**
-     * Random code from ALPHABET. Regenerated until it contains at least one letter and one
-     * digit, so every code looks alphanumeric (about 9% of purely random codes would be
-     * letters only). 
-     */
+    /** Random code from ALPHABET. */
     private function generateCode(): string {
         $max = strlen(self::ALPHABET) - 1;
         do {
@@ -113,11 +85,7 @@ class EmailVerificationModel {
         return substr($code, 0, 4) . '-' . substr($code, 4);
     }
 
-    /**
-     * The per-address limits below do not stop one client from using a new address every time, so sends are
-     * also capped per IP. Call once before each email; true means go ahead, and the attempt is counted.
-     * On false the caller must show the same screen as usual. Fails open, like RateLimiter itself.
-     */
+    /** The per-address limits below do not stop one client from using a new address every time. */
     public static function allowSendFromIp(): bool {
         $rules = [RateLimiter::rule('ip:' . RateLimiter::ip(), self::MAX_SENDS_PER_IP, self::IP_WINDOW_SECONDS)];
         if (RateLimiter::retryAfter('email_send', $rules) > 0) {
@@ -127,15 +95,7 @@ class EmailVerificationModel {
         return true;
     }
 
-    /**
-     * Start a verification for this address on this form.
-     *
-     * $name is the applicant's name as typed on the gate form (optional).
-     *
-     * Returns the raw code and expiry when one was issued, or null when the
-     * resend cooldown is still running or the address has asked too many
-     * times. The caller must respond identically either way.
-     */
+    /** Start a verification for this address on this form. */
     public function request($formId, $email, $name = null) {
         if ($this->resendWaitSeconds($formId, $email) > 0) {
             return null;
@@ -158,9 +118,7 @@ class EmailVerificationModel {
                    AND used_at IS NULL AND invalidated_at IS NULL"
             )->execute(['form' => $formId, 'email' => $email]);
 
-            // Expiry is computed by the database so it and the later NOW()
-            // comparison share one clock. A malformed config value must fail
-            // loudly rather than silently issuing 60-second codes.
+            // Expiry is computed by the database so it and the later NOW() comparison share one clock.
             $parsedExpiry = strtotime($this->expiry);
             if ($parsedExpiry === false) {
                 throw new \RuntimeException(
@@ -194,17 +152,7 @@ class EmailVerificationModel {
         return ['code' => $code, 'expires_at' => $expiresAt];
     }
 
-    /**
-     * Throttle for emails that are NOT a code (for example the "sign in instead" nudge sent to an
-     * address that already belongs to a member). It shares the resend cooldown and the hourly cap with
-     * request(), so such an email can never be used to flood an inbox.
-     *
-     * It writes a row that is already invalidated and already expired, so consume() can never match it,
-     * and stores no name. It does not touch any real code that is outstanding.
-     *
-     * Returns true when the email may be sent, false when the cooldown or the hourly cap says no.
-     * The caller must respond identically either way.
-     */
+    /** Throttle for emails that are NOT a code. */
     public function requestNudge($formId, $email): bool {
         if ($this->resendWaitSeconds($formId, $email) > 0) {
             return false;
@@ -225,11 +173,7 @@ class EmailVerificationModel {
         return true;
     }
 
-    /**
-     * Seconds the applicant still has to wait before another code can be sent
-     * (0 when they can ask now). Use it to drive the "Resend" countdown on the
-     * code-entry page. Safe to expose: it reveals only the caller's own timer.
-     */
+    /** Seconds the applicant still has to wait before another code can be sent (0 when they can ask now). */
     public function resendWaitSeconds($formId, $email): int {
         $stmt = $this->db->prepare(
             "SELECT TIMESTAMPDIFF(SECOND, MAX(created_at), NOW())
@@ -245,8 +189,7 @@ class EmailVerificationModel {
         return max(0, self::RESEND_COOLDOWN_SECONDS - (int) $elapsed);
     }
 
-    /** Counts superseded codes too, otherwise each request would cancel the
-     *  previous one and the limit could never be reached. */
+    /** Superseded codes count too, so the limit can be reached. */
     private function recentRequestCount($formId, $email) {
         $stmt = $this->db->prepare(
             "SELECT COUNT(*) FROM email_verifications
@@ -258,20 +201,7 @@ class EmailVerificationModel {
         return (int) $stmt->fetchColumn();
     }
 
-    /**
-     * Redeem a code. Returns ['email' => ..., 'name' => ...] (name is '' when
-     * none was given), or null for every kind of failure (unknown, wrong,
-     * expired, used, superseded, too many attempts) so the caller cannot tell
-     * them apart.
-     *
-     * Flow: find the active row for (form, email), atomically spend one
-     * attempt, THEN compare. Spending first means parallel guesses each cost
-     * an attempt and the cap cannot be raced. When the last attempt is spent
-     * on a wrong guess the row is invalidated.
-     *
-     * CALLER CONTRACT: call this from a POST (the code-entry form), with the
-     * email carried over from the gate form.
-     */
+    /** Redeem a code. */
     public function consume($formId, $email, $code) {
         $code = $this->normalizeCode($code);
         if ($code === null || !is_string($email) || $email === '') {
@@ -329,9 +259,6 @@ class EmailVerificationModel {
 
     /**
      * Delete verification rows for feedback forms that expired more than $days ago.
-     * The rate limit only looks at the last hour, so older rows are never needed.
-     * Rows with form_id NULL (reimbursement flow) are not touched: the JOIN
-     * drops them.
      * @return int rows deleted
      */
     public function purgeFeedbackRows(int $days = 1): int {

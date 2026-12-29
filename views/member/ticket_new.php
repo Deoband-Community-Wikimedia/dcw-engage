@@ -4,10 +4,7 @@ require_once __DIR__ . '/../../includes/member_session.php';
 require_once __DIR__ . '/../../includes/member_support_helpers.php';
 require_once __DIR__ . '/../../models/MemberTicketModel.php';
 
-/**
- * DCW Engage - start a conversation with DCW Support (/member/talk).
- * Signed-in members only. A complaint, a suggestion, or a question.
- */
+/** Start a conversation with DCW Support (/member/talk). */
 MemberSession::requireLogin();
 $member = MemberSession::current();
 $model  = new MemberTicketModel();

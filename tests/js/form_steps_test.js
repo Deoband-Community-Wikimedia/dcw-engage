@@ -1,5 +1,4 @@
 // Multi-step forms (assets/js/form-steps.js), with the conditional-section and error scripts it sits beside.
-// Run: node tests/js/form_steps_test.js  (needs jsdom)
 const fs = require('fs');
 const path = require('path');
 const {JSDOM} = require('jsdom');

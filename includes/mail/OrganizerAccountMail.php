@@ -1,18 +1,10 @@
 <?php
 require_once __DIR__ . '/../staff_name.php';
-// includes/mail/OrganizerAccountMail.php
-// Emails for organizer workspace accounts: invitations and password resets.
+// includes/mail/OrganizerAccountMail.php Emails for organizer workspace accounts: invitations and password resets.
 require_once __DIR__ . '/CoreMail.php';
 
 class OrganizerAccountMail {
-    /**
-     * Invites an organizer to join the workspace.
-     *
-     * Returns true only when the message actually went out. The caller shows
-     * the invite link on screen when this returns false, so a mail
-     * misconfiguration cannot strand an invitation that already exists in the
-     * database with no way to deliver it.
-     */
+    /** Invites an organizer to join the workspace. */
     public static function invite($email, $token, $invitedByEmail, $expiresAt, $name = '') {
         $e = fn($s) => CoreMail::e($s);
         $inviteUrl = CoreMail::appUrl() . '/admin/accept-invite?token=' . urlencode($token);
@@ -40,13 +32,7 @@ class OrganizerAccountMail {
         ]);
     }
 
-    /**
-     * Sends a password reset link.
-     *
-     * Unlike an invitation, the caller must NOT surface whether this
-     * succeeded. The forgot-password page answers identically for every
-     * address, so a failure here is logged and swallowed rather than shown.
-     */
+    /** Sends a password reset link. */
     public static function passwordReset($email, $token, $expiresAt) {
         $e = fn($s) => CoreMail::e($s);
         $resetUrl = CoreMail::appUrl() . '/admin/reset-password?token=' . urlencode($token);

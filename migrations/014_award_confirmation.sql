@@ -1,12 +1,4 @@
 -- Award confirmation: awardees confirm (or decline) their scholarship and share travel and stay details.
---
--- For an install that was set up before these tables existed (a fresh install gets them from database.sql).
--- Run once, after 013_scholarship_letters.sql. Safe to re-run. Until it has been run, the feature
--- stays off: AwardConfirmationModel returns "nothing" instead of failing.
---
--- The foreign keys delete an awardee's answers together with the application (and a program's settings
--- together with the form), so nothing personal is left behind. They assume forms.id and applications.id are
--- int(11), as in database.sql.
 
 CREATE TABLE IF NOT EXISTS `award_confirm_settings` (
   `form_id` int(11) NOT NULL,

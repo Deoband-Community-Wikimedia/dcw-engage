@@ -1,6 +1,5 @@
 <?php
-// includes/amount_helpers.php
-// Small helpers for amounts typed by staff. Amounts are stored as whole paise.
+// includes/amount_helpers.php Small helpers for amounts typed by staff.
 
 if (!function_exists('rupees_to_paise')) {
     /** "1,250.50" or "₹250" -> paise, or null if it isn't a positive amount (max 7 digits, 2 decimals). */

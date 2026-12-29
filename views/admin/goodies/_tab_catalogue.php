@@ -90,8 +90,7 @@
         });
     });
 
-    // Pictures: reorder and remove the saved ones, preview the ones picked. The server re-checks everything
-    // (type, size, count), so this is only here to save a round trip.
+    // Pictures: reorder and remove the saved ones, preview the ones picked.
     document.querySelectorAll('.gd-imgs').forEach(function (box) {
         var list = box.querySelector('.im-list'), pick = box.querySelector('.im-pick'), prev = box.querySelector('.im-new');
         var max = +box.dataset.max, mb = +box.dataset.mb;

@@ -1,10 +1,5 @@
 <?php
-// includes/mail/InternetSupportMail.php
-// Emails for internet support requests (tracking IDs start "IS-").
-// Internet support is MEMBERS ONLY: requests are made and followed while signed in
-// (/member/support, /member/request), so there is no email-verification step any more.
-// Callers must not let the result change what the member sees; every method
-// returns false in dev mode, so they never pretend something was sent.
+// includes/mail/InternetSupportMail.php Emails for internet support requests (tracking IDs start "IS-").
 require_once __DIR__ . '/CoreMail.php';
 
 class InternetSupportMail {
@@ -31,28 +26,7 @@ class InternetSupportMail {
         ]);
     }
 
-    /**
-     * Applicant-facing status changes only. $status is one of:
-     *   'Approved for Support' - reviewers approved; finance is next
-     *   'Rejected'             - not approved ($note shown)
-     *   'Info Requested'       - a reviewer has a question; asks the member to
-     *                            reply from their signed-in request page. The question itself is
-     *                            NEVER put in the email ($note is ignored): it stays
-     *                            behind the member sign-in, and the reviewer stays anonymous.
-     *   'Awaiting Receipt'     - recharge done; asks for the receipt ($reference shown)
-     *   'Receipt Rejected'     - notification-only pseudo-status: finance bounced
-     *                            the uploaded receipt ($note says why)
-     *   'Closed'               - all done
-     *   'Closed Without Receipt' - finance closed it because no receipt arrived (no reason in the email)
-     *
-     * 'Recharge Failed' and 'Discarded' are refused here (return false): the first is
-     * finance-to-reviewer plumbing, the second must be silent.
-     *
-     * $amountPaise / $amountNote: for 'Approved for Support' this is the approved amount,
-     * for 'Awaiting Receipt' the amount actually recharged. $amountNote is the reason the
-     * amount differs from the previous figure (pass '' when it doesn't); the member sees it.
-     * They are ignored for every other status, and never carry internal notes.
-     */
+    /** Applicant-facing status changes only. */
     public static function statusUpdate($email, $applicantName, $trackingId, $status, $note = '', $reference = '', $amountPaise = null, $amountNote = '') {
         // Never tell the member about internal-only states, even if a caller forgets.
         if (in_array($status, ['Recharge Failed', 'Discarded'], true)) {

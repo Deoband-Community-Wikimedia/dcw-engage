@@ -1,10 +1,5 @@
 <?php
-/**
- * Breached-password check for NEW passwords, using the Have I Been Pwned range API.
- * Only the first 5 characters of the password's SHA-1 hash leave the server. If the service
- * cannot be reached the password is accepted, so an outage never blocks anyone.
- * Switch off with security.breached_password_check => false in config.php.
- */
+/** Breached-password check for NEW passwords, using the Have I Been Pwned range API. */
 require_once __DIR__ . '/app_log.php';
 
 class PasswordBreach

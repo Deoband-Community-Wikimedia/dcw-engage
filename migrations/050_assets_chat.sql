@@ -1,28 +1,4 @@
--- ============================================================
--- Gadgets: recalls, pickups and the recall chat.   Save as migrations/050_assets_chat.sql
---
--- Run on an install that already has the gadget tables (assets.sql), whether or not assets_phase3.sql and
--- assets_phase3b.sql were ever run. Every step checks before it changes anything, so it is safe to run
--- twice and safe after a half-finished earlier attempt. A fresh install does NOT run this: it uses
--- database.sql (see database_assets_chat_section.sql).
---
--- What it does
---   1. Makes sure the phase 3 / 3b columns and asset_loan_messages exist (fixes installs that skipped a step).
---   2. Adds custodian_member_id / custody_since to asset_loans.
---   3. Creates asset_recalls, asset_pickups, asset_message_reads.
---   4. Adds recall_id, pickup_id, is_internal, hidden_* to asset_loan_messages and widens `sender`.
---   5. Backfills: one recall per loan that has recall columns set, one pickup per set picker, then links messages.
---   6. DELETES messages that belong to no current recall (chats of recalls that were cancelled earlier).
---   7. Makes asset_loan_messages.recall_id NOT NULL.
---
--- Not done here, on purpose (a later release, once the code no longer reads them):
---   * handover_proposal, picker_member_id, pickup_note, pickup_set_at stay on asset_loans. handover_proposal is NOT
---     copied anywhere: it was only "the holder's latest message", and the chat now holds it.
---   * `member` stays in the sender enum. AssetModel treats it as holder.
---
--- Take a backup first. Step 6 is not reversible.
--- Run it through the mysql client or phpMyAdmin (both understand DELIMITER).
--- ============================================================
+-- Gadgets: recalls, pickups and the recall chat.
 
 SET NAMES utf8mb4;
 
@@ -139,8 +115,7 @@ CREATE TABLE IF NOT EXISTS `asset_message_reads` (
   CONSTRAINT `fk_asset_reads_recall` FOREIGN KEY (`recall_id`) REFERENCES `asset_recalls` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---- 4. Messages: new columns, wider sender --------------------------------------------------------
--- Existing `staff` and `member` rows stay valid. Re-running this MODIFY changes nothing.
+-- 4. Messages: new columns and wider sender.
 ALTER TABLE `asset_loan_messages`
   MODIFY COLUMN `sender` enum('staff','member','holder','picker','system') NOT NULL;
 
@@ -152,8 +127,7 @@ CALL asset_add_column('asset_loan_messages', 'hidden_by',   'varchar(255) DEFAUL
 CALL asset_add_index('asset_loan_messages', 'idx_recall_msg', '`recall_id`,`id`');
 CALL asset_add_index('asset_loan_messages', 'idx_pickup_msg', '`pickup_id`,`id`');
 
--- ---- 5. Backfill -------------------------------------------------------------------------------------------
--- One recall per loan whose recall columns are set (open recalls, and recalls on loans that were then returned).
+-- 5. Backfill recalls from existing loans.
 INSERT INTO `asset_recalls` (`loan_id`, `reason`, `requested_at`, `requested_by`, `due_on`, `status`, `closed_at`)
 SELECT l.`id`,
        COALESCE(l.`recall_reason`, 'unknown'),

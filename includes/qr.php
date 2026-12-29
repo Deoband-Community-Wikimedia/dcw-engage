@@ -1,21 +1,5 @@
 <?php
-/**
- * DCW Engage - small self-contained QR code encoder. No libraries, no network.
- *
- * Byte mode, error correction level M (about 15% of the code can be damaged and it still scans),
- * QR versions 1 to 6. That fits up to 106 bytes, so a short link such as
- * https://engage.example.org/card/<32 hex characters> (about 64 bytes) is version 5.
- *
- * This is a line-by-line port of a reference implementation that was checked against a real QR
- * decoder for every version and every mask pattern. tools/qr_selftest.php proves this copy produces
- * exactly the same modules as that reference.
- *
- * Use:
- *   QrCode::svg($url)      // an <svg> string, scales to any size with CSS
- *   QrCode::png($url)      // PNG image bytes (black and white, no libraries needed), for PDFs and e-mail
- *   QrCode::matrix($url)   // ['size' => int, 'version' => int, 'modules' => bool[row][col]]
- *                          // for drawing the code yourself
- */
+/** Small self-contained QR code encoder. */
 final class QrCode
 {
     /** version => [error-correction codewords per block, number of blocks, data codewords per block] (level M) */
@@ -44,10 +28,7 @@ final class QrCode
         return ['size' => 17 + 4 * $version, 'version' => $version, 'mask' => $best[1], 'modules' => $best[2]];
     }
 
-    /**
-     * An SVG of the code, with the quiet zone (4 modules) a scanner needs. It has no fixed width or
-     * height, so size it with CSS (for example width: 220px).
-     */
+    /** An SVG of the code, with the quiet zone (4 modules) a scanner needs. */
     public static function svg(string $text, string $label = 'QR code', string $fg = '#000000', string $bg = '#ffffff'): string
     {
         $m = self::matrix($text);
@@ -79,12 +60,7 @@ final class QrCode
             . '<path d="' . $d . '" fill="' . $fg . '"/></svg>';
     }
 
-    /**
-     * A PNG of the code (1-bit black and white, quiet zone included), as raw bytes. Written by hand,
-     * so it needs only PHP's zlib. $scale is pixels per module: 10 gives about 450 px for a
-     * version 5 code, plenty for printing at 30 mm.
-     * To embed it in HTML (for example for mPDF): 'data:image/png;base64,' . base64_encode(QrCode::png($url))
-     */
+    /** A PNG of the code (1-bit black and white, quiet zone included), as raw bytes. */
     public static function png(string $text, int $scale = 10): string
     {
         $scale = max(1, min(40, $scale));

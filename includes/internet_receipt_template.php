@@ -1,29 +1,9 @@
 <?php
-/**
- * DCW Engage - Internet support receipt (PDF content)
- *
- * Returns the styled HTML that views/finance/internet_receipt.php hands to
- * mPDF. Same look as the reimbursement payment confirmation: same header
- * colour, same font, plain HTML/CSS so a layout change is a normal edit.
- *
- * Generated on demand and streamed to the browser; nothing about the
- * finished document is written to disk. The logo is fetched into memory on
- * every call for the same reason.
- *
- * The headline amount is what finance actually recharged. If that differs
- * from the requested or approved amount, the Recharge section lists each
- * figure with the reasons staff gave for the applicant. Rows closed before
- * approved and recharged amounts existed print exactly as they used to.
- * Internal notes are never included.
- */
+/** Internet support receipt (PDF content) */
 
 require_once __DIR__ . '/dates.php';
 
-/**
- * Fetches the DCW logo into memory as a base64 data URI. Never throws: a
- * missing or unreachable logo must not stop finance getting the receipt, so
- * this returns null on any failure and the caller falls back to text.
- */
+/** Fetches the DCW logo into memory as a base64 data URI. */
 function internet_receipt_logo_data_uri(): ?string {
     $config = require __DIR__ . '/config.php';
     $logoUrl = $config['app']['logo_url']
@@ -52,9 +32,7 @@ function internet_receipt_amounts(array $data): array {
     ];
 }
 
-/**
- * $data is the array returned by InternetSupportModel::getClosedRequestForReceipt().
- */
+/** $data is the array returned by InternetSupportModel::getClosedRequestForReceipt(). */
 function internet_receipt_html(array $data): string {
     $e = function ($value): string {
         return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');

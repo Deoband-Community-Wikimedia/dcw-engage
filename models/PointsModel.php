@@ -1,44 +1,5 @@
 <?php
-/**
- * DCW Engage - Goodies: non-expiring member points, and their redemption for goodies.
- *
- * The class is split by subject, one trait per file: PointsBulkAwards, PointsHourAwards, PointsMemberLookup,
- * PointsActivities, PointsCatalogue and PointsOrders. Single awards, balances and history stay here.
- *
- * The rules this class enforces:
- *  - points_ledger is append-only. A balance is SUM(points) for a Member ID. Nothing here updates
- *    or deletes a ledger row; corrections are new rows (refund, reversal).
- *  - Points reach the ledger only through an approved award. An award made by a non-owner reviewer worth
- *    SECOND_APPROVAL_AT or more needs a second reviewer, and never the one who created it. Awards made by
- *    an owner (to anyone, including themselves) are approved straight away, because the community has too
- *    few organisers to always find a second reviewer. An owner awarding their own Member ID is logged as
- *    goodies.award_self so it stays easy to review.
- *  - The same exemption applies when approving: an owner may approve any award waiting for a second
- *    reviewer, including one they created and one made to their own Member ID. That is logged as
- *    goodies.approve_self so it stays easy to review. Non-owners still need a different reviewer and can
- *    never approve awards to their own Member IDs.
- *  - Redemption is one transaction under a per-member lock, so two quick clicks cannot spend the
- *    same points twice.
- *  - Reviewer actions are written to the audit log (AuditLog::activity). The ledger carries the actor's email as a snapshot.
- *  - Bulk awards (several members, one activity) go through the same rules, one member at a time, under one
- *    batch reference so a double click cannot award twice. Bulk point edits revise past awards exactly like a
- *    single edit does, all in one transaction.
- *  - Stock (optional per goody, per size when the goody has sizes) lives in goodies.stock_json. NULL means
- *    not tracked (unlimited). A redemption takes its units from stock inside its transaction, under a row lock
- *    on the goody, so the last item cannot be sold twice. Cancelling an order puts the items back.
- *  - An order is a cart: one redemptions row, its goodies in redemption_items. Part of an order can be refunded
- *    (redemption_refunds) while it is Requested or Ordered. A goody may cap the units per order (max_per_order).
- *  - Pictures (optional per goody) live in goodies.images_json, in display order, the first being the cover.
- *    The files are in uploads/goodies/. GoodyImages checks, resizes and stores them; this class only keeps
- *    the list (goodyImages(), setGoodyImages()) and hands it to the pages as $goody['images'].
- *  - What a member sees as "points history" is ledgerDetailed() (names joined in, balance after each row) and
- *    pendingForMember() (awards still waiting for a second reviewer). The member pages show them through
- *    includes/points_ui.php. nextGoal() and ordersInProgress() feed the dashboard card and the goodies page.
- *
- * Assumes PDO is in ERRMODE_EXCEPTION, as the other models do. Keep every query a prepared statement.
- * A Member ID is one person across every chapter they hold (letter + 8 digits, e.g. A48213977), so
- * points follow the person, not the chapter.
- */
+/** Goodies: non-expiring member points, and their redemption for goodies. */
 require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/MemberStrikeModel.php';
@@ -81,19 +42,12 @@ class PointsModel
     /** Key used in goodies.stock_json for a goody that has no sizes/options. */
     public const STOCK_ALL = '_all';
 
-    /**
-     * Activities the code looks up by their code (Conversation Hour awards, the TaW edition check). Reviewers
-     * can rename them, change their points or switch them off, but not delete them.
-     * Whether an activity can be awarded only once is the activity's own one_time setting.
-     */
+    /** Activities the code looks up by their code (Conversation Hour awards, the TaW edition check). */
     public const BUILT_IN_CODES = ['ch_attend', 'ch_host', 'taw_graduate', 'contest_prize'];
 
     public const CATEGORIES = ['learn' => 'Learning', 'contribute' => 'Contributing', 'community' => 'Community', 'organisation' => 'Organising'];
 
-    /**
-     * Train a Wikipedian: one award for graduating from the whole programme, and only from the April 2026
-     * TaW onwards (earlier editions don't count). The evidence must be that TaW's page on dcwwiki.org.
-     */
+    /** Train a Wikipedian: one award for graduating from the whole programme, and only from the April 2026 TaW onwards. */
     public const TAW_FIRST_EDITION = '2026-04';
 
     private PDO $pdo;
@@ -129,14 +83,7 @@ class PointsModel
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Everything the member sees as "points history", newest first, each row with what it was for and the
-     * balance right after it. history() stays as it is for any caller that wants the bare ledger.
-     *
-     * Joins: the award (activity name, category), the Conversation Hour session an award came from
-     * (source_ref 'ch-session-<id>', 11 characters before the id), and the order (goody name, tracking ID).
-     * A member has at most a few hundred rows, so the caller filters and pages in PHP.
-     */
+    /** Points history, newest first, with the reason and balance for each row. */
     public function ledgerDetailed(string $memberId, int $limit = 2000): array
     {
         $st = $this->pdo->prepare(
@@ -191,10 +138,7 @@ class PointsModel
         return $rows;
     }
 
-    /**
-     * Awards that are saved but do not count yet (waiting for a second reviewer), newest first.
-     * Same fields as ledgerDetailed() so the same display code reads both; entry_type is 'pending'.
-     */
+    /** Awards that are saved but do not count yet (waiting for a second reviewer), newest first. */
     public function pendingForMember(string $memberId): array
     {
         $st = $this->pdo->prepare(
@@ -214,8 +158,6 @@ class PointsModel
 
     /**
      * The nearest goody the member cannot afford yet, and how many they can afford now.
-     * Sold-out goodies are skipped, so the goal never points at something that cannot be ordered.
-     * $goodies is goodies(true).
      * @return array{next:?array, affordable:int}
      */
     public static function nextGoal(array $goodies, int $balance, bool $canRedeem = true): array
@@ -293,9 +235,7 @@ class PointsModel
 
     // ---- Awards --------------------------------------------------------------------------------
 
-    /**
-     * Checks that do not depend on the member: the evidence link and the TaW edition. Null when fine.
-     */
+    /** Checks that do not depend on the member: the evidence link and the TaW edition. */
     private function checkEvidence(array $type, string $evidence): ?string
     {
         if ($evidence !== '' && !preg_match('#^https?://\S+$#i', $evidence)) return 'Evidence must be a link starting with http:// or https://.';
@@ -322,14 +262,7 @@ class PointsModel
     }
 
     /**
-     * A reviewer awards points for an activity. An award made by an owner is approved straight away,
-     * whatever its size. An award made by any other reviewer is approved straight away under
-     * SECOND_APPROVAL_AT; otherwise it waits for a different reviewer.
-     *
-     * $actorIsOwner is true only when the caller has checked that the actor is an owner. The model cannot
-     * check the role itself (it only receives an email), so the page decides.
-     * $isSelf is true when the award is to the actor's own Member ID; it only changes the audit action
-     * (goodies.award_self), so such awards stay easy to review.
+     * A reviewer awards points for an activity.
      * @return array{ok:bool, error?:string, status?:string, points?:int}
      */
     public function createAward(string $memberId, int $typeId, string $evidence, string $note, string $actorEmail, bool $actorIsOwner = false, bool $isSelf = false): array
@@ -368,13 +301,7 @@ class PointsModel
         return ['ok' => true, 'status' => $status, 'points' => $points];
     }
 
-    /**
-     * The second reviewer approves a large award. For a non-owner it must never be the person who created it.
-     *
-     * $actorIsOwner is true only when the caller has checked that the actor is an owner (the model only
-     * receives an email, so the page decides). An owner may approve an award they created themselves; that
-     * is logged as goodies.approve_self so it stays easy to review.
-     */
+    /** The second reviewer approves a large award. */
     public function approveAward(int $awardId, string $actorEmail, bool $actorIsOwner = false): array
     {
         $this->pdo->beginTransaction();
@@ -409,11 +336,7 @@ class PointsModel
     }
 
     /**
-     * Approve several awards waiting for a second reviewer. Each is approved on its own (its own transaction
-     * and audit entry), so one that cannot be approved does not stop the others.
-     * $ownIds are Member IDs the actor may not approve for (a non-owner reviewer's own IDs).
-     * $actorIsOwner is true when the page has checked that the actor is an owner: $ownIds is then ignored and
-     * awards the owner created themselves can be approved too.
+     * Approve several awards waiting for a second reviewer.
      * @return array{approved:int, skipped:int}
      */
     public function approveAwards(array $awardIds, string $actorEmail, array $ownIds = [], bool $actorIsOwner = false): array
@@ -438,10 +361,7 @@ class PointsModel
         return ['rejected' => $rejected, 'skipped' => $skipped];
     }
 
-    /**
-     * The TaW edition ('YYYY-MM') a dcwwiki.org Train a Wikipedian page link points to, or null.
-     * Accepts https://dcwwiki.org/Train_a_Wikipedian,_April_2026 and the same with spaces or %2C.
-     */
+    /** The TaW edition ('YYYY-MM') a dcwwiki.org Train a Wikipedian page link points to, or null. */
     public static function tawEdition(string $url): ?string
     {
         $parts = parse_url(trim($url));
@@ -479,12 +399,7 @@ class PointsModel
         $st->execute([':m' => $memberId, ':p' => $points, ':aw' => $awardId, ':r' => mb_substr('Award: ' . $label, 0, 255), ':a' => $actorEmail]);
     }
 
-    /**
-     * One automatic award and, when it needs no second reviewer, its ledger row. False if it already exists.
-     * $autoApprove skips the second-approval rule (the actor is an owner).
-     * $evidence and $noteOverride are for bulk awards and claims: the evidence link, and a note to store instead of the label.
-     * Public so PointClaimModel can turn an approved claim into an award with the same rules as every other award.
-     */
+    /** One automatic award and, when it needs no second reviewer, its ledger row. */
     public function insertSourceAward(string $memberId, array $type, int $points, string $tier, string $sourceRef, string $label, string $actorEmail, bool $autoApprove = false, string $evidence = '', string $noteOverride = ''): bool
     {
         $needsSecond = $points >= self::SECOND_APPROVAL_AT && !$autoApprove;

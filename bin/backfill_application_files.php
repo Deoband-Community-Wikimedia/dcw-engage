@@ -1,12 +1,5 @@
 <?php
-/**
- * Fills application_files from the answers already stored. Server command line only.
- *
- *   php bin/backfill_application_files.php
- *
- * Run once after migrations/034_application_files.sql. Safe to run again: it rebuilds each
- * application's rows from its answers. Applications are never changed.
- */
+/** Fills application_files from the answers already stored. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
 require __DIR__ . '/../includes/db.php';

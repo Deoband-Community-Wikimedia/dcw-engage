@@ -1,17 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for includes/member_email_flow.php (the rules behind /admin/email-member). No framework needed:
- *
- * Touches no database and sends nothing. Covers:
- *   - the checks a send and a preview share (em_compose_error)
- *   - the live preview's answer (em_preview_payload) and who may use it (em_live_preview_gate)
- *   - that the audit log names the PDF exactly as the member receives it (em_audit_detail against
- *     MemberMessageMail::outgoing(), the array send() hands to the mailer)
- *   - that the preview is the email body byte for byte
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for includes/member_email_flow.php (the rules behind /admin/email-member). */
 /** @preserveGlobalState disabled */
 final class MemberEmailFlowTest extends TestCase
 {
@@ -21,8 +11,7 @@ final class MemberEmailFlowTest extends TestCase
         $failures = $checks = $passed = $failed = 0;
         require ENGAGE_TESTS_DIR . '/../includes/member_email_flow.php';
 
-        // The builder reads the site address from includes/config.php. When there is none (a fresh checkout, CI), use the
-        // example file for this run and remove it again afterwards; a real config.php is never touched.
+        // The builder reads the site address from includes/config.php.
         $configFile = ENGAGE_TESTS_DIR . '/../includes/config.php';
         if (!is_file($configFile) && copy(ENGAGE_TESTS_DIR . '/../includes/config.example.php', $configFile)) {
             register_shutdown_function(static function () use ($configFile) { @unlink($configFile); });

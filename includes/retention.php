@@ -1,18 +1,5 @@
 <?php
-/**
- * DCW Engage - retention rules for applications, used by cron/scrub_pii.php.
- *
- * "Awaiting applicant" means staff sent the application back for information. A draft that was never sent back
- * is the applicant's own unsubmitted draft. Both are stored as status 'Draft'.
- *
- *   - Awaiting applicant for more than AWAITING_DAYS: rejected automatically.
- *   - Rejected that way: scrubbed AUTO_REJECTED_DAYS after the rejection.
- *   - Own draft, not edited for DRAFT_DAYS, on a closed form: scrubbed.
- *   - Discarded: scrubbed after 6 months. Rejected/Accepted (6 months) and Dispatched (30 days) as before.
- *   - New / Under Review are never changed here; old ones are only listed for a person.
- *
- * The caller skips membership applications when scrubbing.
- */
+/** Retention rules for applications, used by cron/scrub_pii.php. */
 final class Retention {
     public const AWAITING_DAYS      = 30;
     public const AUTO_REJECTED_DAYS = 90;
@@ -58,10 +45,7 @@ final class Retention {
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    /**
-     * Reject one overdue application and record that the system did it. The conditions are checked again in the
-     * UPDATE, so a reply that arrives mid-run wins. $membership picks the decision table.
-     */
+    /** Reject one overdue application and record that the system did it. */
     public function autoReject(int $id, bool $membership): bool {
         $this->db->beginTransaction();
         try {
@@ -83,10 +67,7 @@ final class Retention {
         }
     }
 
-    /**
-     * Applications whose personal data is due to be scrubbed. With $newRules false this is only the older rule.
-     * Rows already scrubbed are left out: scrubbing touches updated_at, so they would otherwise come back.
-     */
+    /** Applications whose personal data is due to be scrubbed. */
     public function dueForScrub(bool $newRules): array {
         $rules = ["a.status IN ('Rejected', 'Accepted') AND a.updated_at < NOW() - INTERVAL 6 MONTH",
                   "a.status = 'Dispatched' AND a.updated_at < NOW() - INTERVAL 30 DAY"];

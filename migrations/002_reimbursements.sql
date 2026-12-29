@@ -1,6 +1,4 @@
--- Reimbursements: one config per event (forms.id), applicant-submitted
--- requests with line items and receipts, and a two-role approval flow
--- (admin decides whether to pay, finance decides how/when it's paid).
+-- Reimbursements: event settings, requests, receipts and approvals.
 
 CREATE TABLE reimbursement_forms (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -14,8 +12,7 @@ CREATE TABLE reimbursement_forms (
     UNIQUE (form_id)
 );
 
--- Admin-added eligibility for people who should qualify without an
--- 'Accepted' application row (volunteers, speakers, staff, etc).
+-- Admin-added eligibility for people who should qualify without an 'Accepted' application row.
 CREATE TABLE reimbursement_eligibility (
     id INT AUTO_INCREMENT PRIMARY KEY,
     reimbursement_form_id INT NOT NULL,
@@ -39,9 +36,7 @@ CREATE TABLE reimbursement_requests (
     bank_account_number_enc VARBINARY(512) NULL,        -- sodium_crypto_secretbox ciphertext; see includes/crypto.php
     bank_ifsc VARCHAR(11) NULL,
 
-    -- Submitted -> Under Review -> Rejected
-    --                            -> Approved for Payment -> Paid
-    --                                                     -> Payment Failed (kicked back by finance)
+    -- Submitted -> Under Review -> Rejected -> Approved for Payment -> Paid -> Payment Failed (kicked back by finance)
     status ENUM(
         'Submitted', 'Under Review', 'Rejected',
         'Approved for Payment', 'Paid', 'Payment Failed'
@@ -65,10 +60,7 @@ CREATE TABLE reimbursement_requests (
     FOREIGN KEY (reimbursement_form_id) REFERENCES reimbursement_forms(id) ON DELETE CASCADE,
     UNIQUE (tracking_id)
 
-    -- Deliberately NOT a UNIQUE(reimbursement_form_id, email) constraint:
-    -- a Rejected request should be resubmittable, so uniqueness is enforced
-    -- in application code (ReimbursementModel::hasOpenOrPaidRequest) against
-    -- any row not in ('Rejected') rather than at the DB level.
+    -- Deliberately NOT a UNIQUE constraint: a Rejected request should be resubmittable.
 );
 
 CREATE INDEX idx_reimb_requests_form_email ON reimbursement_requests (reimbursement_form_id, email);
@@ -84,8 +76,4 @@ CREATE TABLE reimbursement_line_items (
     FOREIGN KEY (request_id) REFERENCES reimbursement_requests(id) ON DELETE CASCADE
 );
 
--- NOTE: no ALTER TABLE admin_users needed. Your real InviteModel.php shows
--- admin_users.role is a plain VARCHAR column with validity enforced in
--- application code (InviteModel::create()'s whitelist), not a DB-level ENUM.
--- Adding 'finance' as a third role was therefore a one-line change to that
--- whitelist, not a schema migration — see models/InviteModel.php.
+-- NOTE: no ALTER TABLE admin_users needed.

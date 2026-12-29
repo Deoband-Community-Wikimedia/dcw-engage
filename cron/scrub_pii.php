@@ -1,38 +1,5 @@
 <?php
-/**
- * PII Scrubbing Cron Job
- *
- * Jobs, run in order (the first, and the new retention rules, only act when
- * config privacy.retention_rules is true; see includes/retention.php):
- *   0. Reject applications that have awaited the applicant for over 30 days,
- *      and email them.
- *   1. Scrub personal data from applications that have aged out of the
- *      retention window:
- *        - Rejected or Accepted, older than 6 months;
- *        - with the new rules: Discarded (6 months), automatically rejected
- *          (90 days), and never-submitted drafts on closed forms (90 days);
- *        - Dispatched (swag), older than 30 days: the delivery address is the most sensitive thing
- *          a swag form collects and is no longer needed once the parcel is on its way.
- *      Membership applications are skipped: staff look members up through
- *      them for as long as the membership runs (MemberModel::TERM), which is
- *      longer than this window. A scrubbed application also loses its courier
- *      details (application_dispatches), so "Send dispatch email again" is not possible afterwards.
- *   2. Sweep /uploads for orphaned files — anything on disk that no row
- *      references. These are left behind by rejected or errored submissions
- *      and would otherwise never be cleaned up. Applications, reimbursement
- *      receipts and internet support receipts all share /uploads, so all
- *      three count as references.
- *   3. Goodies: clear delivery details from finished orders.
- *
- * Terminal / cron only.
- *
- * Usage:
- *     php cron/scrub_pii.php --dry-run    report what a real run would do, change nothing
- *     php cron/scrub_pii.php              the real run
- * A dry run needs the same database access as a real run but never writes to the database and never deletes
- * a file. It prints application ids and statuses only, no names or emails. Any other argument is refused, so
- * a mistyped flag (--dryrun) can never turn into a real run by accident.
- */
+/** PII Scrubbing Cron Job */
 if (php_sapi_name() !== 'cli') {
     die("ERROR: This script can only be executed via terminal/cron.");
 }
@@ -59,8 +26,7 @@ $uploadDir = realpath(__DIR__ . '/../uploads');
 // Files never touched by the orphan sweep.
 $protectedFiles = ['.htaccess', '.gitkeep'];
 
-// Orphans younger than this are left alone, so a file that was just uploaded
-// for an in-flight submission is never deleted out from under it.
+// Orphans younger than this are left alone.
 $orphanGraceSeconds = 24 * 60 * 60;
 
 $appRoot = realpath(__DIR__ . '/..');
@@ -83,9 +49,7 @@ if (!$enabled) {
     echo "[-] New retention rules skipped: run migrations/028_application_history.sql first.\n";
 }
 
-// ---------------------------------------------------------------------------
-// 0. Reject applications that have awaited the applicant too long
-// ---------------------------------------------------------------------------
+// 0. Reject applications left with the applicant too long.
 if ($newRules) {
     try {
         $rejected = 0;
@@ -115,9 +79,7 @@ if ($newRules) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 1. Scrub aged-out applications
-// ---------------------------------------------------------------------------
+// 1. Scrub aged-out applications.
 try {
     // Which rows are due, and why, is in includes/retention.php.
     $applications = $retention->dueForScrub($newRules);
@@ -134,11 +96,9 @@ try {
             continue;
         }
 
-        // One row at a time, so a problem with one application never stops
-        // the rest from being scrubbed.
+        // One row at a time, so a problem with one application never stops the rest from being scrubbed.
         try {
-            // File paths are marked gone (the file is deleted once the row is saved); every other answer is
-            // redacted. See PiiScrub::redactFormData() for the rules.
+            // File paths are marked gone (the file is deleted once the row is saved); every other answer is redacted.
             [$formData, $filesToDelete] = PiiScrub::redactFormData(
                 json_decode($app['form_data'], true), $uploadDir, $appRoot
             );
@@ -150,9 +110,7 @@ try {
                 continue;
             }
 
-            // The email must stay unique per form (UNIQUE form_id + email), so the
-            // row id goes into the placeholder. A plain '[REDACTED]' would collide
-            // with the second scrubbed application on the same form.
+            // The email must stay unique per form (UNIQUE form_id + email), so the row id goes into the placeholder.
             $updateStmt->execute([
                 'email' => '[REDACTED]-' . $app['id'],
                 'data'  => json_encode($formData),
@@ -169,8 +127,7 @@ try {
             }
             $db->prepare('DELETE FROM magic_links WHERE application_id = ?')->execute([$app['id']]);
 
-            // Courier details of a dispatched swag application go with it. Kept in their own try so a
-            // missing table (migration not run yet) never counts as a failed scrub.
+            // Courier details of a dispatched swag application go with it.
             try {
                 $db->prepare('DELETE FROM application_dispatches WHERE application_id = ?')->execute([$app['id']]);
             } catch (Exception $e) {
@@ -207,17 +164,12 @@ if ($newRules) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// 2. Sweep orphaned upload files
-// ---------------------------------------------------------------------------
+// 2. Sweep orphaned upload files.
 try {
     if ($uploadDir === false || !is_dir($uploadDir)) {
         echo "[*] No uploads directory to sweep.\n";
     } else {
-        // Build the set of files still referenced by ANY row, not just the
-        // applications scrubbed above — an orphan is a file referenced by none.
-        // If any of these lookups fails, the exception skips the whole sweep:
-        // with an incomplete set, live files would look like orphans.
+        // Build the set of files still referenced by ANY row, not just the applications scrubbed above.
         $referenced = [];
         $allStmt = $db->query("SELECT form_data FROM applications");
         foreach ($allStmt->fetchAll() as $row) {
@@ -265,8 +217,7 @@ try {
                 continue;
             }
 
-            // Too new to be sure it is really an orphan — leave it for the
-            // next run rather than risk deleting an in-flight upload.
+            // Too new to be sure it is really an orphan.
             if (($now - filemtime($full)) < $orphanGraceSeconds) {
                 continue;
             }
@@ -286,10 +237,7 @@ try {
     echo "[-] FATAL ERROR during orphan sweep: " . $e->getMessage() . "\n";
 }
 
-// ---------------------------------------------------------------------------
-// 3. Goodies: clear delivery details from finished orders
-// ---------------------------------------------------------------------------
-// Name, phone and address are kept only until an order is Delivered or Cancelled, then 30 days more.
+// 3. Clear delivery details from finished orders.
 try {
     require_once __DIR__ . '/../models/PointsModel.php';
     $cleared = (new PointsModel($db))->scrubShipping(30, $dryRun);

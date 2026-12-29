@@ -1,8 +1,5 @@
 <?php
-/**
- * DCW Engage - members, opening one application and deciding it.
- * Part of MemberModel, moved out unchanged. It uses that class's $db and constants.
- */
+/** Members, opening one application and deciding it. */
 trait MemberReview
 {
     public function getApplication(int $id, ?array $scope) {
@@ -14,14 +11,7 @@ trait MemberReview
         return ($row && self::inScope($row, $scope)) ? $row : false;   // out of scope looks like "not found"
     }
 
-    /**
-     * Change one answer in an OPEN application's form_data (used by the reviewer's Wikimedia
-     * username fix). The caller has already checked that the field may be edited and has
-     * cleaned the value; this method only guarantees the application is still open and that
-     * the write cannot clobber a concurrent change: the row is locked and re-read inside a
-     * transaction, so only this one key changes. Logged to the app log (the decisions table
-     * is left alone, since it records status decisions only).
-     */
+    /** Change one answer in an OPEN application's form_data (used by the reviewer's Wikimedia username fix). */
     public function setAnswer(array $app, string $field, string $value, string $by): void {
         $id = (int) $app['id'];
         $this->db->beginTransaction();
@@ -57,19 +47,13 @@ trait MemberReview
         }
     }
 
-    /**
-     * Approve: create or extend the member, mark Accepted, log the decision.
-     * Returns [member_id, expires_at, shared]. $shared is true when a NEW membership was
-     * created under an ID the person already had (so no new ID was made); the email says so.
-     */
+    /** Approve: create or extend the member, mark Accepted, log the decision. */
     public function approve(array $app, string $by): array {
         $chapter = self::chapterOf($app);
         if (!$chapter) throw new Exception('Could not work out the chapter for this application.');
-        // No Member ID on the application is simply treated as a normal application;
-        // a malformed or unmatched ID throws.
+        // No Member ID on the application is simply treated as a normal application; a malformed or unmatched ID throws.
         $verified = $this->verifyRenewalMember($app);
         // A strike covers every chapter the person holds, so check every Member ID they could be approved under.
-        // The review page hides the Approve button for them; this also stops bulk approvals and crafted requests.
         $struckId = $this->struckIdFor($app, $verified);
         if ($struckId !== null) {
             throw new Exception("$struckId is struck off, so this application can't be approved. Reinstate them first.");
@@ -106,11 +90,7 @@ trait MemberReview
         $this->decide($app, 'Rejected', 'rejected', $reason, $by);
     }
 
-    /**
-     * Send back for more information. The application returns to Draft, which the
-     * existing state machine lets the applicant edit, and a fresh magic link is made
-     * so they can resume it. Resubmitting puts it back in the queue as New.
-     */
+    /** Send back for more information. */
     public function requestInfo(array $app, string $message, string $by): string {
         $this->decide($app, 'Draft', 'info_requested', $message, $by);
         // Remember it was sent back, so the applicant can resubmit even after the form's deadline.
@@ -174,14 +154,7 @@ trait MemberReview
             VALUES (:a, :d, :r, :b)')->execute(['a' => $appId, 'd' => $decision, 'r' => $reason, 'b' => $by]);
     }
 
-    /**
-     * The Member ID an approval should reuse, or null to generate a new one. One person, one ID,
-     * whichever chapter it was first issued for. In order:
-     *   1. an ID a reviewer linked to this application,
-     *   2. the ID on the application (renewal form, or a member joining another chapter), already verified,
-     *   3. any membership held under the same email (the Generic Community one first, then the oldest).
-     *      The application's email is always verified, so the same email is the same person.
-     */
+    /** The Member ID an approval should reuse, or null to generate a new one. */
     /** The first Member ID this application's person holds (or renews) that is struck off, or null. */
     private function struckIdFor(array $app, ?array $verified): ?string {
         $ids = [];
@@ -211,13 +184,7 @@ trait MemberReview
         return $id ? (string) $id : null;
     }
 
-    /**
-     * New member row. With $useId the person keeps an ID they already have (no new one is made).
-     * Otherwise: one letter for the chapter, then 8 random digits (D = DCW, A = AMU, J = Jamia,
-     * P = Photographers; e.g. A48213977). Random rather than sequential so IDs don't reveal
-     * how many members exist or let anyone guess neighbours. Digits may start with 0. Stored
-     * as a string. A clash on the (member_id, chapter) unique key is retried with a new number.
-     */
+    /** New member row. */
     private function insertMember(array $app, string $chapter, string $exp, ?string $useId = null): string {
         $insert = function (string $memberId) use ($app, $chapter, $exp) {
             $this->db->prepare('INSERT INTO members (member_id, email, full_name, chapter, expires_at, application_id)

@@ -1,13 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the home page member numbers (MemberModel::statsFrom, used by member_stats()).
- * No framework needed:
- *
- * Runs against an in-memory SQLite database (needs the pdo_sqlite extension), so it touches no real data.
- * Exits with status 1 if any check fails. Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the home page member numbers (MemberModel::statsFrom, used by member_stats()). */
 /** @preserveGlobalState disabled */
 final class MemberStatsTest extends TestCase
 {

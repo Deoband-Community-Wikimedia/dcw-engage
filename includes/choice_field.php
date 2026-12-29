@@ -1,18 +1,11 @@
 <?php
-/**
- * DCW Engage - the radio and rating question types on public forms.
- *
- * Both are a set of radio buttons that posts one string: 'radio' offers the question's own options,
- * 'rating' a fixed 1 to 5 scale. The application form, the resume page and the feedback form share
- * this markup. The server checks the posted value in FormModel and FeedbackModel.
- */
+/** The radio and rating question types on public forms. */
 require_once __DIR__ . '/field_errors.php';
 require_once __DIR__ . '/../models/FormModel.php';
 require_once __DIR__ . '/wikitext.php';
 
 /**
  * The question label and its buttons.
- *
  * @param mixed  $selected    the posted or saved answer; anything but one of the choices selects nothing
  * @param string $groupClass  the page's class for a stacked list of options
  * @param string $optionClass the page's class for one stacked option ('' for none)

@@ -14,7 +14,6 @@ $model = new TechIssueModel();
 const REPORT_BASE = '/member/report-problem';
 
 // The Member ID is stored only to match the report to its owner.
-// The technical team sees just "Member".
 tech_handle_reporter_post($model, 'member', $memberId, 'Member', REPORT_BASE);
 
 $id    = trim((string) ($_GET['id'] ?? ''));

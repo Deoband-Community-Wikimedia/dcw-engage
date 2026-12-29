@@ -8,25 +8,10 @@ require_once __DIR__ . '/../../models/FormModel.php';
 require_once __DIR__ . '/../../models/AwardConfirmationModel.php';
 require_once __DIR__ . '/../../includes/mailer.php';
 
-/**
- * /confirm/<token>: an awardee confirms (or declines) their scholarship and shares their travel and stay details.
- * The link is private to one awarded application (see AwardConfirmationModel) and is sent in the award letter.
- *
- * - Confirming can be changed until the deadline. Declining is final on this page (a reviewer may already have
- *   offered the place to someone else); the awardee is told to write to the committee if it was a mistake.
- * - After the deadline, or when confirmation is switched off, the page is read-only.
- * - The answers are stored encrypted. A decline emails the program's organizers so the place can be reused.
- * - Every save emails the awardee a receipt. The wording depends on what they had before this save ($previous):
- *   a first confirmation, an update of details after confirming, or a decline (which replaces an earlier confirmation).
- * - A decline can also be recorded by a reviewer (email or phone): the response is then "declined" without the
- *   awardee having used this page, so the declined banner below is worded neutrally.
- *
- * The router must set $confirmToken from the URL, the same way it sets $resumeToken for /resume/<token>.
- */
+/** /confirm/<token>: an awardee confirms (or declines) their scholarship and shares their travel and stay details. */
 global $confirmToken;
 
-// A private page: a secret link and the awardee's personal answers. Never cached, never indexed, and the link is not
-// handed on to other sites in a Referer header.
+// A private page: a secret link and the awardee's personal answers.
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex, nofollow');
@@ -125,8 +110,7 @@ if ($posted) {
     }
 
     if (!$errors) {
-        // What they had before this save: 'pending', 'confirmed' or 'declined'. Used for the wording of the
-        // on-screen message and of the receipt email, and to alert organizers only once.
+        // What they had before this save: 'pending', 'confirmed' or 'declined'.
         $previous = (string) $row['response'];
         try {
             $cm->respond((int) $row['conf_id'], $response, $answers, $reason);
@@ -138,8 +122,7 @@ if ($posted) {
                 $success = 'We have recorded that you are unable to accept the scholarship. Thank you for informing us.';
             }
 
-            // Answers can be changed until the deadline, so receipts for "confirmed" are capped. The answer is
-            // always saved. A decline happens once and always gets its receipt.
+            // Answers can be changed until the deadline, so receipts for "confirmed" are capped.
             if ($srcReady && ($response !== 'confirmed'
                     || RateLimiter::allow('award_receipt', 'conf:' . (int) $row['conf_id'], 5, 3600))) {
                 try {
@@ -305,8 +288,7 @@ engage_header([
         var yes = document.getElementById('whenConfirming');
         var no = document.getElementById('whenDeclining');
 
-        // Shows each question whose "only if" answer is given (in page order, so a chain hides everything below a
-        // "no"), and switches off the questions that are hidden so they are neither required nor sent.
+        // Shows or disables conditional questions.
         function applyConditions(confirming) {
             yes.querySelectorAll('.field').forEach(function (w) {
                 var n = w.getAttribute('data-showif-name');

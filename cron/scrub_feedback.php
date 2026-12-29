@@ -1,13 +1,5 @@
 <?php
-/**
- * DCW Engage - PII scrub for feedback responses.
- *
- * Blanks name and email on feedback responses older than the retention period
- * (config security.feedback_retention_months, default 12). The written answers are kept
- * unless SCRUB_DROP_ANSWERS is true.
- *
- * Run daily from cron, e.g.:   17 3 * * *  php /path/to/cron/scrub_feedback.php
- */
+/** PII scrub for feedback responses. */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit("CLI only.\n");

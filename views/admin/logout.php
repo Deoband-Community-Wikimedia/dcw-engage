@@ -3,16 +3,14 @@ require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/audit.php';
 
-// POST only, so a stray link or an image tag on another site cannot sign
-// an organizer out mid review.
+// POST only, so a stray link or an image tag on another site cannot sign an organizer out mid review.
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !CSRF::validate($_POST['csrf_token'] ?? '')) {
     header('Location: /admin/dashboard');
     exit;
 }
 
 if (!empty($_POST['all'])) {
-    // "Sign out on all devices". signedIn() first, so a login restored from the "keep me signed in" cookie
-    // is known to this request.
+    // "Sign out on all devices". signedIn first.
     Auth::signedIn();
     $id    = Auth::id();
     $email = Auth::email();

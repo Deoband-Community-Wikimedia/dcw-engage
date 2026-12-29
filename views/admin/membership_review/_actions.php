@@ -1,14 +1,5 @@
 <?php /* Every POST action. Part of views/admin/membership_review.php, moved out unchanged. */
-// ---------------------------------------------------------------------------
 // Bulk action from the queue: one action applied to every ticked application.
-// Each application is re-loaded through getApplication($id, $scope), so a
-// coordinator can never touch a chapter outside their scope by editing the
-// request, and anything no longer open is skipped rather than failing the
-// batch. Every item is handled on its own: one failure never stops the rest,
-// and an email failure never undoes a decision that is already saved.
-// A struck-off member is refused by MemberModel::approve(), so a bulk approve
-// reports them under "Skipped".
-// ---------------------------------------------------------------------------
 const BULK_MAX = 100;
 
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk') {
@@ -16,8 +7,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
 
     $bulkAct = (string) ($_POST['bulk_action'] ?? '');
     $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['ids'] ?? [])))));
-    // One note field serves both: it is the rejection reason or the "what we
-    // need from you" message, depending on the action chosen.
+    // One note field serves as rejection reason or information request.
     $note = trim((string) ($_POST['note'] ?? ''));
     $reason = $note;
     $message = $note;
@@ -104,10 +94,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') ==
     }
 }
 
-// ---------------------------------------------------------------------------
-// Quick verify / un-verify from the Members tab. The Member ID is posted, so the
-// chapter scope is checked here, not assumed from what the table showed.
-// ---------------------------------------------------------------------------
+// Quick verify / un-verify from the Members tab.
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['profile_verify', 'profile_unverify'], true)) {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $verify = ($_POST['action'] === 'profile_verify');
@@ -124,10 +111,7 @@ if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?
     exit;
 }
 
-// ---------------------------------------------------------------------------
-// Reinstate from the "Struck off" tab. Reviewers and owners only; the check is
-// made here, not assumed from the tab being hidden for coordinators.
-// ---------------------------------------------------------------------------
+// Reinstate from the "Struck off" tab.
 if (!$id && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'strike_lift') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
@@ -176,9 +160,7 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $model->markUnderReview($app, $by);
             $mail = null;
         } elseif ($act === 'fix_username') {
-            // Correct a Wikimedia username answer (capitalisation, underscores, a typo). Allowed for
-            // every role on this page; $app is already scope-checked. Only username fields can be
-            // edited here, and only while the application is open. No email is sent.
+            // Correct a Wikimedia username answer (capitalisation, underscores, a typo).
             $schemaFields = (json_decode($app['schema_json'], true) ?: [])['fields'] ?? [];
             $fieldName = (string) ($_POST['field'] ?? '');
             $match = null;
@@ -191,8 +173,7 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $model->setAnswer($app, $fieldName, $new, $by);
             $mail = null;
         } elseif (in_array($act, ['profile_save', 'profile_save_verify', 'profile_verify', 'profile_unverify'], true)) {
-            // The person's profile (Wikimedia username). The Member ID comes from the application's
-            // email on the server, never from the request, and the chapter scope is checked.
+            // The person's profile (Wikimedia username).
             $held = $model->membershipsForEmail((string) $app['email']);
             $profileMemberId = $held ? (string) $held[0]['member_id'] : '';
             if ($profileMemberId === '') throw new Exception('This person has no Member ID yet. The username is saved to their profile once they are approved.');
@@ -205,7 +186,6 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $mail = null;
         } elseif ($act === 'profile_title') {
             // The title printed on the card instead of the Member ID (for example a founder or chair).
-            // Reviewers and owners only. The Member ID comes from the application's email, never from the request.
             if (!$canLinkIds) throw new Exception('Only reviewers can set a card title.');
             $titleHeld = $model->membershipsForEmail((string) $app['email']);
             $titleMid = $titleHeld ? (string) $titleHeld[0]['member_id'] : '';
@@ -213,8 +193,7 @@ if ($app && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $profiles->setCardTitle($titleMid, (string) ($_POST['card_title'] ?? ''), $by);
             $mail = null;
         } elseif (in_array($act, ['strike', 'strike_reinstate'], true)) {
-            // Strike a person off, or lift it. Reviewers and owners only. The Member ID comes from
-            // the application's email on the server, never from the request. No email is sent.
+            // Strike a person off, or lift it.
             if (!$canStrike) throw new Exception('Only reviewers can strike members off or reinstate them.');
             $strikeHeld = $model->membershipsForEmail((string) $app['email']);
             $strikeMid = $strikeHeld ? (string) $strikeHeld[0]['member_id'] : '';

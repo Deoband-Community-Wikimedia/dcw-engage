@@ -8,26 +8,7 @@ require_once __DIR__ . '/../../includes/event_card_pdf.php';
 require_once __DIR__ . '/../../models/EventCardModel.php';
 require_once __DIR__ . '/../../models/FormModel.php';
 
-/**
- * Event cards: create an event, add its people, preview and print their cards.
- * Access: organizer or owner (same as application review). Mirrors the dashboard flag $canManageEventCards.
- *
- * Screens (all on this one page):
- *   /admin/event-cards                    the list of events + "New event"
- *   /admin/event-cards?event=7            one event: its people, add / import, download the print file
- *   /admin/event-cards?event=7&form=3     the same, with the confirmed awardees of form 3 listed to import
- *   /admin/event-cards?event=7&pdf=all    download the print file for everyone (pdf=<participant id> for one card)
- *   /admin/event-cards?event=7&preview=12&side=back
- *                                         one side of one card as an HTML page, for the preview iframes.
- *                                         preview=0 is a draft; name, role and affiliation in the query string
- *                                         override the saved values, so unsaved edits can be previewed.
- *
- * CSRF: every form carries CSRF::getInputField() and every POST is checked with CSRF::validate(). The three forms
- * that create rows (new event, add person, CSV upload) also carry a single-use submit token, so a double click
- * cannot create duplicates. The preview and the print file are read-only GETs.
- *
- * Layout note: events are cards; people are one compact row each, and "Edit" opens that person's form in place.
- */
+/** Event cards: create an event, add its people, preview and print their cards. */
 
 /** Hidden CSRF field: the portal's own CSRF class (includes/csrf.php), field name csrf_token. */
 function ec_csrf_field(): string
@@ -442,8 +423,7 @@ engage_header([
         });
     })();
 
-    // Card previews. The server draws the card (same template as the PDF); these only point an iframe at it.
-    // A form's current values are sent along, so a name or role that is typed but not saved yet shows up too.
+    // Card previews.
     (function () {
         var EVENT = <?= (int) $eventId ?>;
         function url(pid, side, form) {

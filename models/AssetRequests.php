@@ -1,18 +1,8 @@
 <?php
-/**
- * DCW Engage - gadget borrow requests: a member asks, staff decide, stale requests expire.
- * Part of AssetModel, moved out unchanged (#391). It uses AssetModel's $pdo and private helpers.
- */
+/** Gadget borrow requests: a member asks, staff decide, stale requests expire. */
 trait AssetRequests
 {
-    // ======================================================================================================
     // Phase 2: borrow requests
-    // ======================================================================================================
-    //
-    // A signed-in member asks for ONE available public gadget. The gadget becomes Reserved at once, so nobody else
-    // can ask for it. Staff approve, reject or ask for more information; an approved request is turned into a loan
-    // by recording the handover (issue() with request_id). A member can have only one open request
-    // (asset_requests.open_member_id is unique). Lock order is always gadget row first, then request row.
 
     public const REQUEST_OPEN          = ['Pending', 'Needs info', 'Approved'];
     public const APPROVED_HANDOVER_DAYS = 30;   // an approved request with no handover after this long expires
@@ -109,8 +99,7 @@ trait AssetRequests
     }
 
     /**
-     * A member asks to borrow a gadget. Everything is checked here, never taken from the browser.
-     * $in: purpose, needed_from, expected_return (Y-m-d).
+     * A member asks to borrow a gadget.
      * @return array{ok:bool, error?:string, tracking_id?:string}
      */
     public function createRequest(string $memberId, int $assetId, array $in): array
@@ -168,10 +157,7 @@ trait AssetRequests
         return ['ok' => false, 'error' => 'Could not save your request. Please try again.'];
     }
 
-    /**
-     * Close an open request and free the gadget. $to: Cancelled, Rejected or Expired. $onlyMember limits it to that
-     * member's own request (null for staff and the daily job). Returns ['ok', 'error'?, 'request'?].
-     */
+    /** Close an open request and free the gadget. */
     private function closeRequest(int $reqId, string $to, ?string $onlyMember, ?string $decidedBy, string $note, string $actor): array
     {
         $st = $this->pdo->prepare('SELECT asset_id FROM asset_requests WHERE id = :id');
@@ -221,11 +207,7 @@ trait AssetRequests
         return ['ok' => true];
     }
 
-    /**
-     * Staff decide on a request: 'approve', 'reject' (note required) or 'info' (note = the question, required).
-     * Nobody decides their own request. The member is emailed (the email never contains the note; they read it signed in).
-     * Approving checks the borrowing rules again; $override lets staff approve anyway.
-     */
+    /** Staff decide on a request: 'approve', 'reject' (note required) or 'info' (note = the question, required). */
     public function staffDecide(int $reqId, string $decision, string $note, string $actor, bool $override = false): array
     {
         $req = $this->getRequest($reqId);

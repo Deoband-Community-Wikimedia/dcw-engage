@@ -1,13 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the form manager list filter and paging (ApplicationModel::formManagerWhere / formManagerPaging).
- * No framework needed:
- *
- * Both functions are pure, so no database is needed. Exits with status 1 if any check fails.
- * Meant to be ported to PHPUnit when that is added.
- */
+/** Tests for the form manager list filter and paging (ApplicationModel::formManagerWhere / formManagerPaging). */
 /** @preserveGlobalState disabled */
 final class FormManagerFilterTest extends TestCase
 {

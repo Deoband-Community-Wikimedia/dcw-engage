@@ -7,11 +7,7 @@ require_once __DIR__ . '/../../includes/member_card_pdf.php';
 require_once __DIR__ . '/../../models/MemberModel.php';
 require_once __DIR__ . '/../../models/MemberStrikeModel.php';
 
-/**
- * DCW Engage - staff download of a member's card (/admin/membership-card?id=<application id>), file views/admin/membership_card.php.
- * Reviewers and owners only. The person is found from the application (as on the review page), so the
- * Member ID never comes from the request. A struck-off member's card is refused. Every print is logged.
- */
+/** Staff download of a member's card, file views/admin/membership_card.php. */
 requireRole(['membership_reviewer', 'owner']);
 
 $model   = new MemberModel();

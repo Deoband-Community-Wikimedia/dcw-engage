@@ -1,6 +1,4 @@
-/* Former style="" attributes, one class per distinct declaration set.
-   :is(.x, #_) gives each rule the weight of an ID, so it still beats component rules as an inline style did,
-   while a script that sets element.style still wins. Loaded last. */
+/* Former style="" attributes, one class per distinct declaration set. :is gives each rule the weight of an ID. */
 :is(.u-align-self-center, #_) { align-self:center; }
 :is(.u-background-fffbeb-border-col-e75cad, #_) { background:#fffbeb; border-color:#fcd34d; color:#78350f; }
 :is(.u-border-radius-50px-padding-12px-30px, #_) { border-radius:50px; padding:12px 30px; }

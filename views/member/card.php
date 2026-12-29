@@ -9,16 +9,7 @@ require_once __DIR__ . '/../../includes/member_card_template.php'; // member_car
 require_once __DIR__ . '/../../models/MemberCardModel.php';
 require_once __DIR__ . '/../../models/MemberProfileModel.php';
 
-/**
- * DCW Engage - the member's own membership card (/member/card).
- * Signed-in members only. Same design as the PDF: club logo on the left, name in the middle and the DCW
- * logo on the right (the community card has its own logo only), username, Member ID or title, main
- * project, other current chapters and the QR code. Status, validity dates, the PDF download and
- * "Replace card" sit below the card, because they are not part of the card itself.
- *
- * The first visit creates the member's card (a random token). The QR code carries the public link
- * /card/<token>. Replacing the card retires the old token at once.
- */
+/** The member's own membership card (/member/card). */
 MemberSession::requireLogin();
 $member   = MemberSession::current();
 $memberId = (string) $member['member_id'];
@@ -107,8 +98,7 @@ if ($data !== null) {
             $others[] = $m['name'];
         }
     }
-    // The DCW logo on the right of club cards. Skipped when the club has no logo of its own yet
-    // (the model then falls back to the DCW logo, which would show twice).
+    // The DCW logo on the right of club cards.
     if (!$isOrg) {
         $own = MemberCardModel::logoDataUri($key);
         $dcw = MemberCardModel::logoDataUri('generic');

@@ -1,9 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the server-side error markup (includes/field_errors.php). No framework needed:
- */
+/** Tests for the server-side error markup (includes/field_errors.php). */
 /** @preserveGlobalState disabled */
 final class FieldErrorsTest extends TestCase
 {

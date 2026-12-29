@@ -4,12 +4,7 @@ require_once __DIR__ . '/../includes/app_log.php';
 require_once __DIR__ . '/../includes/engage_page.php';
 require_once __DIR__ . '/../models/PublicDirectoryModel.php';
 
-/**
- * DCW Engage - public members directory (/members). No sign-in.
- * Shows Wikimedia usernames and clubs only (see PublicDirectoryModel). Members can opt out from
- * /member/profile. ?club=amu opens the page filtered to one club.
- * Styles live in assets/css/engage.css (the .pm-* block).
- */
+/** Public members directory (/members). */
 $dir = null;
 try {
     $dir = (new PublicDirectoryModel())->cached();
@@ -18,8 +13,7 @@ try {
     http_response_code(503);
     header('Retry-After: 300');
 }
-// This list must NOT be indexed by search engines. Do not remove this header, and do not
-// Disallow /members in robots.txt (a blocked crawler never sees the noindex).
+// This list must NOT be indexed by search engines.
 header('X-Robots-Tag: noindex, nofollow');
 if ($dir !== null) {
     header('Cache-Control: public, max-age=120');

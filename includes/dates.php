@@ -1,20 +1,5 @@
 <?php
-/**
- * DCW Engage - one place that turns a stored UTC time into India time for display.
- *
- * The database holds UTC (the connection is set to UTC, see includes/db.php); people read India Standard Time.
- * Every screen, email and PDF goes through ist_format() so the conversion is written once. It uses explicit time
- * zones, so it does not depend on the server's default PHP time zone.
- *
- *   ist_format($utc)                    "4 Oct 2026"
- *   ist_datetime($utc)                  "4 Oct 2026, 3:45 pm"
- *   ist_label($utc)                     "4 Oct 2026, 3:45 PM IST"   (always labelled, for emails and notices)
- *   ist_format($utc, 'H:i', '—')        a custom layout, and what to print when there is no time
- *
- * Empty, zero ("0000-00-00") and unreadable values give $empty instead of an error or the current time.
- * A value that carries its own offset (for example "2026-12-18T10:15:00+05:30") keeps it. Date-only columns
- * (a "date" in MySQL, no time of day) are not times and must not be converted: print them with date() or format().
- */
+/** One place that turns a stored UTC time into India time for display. */
 const IST_ZONE = 'Asia/Kolkata';
 const IST_DATE_FORMAT = 'j M Y';
 const IST_DATETIME_FORMAT = 'j M Y, g:i a';

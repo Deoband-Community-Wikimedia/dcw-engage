@@ -1,26 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/staff_name.php';
-/**
- * DCW Engage - Organizer Invitations
- *
- * Adding someone to the workspace is a two step handshake:
- *
- *   1. An owner creates an invite. We generate a token, email the raw value,
- *      and store only its SHA-256.
- *   2. The recipient opens the link and chooses a password, which creates
- *      the admin_users row.
- *
- * Receiving the token is what proves control of the inbox, so there is no
- * separate email verification step. Nothing exists in admin_users until
- * step 2 completes — an unaccepted invite cannot sign in.
- *
- * ROLES
- * An account can hold several roles. They live in admin_user_roles (one row
- * per role). admin_users.role still exists and always holds the account's
- * PRIMARY role, the first match in self::ROLES, so code that has not yet
- * moved to multi-role checks keeps working. Pending invites store the whole
- * list as comma-separated text in admin_invites.roles.
- */
+/** Organizer Invitations */
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/app_log.php';
@@ -30,22 +10,13 @@ class InviteModel {
     /** How long an invitation stays usable, unless config overrides it. */
     private const DEFAULT_EXPIRY = '+7 days';
 
-    /**
-     * Minimum password length. Defined once on Auth; this alias exists so the
-     * views that already reference InviteModel keep working.
-     */
+    /** Minimum password length. */
     public const MIN_PASSWORD_LENGTH = Auth::MIN_PASSWORD_LENGTH;
 
-    /**
-     * Every role an account can hold, highest privilege first. Defined once
-     * on Auth; the first role a person holds becomes their primary role.
-     */
+    /** Every role an account can hold, highest privilege first. */
     public const ROLES = Auth::ROLES;
 
-    /**
-     * Chapters a membership coordinator can be limited to (key => label).
-     * Read from MemberModel so there is one list for the whole app.
-     */
+    /** Chapters a membership coordinator can be limited to (key => label). */
     public const CHAPTERS = MemberModel::CHAPTER_NAMES;
 
     private $db;
@@ -58,12 +29,7 @@ class InviteModel {
         $this->expiry = $config['security']['invite_expiry'] ?? self::DEFAULT_EXPIRY;
     }
 
-    /**
-     * Turn whatever a form or column gave us (array, CSV string, junk) into a
-     * clean list: known roles only, no duplicates, highest privilege first.
-     * Returns an empty array when nothing valid is left; callers decide
-     * whether that is an error.
-     */
+    /** Turn whatever a form or column gave us into a clean list: known roles only, no duplicates, highest privilege first. */
     public static function normalizeRoles($roles) {
         if (is_string($roles)) {
             $roles = explode(',', $roles);
@@ -115,11 +81,7 @@ class InviteModel {
         return $out;
     }
 
-    /**
-     * The stored form of a token. Sha-256 is the right tool here rather than
-     * password_hash: the input is 256 bits of random, so there is nothing to
-     * brute force, and a lookup has to be a single indexed query.
-     */
+    /** The stored form of a token. */
     private function hashToken($token) {
         return hash('sha256', $token);
     }
@@ -130,19 +92,7 @@ class InviteModel {
         return (bool) $stmt->fetchColumn();
     }
 
-    /**
-     * Issue an invitation and return the raw token.
-     *
-     * $roles is an array of role names (a single string also works). This is
-     * the only moment the raw token exists in the application; the caller
-     * must hand it straight to the mailer. Any earlier pending invite for the
-     * same address is revoked first, so re-inviting someone invalidates the
-     * previous link instead of leaving two live doors.
-     *
-     * CALLER CONTRACT: only an 'owner' should be able to invite anyone. This
-     * method does not enforce that itself, so the check belongs in the view
-     * that collects the invite form (team.php).
-     */
+    /** Issue an invitation and return the raw token. */
     public function create($email, $roles, $invitedById, $invitedByEmail, $chapters = [], $name = '') {
         $roles = self::normalizeRoles($roles);
         if (!$roles) {
@@ -152,8 +102,7 @@ class InviteModel {
         $primary = $roles[0];
         $token = bin2hex(random_bytes(32));
 
-        // Chapters only mean something for a coordinator; drop them otherwise
-        // so an invite never carries access its roles don't use.
+        // Chapters only mean something for a coordinator.
         $chapters = in_array('membership_coordinator', $roles, true)
             ? self::normalizeChapters($chapters)
             : [];
@@ -166,9 +115,7 @@ class InviteModel {
                  WHERE email = :email AND accepted_at IS NULL AND revoked_at IS NULL"
             )->execute(['email' => $email]);
 
-            // Computed by the database rather than by PHP, so a time zone
-            // difference between the two cannot shorten or void the window.
-            // See the longer note in PasswordResetModel.
+            // Computed by the database rather than by PHP.
             $seconds = max(3600, strtotime($this->expiry) - time());
 
             $this->db->prepare(
@@ -200,11 +147,7 @@ class InviteModel {
         return ['token' => $token, 'expires_at' => $expiresAt, 'roles' => $roles, 'chapters' => $chapters];
     }
 
-    /**
-     * Look up an invitation that is still usable: not accepted, not revoked,
-     * not expired. Returns null for every failure mode, so a caller cannot
-     * accidentally tell an expired token apart from a forged one.
-     */
+    /** Look up an invitation that is still usable: not accepted, not revoked, not expired. */
     public function findUsableByToken($token) {
         if (!is_string($token) || $token === '') {
             return null;
@@ -222,16 +165,7 @@ class InviteModel {
         return $stmt->fetch() ?: null;
     }
 
-    /**
-     * Turn a usable invitation into an account.
-     *
-     * The invite is re-checked inside the transaction and the UPDATE is
-     * conditional, so two submissions racing each other cannot both create an
-     * account: the second one matches zero rows and is rejected.
-     *
-     * Returns the new admin's details, or null if the invite was consumed
-     * first.
-     */
+    /** Turn a usable invitation into an account. */
     public function redeem($token, $password) {
         $this->db->beginTransaction();
 
@@ -243,18 +177,14 @@ class InviteModel {
                 return null;
             }
 
-            // Never create an account from a blank or unknown role list. That
-            // is what a too-narrow column produces, and such an account could
-            // sign in but see nothing. Throwing rolls the transaction back,
-            // so the invite stays unused and can be fixed or re-sent.
+            // Never create an account from a blank or unknown role list.
             $stored = (($invite['roles'] ?? '') !== '') ? $invite['roles'] : $invite['role'];
             $roles = self::normalizeRoles($stored);
             if (!$roles) {
                 throw new RuntimeException('Invite #' . (int) $invite['id'] . ' has no valid role.');
             }
 
-            // Claim the invite first. Zero affected rows means another request
-            // got there between the read above and this write.
+            // Claim the invite first.
             $claim = $this->db->prepare(
                 "UPDATE admin_invites SET accepted_at = NOW()
                  WHERE id = :id AND accepted_at IS NULL AND revoked_at IS NULL"
@@ -281,11 +211,7 @@ class InviteModel {
 
             $this->db->commit();
 
-            // Hand a coordinator the chapters chosen at invite time, through
-            // the same MemberModel call Membership Access uses. This runs
-            // after the commit so it cannot undo a valid account; if it fails
-            // the account still exists and an owner can tick chapters on
-            // Membership Access. 'chapters_saved' tells the caller which.
+            // Hand a coordinator the chapters chosen at invite time, through the same MemberModel call Membership Access uses.
             $chapters = in_array('membership_coordinator', $roles, true)
                 ? self::normalizeChapters($invite['chapters'] ?? '')
                 : [];
@@ -361,18 +287,7 @@ class InviteModel {
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * Replace an existing account's roles.
-     *
-     * $actingAdminId is the owner making the change. Refused, with a reason
-     * the caller can explain:
-     *   - 'empty'      no valid role was supplied
-     *   - 'self'       changing your own roles (avoids locking yourself out)
-     *   - 'missing'    the account no longer exists
-     *   - 'last_owner' taking the owner role from the last remaining owner
-     *
-     * Returns ['ok' => bool, 'reason' => string, plus email/old/new on success].
-     */
+    /** Replace an existing account's roles. */
     public function setRoles($id, $roles, $actingAdminId) {
         $id = (int) $id;
         $roles = self::normalizeRoles($roles);
@@ -415,23 +330,7 @@ class InviteModel {
         return ['ok' => true, 'reason' => 'updated', 'email' => $target['email'], 'old' => $old, 'new' => $roles];
     }
 
-    /**
-     * Remove an organizer's account so they can no longer sign in.
-     *
-     * The row is deleted outright rather than flagged: application_notes keep
-     * their author via admin_email_snapshot (admin_id is ON DELETE SET NULL),
-     * any pending reset tokens cascade away, and the person's live session
-     * dies on its next request because Auth::check() re-reads the row and
-     * finds it gone.
-     *
-     * $actingAdminId is the owner performing the removal. Two removals are
-     * refused because they can lock the whole team out:
-     *   - removing your own account
-     *   - removing the last remaining owner
-     *
-     * Returns ['ok' => bool, 'reason' => string] so the caller can explain a
-     * refusal precisely.
-     */
+    /** Remove an organizer's account so they can no longer sign in. */
     public function removeOrganizer($id, $actingAdminId) {
         $id = (int) $id;
         $actingAdminId = (int) $actingAdminId;
@@ -494,10 +393,7 @@ class InviteModel {
         )->fetchColumn();
     }
 
-    /**
-     * Make admin_user_roles match $roles exactly for one account. Callers wrap
-     * this in their own transaction.
-     */
+    /** Make admin_user_roles match $roles exactly for one account. */
     private function writeRoles($adminId, array $roles) {
         $this->db->prepare("DELETE FROM admin_user_roles WHERE admin_id = :id")
             ->execute(['id' => (int) $adminId]);

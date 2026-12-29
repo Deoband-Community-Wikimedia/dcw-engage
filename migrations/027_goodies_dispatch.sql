@@ -1,16 +1,4 @@
--- ============================================================
 -- Goodies: how an order was sent (courier + AWB, or by hand).
---
--- For an EXISTING database. Run once in phpMyAdmin (it fails with "Duplicate column" if run twice).
--- Fresh installs: add the same columns to CREATE TABLE `redemptions` in database.sql (section 10).
---
--- Marking an order Shipped now records:
---   delivery_method   'courier' (courier + consignment/AWB number, optional tracking link)
---                     or 'hand'  (handed over personally: who, where, when, in handover_note)
---   dispatched_by     the reviewer, dispatched_at the time (UTC, shown in IST)
---   email_sent_at     when the member was emailed; NULL = not emailed yet ("Send email again" is offered)
--- None of this is personal data like the address is, so it stays after shipping_json is scrubbed.
--- ============================================================
 
 ALTER TABLE `redemptions`
   ADD COLUMN `delivery_method` enum('courier','hand') DEFAULT NULL AFTER `status`,

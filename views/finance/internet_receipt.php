@@ -5,14 +5,10 @@ require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/internet_receipt_template.php';
 require_once __DIR__ . '/../../models/InternetSupportModel.php';
 
-// Same boundary as the rest of internet support finance: this document
-// contains a masked mobile number and the operator reference, so it gets the
-// same access as the recharge queue (owners and finance), not the wider
-// review access.
+// Same boundary as the rest of internet support finance.
 requireRole(['finance', 'owner']);
 
-// $requestId comes from the router — see the
-// /finance/internet-support/receipt/{id} route in index.php.
+// $requestId comes from the router — see the /finance/internet-support/receipt/{id} route in index.php.
 global $internetReceiptId;
 $requestId = (int) $internetReceiptId;
 
@@ -35,9 +31,7 @@ try {
     $mpdf->WriteHTML(internet_receipt_html($data));
 
     $filename = 'DCW-InternetSupport-' . preg_replace('/[^A-Za-z0-9_-]/', '_', $data['tracking_id']) . '.pdf';
-    // 'D' forces a download rather than an inline preview — this is meant to
-    // be saved as a record. The PDF is generated entirely in memory and
-    // streamed here; nothing about it is ever written to disk.
+    // 'D' forces a download rather than an inline preview — this is meant to be saved as a record.
     $mpdf->Output($filename, \Mpdf\Output\Destination::DOWNLOAD);
 } catch (\Throwable $e) {
     require_once __DIR__ . '/../../includes/app_log.php';

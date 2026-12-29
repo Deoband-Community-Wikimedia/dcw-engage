@@ -1,9 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests for the minimum and maximum length rules in models/FormModel.php. No framework needed:
- */
+/** Tests for the minimum and maximum length rules in models/FormModel.php. */
 /** @preserveGlobalState disabled */
 final class LengthRulesTest extends TestCase
 {

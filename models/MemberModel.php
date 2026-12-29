@@ -1,16 +1,5 @@
 <?php
-/**
- * DCW Engage - Membership review + members.
- * Reads the existing applications/forms tables; only form_type 'membership-%'
- * rows are ever visible or changeable through this class.
- *
- * Review queue and Members tab are paged and filtered in SQL:
- *   applicationsPage()  queue rows (scope, slug, status, search), 50 per page
- *   membersPage()       one entry per Member ID, built from the members table, 50 per page
- *   statusCounts() / peopleCount() / countAwaiting()   sidebar and dashboard numbers
- *   memberStats()      home page numbers (people, active, memberships) from one aggregate query
- * Nothing here loads every application or every member into PHP.
- */
+/** Membership review + members. */
 require_once __DIR__ . '/MemberStrikeModel.php';
 require_once __DIR__ . '/../includes/audit.php';
 require_once __DIR__ . '/MemberLists.php';
@@ -32,10 +21,7 @@ class MemberModel {
     /** A search looks at most this many candidate applications (newest first) before checking answers in PHP. */
     const SEARCH_CANDIDATES = 1500;
 
-    /**
-     * members.status values that must NOT get their Member ID emailed by the "Forgot your Member ID?"
-     * page (e.g. a membership a reviewer has struck off).
-     */
+    /** members.status values that must NOT get their Member ID emailed by the "Forgot your Member ID?" page. */
     const ID_REMINDER_EXCLUDED_STATUSES = ['struck_off'];
 
     /** Chapter key -> club display name (used in emails). Keep in sync with LABELS. */
@@ -52,34 +38,19 @@ class MemberModel {
         'Wiki Club Jamia' => 'jamia', 'DCW Photographers Club' => 'photographers',
     ];
 
-    /**
-     * First letter of a member ID, as a hint to the chapter it was FIRST issued for: D = DCW,
-     * A = AMU, J = Jamia, P = Photographers. Letters must stay unique per chapter. The letter
-     * says where the ID came from, not which memberships it covers: one person keeps one ID
-     * for every chapter they join, in any order.
-     */
+    /** First letter of a Member ID, hinting at the first chapter. */
     const ID_PREFIX = ['generic' => 'D', 'amu' => 'A', 'jamia' => 'J', 'photographers' => 'P'];
 
     /** Number of random digits after the letter, e.g. A48213977 (9 characters in total). */
     const MEMBER_ID_DIGITS = 8;
 
-    /**
-     * Key of the Member ID answer in a renewal form's form_data. The form builder makes a key
-     * from the question's label, so rewording the question changes it: re-check after any edit.
-     */
+    /** Key of the Member ID answer in a renewal form's form_data. */
     const RENEWAL_ID_FIELD = 'membership_id';
 
-    /**
-     * Key under which views/forms/renderer.php stores the Member ID of someone joining another
-     * chapter on a normal membership form (from the session of a signed-in member, or the ID a
-     * guest typed on /membership). It is set by the server, never by a form field.
-     */
+    /** Field holding the Member ID of someone joining another chapter. */
     const JOIN_ID_FIELD = 'join_member_id';
 
-    /**
-     * Keys that can hold the chapter answer on a renewal form, newest first. Older saved
-     * applications used 'chapter'; the current form calls it 'your_membership' (confirm this).
-     */
+    /** Keys that can hold the chapter answer on a renewal form, newest first. */
     const RENEWAL_CHAPTER_FIELDS = ['your_membership', 'chapter'];
 
     private $db;
@@ -90,13 +61,7 @@ class MemberModel {
         return str_starts_with($app['form_type'], 'membership-renewal');
     }
 
-    /**
-     * Chapter named in a membership form's slug, or null when the slug does not name one.
-     *   membership-amu, membership-amu-2027           -> amu   (join forms)
-     *   membership-renewal-amu-2027                   -> amu   (a chapter's own renewal form)
-     *   membership-renewal-2026                       -> null  (the shared renewal form: chapter is an answer)
-     * Used for the chapter of an application AND for which forms a chapter coordinator may manage.
-     */
+    /** Chapter named in a membership form's slug, or null. */
     public static function chapterOfSlug(string $slug): ?string {
         if (!str_starts_with($slug, 'membership-')) return null;
         $rest = substr($slug, strlen('membership-'));
@@ -121,20 +86,12 @@ class MemberModel {
         return $fromSlug;
     }
 
-    /**
-     * True when the chapter is DCW itself (the generic community) or unknown,
-     * i.e. NOT a separate club. Emails use this to say "DCW" instead of a club name.
-     */
+    /** True when the chapter is DCW itself (the generic community) or unknown, i.e. NOT a separate club. */
     public static function isDcw(?string $chapter): bool {
         return $chapter === null || $chapter === 'generic';
     }
 
-    /**
-     * Public WhatsApp group invite link for a chapter, from config.php ('whatsapp' block), or null.
-     * Null when the chapter is unknown, nothing is set, or the value is not a chat.whatsapp.com link
-     * (a typo must never put an arbitrary URL in an official email; a warning is logged instead).
-     * This is the only place that knows where the links live.
-     */
+    /** Public WhatsApp group invite link for a chapter, from config.php ('whatsapp' block), or null. */
     public static function whatsappLinkFor(?string $chapter): ?string {
         static $links = null;
         if ($links === null) {
@@ -162,14 +119,7 @@ class MemberModel {
         return $chapter === false ? null : $chapter;
     }
 
-    /**
-     * The Member ID attached to an application, or null when there is none.
-     *   - renewal form: the answer under RENEWAL_ID_FIELD
-     *   - any other membership form: JOIN_ID_FIELD, set by the renderer for someone joining
-     *     another chapter (signed-in member, or a guest who typed their ID)
-     *   - given but not letter + 8 digits, or an unknown letter -> InvalidArgumentException
-     *   - otherwise the ID, trimmed and upper-cased
-     */
+    /** The Member ID attached to an application, or null when there is none. */
     public static function applicationMemberId(array $app): ?string {
         $d = json_decode($app['form_data'] ?? '', true) ?: [];
         $key = self::isRenewal($app) ? self::RENEWAL_ID_FIELD : self::JOIN_ID_FIELD;
@@ -182,28 +132,12 @@ class MemberModel {
         return $id;
     }
 
-    /**
-     * Member ID entered on a renewal form (answer key RENEWAL_ID_FIELD in form_data).
-     * Kept for older callers; returns null for anything that is not a renewal form.
-     */
+    /** Member ID entered on a renewal form (answer key RENEWAL_ID_FIELD in form_data). */
     public static function renewalMemberId(array $app): ?string {
         return self::isRenewal($app) ? self::applicationMemberId($app) : null;
     }
 
-    /**
-     * Verify the Member ID on an application (a renewal, or a member joining another chapter).
-     *   - no ID given -> null (the caller treats it as a normal application)
-     *   - malformed ID -> InvalidArgumentException (from applicationMemberId)
-     *   - no member with that ID and this email -> InvalidArgumentException
-     *   - joining a chapter the person already holds -> InvalidArgumentException (use renewal)
-     *   - otherwise a members row: the one for the chosen chapter if it exists (a plain
-     *     renewal), else the person's Generic Community row, else any other membership under
-     *     that ID. The ID is then shared instead of a new one being made. ANY chapter's ID works.
-     * The applicant's email is the one they verified (magic link, or the signed-in session), so a
-     * match proves the ID is theirs.
-     * The error is deliberately the same for "no such ID" and "someone else's ID", so IDs can't be probed.
-     * Call this when the form is submitted and again on approval.
-     */
+    /** Verify the Member ID on an application (a renewal, or a member joining another chapter). */
     public function verifyRenewalMember(array $app): ?array {
         $id = self::applicationMemberId($app);
         if ($id === null) return null;
@@ -237,16 +171,7 @@ class MemberModel {
         return $row;
     }
 
-    /**
-     * Which chapters this staff member may see. null = all chapters.
-     *   owner, membership_reviewer (DCW Generic Reviewers) -> all
-     *   membership_coordinator -> only the chapters assigned in membership_scopes
-     *   anyone else (including organizers, who only work with forms) -> none
-     *
-     * $roles is the person's FULL role list (array). An account can hold several
-     * roles, and admin_users.role only holds the primary one, so callers must pass
-     * the whole list (e.g. from admin_user_roles). A single role string still works.
-     */
+    /** Chapters this staff member may see; null means all. */
     public function scopeFor($roles, string $email): ?array {
         $roles = is_array($roles)
             ? $roles
@@ -262,13 +187,7 @@ class MemberModel {
         return $st->fetchAll(PDO::FETCH_COLUMN);
     }
 
-    /**
-     * Emails of every account that holds the membership_coordinator role.
-     * Roles live in admin_user_roles (one row per role); admin_users.role is only the
-     * primary role, so a person who is also, say, an Organizer would be missed by
-     * checking that column alone. Accounts with no rows in admin_user_roles fall back
-     * to their primary role, matching InviteModel::rolesFor().
-     */
+    /** Emails of every account that holds the membership_coordinator role. */
     public function coordinators(): array {
         $st = $this->db->query(
             "SELECT u.email

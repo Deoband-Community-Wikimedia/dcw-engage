@@ -1,25 +1,10 @@
 <?php
-/**
- * DCW Engage - internet support, support reviewers: list, approve, reject, discard, send back to review.
- * Part of InternetSupportModel, moved out unchanged. It uses that class's $db and constants.
- */
+/** Internet support, support reviewers: list, approve, reject, discard, send back to review. */
 trait InternetSupportReview
 {
-    // ------------------------------------------------------------------
     // Support reviewers: is the request reasonable?
-    // ------------------------------------------------------------------
 
-    /**
-     * Deliberately has NO phone_enc, receipt or recharge-reference columns.
-     * recharge_notes is included so that, for a 'Recharge Failed' request,
-     * the reviewer can see why finance sent it back.
-     * prior_recharges counts earlier requests from the same email that were
-     * actually paid for, to help spot repeat asks.
-     * edits_80 / attended_ch / tech_contributor are NULL on requests made
-     * before the eligibility questions existed.
-     * approved_amount_paise is NULL until a reviewer has approved; for a
-     * 'Recharge Failed' request it holds the amount approved the first time.
-     */
+    /** Deliberately excludes phone, receipt and recharge-reference columns. */
     public function listForReview($status = null) {
         $sql = "SELECT r.id, r.tracking_id, r.email, r.applicant_name,
                        r.operator, r.package_name, r.package_price_paise, r.package_validity_days,
@@ -48,11 +33,7 @@ trait InternetSupportReview
         return $stmt->fetchAll();
     }
 
-    /**
-     * Approve the request for $amountPaise (null = approve as requested).
-     * $amountNote is the reason the amount differs from the request; the
-     * applicant sees it. Pass '' when the amount is unchanged.
-     */
+    /** Approve the request for $amountPaise (null = approve as requested). */
     public function approve($requestId, $adminIdentifier, $amountPaise = null, $amountNote = '') {
         $amountNote = trim((string) $amountNote);
         $stmt = $this->db->prepare(
@@ -71,19 +52,7 @@ trait InternetSupportReview
         return $stmt->rowCount() === 1;
     }
 
-    /**
-     * Finance sends an approved request BACK to the reviewers (for example an
-     * accidental approval). Moves 'Approved for Support' -> 'Submitted', so it
-     * lands in the reviewers' "New requests" list as if new, where they can
-     * approve, ask the applicant for information, reject or discard it again.
-     *
-     * The earlier approval is wiped (approved amount and its reason), so the
-     * reviewer decides afresh from the requested price. $note is shown to the
-     * reviewers only. NO applicant email: like 'Recharge Failed', this is
-     * finance-to-reviewer plumbing, and on the member side the request simply
-     * reads "In review" again. Returns false if the request is no longer
-     * 'Approved for Support' (someone else got there first).
-     */
+    /** Finance sends an approved request BACK to the reviewers (for example an accidental approval). */
     public function sendBackToReview($requestId, $financeIdentifier, $note) {
         $stmt = $this->db->prepare(
             "UPDATE internet_requests
@@ -102,10 +71,6 @@ trait InternetSupportReview
 
     /**
      * Validates "when does your current pack end" (a 'YYYY-MM-DD' date, India time).
-     * Must be a real date, no more than PACK_END_MAX_PAST_DAYS ago (someone whose pack
-     * has just run out can still ask) and no more than PACK_END_MAX_AHEAD_DAYS ahead.
-     * Returns the normalised string.
-     *
      * @throws \InvalidArgumentException
      */
     private function cleanPackEndDate($raw) {
@@ -127,11 +92,7 @@ trait InternetSupportReview
         return $raw;
     }
 
-    /**
-     * Whole days from today (India time) until the current pack ends: 0 = ends today,
-     * negative = already ended, null = no date on file (older requests).
-     * Reviewers use it to spot requests made with less than PREFERRED_NOTICE_DAYS' notice.
-     */
+    /** Whole days from today until the current pack ends. */
     public static function packEndNoticeDays($packEndsOn): ?int {
         if (empty($packEndsOn)) {
             return null;

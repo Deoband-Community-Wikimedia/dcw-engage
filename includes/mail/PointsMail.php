@@ -1,17 +1,5 @@
 <?php
-// includes/mail/PointsMail.php
-// Emails for Goodies (member points): decisions on claims, and the life of an order.
-//
-//   claimUpdate        a claim was approved, not approved, or a reviewer asks for more information
-//   orderPlaced        receipt for an order: tracking ID and the goodies in it (never the address)
-//   orderDispatched    the order is on its way: courier + consignment (AWB) number + optional tracking link,
-//                      or "handed over in person". Lists the units that are really being sent. Never the address.
-//   orderRefunded      part of an order will not be sent: those units were refunded, the rest is still coming
-//   orderCancelled     the whole order was cancelled and the points were refunded
-//
-// A "line" is ['name' => goody name, 'variant' => size or '', 'qty' => units].
-// None of them repeats what a reviewer wrote to the member (the reason or the question): the member reads that
-// signed in, behind the button. Called through the Mailer facade (includes/mailer.php).
+// includes/mail/PointsMail.php Emails for Goodies (member points): decisions on claims, and the life of an order.
 require_once __DIR__ . '/CoreMail.php';
 
 class PointsMail {
@@ -32,10 +20,7 @@ class PointsMail {
         return implode("\n", array_map(fn($l) => '  - ' . self::linePlain($l), $lines));
     }
 
-    /**
-     * ($email, $memberName, $trackingId, $kind) with $kind = approved | rejected | info.
-     * dev_result is true: the claim is already saved whether or not the email goes out.
-     */
+    /** with $kind = approved | rejected | info. dev_result is true. */
     public static function claimUpdate($email, $memberName, $trackingId, $kind) {
         $e = fn($s) => CoreMail::e($s);
         $url = CoreMail::appUrl() . '/member/goodies?claim=' . rawurlencode((string) $trackingId);
@@ -93,11 +78,7 @@ class PointsMail {
         ]);
     }
 
-    /**
-     * ($email, $memberName, $trackingId, array $lines, $method, $courier, $awb, $trackUrl, $handoverNote)
-     * $lines are the units that are really being sent. $method is 'courier' or 'hand'. Never contains the address.
-     * dev_result is false on purpose: the admin page treats false as "not sent" and offers "Send email again".
-     */
+    /** $lines are the units that are really being sent. */
     public static function orderDispatched($email, $memberName, $trackingId, $lines, $method, $courier, $awb, $trackUrl, $handoverNote) {
         $e = fn($s) => CoreMail::e($s);
         $page = CoreMail::appUrl() . '/member/goodies#orders';

@@ -1,33 +1,5 @@
 <?php
-/**
- * DCW Engage - "Keep me signed in" (remember-me) logins.
- *
- * Shared hosting clears PHP session files after a short idle time, and the session cookie dies when the
- * browser closes, so a plain session cannot last months. This keeps a second, long-lived cookie instead:
- *
- *   cookie  engage_ra (organizers) / engage_rm (members) = <selector>.<validator>
- *           24 + 64 hex characters, HttpOnly, SameSite=Lax, Secure on HTTPS, expires in about 6 months.
- *   table   remember_tokens (migrations/029_remember_tokens.sql): one row per signed-in device. Only the
- *           SHA-256 of the validator is stored, never the cookie value itself.
- *
- * Auth::check() and MemberSession::check() call lookup() when there is no live session, and rebuild the session
- * from the account row. So every check they already make still runs on a restored login: an organizer's roles are
- * re-read from the database, a member who has been struck off is signed out, and a changed password ends it.
- *
- * Lifetime: 6 months from LAST ACTIVITY. Each use pushes the expiry forward, at most once a day.
- *
- * What ends a remembered login: signing out on that device (forget), "Sign out on all devices" (forgetAll plus the
- * password stamp, see Auth::logoutEverywhere() and MemberSession::logoutEverywhere()), a password change (the
- * stored stamp no longer matches), a strike-off, or the 6 months running out.
- *
- * The validator is NOT rotated on use. Browsers fire several requests at once; rotating would make the second one
- * look like a stolen cookie. A wrong validator for a real selector deletes that one row.
- *
- * All dates in remember_tokens are UTC, written and compared in PHP (the app runs on UTC).
- *
- * Nothing here may break a login: every database call is wrapped, so if the table has not been created yet the
- * person simply is not remembered.
- */
+/** "Keep me signed in" (remember-me) logins. */
 class Remember {
     /** About six months. */
     public const DAYS = 183;
@@ -80,12 +52,7 @@ class Remember {
 
     // ---- start, read, extend, end ----------------------------------------------------------------------
 
-    /**
-     * Remember this device. Call right after a successful sign in, before any output.
-     * $pwStamp is the account's password stamp (admin_users.password_changed_at or members.password_set_at),
-     * so a later password change makes this token useless.
-     * $days: how long it lasts, when shorter than DAYS (owners and finance: see Auth::rememberDays()).
-     */
+    /** Remember this device. */
     public static function issue(string $type, int $userId, $pwStamp, ?int $days = null): void {
         if (headers_sent()) return;
         try {
@@ -130,11 +97,7 @@ $db->prepare('INSERT INTO remember_tokens
         }
     }
 
-    /**
-     * The valid remembered login for this browser, or null. Returns the token row to hand to touch() or drop().
-     * A malformed, unknown or expired cookie is cleared; a wrong validator deletes that token.
-     * This only proves the cookie is good: the caller still checks the account (password stamp, strike, roles).
-     */
+    /** The valid remembered login for this browser, or null. */
     public static function lookup(string $type): ?array {
         $raw = $_COOKIE[self::name($type)] ?? '';
         if (!is_string($raw) || $raw === '') return null;
@@ -205,10 +168,7 @@ $db->prepare('INSERT INTO remember_tokens
         }
     }
 
-    /**
-     * The device was used: push the expiry 6 months ahead of now (at most once a day).
-     * $slide false leaves the expiry where it is (owners and finance, whose remembered login is a fixed few days).
-     */
+    /** The device was used: push the expiry 6 months ahead of now (at most once a day). */
     public static function touch(array $tok, bool $slide = true): void {
         if (!$slide) return;
         if (self::ts((string) $tok['last_used_at']) > time() - self::SLIDE_AFTER_SECONDS) return;

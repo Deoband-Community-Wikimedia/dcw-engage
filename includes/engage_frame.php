@@ -1,38 +1,5 @@
 <?php
-/**
- * DCW Engage - the one page frame and the one menu.
- *
- *   engage_header()      top of every page: blue top bar (brand, page tools, one menu), then <main> on the light
- *                        page with an optional back link, one <h1> and an optional lead.
- *   engage_forbidden()   the 403 page, on the same frame
- *   engage_nav()         THE menu (one markup, one CSS) for guests, members and staff
- *   engage_nav_items()   the item lists, one per audience, in one shared format
- *   engage_member_menu(), engage_guest_menu(), engage_staff_menu()   thin wrappers kept for existing callers
- *
- * Options for engage_header():
- *   title        <title> text (" - DCW Engage" is added)                                     required
- *   heading      the page <h1> (defaults to title)
- *   lead         one plain-text sentence under the heading
- *   lead_html    trusted, already-escaped HTML under the lead
- *   back         [label, href]: one "← label" link above the heading. Left out, staff pages get "Workspace",
- *                member pages "My dashboard" and public pages "Home" (none on sign-in pages or either
- *                dashboard). Pass null for no link at all.
- *   action_html  trusted HTML for the page's main action, on the title line
- *   member       MemberSession::current() row: chapter colours and logo, member menu
- *   tools        raw, already-escaped HTML printed beside the menu (a menu already in it, marked data-nav, is not doubled)
- *   wide         wide content column (tables, queues)
- *   narrow       narrow content column
- *   auth         sign-in style page: a narrow centred column for an .auth-card
- *   page         short name of the page, e.g. 'admin-goodies': adds class pg-<name> to <body>, so the page's
- *                CSS in engage.css can be scoped with  body.pg-admin-goodies { ... }
- *   head         false = no page head: the page prints its own <h1> (the dashboard, the member home page)
- *   referrer     'no-referrer' or 'same-origin': a <meta name="referrer"> for pages whose URL holds a token
- *   noindex      keep the page out of search results (staff pages always are)
- *   description, image, image_alt   social preview
- *
- * Audience (public / member / staff) is worked out from the URL path and the member row; it only changes
- * colour tokens, menu items and footer, never the markup.
- */
+/** The one page frame and the one menu. */
 function engage_header(array $o) {
     $e        = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     $title    = $o['title'];
@@ -155,11 +122,7 @@ function engage_header(array $o) {
 <?php
 }
 
-/**
- * The back link for an old-style breadcrumb trail: its last item that has a link, as [label, href], or null.
- * Lets a page keep building a trail and pass  'back' => engage_back_from_crumbs($crumbs).  New pages pass
- * 'back' => ['Label', '/href'] directly.
- */
+/** The back link for an old-style breadcrumb trail: its last item that has a link, as [label, href], or null. */
 function engage_back_from_crumbs(array $crumbs): ?array {
     $back = null;
     foreach ($crumbs as $c) {
@@ -168,10 +131,7 @@ function engage_back_from_crumbs(array $crumbs): ?array {
     return $back;
 }
 
-/**
- * The 403 page, on the same frame as everything else. Sends the status, prints the page and stops.
- * Replaces the inline 403 pages in Auth::requireOwner(), tech_require_staff() and views/admin/goodies.php.
- */
+/** The 403 page, on the same frame as everything else. */
 function engage_forbidden(string $message, string $backHref = '/admin/dashboard', string $backLabel = 'Back to workspace'): void {
     if (!headers_sent()) {
         http_response_code(403);
@@ -188,19 +148,9 @@ function engage_forbidden(string $message, string $backHref = '/admin/dashboard'
     exit;
 }
 
-// ======================================================================================================
 // The menu
-// ======================================================================================================
 
-/**
- * Menu items for one audience, in one shared format. Each entry is one of:
- *   ['label' => 'Home', 'href' => '/', 'class' => '', 'ext' => false]   a link ('class' may be 'out' or 'xs-only')
- *   ['sep' => true]                                                      a divider
- *   ['heading' => 'About DCW']                                           a small heading
- *   ['post' => '/admin/logout', 'label' => 'Sign out']                   a POST button (staff sign out)
- * $c: 'home','programs','events','videos' (member menu on the home page), 'join' (guest on small phones).
- * THIS is the one place to edit a menu's contents.
- */
+/** Menu items for one audience, in one shared format. */
 function engage_nav_items(string $aud, array $c = []): array {
     $link = fn(string $label, string $href, string $class = '') => ['label' => $label, 'href' => $href, 'class' => $class];
     $items = [];
@@ -276,12 +226,7 @@ function engage_nav_items(string $aud, array $c = []): array {
     return $items;
 }
 
-/**
- * The menu: three lines (plus an avatar for signed-in people) opening one panel.
- * $o: 'aud' = guest | member | staff, 'member' (member row), 'current' (path to highlight),
- *     plus the item options of engage_nav_items(). Returns '' for staff when nobody is signed in.
- * Open/close behaviour comes from the script in engage_footer().
- */
+/** The menu: three lines (plus an avatar for signed-in people) opening one panel. */
 function engage_nav(array $o = []): string {
     $e   = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     $aud = (string) ($o['aud'] ?? 'guest');
