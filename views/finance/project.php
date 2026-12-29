@@ -84,7 +84,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $rid = (int) ($_POST['entry_id'] ?? 0);
                 $r = $action === 'approve_request' ? $l->approveRequest($id, $rid, $_POST['amount'] ?? '', $_POST['note'] ?? '', $by)
                                                    : $l->declineRequest($id, $rid, $_POST['note'] ?? '', $by);
-                $sent = FinanceMail::fundDecision($r['requested_by'], $r['name'], $p['name'], $action === 'approve_request' ? (int) $r['reserved_paise'] : null, $r['planned_on'], $r['decision_note']);
+                $r['category'] = array_column($l->categories(), 'name', 'id')[$r['category_id']] ?? '';
+                $known = staff_name($r['requested_by']);
+                $sent = FinanceMail::fundDecision($r['requested_by'], $known === $r['requested_by'] ? '' : $known, $p['name'], $r, $action === 'approve_request');
                 $done = ($action === 'approve_request' ? 'Money reserved.' : 'Request declined.') . ($sent ? ' The organiser was emailed.' : ' The email could not be sent; please tell ' . $r['requested_by'] . '.');
                 break;
             case 'close_reservation': $l->closeReservation($id, (int) ($_POST['entry_id'] ?? 0), $by); break;

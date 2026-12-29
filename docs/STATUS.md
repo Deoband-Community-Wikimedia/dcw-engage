@@ -52,7 +52,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 | Unsubscribe link on bulk email | ✅ | Every announcement ends with a personal unsubscribe link and carries the `List-Unsubscribe` headers (one-click for Gmail and Yahoo). Members who unsubscribe are left out of later announcements, and checked again just before each send. Account emails and one-to-one messages are not affected. Needs `migrations/033_member_bulk_optout.sql` and a valid `security.field_encryption_key` |
 | Strict style policy | ✅ | `style-src` needs the nonce. Only the email, event card and letter previews allow inline styles |
 | PHPUnit | ✅ | All PHP tests run under PHPUnit: `tests/phpunit/unit/` (no database server) and `tests/phpunit/` (MariaDB) |
-| Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy |
+| Migration runner | ✅ | `bin/migrate.php`, run over SSH after a deploy. The deploy does not stop for new migrations |
 | `application_files` table | ✅ | `/file` looks a file up by index. Needs `migrations/034_application_files.sql`, then `php bin/backfill_application_files.php`. Review search still reads the answer text with `LIKE`, which this table cannot replace |
 
 ## Recent changes
@@ -70,7 +70,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Project ledger (#434):
 
-- ✅ Money in the bank can be reserved for planned activities; "available now" excludes it. Organisers can request it at `/admin/fund-requests` and are emailed the decision. Needs `migrations/067_project_reservations.sql`.
+- ✅ Money in the bank can be reserved for planned activities; "available now" excludes it. Organisers can request it at `/admin/fund-requests` and are emailed the decision, with the details and next steps. Needs `migrations/067_project_reservations.sql`.
 - ✅ Money received is entered after TDS; the available balance shows on every tab and the dashboard.
 - ✅ One Budget tab: a pre-TDS amount for every category, with after TDS, spent and remaining.
 - ✅ Bank interest can be recorded and used on project-related activities, apart from the grant.
