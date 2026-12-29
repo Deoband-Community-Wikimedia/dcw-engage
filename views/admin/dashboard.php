@@ -308,6 +308,13 @@ if ($canReviewMembership)     $addAttention('membership request', 'membership re
 if ($canReviewReimbursements) $addAttention('reimbursement to review', 'reimbursements to review', $reimbReview, '/admin/reimbursements/review');
 if ($canReviewInternet)       $addAttention('internet request to review', 'internet requests to review', $internetReview, '/admin/internet-review');
 if ($canProcessFinance)       $addAttention('payment or receipt in finance', 'payments and receipts in finance', $financeTotal, '/finance');
+if ($canProcessFinance) {
+    // Links to the project of the oldest request still waiting.
+    try {
+        $asked = array_values(array_filter((new FinanceLedger())->fundRequests(), fn($r) => $r['status'] === 'Pending'));
+        if ($asked) $addAttention('fund request to decide', 'fund requests to decide', count($asked), '/finance/projects/view?id=' . (int) end($asked)['project_id'] . '&tab=reserved');
+    } catch (Throwable $e) { app_log_ignored('dashboard:fund-requests', $e); }
+}
 if ($canProcessFinance)       $addAttention('contest prize to pay', 'contest prizes to pay', $contestPrizes, '/finance/contest-prizes');
 if ($canManageGoodies) {
     $addAttention('award needs a second reviewer', 'awards need a second reviewer', $goodiesAwards, '/admin/goodies?tab=award');
@@ -376,15 +383,16 @@ if ($kindTabs['feedback']['show']) $vtabs[] = [$kindTabs['feedback']['id'], $kin
 if ($showSupportTech) $vtabs[] = ['tech',     'Support & technical',  'chat',  $techTabWaiting];
 
 // Entries that open their own page instead of a panel.
-$links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards'];
+$links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards', 'funds' => '/admin/fund-requests'];
 
 // Card groups, in order. Each entry of $vtabs lands in one of them.
 if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
 if ($canRunContests)  $vtabs[] = ['contests', 'Contests', 'trophy', 0];
+if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['funds', 'Fund requests', 'card', 0];
 $groups = [
     'People'    => ['review', 'people', 'membership'],
     'Programs'  => ['forms', 'scholarships', 'contests', 'events'],
-    'Resources' => ['support', 'assets', 'goodies', 'swag'],
+    'Resources' => ['support', 'funds', 'assets', 'goodies', 'swag'],
     'Support'   => ['tech', 'feedback'],
 ];
 // Which groups sit in which column of the workspace home.
@@ -393,7 +401,7 @@ $columns = [['People', 'Support'], ['Programs'], ['Resources']];
 $about = [
     'review' => 'Applications and membership requests', 'people' => 'Member list and history', 'membership' => 'Joining and renewal forms',
     'forms' => 'Program application forms', 'scholarships' => 'Scholarship forms', 'contests' => 'Wiki contests', 'events' => 'Event cards',
-    'support' => 'Reimbursements and internet', 'assets' => 'Inventory and loans', 'goodies' => 'Goodies for members', 'swag' => 'Swag forms',
+    'support' => 'Reimbursements and internet', 'assets' => 'Inventory and loans', 'goodies' => 'Goodies for members', 'funds' => 'Ask for activity money', 'swag' => 'Swag forms',
     'tech' => 'Member and technical queries', 'feedback' => 'Feedback forms and responses',
 ];
 $byId = array_column($vtabs, null, 0); $vtabs = []; $grouped = [];

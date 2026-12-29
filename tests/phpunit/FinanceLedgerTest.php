@@ -43,6 +43,42 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->refused(fn() => $this->l->addExpense($this->id, $this->expense(['spent_on' => '2027-01-05']), '', 'f@x'));
     }
 
+    public function testOrganiserRequestBecomesAReservation(): void
+    {
+        $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2026-07-01'], 'f@x');
+        $this->l->changeEndDate($this->id, '2099-12-31', 'test', '', 'f@x');
+        $ask = ['project_id' => $this->id, 'category_id' => $this->cat('Prizes and awards'), 'name' => 'Contest', 'amount' => '5000', 'planned_on' => '2099-01-01'];
+        $this->refused(fn() => $this->l->requestFunds(['category_id' => $this->cat('CA fees')] + $ask, 'o@x'));
+        $this->l->requestFunds($ask, 'o@x');
+        $r = (int) $this->l->fundRequests($this->id)[0]['id'];
+        $this->refused(fn() => $this->l->approveRequest($this->id, $r, '5000', '', 'f@x'));   // nothing in the bank yet
+        $this->l->addRelease($this->id, ['released_on' => '2026-07-01', 'component' => 'project', 'net' => '10000', 'tds' => '0'], '', 'f@x');
+        $this->l->approveRequest($this->id, $r, '4000', '', 'f@x');
+        $this->assertSame(400000, $this->l->totals($this->id)['reserved']);
+        $this->assertSame('Reserved', $this->l->fundRequests(null, 'o@x')[0]['status']);
+        $this->refused(fn() => $this->l->declineRequest($this->id, $r, 'late', 'f@x'));
+    }
+
+    public function testReservationsHoldMoneyInTheBank(): void
+    {
+        $this->l->addRelease($this->id, ['released_on' => '2026-07-01', 'component' => 'project', 'net' => '10000', 'tds' => '0'], '', 'f@x');
+        $this->refused(fn() => $this->l->reserve($this->id, 'Contest', '10001', '2026-09-01', 'f@x'));
+        $this->l->reserve($this->id, 'Contest', '8000', '2026-09-01', 'f@x');
+        $r = (int) $this->l->reservations($this->id)[0]['id'];
+        $this->assertSame([800000, 200000], [$this->l->totals($this->id)['reserved'], $this->l->totals($this->id)['free']]);
+
+        $big = $this->expense(['units' => '1', 'unit_price' => '3000']);
+        $this->refused(fn() => $this->l->addExpense($this->id, $big, '', 'f@x'));
+        $paid = $this->l->addExpense($this->id, $big + ['reservation_id' => $r], '', 'f@x');
+        $this->assertSame([500000, 200000], [$this->l->totals($this->id)['reserved'], $this->l->totals($this->id)['free']]);
+        $this->l->void('expense', $this->id, $paid, 'wrong', 'f@x');
+        $this->assertSame(800000, $this->l->totals($this->id)['reserved']);
+
+        $this->l->closeReservation($this->id, $r, 'f@x');
+        $this->assertSame([0, 1000000], [$this->l->totals($this->id)['reserved'], $this->l->totals($this->id)['free']]);
+        $this->refused(fn() => $this->l->addExpense($this->id, $big + ['reservation_id' => $r], '', 'f@x'));
+    }
+
     public function testBudgetReallocationAndExtensionKeepHistory(): void
     {
         $food = $this->cat('Food and beverages'); $other = $this->cat('Other');

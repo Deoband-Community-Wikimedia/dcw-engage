@@ -1709,6 +1709,7 @@ CREATE TABLE IF NOT EXISTS `finance_categories` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `name` varchar(100) NOT NULL,
   `active` tinyint(1) NOT NULL DEFAULT 1,
+  `requestable` tinyint(1) NOT NULL DEFAULT 1,
   UNIQUE KEY `uq_fc_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1783,6 +1784,38 @@ CREATE TABLE IF NOT EXISTS `finance_releases` (
   CONSTRAINT `fk_fr_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `finance_fund_requests` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `project_id` int(10) UNSIGNED NOT NULL,
+  `category_id` int(10) UNSIGNED NOT NULL,
+  `name` varchar(200) NOT NULL,
+  `amount_paise` bigint(20) NOT NULL,
+  `planned_on` date NOT NULL,
+  `details` varchar(1000) NOT NULL DEFAULT '',
+  `requested_by` varchar(255) NOT NULL,
+  `requested_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `status` enum('Pending','Reserved','Declined') NOT NULL DEFAULT 'Pending',
+  `decided_by` varchar(255) DEFAULT NULL,
+  `decided_at` datetime DEFAULT NULL,
+  `decision_note` varchar(500) NOT NULL DEFAULT '',
+  `reserved_paise` bigint(20) DEFAULT NULL,
+  KEY `idx_ffr_project` (`project_id`,`status`),
+  CONSTRAINT `fk_ffr_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`),
+  CONSTRAINT `fk_ffr_category` FOREIGN KEY (`category_id`) REFERENCES `finance_categories` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `finance_reservations` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `project_id` int(10) UNSIGNED NOT NULL,
+  `name` varchar(200) NOT NULL,
+  `amount_paise` bigint(20) NOT NULL,
+  `planned_on` date NOT NULL,
+  `created_by` varchar(255) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `closed_at` datetime DEFAULT NULL,
+  `closed_by` varchar(255) DEFAULT NULL,
+  KEY `idx_fres_project` (`project_id`),
+  CONSTRAINT `fk_fres_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS `finance_expenses` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `project_id` int(10) UNSIGNED NOT NULL,
@@ -1808,6 +1841,7 @@ CREATE TABLE IF NOT EXISTS `finance_expenses` (
   `voided_at` datetime DEFAULT NULL,
   `voided_by` varchar(255) DEFAULT NULL,
   `void_reason` varchar(500) DEFAULT NULL,
+  `reservation_id` int(10) UNSIGNED DEFAULT NULL,
   UNIQUE KEY `uq_fe_seq` (`project_id`,`seq`),
   KEY `idx_fe_fingerprint` (`project_id`,`fingerprint`),
   CONSTRAINT `fk_fe_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`),
@@ -1827,6 +1861,7 @@ INSERT IGNORE INTO `finance_categories` (`name`) VALUES
   ('CA fees'),
   ('Staff related expenses'),
   ('Other');
+UPDATE `finance_categories` SET `requestable` = 0 WHERE `name` IN ('CA fees', 'Administration and fees', 'Staff related expenses');
 
 -- People stopped from a writing contest. contest_id NULL: every writing contest not yet over when it was made.
 -- Lifting keeps the row, so who did what stays on record.

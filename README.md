@@ -123,6 +123,8 @@ Finance and owners track each funded project at `/finance/projects`.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
 - **Dashboard:** finance and owners see the money of projects running today (India time). Upcoming and ended projects stay on `/finance/projects`.
 
+The **Reserved** tab holds back money in the bank for a planned activity (name, amount, date). "Available now" leaves it out. An expense can be paid from a reservation, and one that would use reserved money asks for confirmation. Closing a reservation frees the rest. Organisers ask for money at `/admin/fund-requests` for a project, budget line, activity and date; finance reserves it (the amount can be changed) or declines on the Reserved tab, and the organiser is emailed. CA fees, administration and staff lines cannot be requested; change this under Manage categories. Needs `migrations/067_project_reservations.sql`.
+
 Receipts, bank statements and approvals are kept in the project's Drive folder; Engage does not control who can open it. Files uploaded before this change stay in `uploads/finance/`, so keep backing it up. Needs the PHP `zip` extension and, on an existing database, `migrations/041_project_ledger.sql`, `042_project_approved_total.sql`, `043_project_interest.sql` and `044_project_drive_folder.sql`, in that order.
 
 The staff workspace (`/admin/dashboard`) opens with the project ledger, then every section, listed in groups (People, Programs, Resources, Support) with waiting counts. Choosing one shows that section alone, at an address such as `/admin/dashboard#assets`.

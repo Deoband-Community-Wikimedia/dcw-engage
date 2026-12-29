@@ -1,0 +1,65 @@
+<?php
+require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/require_role.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
+require_once __DIR__ . '/../../includes/finance_view.php';
+require_once __DIR__ . '/../../models/FinanceLedger.php';
+requireRole(['organizer', 'owner']);
+
+// Organisers ask for money here and see only their own requests, never the ledger or bank balance.
+$l = new FinanceLedger();
+$by = currentAdminIdentifier();
+$error = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
+    try {
+        if (CSRF::consumeSubmitToken($_POST['submit_token'] ?? '')) $l->requestFunds($_POST, $by);
+        $_SESSION['fundflash'] = 'Request sent. You will get an email when finance decides.';
+        header('Location: /admin/fund-requests');
+        exit;
+    } catch (InvalidArgumentException $e) {
+        $error = $e->getMessage();
+    }
+}
+
+$h = fn($v) => htmlspecialchars((string) $v);
+$old = fn($k) => $h($error !== '' ? ($_POST[$k] ?? '') : '');
+$pick = function (array $options, $selected) use ($h): string {
+    $out = '';
+    foreach ($options as $value => $label) $out .= '<option value="' . $h($value) . '"' . ((string) $value === (string) $selected ? ' selected' : '') . '>' . $h($label) . '</option>';
+    return $out;
+};
+$today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+$projects = array_column(array_filter($l->projects(), fn($p) => $p['ends_on'] >= $today), 'name', 'id');
+$mine = $l->fundRequests(null, $by);
+
+engage_header(['title' => 'Fund requests', 'heading' => 'Fund requests', 'lead' => 'Ask for money to be set aside for an activity you are planning.']);
+if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
+if (!empty($_SESSION['fundflash'])) { echo '<div class="alert success">' . $h($_SESSION['fundflash']) . '</div>'; unset($_SESSION['fundflash']); }
+?>
+<?php if (!$projects): ?><div class="empty-note">There is no current or upcoming project to request from.</div><?php else: ?>
+<form method="POST" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?>
+    <div class="row">
+        <div class="field"><label for="project_id">Project</label><select id="project_id" name="project_id"><?= $pick($projects, $_POST['project_id'] ?? '') ?></select></div>
+        <div class="field"><label for="category_id">Budget line</label><select id="category_id" name="category_id"><?= $pick($l->requestableCategories(), $_POST['category_id'] ?? '') ?></select></div>
+    </div>
+    <div class="field"><label for="name">Activity</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name') ?>"></div>
+    <div class="row">
+        <div class="field"><label for="amount">Amount (₹)</label><input type="text" id="amount" name="amount" inputmode="decimal" required value="<?= $old('amount') ?>"></div>
+        <div class="field"><label for="planned_on">Planned date</label><input id="planned_on" type="date" name="planned_on" required min="<?= $h($today) ?>" value="<?= $old('planned_on') ?>"></div>
+    </div>
+    <div class="field"><label for="details">What it is for (optional)</label><textarea id="details" name="details" maxlength="1000" rows="3"><?= $old('details') ?></textarea></div>
+    <div class="qactions"><button class="btn-ok">Send request</button></div>
+</form>
+<?php endif; ?>
+
+<h2 class="sec-title">Your requests</h2>
+<?php if (!$mine): ?><div class="empty-note">You have not asked for anything yet.</div><?php else: ?>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Activity</th><th>Planned date</th><th class="num">Asked</th><th>Status</th></tr>
+<?php foreach ($mine as $r): ?>
+<tr><td><bdi><?= $h($r['name']) ?></bdi><br><small><?= $h($r['category'] . ', ' . $r['project']) ?></small></td><td><?= $h(finance_day($r['planned_on'])) ?></td>
+    <td class="num"><?= finance_rupees((int) $r['amount_paise']) ?></td>
+    <td><strong><?= $h($r['status']) ?></strong><?= $r['reserved_paise'] !== null ? '<br><small>' . finance_rupees((int) $r['reserved_paise']) . '</small>' : '' ?><?= $r['decision_note'] !== '' ? '<br><small>' . $h($r['decision_note']) . '</small>' : '' ?></td></tr>
+<?php endforeach; ?></table></div>
+<?php endif;
+engage_footer(); ?>

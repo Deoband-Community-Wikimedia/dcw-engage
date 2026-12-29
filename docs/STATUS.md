@@ -70,6 +70,7 @@ Engage has grown from a form builder into DCW's operations portal, covering publ
 
 Project ledger (#434):
 
+- ✅ Money in the bank can be reserved for planned activities; "available now" excludes it. Organisers can request it at `/admin/fund-requests` and are emailed the decision. Needs `migrations/067_project_reservations.sql`.
 - ✅ Money received is entered after TDS; the available balance shows on every tab and the dashboard.
 - ✅ One Budget tab: a pre-TDS amount for every category, with after TDS, spent and remaining.
 - ✅ Bank interest can be recorded and used on project-related activities, apart from the grant.
