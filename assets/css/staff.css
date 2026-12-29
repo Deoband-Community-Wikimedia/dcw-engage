@@ -562,3 +562,9 @@ body.admin .top-tabs .vtabs:has(.vsub)::after { content: ""; order: 1; flex-basi
 .ws-row .chip { white-space: nowrap; }
 .ws-back, body.admin a.ws-back { display: inline-block; margin: 0 0 12px; color: var(--primary); font-weight: 600; text-decoration: none; }
 #ws-ledger:not(:empty) { margin-bottom: 20px; }
+
+/* Fund requests: one amount per budget line */
+.fund-lines { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
+.fund-lines legend { font-weight: 700; padding: 0; }
+.fund-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 14px; }
+.fund-lines .hint { margin: 2px 0 10px; }

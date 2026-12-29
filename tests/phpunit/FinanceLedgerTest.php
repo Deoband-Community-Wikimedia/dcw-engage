@@ -47,9 +47,11 @@ final class FinanceLedgerTest extends DatabaseTestCase
     {
         $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2026-07-01'], 'f@x');
         $this->l->changeEndDate($this->id, '2099-12-31', 'test', '', 'f@x');
-        $ask = ['project_id' => $this->id, 'category_id' => $this->cat('Prizes and awards'), 'name' => 'Contest', 'amount' => '5000', 'planned_on' => '2099-01-01'];
-        $this->refused(fn() => $this->l->requestFunds(['category_id' => $this->cat('CA fees')] + $ask, 'o@x'));
+        $ask = ['project_id' => $this->id, 'amounts' => [$this->cat('Prizes and awards') => '5000', $this->cat('Food and beverages') => ''], 'name' => 'Contest', 'planned_on' => '2099-01-01'];
+        $this->refused(fn() => $this->l->requestFunds(['amounts' => [$this->cat('CA fees') => '1']] + $ask, 'o@x'));
+        $this->refused(fn() => $this->l->requestFunds(['amounts' => []] + $ask, 'o@x'));
         $this->l->requestFunds($ask, 'o@x');
+        $this->assertCount(1, $this->l->fundRequests($this->id));   // the blank line asks for nothing
         $r = (int) $this->l->fundRequests($this->id)[0]['id'];
         $this->refused(fn() => $this->l->approveRequest($this->id, $r, '5000', '', 'f@x'));   // nothing in the bank yet
         $this->l->addRelease($this->id, ['released_on' => '2026-07-01', 'component' => 'project', 'net' => '10000', 'tds' => '0'], '', 'f@x');
@@ -79,6 +81,21 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->assertSame([0, 200000], [$line($food)['reserved'], $line($travel)['reserved']]);
         $this->l->closeReservation($this->id, $r, 'f@x');
         $this->assertNull($line($travel));
+    }
+
+    public function testRequestsCoverSeveralLinesAndOnlyRunningProjects(): void
+    {
+        $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+        $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2026-07-01'], 'f@x');
+        $this->l->changeEndDate($this->id, '2099-12-31', 'test', '', 'f@x');
+        $ask = ['project_id' => $this->id, 'name' => 'Meetup', 'planned_on' => $today,
+            'amounts' => [$this->cat('Travel and accommodation') => '3000', $this->cat('Food and beverages') => '2000']];
+        $this->l->requestFunds($ask, 'o@x');
+        $this->assertCount(2, $this->l->fundRequests($this->id));
+
+        $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2099-01-01'], 'f@x');
+        $this->refused(fn() => $this->l->requestFunds(['planned_on' => '2099-02-01'] + $ask, 'o@x'));
+        $this->assertCount(2, $this->l->fundRequests($this->id));
     }
 
     public function testReservationsHoldMoneyInTheBank(): void
