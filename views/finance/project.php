@@ -5,6 +5,7 @@ require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../includes/finance_export.php';
 require_once __DIR__ . '/../../includes/finance_view.php';
 require_once __DIR__ . '/../../models/FileUploader.php';
+require_once __DIR__ . '/../../includes/mail/FinanceMail.php';
 requireRole(['finance', 'owner']);
 
 $l = new FinanceLedger();
@@ -45,7 +46,7 @@ if (($_GET['export'] ?? '') === 'ca') {
     exit;
 }
 
-$tabs = ['overview' => 'Overview', 'expenses' => 'Expenses', 'releases' => 'Money in', 'budget' => 'Budget', 'import' => 'Import', 'settings' => 'Settings'];
+$tabs = ['overview' => 'Overview', 'expenses' => 'Expenses', 'releases' => 'Money in', 'reserved' => 'Reserved', 'budget' => 'Budget', 'import' => 'Import', 'settings' => 'Settings'];
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'overview';
 $self = '/finance/projects/view?id=' . $id . '&tab=';
 $error = ''; $preview = null;
@@ -77,11 +78,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'move':
                 if ($once()) $l->move($id, (int) ($_POST['from_line'] ?? 0), (int) ($_POST['to_line'] ?? 0), $_POST['amount'] ?? '', $_POST['moved_on'] ?? '', $_POST['reason'] ?? '', '', $by);
                 break;
+            case 'reserve': if ($once()) $l->reserve($id, $_POST['name'] ?? '', $_POST['amount'] ?? '', $_POST['planned_on'] ?? '', $by); break;
+            case 'approve_request':
+            case 'decline_request':
+                $rid = (int) ($_POST['entry_id'] ?? 0);
+                $r = $action === 'approve_request' ? $l->approveRequest($id, $rid, $_POST['amount'] ?? '', $_POST['note'] ?? '', $by)
+                                                   : $l->declineRequest($id, $rid, $_POST['note'] ?? '', $by);
+                $sent = FinanceMail::fundDecision($r['requested_by'], $r['name'], $p['name'], $action === 'approve_request' ? (int) $r['reserved_paise'] : null, $r['planned_on'], $r['decision_note']);
+                $done = ($action === 'approve_request' ? 'Money reserved.' : 'Request declined.') . ($sent ? ' The organiser was emailed.' : ' The email could not be sent; please tell ' . $r['requested_by'] . '.');
+                break;
+            case 'close_reservation': $l->closeReservation($id, (int) ($_POST['entry_id'] ?? 0), $by); break;
             case 'release': if ($once()) $l->addRelease($id, $_POST, '', $by); break;
             case 'interest': if ($once()) $l->addInterest($id, $_POST, '', $by); break;
             case 'expense':
                 if ($once()) $l->addExpense($id, $_POST, '', $by);
-                $done = 'Expense added. Available now: ₹' . number_format($l->totals($id)['in_hand'] / 100, 2) . '.';
+                $free = $l->totals($id)['free'];
+                $done = 'Expense added. ' . ($free < 0 ? 'The bank is now ₹' . number_format(-$free / 100, 2) . ' short of what is reserved or spent.' : 'Available now: ₹' . number_format($free / 100, 2) . '.');
                 break;
             case 'receipt':
                 $l->setReceiptStatus($id, (int) ($_POST['expense_id'] ?? 0), $_POST['status'] ?? '', $by);
@@ -235,6 +247,11 @@ if ($tab === 'overview'): ?>
         <div class="field"><label for="receipt_no">Receipt number</label><input type="text" id="receipt_no" name="receipt_no" maxlength="100" value="<?= $old('receipt_no') ?>"></div>
         <div class="field"><label for="receipt_status">Receipt status</label><select id="receipt_status" name="receipt_status"><?= $pick(array_combine(FinanceLedger::RECEIPT_STATUSES, FinanceLedger::RECEIPT_STATUSES), $_POST['receipt_status'] ?? '') ?></select></div>
     </div>
+    <?php $open = [];
+    foreach ($l->reservations($id) as $r) if (!$r['closed_at']) $open[(int) $r['id']] = $r['name'] . ' (' . $inr($r['left']) . ' left)';
+    if ($open): ?>
+    <div class="field"><label for="reservation_id">Paid from a reservation</label><select id="reservation_id" name="reservation_id"><?= $pick([0 => 'No, use free money'] + $open, $_POST['reservation_id'] ?? 0) ?></select></div>
+    <?php if ($error !== '' && $t['reserved'] > 0): ?><p><label><input type="checkbox" name="use_reserved" value="1"> Use reserved money</label></p><?php endif; endif; ?>
     <div class="qactions"><button class="btn-ok">Add expense</button></div>
 </form>
 <h2 class="sec-title">Ledger</h2>
@@ -289,6 +306,44 @@ if ($tab === 'overview'): ?>
     <td><?= $h($r['bank_ref']) ?> <?= $fileLink($r['attachment'], 'File') ?></td>
     <td><?= $r['voided_at'] ? '<strong>Voided</strong><br><small>' . $h($r['void_reason']) . '</small>' : $voidForm('release', (int) $r['id']) ?></td></tr>
 <?php endforeach; ?></table></div>
+
+<?php elseif ($tab === 'reserved'):
+    $held = $l->reservations($id);
+    $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d'); ?>
+<?php $asked = array_filter($l->fundRequests($id), fn($r) => $r['status'] === 'Pending');
+if ($asked): ?>
+<h2 class="sec-title">Requests from organisers</h2>
+<?php foreach ($asked as $r): ?>
+<div class="qcard">
+    <p><strong><bdi><?= $h($r['name']) ?></bdi></strong>: <?= $inr($r['amount_paise']) ?>, <?= $h($r['category']) ?>, planned <?= $h(finance_day($r['planned_on'])) ?>, asked by <?= $h(staff_name($r['requested_by'])) ?></p>
+    <?php if ($r['details'] !== ''): ?><p><bdi><?= nl2br($h($r['details'])) ?></bdi></p><?php endif; ?>
+    <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="entry_id" value="<?= (int) $r['id'] ?>">
+        <div class="row">
+            <div class="field"><label for="amount<?= (int) $r['id'] ?>">Amount to reserve (₹)</label><input type="text" id="amount<?= (int) $r['id'] ?>" name="amount" inputmode="decimal" value="<?= $h(FinanceLedger::money((int) $r['amount_paise'])) ?>"></div>
+            <div class="field"><label for="note<?= (int) $r['id'] ?>">Note to the organiser (needed to decline)</label><input type="text" id="note<?= (int) $r['id'] ?>" name="note" maxlength="500"></div>
+        </div>
+        <div class="qactions"><button class="btn-ok" name="action" value="approve_request">Reserve</button> <button class="btn-ghost" name="action" value="decline_request">Decline</button></div>
+    </form>
+</div>
+<?php endforeach; endif; ?>
+<h2 class="sec-title">Reserve money for an activity</h2>
+<p class="hint">Only money in the bank can be reserved. <?= $inr(max(0, $t['free'])) ?> is free.</p>
+<form method="POST" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="action" value="reserve">
+    <div class="row">
+        <div class="field"><label for="name">Activity</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name') ?>"></div>
+        <div class="field"><label for="amount">Amount (₹)</label><input type="text" id="amount" name="amount" inputmode="decimal" required value="<?= $old('amount') ?>"></div>
+        <div class="field"><label for="planned_on">Planned date</label><input id="planned_on" type="date" name="planned_on" required value="<?= $old('planned_on') ?>"></div>
+    </div>
+    <div class="qactions"><button class="btn-ok">Reserve</button></div>
+</form>
+<?php if (!$held): ?><div class="empty-note">Nothing is reserved.</div><?php else: ?>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Activity</th><th>Planned date</th><th class="num">Reserved</th><th class="num">Spent</th><th class="num">Still held</th><th></th></tr>
+<?php foreach ($held as $r): ?>
+<tr><td><bdi><?= $h($r['name']) ?></bdi></td><td><?= $h(finance_day($r['planned_on'])) ?><?= !$r['closed_at'] && $r['planned_on'] < $today ? '<br><strong>Date passed</strong>' : '' ?></td>
+    <td class="num"><?= $inr($r['amount_paise']) ?></td><td class="num"><?= $inr($r['used']) ?></td><td class="num"><?= $inr($r['left']) ?></td>
+    <td><?php if ($r['closed_at']): ?>Closed<?php else: ?><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="close_reservation"><input type="hidden" name="entry_id" value="<?= (int) $r['id'] ?>"><button class="btn-ghost sm">Close</button></form><?php endif; ?></td></tr>
+<?php endforeach; ?></table></div>
+<?php endif; ?>
 
 <?php elseif ($tab === 'budget'):
     $lines = $l->budget($id);

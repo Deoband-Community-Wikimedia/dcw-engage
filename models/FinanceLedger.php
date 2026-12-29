@@ -422,7 +422,26 @@ class FinanceLedger
     public function addExpense(int $project, array $in, string $file, string $by): int
     {
         $e = $this->cleanExpense($this->need($project), $in);
-        $id = $this->atomically(fn() => $this->insertExpense($project, $e, $file, $by));
+        $id = $this->atomically(function () use ($project, $e, $in, $file, $by) {
+            $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
+            $for = (int) ($in['reservation_id'] ?? 0);
+            $held = 0;
+            foreach ($this->reservations($project) as $r) {
+                if ((int) $r['id'] === $for && !$r['closed_at']) { $held = $r['left']; $for = -1; }
+            }
+            if ($for > 0) throw new InvalidArgumentException('That reservation is closed or does not exist.');
+            // What the expense takes out of the bank beyond what its own reservation covers comes out of free money.
+            $t = $this->totals($project);
+            $uncovered = $e['total_paise'] - min($e['total_paise'], $held);
+            $others = $t['reserved'] - $held;
+            if ($others + max(0, $held - $e['total_paise']) > 0 && $uncovered > max(0, $t['free']) && empty($in['use_reserved'])) {
+                throw new InvalidArgumentException('This would use money reserved for planned activities. Only ₹' . number_format(max(0, $t['free']) / 100, 2)
+                    . ' is free. Tick "Use reserved money" to add it anyway.');
+            }
+            $id = $this->insertExpense($project, $e, $file, $by);
+            if (!empty($in['reservation_id'])) $this->q('UPDATE finance_expenses SET reservation_id = ? WHERE id = ?', [(int) $in['reservation_id'], $id]);
+            return $id;
+        });
         $this->log('expense_added', $project, "expense #$id: " . self::money($e['total_paise']) . ', ' . $e['description'], $by);
         return $id;
     }
@@ -455,6 +474,113 @@ class FinanceLedger
         $this->log($kind . '_voided', $project, "$kind #$id: $why", $by);
     }
 
+    /** Reservations of a project, oldest planned first. 'left' is what an open one still holds. */
+    public function reservations(int $project): array
+    {
+        $rows = $this->rows('SELECT r.*, COALESCE((SELECT SUM(e.total_paise) FROM finance_expenses e WHERE e.reservation_id = r.id AND e.voided_at IS NULL), 0) AS used
+                             FROM finance_reservations r WHERE r.project_id = ? ORDER BY r.planned_on, r.id', [$project]);
+        foreach ($rows as &$r) {
+            $r['used'] = (int) $r['used'];
+            $r['left'] = $r['closed_at'] ? 0 : max(0, (int) $r['amount_paise'] - $r['used']);
+        }
+        unset($r);
+        return $rows;
+    }
+
+    public function setCategoryRequestable(int $id, bool $on, string $by): void
+    {
+        $this->q('UPDATE finance_categories SET requestable = ? WHERE id = ?', [(int) $on, $id]);
+        AuditLog::activity($on ? 'finance.category_requestable' : 'finance.category_not_requestable', 'Category #' . $id, null, $by);
+    }
+
+    /** Categories organisers may ask money from. */
+    public function requestableCategories(): array
+    {
+        return array_column($this->rows('SELECT id, name FROM finance_categories WHERE active = 1 AND requestable = 1 ORDER BY id'), 'name', 'id');
+    }
+
+    /** Requests with their project and category names, newest first. Filter by project, by requester, or neither. */
+    public function fundRequests(?int $project = null, ?string $by = null): array
+    {
+        $where = []; $args = [];
+        if ($project !== null) { $where[] = 'q.project_id = ?'; $args[] = $project; }
+        if ($by !== null) { $where[] = 'q.requested_by = ?'; $args[] = $by; }
+        return $this->rows('SELECT q.*, p.name AS project, c.name AS category FROM finance_fund_requests q
+            JOIN finance_projects p ON p.id = q.project_id JOIN finance_categories c ON c.id = q.category_id'
+            . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY q.id DESC', $args);
+    }
+
+    public function requestFunds(array $in, string $by): void
+    {
+        $p = $this->need((int) ($in['project_id'] ?? 0));
+        $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+        $name = self::text($in['name'] ?? '', 200, 'The activity name');
+        $paise = self::amount($in['amount'] ?? '', 'Amount');
+        $on = self::date($in['planned_on'] ?? '', 'Planned date');
+        $details = self::text($in['details'] ?? '', 1000);
+        $category = (int) ($in['category_id'] ?? 0);
+        if (!isset($this->requestableCategories()[$category])) throw new InvalidArgumentException('Choose a category.');
+        if ($on < $today || $on < $p['starts_on'] || $on > $p['ends_on']) throw new InvalidArgumentException('The planned date must be from today to the end of the project.');
+        $this->q('INSERT INTO finance_fund_requests (project_id, category_id, name, amount_paise, planned_on, details, requested_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [(int) $p['id'], $category, $name, $paise, $on, $details, $by]);
+        $this->log('funds_requested', (int) $p['id'], "$name: " . self::money($paise), $by);
+    }
+
+    private function pendingRequest(int $project, int $id): array
+    {
+        $r = $this->rows("SELECT * FROM finance_fund_requests WHERE id = ? AND project_id = ? AND status = 'Pending' FOR UPDATE", [$id, $project])[0] ?? null;
+        if (!$r) throw new InvalidArgumentException('That request is already decided or does not exist.');
+        return $r;
+    }
+
+    /** Reserves bank money for a request (the amount may be changed) and returns the request as decided. */
+    public function approveRequest(int $project, int $id, $amount, $note, string $by): array
+    {
+        $paise = self::amount($amount, 'Amount');
+        $note = self::text($note, 500);
+        return $this->atomically(function () use ($project, $id, $paise, $note, $by) {
+            $r = $this->pendingRequest($project, $id);
+            $this->reserve($project, $r['name'], self::money($paise), $r['planned_on'], $by);
+            $this->q("UPDATE finance_fund_requests SET status = 'Reserved', reserved_paise = ?, decision_note = ?, decided_by = ?, decided_at = NOW() WHERE id = ?", [$paise, $note, $by, $id]);
+            return ['reserved_paise' => $paise, 'decision_note' => $note] + $r;
+        });
+    }
+
+    public function declineRequest(int $project, int $id, $note, string $by): array
+    {
+        $note = self::text($note, 500, 'A reason');
+        return $this->atomically(function () use ($project, $id, $note, $by) {
+            $r = $this->pendingRequest($project, $id);
+            $this->q("UPDATE finance_fund_requests SET status = 'Declined', decision_note = ?, decided_by = ?, decided_at = NOW() WHERE id = ?", [$note, $by, $id]);
+            $this->log('funds_request_declined', $project, "request #$id: $note", $by);
+            return ['decision_note' => $note] + $r;
+        });
+    }
+
+    /** Holds back money that is in the bank and not already reserved. */
+    public function reserve(int $project, $name, $amount, $on, string $by): void
+    {
+        $this->need($project);
+        $name = self::text($name, 200, 'The activity name');
+        $paise = self::amount($amount, 'Amount');
+        $on = self::date($on, 'Planned date');
+        $this->atomically(function () use ($project, $name, $paise, $on, $by) {
+            $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
+            $free = max(0, $this->totals($project)['free']);
+            if ($paise > $free) throw new InvalidArgumentException('Only ₹' . number_format($free / 100, 2) . ' in the bank is free to reserve.');
+            $this->q('INSERT INTO finance_reservations (project_id, name, amount_paise, planned_on, created_by) VALUES (?, ?, ?, ?, ?)', [$project, $name, $paise, $on, $by]);
+            $this->log('reservation_added', $project, "$name: " . self::money($paise), $by);
+        });
+    }
+
+    /** Ends a reservation; whatever it still held is free again. */
+    public function closeReservation(int $project, int $id, string $by): void
+    {
+        $done = $this->q('UPDATE finance_reservations SET closed_at = NOW(), closed_by = ? WHERE id = ? AND project_id = ? AND closed_at IS NULL', [$by, $id, $project])->rowCount();
+        if (!$done) throw new InvalidArgumentException('That reservation is already closed or does not exist.');
+        $this->log('reservation_closed', $project, "reservation #$id", $by);
+    }
+
     public function totals(int $project): array
     {
         $t = ['requested' => 0, 'approved' => 0, 'allocated' => 0, 'spent' => 0, 'gross' => 0, 'tds' => 0, 'net' => 0, 'interest' => 0, 'missing_receipts' => 0];
@@ -472,6 +598,8 @@ class FinanceLedger
         }
         $t['missing_receipts'] = (int) $this->q("SELECT COUNT(*) FROM finance_expenses WHERE project_id = ? AND voided_at IS NULL AND receipt_status = 'Pending'", [$project])->fetchColumn();
         $t['in_hand'] = $t['net'] + $t['interest'] - $t['spent'];
+        $t['reserved'] = array_sum(array_column($this->reservations($project), 'left'));
+        $t['free'] = $t['in_hand'] - $t['reserved'];
         $t['unused'] = $t['approved'] - $t['spent'];
         $t['to_receive'] = $t['approved'] - $t['gross'];
         return $t;

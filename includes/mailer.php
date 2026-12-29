@@ -42,6 +42,7 @@ require_once __DIR__ . '/mail/MemberSupportMail.php';
 require_once __DIR__ . '/mail/MemberMessageMail.php';
 require_once __DIR__ . '/mail/PointsMail.php';
 require_once __DIR__ . '/mail/ContestMail.php';
+require_once __DIR__ . '/mail/FinanceMail.php';
 require_once __DIR__ . '/mail/membership_mailer.php';
 require_once __DIR__ . '/mail/feedback_mailer.php';
 require_once __DIR__ . '/mail/AssetMail.php';

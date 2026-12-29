@@ -67,3 +67,4 @@
 .lg-moves .lg-why { margin-top: 8px; }
 .lg-moves .lg-who { margin-top: 3px; font-size: 13px; color: #5B6F82; }
 @media (max-width: 560px) { .lg-moves li { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; } }
+.lg-bar .lg-held { fill: #B79CE8; } .lg-legend .lg-held { --dot: #B79CE8; }

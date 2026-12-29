@@ -35,10 +35,13 @@ function finance_days_left(string $endsOn, ?string $today = null, ?string $start
 function finance_panel(array $p, array $t, string $actions, string $title = '', string $url = ''): void
 {
     $h = fn($v) => htmlspecialchars((string) $v);
-    $over = $t['in_hand'] < 0;
+    $reserved = $t['reserved'] ?? 0;
+    $free = $t['in_hand'] - $reserved;
+    $over = $free < 0;
     $parts = [
         'spent' => ['Spent', $t['spent']],
-        'bank'  => ['In the bank', max(0, $t['in_hand'])],
+        'held'  => ['Reserved', min($reserved, max(0, $t['in_hand']))],
+        'bank'  => [$reserved ? 'Free in the bank' : 'In the bank', max(0, $free)],
         'tds'   => ['TDS deducted', $t['tds']],
         'due'   => ['Not yet released', max(0, $t['to_receive'])],
     ];
@@ -51,8 +54,8 @@ function finance_panel(array $p, array $t, string $actions, string $title = '', 
                 <p><?= $h(finance_day($p['starts_on']) . ' to ' . finance_day($p['ends_on'])) ?> <span class="lg-days"><?= $h(finance_days_left($p['ends_on'], null, $p['starts_on'])) ?></span></p>
             </div>
             <div class="lg-balance<?= $over ? ' is-over' : '' ?>">
-                <strong><?= finance_rupees(abs($t['in_hand'])) ?></strong>
-                <span><?= $over ? 'spent more than received' : 'available now' ?></span>
+                <strong><?= finance_rupees(abs($free)) ?></strong>
+                <span><?= !$over ? 'available now' : ($t['in_hand'] < 0 ? 'spent more than received' : 'short of what is reserved') ?></span>
             </div>
             <?php if ($whole > 0): $x = 0; ?>
             <svg class="lg-bar" viewBox="0 0 1000 10" preserveAspectRatio="none" role="img" aria-label="Where the approved money is, listed below">

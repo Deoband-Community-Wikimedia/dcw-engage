@@ -85,6 +85,7 @@ class Router
         '/admin/member-support'        => 'admin/member_support.php',
         '/admin/photo-contests'        => 'admin/photo_contests.php',
         '/admin/contests'              => 'admin/contests.php',
+        '/admin/fund-requests'         => 'admin/fund_requests.php',
         '/admin/reimbursements/review' => 'admin/reimbursement_review.php',
         '/admin/internet-review'       => 'admin/internet_review.php',
 
