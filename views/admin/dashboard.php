@@ -297,7 +297,7 @@ if ($canReviewMembership) {
 }
 
 // "Waiting for you": everything above with a number greater than zero, as one line of links at the top of the page,
-// so nothing waiting is out of sight on a tab that is not open. [label, count, link].
+// so nothing waiting is out of sight in a section that is not open. [label, count, link].
 // Gadget loans waiting for the member to accept the agreement are the member's move, so they are not listed here.
 $attention = [];
 $addAttention = function (string $one, string $many, ?int $n, string $href, bool $late = false) use (&$attention): void {
@@ -360,7 +360,7 @@ $icons = [
     'laptop' => '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>',
 ];
 
-// The vertical tabs, in order: [id, label, icon, number shown in an amber badge (0 = none)].
+// The sections, in order: [id, label, icon, number waiting (0 = none)].
 $vtabs = [];
 if ($showReviewPanel) $vtabs[] = ['review',   'Review',               'inbox', (int) $appsWaiting + (int) $membershipWaiting];
 if ($canSeeSupport)   $vtabs[] = ['support',  'Volunteer support',    'card',  $supportWaiting];
@@ -378,7 +378,7 @@ if ($showSupportTech) $vtabs[] = ['tech',     'Support & technical',  'chat',  $
 // Entries that open their own page instead of a panel.
 $links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards'];
 
-// Sidebar groups, in order. Each entry of $vtabs lands in one of them.
+// Card groups, in order. Each entry of $vtabs lands in one of them.
 if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
 if ($canRunContests)  $vtabs[] = ['contests', 'Contests', 'trophy', 0];
 $groups = [
@@ -476,7 +476,7 @@ function form_tile(array $icons, array $form, array $feedbackCounts = []): void
 function forms_panel(array $icons, array $tab, array $open, array $closed, array $feedbackCounts): void
 {
     ?>
-                <section class="vpanel" id="p-<?= htmlspecialchars($tab['id']) ?>" role="tabpanel" aria-labelledby="t-<?= htmlspecialchars($tab['id']) ?>" hidden>
+                <section class="vpanel" id="p-<?= htmlspecialchars($tab['id']) ?>" aria-labelledby="t-<?= htmlspecialchars($tab['id']) ?>" hidden>
                     <div class="panel-head">
                         <h2><?= htmlspecialchars($tab['label']) ?></h2>
                         <p><?= htmlspecialchars($tab['intro']) ?></p>
@@ -515,31 +515,6 @@ engage_header([
 ]);
 ?>
 
-        <?php if ($canProcessFinance):
-            // Money of the projects running today. Upcoming and ended ones stay on the ledger page.
-            // Left out quietly if the ledger tables are not there yet.
-            $ledger = null; $projects = [];
-            try {
-                $fin = new FinanceLedger();
-                $projects = $fin->projects();
-                $ledger = array_map(fn($p) => $p + $fin->totals((int) $p['id']), array_values(array_filter($projects, 'finance_is_active')));
-            } catch (Throwable $e) { app_log_ignored('dashboard:ledger', $e); }
-            if ($ledger !== null): ?>
-            <section aria-labelledby="ledger-h">
-                <h2 class="sec-title" id="ledger-h">Project ledger</h2>
-                <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
-                <?php if (!$projects): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p>
-                <?php elseif (!$ledger): ?><p>No project is running today. <a href="/finance/projects">See all projects</a></p>
-                <?php endif;
-                foreach ($ledger as $p) {
-                    $url = '/finance/projects/view?id=' . (int) $p['id'];
-                    $actions = '<a class="btn-ok" href="' . $url . '&amp;tab=expenses">Add expense</a><a class="btn-ghost" href="' . $url . '&amp;tab=releases">Add money received</a><a class="btn-ghost" href="' . $url . '">Open ledger</a>'
-                        . ($p['missing_receipts'] ? '<span class="lg-flag">' . (int) $p['missing_receipts'] . ($p['missing_receipts'] === 1 ? ' receipt' : ' receipts') . ' pending</span>' : '');
-                    finance_panel($p, $p, $actions, $p['name'], $url);
-                } ?>
-            </section>
-        <?php endif; endif; ?>
-
         <?php if ($attention): ?>
             <section class="needs"><h2>Needs action</h2><ul>
                 <?php foreach ($attention as [$label, $n, $href, $late]): ?>
@@ -559,29 +534,28 @@ engage_header([
         <?php if (!$vtabs): ?>
             <div class="empty-note">Nothing is assigned to your account yet. Ask an owner to give you a role.</div>
         <?php else: ?>
-        <div class="adm-shell">
+        <nav class="ws-home" id="ws-home" aria-label="Workspace sections">
+            <?php $inGroup = false; foreach ($vtabs as [$id, $label, $icon, $num]): ?>
+                <?php if (isset($groupStart[$id])): ?>
+                    <?php if ($inGroup): ?></div><?php endif; $inGroup = true; ?>
+                    <h2><?= htmlspecialchars($groupStart[$id]) ?></h2>
+                    <div class="ws-grid">
+                <?php endif; ?>
+                <a class="ws-card" id="t-<?= $id ?>" href="<?= htmlspecialchars($links[$id] ?? '#' . $id) ?>">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg>
+                    <span><?= htmlspecialchars($label) ?></span>
+                    <?php if ($num > 0): ?><span class="chip attn"><?= (int) $num ?> waiting</span><?php endif; ?>
+                </a>
+            <?php endforeach; ?>
+            <?php if ($inGroup): ?></div><?php endif; ?>
+        </nav>
 
-            <nav class="vtabs" role="tablist" aria-label="Workspace sections" aria-orientation="vertical">
-                <?php foreach ($vtabs as $i => [$id, $label, $icon, $num]): ?>
-                    <?php if (isset($groupStart[$id])): ?><span class="vgroup" role="presentation"><?= $groupStart[$id] ?></span><?php endif; ?>
-                    <?php if (isset($links[$id])): ?>
-                    <a class="vtab" href="<?= $links[$id] ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg><span><?= htmlspecialchars($label) ?></span></a>
-                    <?php else: ?>
-                    <button type="button" class="vtab" role="tab" id="t-<?= $id ?>" data-tab="<?= $id ?>"
-                            aria-controls="p-<?= $id ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>" tabindex="<?= $i === 0 ? '0' : '-1' ?>">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><?= $icons[$icon] ?></svg>
-                        <span><?= htmlspecialchars($label) ?></span>
-                        <?php if ($num > 0): ?><span class="vcount"><?= (int) $num ?></span><?php endif; ?>
-                    </button>
-                    <?php endif; ?>
-                <?php endforeach; ?>
-            </nav>
-
-            <div class="adm-main">
+        <div class="adm-main ws-open" id="ws-open" hidden>
+                <a class="ws-back" id="ws-back" href="/admin/dashboard">&larr; All sections</a>
                 <noscript><link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/noscript.css')) ?>"></noscript>
 
                 <?php if ($showReviewPanel): ?>
-                <section class="vpanel" id="p-review" role="tabpanel" aria-labelledby="t-review" hidden>
+                <section class="vpanel" id="p-review" aria-labelledby="t-review" hidden>
                     <div class="panel-head">
                         <h2>Review</h2>
                         <p><?= htmlspecialchars($reviewIntro) ?></p>
@@ -633,7 +607,7 @@ engage_header([
                 <?php endif; ?>
 
                 <?php if ($showPeoplePanel): ?>
-                <section class="vpanel" id="p-people" role="tabpanel" aria-labelledby="t-people" hidden>
+                <section class="vpanel" id="p-people" aria-labelledby="t-people" hidden>
                     <div class="panel-head"><h2>Members and records</h2><p>Community records, the public list and member activity.</p></div>
                     <div class="lrows">
                         <?php
@@ -677,7 +651,7 @@ engage_header([
                 <?php endif; ?>
 
                 <?php if ($canSeeSupport): ?>
-                <section class="vpanel" id="p-support" role="tabpanel" aria-labelledby="t-support" hidden>
+                <section class="vpanel" id="p-support" aria-labelledby="t-support" hidden>
                     <div class="panel-head">
                         <h2>Volunteer support</h2>
                         <p>Reimbursements and internet support, from review to payment.</p>
@@ -720,7 +694,7 @@ engage_header([
                 <?php endif; ?>
 
                 <?php if ($canManageGoodies): ?>
-                <section class="vpanel" id="p-goodies" role="tabpanel" aria-labelledby="t-goodies" hidden>
+                <section class="vpanel" id="p-goodies" aria-labelledby="t-goodies" hidden>
                     <div class="panel-head">
                         <h2>Goodies</h2>
                         <p>Award points to members, manage the catalogue and fulfil orders.</p>
@@ -743,7 +717,7 @@ engage_header([
                 <?php endif; ?>
 
                 <?php if ($canManageAssets): ?>
-                <section class="vpanel" id="p-assets" role="tabpanel" aria-labelledby="t-assets" hidden>
+                <section class="vpanel" id="p-assets" aria-labelledby="t-assets" hidden>
                     <div class="panel-head">
                         <h2>Gadgets</h2>
                         <p>What DCW holds, who has it, and what is on the public register.</p>
@@ -777,7 +751,7 @@ engage_header([
                 <?php if ($kindTabs['feedback']['show']) forms_panel($icons, $kindTabs['feedback'], $openByKind['feedback'], $closedByKind['feedback'], $feedbackCounts); ?>
 
                 <?php if ($showSupportTech): ?>
-                <section class="vpanel" id="p-tech" role="tabpanel" aria-labelledby="t-tech" hidden>
+                <section class="vpanel" id="p-tech" aria-labelledby="t-tech" hidden>
                     <div class="panel-head">
                         <h2>Member support &amp; technical</h2>
                         <p>Conversations from members, reported problems and health checks.</p>
@@ -800,39 +774,70 @@ engage_header([
                 </section>
                 <?php endif; ?>
 
-            </div>
         </div>
         <?php endif; ?>
 
+        <div id="ws-ledger">
+        <?php if ($canProcessFinance):
+            // Money of the projects running today. Upcoming and ended ones stay on the ledger page.
+            // Left out quietly if the ledger tables are not there yet.
+            $ledger = null; $projects = [];
+            try {
+                $fin = new FinanceLedger();
+                $projects = $fin->projects();
+                $ledger = array_map(fn($p) => $p + $fin->totals((int) $p['id']), array_values(array_filter($projects, 'finance_is_active')));
+            } catch (Throwable $e) { app_log_ignored('dashboard:ledger', $e); }
+            if ($ledger !== null): ?>
+            <section aria-labelledby="ledger-h">
+                <h2 class="sec-title" id="ledger-h">Project ledger</h2>
+                <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
+                <?php if (!$projects): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p>
+                <?php elseif (!$ledger): ?><p>No project is running today. <a href="/finance/projects">See all projects</a></p>
+                <?php endif;
+                foreach ($ledger as $p) {
+                    $url = '/finance/projects/view?id=' . (int) $p['id'];
+                    $actions = '<a class="btn-ok" href="' . $url . '&amp;tab=expenses">Add expense</a><a class="btn-ghost" href="' . $url . '&amp;tab=releases">Add money received</a><a class="btn-ghost" href="' . $url . '">Open ledger</a>'
+                        . ($p['missing_receipts'] ? '<span class="lg-flag">' . (int) $p['missing_receipts'] . ($p['missing_receipts'] === 1 ? ' receipt' : ' receipts') . ' pending</span>' : '');
+                    finance_panel($p, $p, $actions, $p['name'], $url);
+                } ?>
+            </section>
+        <?php endif; endif; ?>
+
+        </div>
+
 <script nonce="<?= Csp::nonce() ?>">
-// Vertical tabs: show one section at a time. The section is remembered in the address (#forms) so a
-// refresh or a shared link opens the same tab. Arrow keys move between tabs.
+// The page opens on the section cards. A card sets the address (#forms) and shows that section alone, so Back,
+// refresh and old links work. A plain /admin/dashboard is left as it is.
 (function () {
-    var tabs = [].slice.call(document.querySelectorAll('button.vtab'));
-    var panels = [].slice.call(document.querySelectorAll('.vpanel'));
-    if (!tabs.length) return;
-    function show(id, focus) {
-        tabs.forEach(function (t) {
-            var on = t.getAttribute('data-tab') === id;
-            t.setAttribute('aria-selected', on ? 'true' : 'false');
-            t.tabIndex = on ? 0 : -1;
-            if (on && focus) t.focus();
-        });
-        panels.forEach(function (p) { p.hidden = p.id !== 'p-' + id; });
-        try { history.replaceState(null, '', '#' + id); } catch (e) {}
+    var home = document.getElementById('ws-home');
+    if (!home) return;
+    var open = document.getElementById('ws-open');
+    var ledger = document.getElementById('ws-ledger');
+    var panels = [].slice.call(open.querySelectorAll('.vpanel'));
+    var current = '';
+    function sync(moveFocus) {
+        var id = location.hash.slice(1);
+        var panel = document.getElementById('p-' + id);
+        if (id && !panel) return;   // some other anchor, such as a skip link
+        panels.forEach(function (p) { p.hidden = p !== panel; });
+        home.hidden = ledger.hidden = !!panel;
+        open.hidden = !panel;
+        if (moveFocus) {
+            var target = panel ? panel.querySelector('h2') : document.getElementById('t-' + current);
+            if (target) {
+                if (panel) target.tabIndex = -1;
+                target.focus();
+            }
+        }
+        current = panel ? id : '';
     }
-    tabs.forEach(function (t, i) {
-        t.addEventListener('click', function () { show(t.getAttribute('data-tab')); });
-        t.addEventListener('keydown', function (e) {
-            var d = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? -1 : 0;
-            if (!d) return;
-            e.preventDefault();
-            show(tabs[(i + d + tabs.length) % tabs.length].getAttribute('data-tab'), true);
-        });
+    document.getElementById('ws-back').addEventListener('click', function (e) {
+        e.preventDefault();
+        history.pushState(null, '', location.pathname + location.search);
+        sync(true);
     });
-    var start = (location.hash || '').replace('#', '');
-    var ids = tabs.map(function (t) { return t.getAttribute('data-tab'); });
-    show(ids.indexOf(start) > -1 ? start : ids[0]);
+    window.addEventListener('popstate', function () { sync(true); });
+    sync(false);
 })();
 </script>
 <?php engage_footer(); ?>

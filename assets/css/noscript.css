@@ -1,2 +1,4 @@
-/* Loaded only without JavaScript: the dashboard tabs cannot switch, so show every panel. */
+/* Loaded only without JavaScript: the dashboard sections cannot open, so show every panel. */
 .vpanel[hidden] { display: block; margin-bottom: 24px; }
+.ws-open[hidden] { display: block; }
+.ws-back { display: none; }

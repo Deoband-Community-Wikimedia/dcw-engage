@@ -570,3 +570,13 @@ body.admin .top-tabs .vtab { width: auto; flex: none; }
 body.admin .top-tabs .vtab .vcount { margin-left: 4px; }
 body.admin .top-tabs .vsub { order: 2; display: flex; width: auto; flex: none; gap: 8px; margin: 0; }
 body.admin .top-tabs .vtabs:has(.vsub)::after { content: ""; order: 1; flex-basis: 100%; }
+
+/* Workspace home: one card per section, in groups (views/admin/dashboard.php) */
+.ws-home h2 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ws-card { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; background: #fff; border: 1px solid var(--border); border-radius: 12px; color: inherit; font-weight: 600; text-decoration: none; }
+.ws-card:hover { border-color: var(--primary); background: var(--primary-tint); }
+.ws-card svg { flex: none; width: 20px; height: 20px; stroke: var(--primary); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ws-card .chip { margin-left: auto; white-space: nowrap; }
+.ws-back, body.admin a.ws-back { display: inline-block; margin: 0 0 12px; color: var(--primary); font-weight: 600; text-decoration: none; }
+#ws-ledger { margin-top: 28px; }
