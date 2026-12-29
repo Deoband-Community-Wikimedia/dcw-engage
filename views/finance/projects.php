@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../includes/init.php';
 require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/FinanceLedger.php';
+require_once __DIR__ . '/../../includes/finance_view.php';
 requireRole(['finance', 'owner']);
 
 $l = new FinanceLedger(); $error = '';
@@ -14,10 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: /finance/projects/view?id=' . $l->createProject($_POST, currentAdminIdentifier()));
             exit;
         }
-        if ($action === 'add_category') $l->addCategory($_POST['name'] ?? '', currentAdminIdentifier());
-        if ($action === 'requestable_category') $l->setCategoryRequestable((int) ($_POST['category_id'] ?? 0), !empty($_POST['requestable']), currentAdminIdentifier());
-        if ($action === 'toggle_category') $l->setCategoryActive((int) ($_POST['category_id'] ?? 0), !empty($_POST['active']), currentAdminIdentifier());
-        header('Location: /finance/projects' . (str_ends_with($action, '_category') ? '?categories=1' : ''));
+        header('Location: /finance/projects');
         exit;
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
 }
@@ -27,13 +25,25 @@ engage_header(['page' => 'project-ledger', 'title' => 'Project ledger', 'lead' =
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 
 $projects = $l->projects();
+$today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
 if (!$projects) echo '<div class="empty-note">No projects yet. Use “New project” to add one.</div>';
 else { ?>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Project</th><th>Dates</th><th class="num">Approved</th><th class="num">Received after TDS</th><th class="num">Spent</th><th class="num">Available</th></tr>
-<?php foreach ($projects as $p): $t = $l->totals((int) $p['id']); ?>
-    <tr><td><a href="/finance/projects/view?id=<?= (int) $p['id'] ?>"><?= $h($p['name']) ?></a></td><td><?= $h($p['starts_on'] . ' to ' . $p['ends_on']) ?></td>
-        <?php foreach (['approved', 'net', 'spent', 'free'] as $k): ?><td class="num">₹<?= number_format($t[$k] / 100, 2) ?></td><?php endforeach; ?></tr>
-<?php endforeach; ?></table></div>
+<div class="lg-projects">
+<?php foreach ($projects as $p): $t = $l->totals((int) $p['id']);
+    $state = finance_is_active($p, $today) ? 'Running' : ($today < $p['starts_on'] ? 'Upcoming' : 'Ended'); ?>
+    <a class="lg-project" href="/finance/projects/view?id=<?= (int) $p['id'] ?>">
+        <span class="lg-state <?= strtolower($state) ?>"><?= $state ?></span>
+        <strong class="lg-name"><?= $h($p['name']) ?></strong>
+        <span class="lg-dates"><?= $h(finance_day($p['starts_on']) . ' to ' . finance_day($p['ends_on'])) ?></span>
+        <span class="lg-free"><b><?= finance_rupees($t['free']) ?></b> available</span>
+        <span class="lg-figs">
+            <?php foreach (['approved' => 'Approved', 'net' => 'Received', 'spent' => 'Spent'] as $k => $label): ?>
+            <span><small><?= $label ?></small><?= finance_rupees($t[$k]) ?></span>
+            <?php endforeach; ?>
+        </span>
+    </a>
+<?php endforeach; ?>
+</div>
 <?php } ?>
 
 <details class="fold"<?= $error !== '' && ($_POST['action'] ?? '') === 'create' ? ' open' : '' ?>><summary class="btn-ok">New project</summary>
@@ -59,16 +69,4 @@ else { ?>
 </form>
 </details>
 
-<details class="fold"<?= isset($_GET['categories']) || str_ends_with((string) ($_POST['action'] ?? ''), '_category') ? ' open' : '' ?>><summary class="btn-ghost">Manage categories</summary>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Category</th><th>Offered for new entries</th><th></th></tr>
-<?php foreach ($l->categories() as $c): ?>
-    <tr><td><?= $h($c['name']) ?></td><td><?= $c['active'] ? 'Yes' : 'Hidden' ?></td>
-        <td class="act"><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="requestable_category"><input type="hidden" name="category_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="requestable" value="<?= $c['requestable'] ? '' : '1' ?>"><button class="btn-ghost sm"><?= $c['requestable'] ? 'Stop requests' : 'Allow requests' ?></button></form></td>
-        <td class="act"><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="toggle_category"><input type="hidden" name="category_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="active" value="<?= $c['active'] ? '' : '1' ?>"><button class="btn-ghost sm"><?= $c['active'] ? 'Hide' : 'Show' ?></button></form></td></tr>
-<?php endforeach; ?></table></div>
-<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add_category">
-    <div class="field"><label for="cat">New category</label><input type="text" id="cat" name="name" required maxlength="100"></div>
-    <div class="qactions"><button class="btn-ghost">Add category</button></div>
-</form>
-</details>
 <?php engage_footer(); ?>

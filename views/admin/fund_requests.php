@@ -24,30 +24,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $h = fn($v) => htmlspecialchars((string) $v);
 $old = fn($k) => $h($error !== '' ? ($_POST[$k] ?? '') : '');
-$pick = function (array $options, $selected) use ($h): string {
-    $out = '';
-    foreach ($options as $value => $label) $out .= '<option value="' . $h($value) . '"' . ((string) $value === (string) $selected ? ' selected' : '') . '>' . $h($label) . '</option>';
-    return $out;
-};
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
 $projects = array_column(array_filter($l->projects(), fn($p) => finance_is_active($p, $today)), 'name', 'id');
 $mine = $l->fundRequests(null, $by);
+// The budget lines depend on the project, so choosing another one reloads the page.
+$project = (int) ($_POST['project_id'] ?? $_GET['project'] ?? 0);
+if (isset($projects[$project])) {
+    $lines = $l->requestableCategories($project);
+} else {
+    // Open on a project that still has something to ask for.
+    $lines = [];
+    $project = (int) array_key_first($projects);
+    foreach (array_keys($projects) as $pid) {
+        if ($lines = $l->requestableCategories((int) $pid)) { $project = (int) $pid; break; }
+    }
+}
 
 engage_header(['title' => 'Fund requests', 'heading' => 'Fund requests', 'lead' => 'Ask for money to be set aside for an activity you are planning.']);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['fundflash'])) { echo '<div class="alert success">' . $h($_SESSION['fundflash']) . '</div>'; unset($_SESSION['fundflash']); }
 ?>
 <?php if (!$projects): ?><div class="empty-note">No project is running today, so money cannot be requested.</div><?php else: ?>
-<form method="POST" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?>
-    <div class="row">
-        <div class="field"><label for="project_id">Project</label><select id="project_id" name="project_id"><?= $pick($projects, $_POST['project_id'] ?? '') ?></select></div>
-    </div>
+<?php if (count($projects) > 1): ?>
+<p class="fund-projects">Project: <?php foreach ($projects as $pid => $label): ?>
+    <a href="/admin/fund-requests?project=<?= (int) $pid ?>"<?= $pid === $project ? ' aria-current="true"' : '' ?>><?= $h($label) ?></a>
+<?php endforeach; ?></p>
+<?php endif; ?>
+<?php if (!$lines): ?><div class="empty-note">No budget is left to request in <?= $h($projects[$project]) ?>.</div><?php else: ?>
+<form method="POST" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="project_id" value="<?= $project ?>">
     <div class="field"><label for="name">Activity</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name') ?>"></div>
     <fieldset class="fund-lines">
         <legend>Amount needed (₹)</legend>
         <p class="hint">Fill in every budget line this activity needs and leave the others blank.</p>
         <div class="fund-grid">
-            <?php foreach ($l->requestableCategories() as $cid => $label): ?>
+            <?php foreach ($lines as $cid => $label): ?>
             <div class="field"><label for="amount<?= (int) $cid ?>"><?= $h($label) ?></label><input type="text" id="amount<?= (int) $cid ?>" name="amounts[<?= (int) $cid ?>]" inputmode="decimal" value="<?= $h($error !== '' ? ($_POST['amounts'][$cid] ?? '') : '') ?>"></div>
             <?php endforeach; ?>
         </div>
@@ -58,7 +68,7 @@ if (!empty($_SESSION['fundflash'])) { echo '<div class="alert success">' . $h($_
     <div class="field"><label for="details">What it is for (optional)</label><textarea id="details" name="details" maxlength="1000" rows="3"><?= $old('details') ?></textarea></div>
     <div class="qactions"><button class="btn-ok">Send request</button></div>
 </form>
-<?php endif; ?>
+<?php endif; ?><?php endif; ?>
 
 <h2 class="sec-title">Your requests</h2>
 <?php if (!$mine): ?><div class="empty-note">You have not asked for anything yet.</div><?php else: ?>

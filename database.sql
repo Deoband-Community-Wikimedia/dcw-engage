@@ -1411,6 +1411,7 @@ CREATE TABLE IF NOT EXISTS `finance_categories` (
   `name` varchar(100) NOT NULL,
   `active` tinyint(1) NOT NULL DEFAULT 1,
   `requestable` tinyint(1) NOT NULL DEFAULT 1,
+  `standard` tinyint(1) NOT NULL DEFAULT 1,
   UNIQUE KEY `uq_fc_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -1485,6 +1486,15 @@ CREATE TABLE IF NOT EXISTS `finance_releases` (
   CONSTRAINT `fk_fr_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `finance_project_categories` (
+  `project_id` int(10) UNSIGNED NOT NULL,
+  `category_id` int(10) UNSIGNED NOT NULL,
+  `active` tinyint(1) NOT NULL DEFAULT 1,
+  `requestable` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`project_id`,`category_id`),
+  CONSTRAINT `fk_fpc_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`),
+  CONSTRAINT `fk_fpc_category` FOREIGN KEY (`category_id`) REFERENCES `finance_categories` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE IF NOT EXISTS `finance_fund_requests` (
   `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   `project_id` int(10) UNSIGNED NOT NULL,
@@ -1564,7 +1574,7 @@ INSERT IGNORE INTO `finance_categories` (`name`) VALUES
   ('CA fees'),
   ('Staff related expenses'),
   ('Other');
-UPDATE `finance_categories` SET `requestable` = 0 WHERE `name` IN ('CA fees', 'Administration and fees', 'Staff related expenses');
+UPDATE `finance_categories` SET `requestable` = 0 WHERE `name` IN ('CA fees', 'Administration and fees', 'Communications and materials', 'Staff related expenses');
 
 -- People stopped from a writing contest. contest_id NULL: every writing contest not yet over when it was made.
 CREATE TABLE IF NOT EXISTS `contest_blocks` (

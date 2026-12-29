@@ -74,6 +74,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         switch ($action) {
             case 'details': $l->updateProject($id, $_POST, $by); break;
             case 'end_date': $l->changeEndDate($id, $_POST['new_end'] ?? '', $_POST['reason'] ?? '', '', $by); break;
+            case 'add_category': $l->addCategory($id, $_POST['name'] ?? '', $by); break;
+            case 'requestable_category': $l->setCategoryRequestable($id, (int) ($_POST['category_id'] ?? 0), !empty($_POST['requestable']), $by); break;
+            case 'toggle_category': $l->setCategoryActive($id, (int) ($_POST['category_id'] ?? 0), !empty($_POST['active']), $by); break;
             case 'budgets': $l->saveBudgets($id, (array) ($_POST['budget'] ?? []), $by); break;
             case 'move':
                 if ($once()) $l->move($id, (int) ($_POST['from_line'] ?? 0), (int) ($_POST['to_line'] ?? 0), $_POST['amount'] ?? '', $_POST['moved_on'] ?? '', $_POST['reason'] ?? '', '', $by);
@@ -120,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $preview = $l->readCsv($id, $held['csv'], $held['rate'], $held['component']);
         } else {
             $_SESSION['finflash'] = $done;
-            header('Location: ' . $self . $tab);
+            header('Location: ' . $self . $tab . (str_ends_with($action, '_category') ? '&categories=1' : ''));   // keep the list open
             exit;
         }
     } catch (InvalidArgumentException $e) {
@@ -140,7 +143,7 @@ $pick = function (array $options, $selected) use ($h): string {
     foreach ($options as $value => $label) $out .= '<option value="' . $h($value) . '"' . ((string) $value === (string) $selected ? ' selected' : '') . '>' . $h($label) . '</option>';
     return $out;
 };
-$categories = array_column($l->categories(true), 'name', 'id');
+$categories = array_column($l->categories(true, $id), 'name', 'id');
 $voidForm = fn(string $kind, int $entry) => '<details><summary>Void</summary><form method="POST">' . CSRF::getInputField()
     . '<input type="hidden" name="action" value="void"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="entry_id" value="' . $entry . '">'
     . '<input type="text" name="reason" required maxlength="500" placeholder="Reason" aria-label="Reason for voiding"><button class="btn-ghost sm">Void entry</button></form></details>';
@@ -423,6 +426,22 @@ if ($asked): ?>
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
+
+<?php $catForm = fn(string $action, int $cid, string $field, bool $on, string $label, string $aria) => '<form method="POST">' . CSRF::getInputField()
+    . '<input type="hidden" name="action" value="' . $action . '"><input type="hidden" name="category_id" value="' . $cid . '"><input type="hidden" name="' . $field . '" value="' . ($on ? '' : '1') . '">'
+    . '<button class="lg-switch' . ($on ? ' on' : '') . '" aria-label="' . $h($aria) . '">' . $label . '</button></form>'; ?>
+<details class="fold"<?= str_ends_with((string) ($_POST['action'] ?? ''), '_category') || isset($_GET['categories']) ? ' open' : '' ?>><summary class="btn-ghost">Categories of this project</summary>
+<p class="hint">Changes here apply to this project only. Press a setting to change it.</p>
+<ul class="lg-cats">
+<?php foreach ($l->categories(false, $id) as $c): ?>
+    <li><span><?= $h($c['name']) ?></span>
+        <?= $catForm('requestable_category', (int) $c['id'], 'requestable', (bool) $c['requestable'], $c['requestable'] ? 'Organisers can request' : 'No requests', 'Requests for ' . $c['name']) ?>
+        <?= $catForm('toggle_category', (int) $c['id'], 'active', (bool) $c['active'], $c['active'] ? 'In use' : 'Hidden', 'Use of ' . $c['name']) ?></li>
+<?php endforeach; ?>
+</ul>
+<form method="POST" class="lg-addcat"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="add_category">
+    <input type="text" name="name" required maxlength="100" placeholder="New category" aria-label="New category"><button class="btn-ghost">Add</button></form>
+</details>
 
 <?php else: ?>
 <h2 class="sec-title">Import the expense sheet</h2>
