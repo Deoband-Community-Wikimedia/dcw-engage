@@ -25,7 +25,7 @@ if ($project && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     try {
         if ($action === 'save') {
-            $m->save($id, (string) ($_POST['participants'] ?? ''), (string) ($_POST['organisers'] ?? ''), (array) ($_POST['targets'] ?? []));
+            $m->save($id, (string) ($_POST['participants'] ?? ''), (string) ($_POST['organisers'] ?? ''), (array) ($_POST['targets'] ?? []), (string) ($_POST['leave_out'] ?? ''));
             $_SESSION['metricflash'] = 'Saved.';
         } elseif (in_array($action, ['start', 'resume', 'step'], true)) {
             set_time_limit(180);
@@ -76,7 +76,10 @@ $pending = $m->pending($id);
 $fetched = array_filter(array_column($people, 'fetched_at'));
 [$from, $to] = $m->period($project);
 $unchecked = $m->unchecked($project);
-$names = fn(int $role) => implode("\n", array_column(array_filter($people, fn($p) => (int) $p['is_organiser'] === $role), 'username'));
+$leftOut = ProjectMetricsModel::LEFT_OUT;
+$list = fn(callable $in) => implode("\n", array_column(array_filter($people, fn($p) => $in((int) $p['is_organiser'])), 'username'));
+$names = fn(int $role) => $list(fn($r) => $r % $leftOut === $role);
+$read = array_filter($people, fn($p) => (int) $p['is_organiser'] < $leftOut);   // whose edits are fetched
 $running = $pending > 0 && !empty($_SESSION['metricrun'][$id]);
 $form = fn(string $action) => CSRF::getInputField() . '<input type="hidden" name="project" value="' . $id . '"><input type="hidden" name="action" value="' . $action . '">';
 $card = function (string $key, string $label, string $note = '') use ($h, $report, $targets): string {
@@ -95,7 +98,7 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
 <?php endforeach; ?></p>
 
 <?php if ($running): ?>
-<div class="alert" role="status">Reading the wikis: <?= count($people) - $pending ?> of <?= count($people) ?> people done. Keep this page open.</div>
+<div class="alert" role="status">Reading the wikis: <?= count($read) - $pending ?> of <?= count($read) ?> people done. Keep this page open.</div>
 <form method="POST" id="metric-step"><?= $form('step') ?><div class="qactions"><button class="btn-ok">Continue</button></div></form>
 <script nonce="<?= Csp::nonce() ?>">setTimeout(function () { document.getElementById('metric-step').submit(); }, 800);</script>
 <?php else: ?>
@@ -107,12 +110,12 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
 </form>
 <p class="hint"><?= $fetched ? 'Last fetched ' . $h(finance_day(substr(max($fetched), 0, 10))) . '.' : ($people ? 'Nothing fetched yet.' : 'No usernames to look up yet: they come from members with a verified username, or from the names listed below.') ?> Members’ edits are checked automatically and contest entries are included. Reads English, Arabic, Hindi, Urdu and Kashmiri Wikipedia, Commons, Wikidata, and English and Urdu Wikiquote.<?= $unchecked ? ' ' . $unchecked . ($unchecked === 1 ? ' member has' : ' members have') . ' no verified username, so edits cannot be checked.' : '' ?></p>
 <?php if ($fetched && $pending): ?>
-<form method="POST" class="alert"><?= $form('resume') ?><strong><?= $pending ?> of <?= count($people) ?> people have not been read, so the figures below are too low.</strong>
+<form method="POST" class="alert"><?= $form('resume') ?><strong><?= $pending ?> of <?= count($read) ?> people have not been read, so the figures below are too low.</strong>
     <button class="btn-ok">Read the remaining <?= $pending ?></button></form>
 <?php endif; ?>
 <?php endif; ?>
 
-<?php $bad = array_filter($people, fn($p) => $p['error'] !== ''); if ($bad): ?>
+<?php $bad = array_filter($read, fn($p) => $p['error'] !== ''); if ($bad): ?>
 <div class="alert error">The figures are incomplete for:<?php foreach ($bad as $p) echo '<br>' . $h($p['username'] . ': ' . $p['error']); ?></div>
 <?php endif; ?>
 
@@ -140,6 +143,8 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
         <div class="field"><label for="organisers">Organisers</label><textarea id="organisers" name="organisers" rows="5"><?= $h($error ? ($_POST['organisers'] ?? '') : $names(1)) ?></textarea></div>
         <div class="field"><label for="participants">Other participants</label><textarea id="participants" name="participants" rows="5"><?= $h($error ? ($_POST['participants'] ?? '') : $names(0)) ?></textarea></div>
     </div>
+    <div class="field"><label for="leave_out">Leave out of wiki reading</label><textarea id="leave_out" name="leave_out" rows="4"><?= $h($error ? ($_POST['leave_out'] ?? '') : $list(fn($r) => $r >= $leftOut)) ?></textarea>
+        <span class="hint">Usernames whose edits are mostly unrelated to this project, one a line. Their contest entries still count. Fetch again after taking a name off.</span></div>
     <h3>Targets</h3>
     <div class="pm-targets">
         <?php foreach (ProjectMetricsModel::PEOPLE + ProjectMetricsModel::WIKIS as $key => $label) echo $field($key, $label); ?>
