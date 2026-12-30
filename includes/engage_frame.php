@@ -182,7 +182,7 @@ function engage_nav_items(string $aud, array $c = []): array {
             ['Workspace',        '/admin/dashboard',      null],
             ['Application stats', '/admin/stats',         ['organizer', 'owner']],
             ['Finance',          '/finance',              ['finance', 'owner']],
-            ['Project ledger',   '/finance/projects',     ['finance', 'owner']],
+            ['Project reports',  '/finance/projects',     ['finance', 'owner', 'organizer']],
             ['Team',             '/admin/team',           ['owner']],
             ['Audit log',        '/admin/audit',          ['owner']],
             ['Chapter themes',   '/admin/chapter-themes', ['owner']],

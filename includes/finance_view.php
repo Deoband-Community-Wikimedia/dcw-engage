@@ -71,3 +71,15 @@ function finance_panel(array $p, array $t, string $actions, string $title = '', 
     </section>
     <?php
 }
+
+/** The Finance and Metrics switch on a project report. Only someone who may open both sees it. */
+function finance_report_tabs(int $id, string $current): string
+{
+    if (!Auth::hasAnyRole(['finance', 'owner']) || !Auth::hasAnyRole(['organizer', 'owner'])) return '';
+    $out = '<p class="fund-projects">Report:';
+    foreach (['finance' => 'Finance', 'metrics' => 'Metrics'] as $view => $label) {
+        $out .= ' <a href="/finance/projects/view?id=' . $id . ($view === 'metrics' ? '&amp;view=metrics' : '') . '"'
+            . ($view === $current ? ' aria-current="true"' : '') . '>' . $label . '</a>';
+    }
+    return $out . '</p>';
+}

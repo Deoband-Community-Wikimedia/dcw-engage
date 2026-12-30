@@ -4,10 +4,13 @@ require_once __DIR__ . '/../../includes/require_role.php';
 require_once __DIR__ . '/../../includes/engage_page.php';
 require_once __DIR__ . '/../../models/FinanceLedger.php';
 require_once __DIR__ . '/../../includes/finance_view.php';
-requireRole(['finance', 'owner']);
+requireRole(['finance', 'owner', 'organizer']);
+// Organisers open a project's metrics from here; money figures and new projects are for finance and owners.
+$money = Auth::hasAnyRole(['finance', 'owner']);
 
 $l = new FinanceLedger(); $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!$money) engage_error('Only finance and owners can add a project.', 403);
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
         $action = (string) ($_POST['action'] ?? '');
@@ -21,31 +24,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $h = fn($v) => htmlspecialchars((string) $v);
 $old = fn($k) => $h($error !== '' ? ($_POST[$k] ?? '') : '');
-engage_header(['page' => 'project-ledger', 'title' => 'Project ledger', 'lead' => 'Budgets, money received and expenses, ready for audit.', 'wide' => true, 'back' => ['Finance queue', '/finance']]);
+engage_header(['page' => 'project-ledger', 'title' => 'Project reports', 'lead' => $money ? 'Budgets, money received and expenses, ready for audit.' : 'Targets and results for each project.',
+    'wide' => true, 'back' => $money ? ['Finance queue', '/finance'] : ['Workspace', '/admin/dashboard']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 
 $projects = $l->projects();
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
-if (!$projects) echo '<div class="empty-note">No projects yet. Use “New project” to add one.</div>';
+if (!$projects) echo '<div class="empty-note">No projects yet.' . ($money ? ' Use “New project” to add one.' : '') . '</div>';
 else { ?>
 <div class="lg-projects">
-<?php foreach ($projects as $p): $t = $l->totals((int) $p['id']);
+<?php foreach ($projects as $p): $t = $money ? $l->totals((int) $p['id']) : null;
     $state = finance_is_active($p, $today) ? 'Running' : ($today < $p['starts_on'] ? 'Upcoming' : 'Ended'); ?>
-    <a class="lg-project" href="/finance/projects/view?id=<?= (int) $p['id'] ?>">
+    <a class="lg-project" href="/finance/projects/view?id=<?= (int) $p['id'] ?><?= $money ? '' : '&amp;view=metrics' ?>">
         <span class="lg-state <?= strtolower($state) ?>"><?= $state ?></span>
         <strong class="lg-name"><?= $h($p['name']) ?></strong>
         <span class="lg-dates"><?= $h(finance_day($p['starts_on']) . ' to ' . finance_day($p['ends_on'])) ?></span>
+        <?php if ($money): ?>
         <span class="lg-free"><b><?= finance_rupees($t['free']) ?></b> available</span>
         <span class="lg-figs">
             <?php foreach (['approved' => 'Approved', 'net' => 'Received', 'spent' => 'Spent'] as $k => $label): ?>
             <span><small><?= $label ?></small><?= finance_rupees($t[$k]) ?></span>
             <?php endforeach; ?>
         </span>
+        <?php endif; ?>
     </a>
 <?php endforeach; ?>
 </div>
 <?php } ?>
 
+<?php if ($money): ?>
 <details class="fold"<?= $error !== '' && ($_POST['action'] ?? '') === 'create' ? ' open' : '' ?>><summary class="btn-ok">New project</summary>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><?= CSRF::getSubmitField() ?><input type="hidden" name="action" value="create">
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $old('name') ?>"></div>
@@ -68,5 +75,6 @@ else { ?>
     <div class="qactions"><button class="btn-ok">Create project</button></div>
 </form>
 </details>
+<?php endif; ?>
 
 <?php engage_footer(); ?>
