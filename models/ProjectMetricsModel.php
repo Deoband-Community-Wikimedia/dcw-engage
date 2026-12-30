@@ -15,6 +15,8 @@ class ProjectMetricsModel
         'wikinews' => 'Wikinews', 'wikispecies' => 'Wikispecies', 'wikifunctions' => 'Wikifunctions',
     ];
     public const PEOPLE = ['participants' => 'Participants', 'editors' => 'Editors', 'organisers' => 'Organisers'];
+    /** is_organiser holds the role: 0 a typed participant, 1 an organiser, 2 a member added from Engage. */
+    private const MEMBER = 2;
     private const TRANSLATEWIKI = 'https://translatewiki.net';
 
     private PDO $db;
@@ -46,7 +48,48 @@ class ProjectMetricsModel
 
     public function targets(int $project): array
     {
-        return array_map('intval', $this->q('SELECT metric, target FROM project_metric_targets WHERE project_id = ?', [$project])->fetchAll(PDO::FETCH_KEY_PAIR));
+        return array_map('intval', $this->q("SELECT metric, target FROM project_metric_targets WHERE project_id = ? AND metric NOT LIKE 'period%'", [$project])->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+
+    /** [from, to] dates to count: the project's own, unless others were chosen for it. */
+    public function period(array $project): array
+    {
+        $set = $this->q("SELECT metric, target FROM project_metric_targets WHERE project_id = ? AND metric LIKE 'period%'", [$project['id']])->fetchAll(PDO::FETCH_KEY_PAIR);
+        $date = fn($n) => preg_replace('/^(\d{4})(\d\d)(\d\d)$/', '$1-$2-$3', (string) $n);   // stored as 20270131
+        return [isset($set['period_from']) ? $date($set['period_from']) : $project['starts_on'],
+                isset($set['period_to']) ? $date($set['period_to']) : $project['ends_on']];
+    }
+
+    public function setPeriod(array $project, string $from, string $to): void
+    {
+        foreach ([$from, $to] as $d) {
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $d);
+            if (!$parsed || $parsed->format('Y-m-d') !== $d) throw new InvalidArgumentException('Choose both dates.');
+        }
+        if ($from > $to) throw new InvalidArgumentException('The first date is after the last.');
+        if ($from > gmdate('Y-m-d')) throw new InvalidArgumentException('Nothing can be counted from a future date. Choose an earlier first date.');
+        $this->q("DELETE FROM project_metric_targets WHERE project_id = ? AND metric LIKE 'period%'", [$project['id']]);
+        foreach (['period_from' => [$from, $project['starts_on']], 'period_to' => [$to, $project['ends_on']]] as $key => [$chosen, $own]) {
+            if ($chosen !== $own) $this->q('INSERT INTO project_metric_targets (project_id, metric, target) VALUES (?, ?, ?)', [$project['id'], $key, (int) str_replace('-', '', $chosen)]);
+        }
+    }
+
+    /** Everyone who had joined by $to: member id => [first joined date, verified username or '']. */
+    private function members(string $to): array
+    {
+        $rows = $this->q('SELECT m.member_id, DATE(MIN(m.joined_at)) AS joined, MAX(CASE WHEN p.username_verified_at IS NOT NULL THEN p.wikimedia_username END) AS username
+            FROM members m LEFT JOIN member_profile p ON p.member_id = m.member_id GROUP BY m.member_id HAVING joined <= ?', [$to])->fetchAll(PDO::FETCH_ASSOC);
+        $out = [];
+        foreach ($rows as $r) $out[$r['member_id']] = [$r['joined'], $r['username'] ? self::names($r['username'])[0] ?? '' : ''];
+        return $out;
+    }
+
+    /** How many members joined in the period, and how many members have no verified username to check. */
+    public function memberCounts(array $project): array
+    {
+        [$from, $to] = $this->period($project);
+        $all = $this->members($to);
+        return ['joined' => count(array_filter($all, fn($m) => $m[0] >= $from)), 'unchecked' => count(array_filter($all, fn($m) => $m[1] === ''))];
     }
 
     /** One username a line, as typed on a wiki; "User:" and underscores are tidied. */
@@ -72,13 +115,14 @@ class ProjectMetricsModel
         $this->db->beginTransaction();
         try {
             foreach ($this->people($project) as $p) {
+                if ((int) $p['is_organiser'] === self::MEMBER) continue;
                 if (!in_array($p['username'], $all, true)) $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND username = ?', [$project, $p['username']]);
             }
             foreach ($all as $name) {
                 $this->q('INSERT INTO project_metric_people (project_id, username, is_organiser) VALUES (?, ?, ?)
                           ON DUPLICATE KEY UPDATE is_organiser = VALUES(is_organiser)', [$project, $name, (int) in_array($name, $organisers, true)]);
             }
-            $this->q('DELETE FROM project_metric_targets WHERE project_id = ?', [$project]);
+            $this->q("DELETE FROM project_metric_targets WHERE project_id = ? AND metric NOT LIKE 'period%'", [$project]);
             foreach ($targets as $metric => $value) {
                 $value = trim((string) $value);
                 if ($value === '' || !in_array($metric, $known, true)) continue;
@@ -92,9 +136,16 @@ class ProjectMetricsModel
         }
     }
 
-    /** Marks everyone to be fetched again. */
-    public function start(int $project): void
+    /** Adds Engage members with a verified username, then marks everyone to be fetched again. */
+    public function start(array $project): void
     {
+        $usernames = array_filter(array_column($this->members($this->period($project)[1]), 1));
+        $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND is_organiser = ?', [$project['id'], self::MEMBER]);
+        foreach ($usernames as $name) {
+            // A name already typed in keeps its own role.
+            $this->q('INSERT IGNORE INTO project_metric_people (project_id, username, is_organiser) VALUES (?, ?, ?)', [$project['id'], $name, self::MEMBER]);
+        }
+        $project = (int) $project['id'];
         $this->q("UPDATE project_metric_people SET fetched_at = NULL, error = '' WHERE project_id = ?", [$project]);
     }
 
@@ -109,9 +160,10 @@ class ProjectMetricsModel
      */
     public function step(array $project, int $seconds = 20): int
     {
-        $from = $project['starts_on'] . 'T00:00:00Z';
-        $to = min($project['ends_on'] . 'T23:59:59Z', gmdate('Y-m-d\TH:i:s\Z'));
-        if ($from > $to) throw new InvalidArgumentException('This project has not started, so there is nothing to fetch yet.');
+        [$first, $last] = $this->period($project);
+        $from = $first . 'T00:00:00Z';
+        $to = min($last . 'T23:59:59Z', gmdate('Y-m-d\TH:i:s\Z'));
+        if ($from > $to) throw new InvalidArgumentException('Nothing can be counted from a future date. Choose an earlier first date.');
         $stop = time() + $seconds;
         foreach ($this->people((int) $project['id']) as $p) {
             if ($p['fetched_at'] !== null) continue;
@@ -186,24 +238,30 @@ class ProjectMetricsModel
     }
 
     /**
-     * Each page counts once however many people edited it, and as created if anyone listed created it.
+     * Participants: typed names, members who joined in the period, and any member who edited in it. Editors: whoever of
+     * them made a content edit. Each page counts once, and as created if anyone here created it.
      * ['metrics' => [key => number], 'wikis' => [family => [created, improved]], 'pages' => [[family, "host|title", created]]]
      */
-    public function report(int $project): array
+    public function report(array $project): array
     {
-        $pages = [];
-        $people = $this->people($project);
+        $id = (int) $project['id'];
+        [$from, $to] = $this->period($project);
+        $pages = $who = [];
         $editors = $organisers = 0;
-        foreach ($people as $p) {
+        foreach ($this->people($id) as $p) {
             $mine = json_decode((string) $p['pages'], true) ?: [];
             if ($mine) $editors++;
-            if ($p['is_organiser']) $organisers++;
+            if ((int) $p['is_organiser'] === 1) $organisers++;
+            if ($mine || (int) $p['is_organiser'] !== self::MEMBER) $who[mb_strtolower($p['username'])] = true;
             foreach ($mine as [$family, $key, $created]) $pages[$key] = [$family, $key, $created || !empty($pages[$key][2])];
+        }
+        foreach ($this->members($to) as $memberId => [$joined, $username]) {
+            if ($joined >= $from) $who[$username !== '' ? mb_strtolower($username) : '#' . $memberId] = true;
         }
         $wikis = array_fill_keys(array_keys(self::WIKIS), [0, 0]);
         foreach ($pages as [$family, , $created]) $wikis[$family][$created ? 0 : 1]++;
         $metrics = [
-            'participants' => count($people) + ($this->targets($project)['extra_participants'] ?? 0),
+            'participants' => count($who) + ($this->targets($id)['extra_participants'] ?? 0),
             'editors' => $editors, 'organisers' => $organisers,
         ] + array_map('array_sum', $wikis);
         return ['metrics' => $metrics, 'wikis' => $wikis, 'pages' => array_values($pages)];

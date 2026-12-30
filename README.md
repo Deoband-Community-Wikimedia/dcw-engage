@@ -120,7 +120,7 @@ Finance and owners track each funded project at `/finance/projects`.
 - **Expenses:** serial number, category, amounts in INR and USD, and receipt status (Pending, Uploaded to Drive or Not available). Entries are voided, never deleted. A CSV sheet can be imported.
 - **Tidy list page:** the new project form and the category list open from their own buttons.
 - **Balance:** "Available now" is money received after TDS, plus bank interest (usable on project-related activities), less spending.
-- **Project metrics** (`/admin/metrics`, owners and organisers): per project, list usernames and targets, then press **Fetch from the wikis**. It counts content pages created and improved between the project dates on Wikimedia projects and translatewiki.net, with a CSV of the pages. Nothing runs on a schedule. Needs `migrations/070_project_metrics.sql`.
+- **Project metrics** (`/admin/metrics`, owners and organisers): per project, choose the dates and press **Fetch from the wikis**. Members with a verified username are included; participants are members who joined or edited in those dates plus any names listed, and editors are those who made a content edit. It counts content pages created and improved between the project dates on Wikimedia projects and translatewiki.net, with a CSV of the pages. Nothing runs on a schedule. Needs `migrations/070_project_metrics.sql`.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
 - **Dashboard:** finance and owners see the money of projects running today (India time). Upcoming and ended projects stay on `/finance/projects`.
 

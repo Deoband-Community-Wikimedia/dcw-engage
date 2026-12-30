@@ -29,7 +29,10 @@ if ($project && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['metricflash'] = 'Saved.';
         } elseif ($action === 'start' || $action === 'step') {
             set_time_limit(180);
-            if ($action === 'start') $m->start($id);
+            if ($action === 'start') {
+                $m->setPeriod($project, (string) ($_POST['from'] ?? ''), (string) ($_POST['to'] ?? ''));
+                $m->start($project);
+            }
             // Only the button starts a fetch; the follow-up requests carry on only while this is set.
             if ($action === 'start' || !empty($_SESSION['metricrun'][$id])) $_SESSION['metricrun'][$id] = $m->step($project) > 0;
         }
@@ -41,7 +44,7 @@ if ($project && $_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $h = fn($v) => htmlspecialchars((string) $v);
-$report = $project ? $m->report($id) : null;
+$report = $project ? $m->report($project) : null;
 
 if ($project && isset($_GET['csv'])) {
     header('Content-Type: text/csv; charset=utf-8');
@@ -66,9 +69,23 @@ $people = $m->people($id);
 $targets = $m->targets($id);
 $pending = $m->pending($id);
 $fetched = array_filter(array_column($people, 'fetched_at'));
-$names = fn(int $organiser) => implode("\n", array_column(array_filter($people, fn($p) => (int) $p['is_organiser'] === $organiser), 'username'));
+[$from, $to] = $m->period($project);
+$counts = $m->memberCounts($project);
+$names = fn(int $role) => implode("\n", array_column(array_filter($people, fn($p) => (int) $p['is_organiser'] === $role), 'username'));
 $running = $pending > 0 && !empty($_SESSION['metricrun'][$id]);
 $form = fn(string $action) => CSRF::getInputField() . '<input type="hidden" name="project" value="' . $id . '"><input type="hidden" name="action" value="' . $action . '">';
+$card = function (string $key, string $label, string $note = '') use ($h, $report, $targets): string {
+    $result = $report['metrics'][$key];
+    $target = $targets[$key] ?? 0;
+    return '<li class="pm-card"><span>' . $h($label) . '</span><p><b>' . number_format($result) . '</b>' . ($target ? ' of ' . number_format($target) : '') . '</p>'
+        . ($target ? '<progress max="' . $target . '" value="' . min($result, $target) . '" aria-label="' . $h($label) . '"></progress>' : '')
+        . ($note !== '' ? '<small>' . $h($note) . '</small>' : '') . '</li>';
+};
+$shown = array_filter(array_keys(ProjectMetricsModel::WIKIS), fn($k) => isset($targets[$k]) || $report['metrics'][$k]);
+$field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type="text" inputmode="numeric" name="targets[' . $key . ']" value="'
+    . $h($error ? ($_POST['targets'][$key] ?? '') : ($targets[$key] ?? '')) . '"></label>';
+$main = ['wikipedia', 'commons', 'wikidata'];
+$mainWikis = array_filter(array_keys(ProjectMetricsModel::WIKIS), fn($k) => in_array($k, $main, true) || isset($targets[$k]));
 ?>
 <p class="fund-projects">Project: <?php foreach ($projects as $pid => $p): ?>
     <a href="/admin/metrics?project=<?= (int) $pid ?>"<?= (int) $pid === $id ? ' aria-current="true"' : '' ?>><?= $h($p['name']) ?></a>
@@ -78,40 +95,51 @@ $form = fn(string $action) => CSRF::getInputField() . '<input type="hidden" name
 <div class="alert" role="status">Reading the wikis: <?= count($people) - $pending ?> of <?= count($people) ?> people done. Keep this page open.</div>
 <form method="POST" id="metric-step"><?= $form('step') ?><div class="qactions"><button class="btn-ok">Continue</button></div></form>
 <script nonce="<?= Csp::nonce() ?>">setTimeout(function () { document.getElementById('metric-step').submit(); }, 800);</script>
-<?php elseif ($people): ?>
-<form method="POST"><?= $form('start') ?><div class="qactions">
+<?php else: ?>
+<form method="POST" class="pm-bar"><?= $form('start') ?>
+    <label>Count from<input type="date" name="from" required value="<?= $h($error ? ($_POST['from'] ?? $from) : $from) ?>"></label>
+    <label>to<input type="date" name="to" required value="<?= $h($error ? ($_POST['to'] ?? $to) : $to) ?>"></label>
     <button class="btn-ok">Fetch from the wikis</button>
-    <?php if ($report['pages']): ?><a class="btn-ghost" href="<?= $h($self) ?>&amp;csv=1">Download page list (CSV)</a><?php endif; ?>
-</div></form>
+    <?php if ($report['pages']): ?><a class="btn-ghost" href="<?= $h($self) ?>&amp;csv=1">Page list (CSV)</a><?php endif; ?>
+</form>
+<p class="hint"><?= $fetched ? 'Last fetched ' . $h(finance_day(substr(max($fetched), 0, 10))) . '.' : ($people ? 'Nothing fetched yet.' : 'No usernames to look up yet: they come from members with a verified username, or from the names listed below.') ?> Engage members are included automatically.<?= $counts['unchecked'] ? ' ' . $counts['unchecked'] . ($counts['unchecked'] === 1 ? ' member has' : ' members have') . ' no verified username, so edits cannot be checked.' : '' ?></p>
 <?php if ($fetched && $pending): ?><p class="hint"><strong><?= $pending ?> not fetched yet.</strong> Fetch again to include them.</p><?php endif; ?>
-<p class="hint"><?= $fetched ? 'Last fetched ' . $h(finance_day(substr(max($fetched), 0, 10))) . '.' : 'Nothing fetched yet.' ?> Counts edits from <?= $h(finance_day($project['starts_on'])) ?> to <?= $h(finance_day($project['ends_on'])) ?>. A long list can take some minutes.</p>
 <?php endif; ?>
 
 <?php $bad = array_filter($people, fn($p) => $p['error'] !== ''); if ($bad): ?>
 <div class="alert error">The figures are incomplete for:<?php foreach ($bad as $p) echo '<br>' . $h($p['username'] . ': ' . $p['error']); ?></div>
 <?php endif; ?>
 
-<h2 class="sec-title">Results</h2>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Metric</th><th class="num">Target</th><th class="num">Result</th><th class="num">Created</th><th class="num">Improved</th></tr>
-<?php foreach (ProjectMetricsModel::PEOPLE + ProjectMetricsModel::WIKIS as $key => $label):
-    $wiki = $report['wikis'][$key] ?? null;
-    if ($wiki && !isset($targets[$key]) && !array_sum($wiki)) continue;   // nothing aimed at, nothing done ?>
-<tr><td><?= $h($label) ?></td><td class="num"><?= isset($targets[$key]) ? number_format($targets[$key]) : '–' ?></td><td class="num"><strong><?= number_format($report['metrics'][$key]) ?></strong></td>
-    <td class="num"><?= $wiki ? number_format($wiki[0]) : '' ?></td><td class="num"><?= $wiki ? number_format($wiki[1]) : '' ?></td></tr>
-<?php endforeach; ?></table></div>
+<h2 class="sec-title">People</h2>
+<ul class="pm-grid">
+    <?= $card('participants', 'Participants', $counts['joined'] . ' joined as members in this period') ?>
+    <?= $card('editors', 'Editors') ?>
+    <?= $card('organisers', 'Organisers') ?>
+</ul>
+<?php if ($shown): ?>
+<h2 class="sec-title">Content</h2>
+<ul class="pm-grid">
+    <?php foreach ($shown as $key) echo $card($key, ProjectMetricsModel::WIKIS[$key], number_format($report['wikis'][$key][0]) . ' created, ' . number_format($report['wikis'][$key][1]) . ' improved'); ?>
+</ul>
+<?php endif; ?>
 
-<details class="fold"<?= !$people || $error ? ' open' : '' ?>><summary class="btn-ghost">People and targets</summary>
+<details class="fold"<?= $error ? ' open' : '' ?>><summary class="btn-ghost">Edit names and targets</summary>
 <form method="POST" class="qcard"><?= $form('save') ?>
+    <h3>Names</h3>
+    <p class="hint">One username a line. Members are already counted; add only organisers and people who are not members.</p>
     <div class="row">
-        <div class="field"><label for="organisers">Organisers’ usernames, one a line</label><textarea id="organisers" name="organisers" rows="8"><?= $h($error ? ($_POST['organisers'] ?? '') : $names(1)) ?></textarea></div>
-        <div class="field"><label for="participants">Other participants’ usernames, one a line</label><textarea id="participants" name="participants" rows="8"><?= $h($error ? ($_POST['participants'] ?? '') : $names(0)) ?></textarea></div>
+        <div class="field"><label for="organisers">Organisers</label><textarea id="organisers" name="organisers" rows="5"><?= $h($error ? ($_POST['organisers'] ?? '') : $names(1)) ?></textarea></div>
+        <div class="field"><label for="participants">Other participants</label><textarea id="participants" name="participants" rows="5"><?= $h($error ? ($_POST['participants'] ?? '') : $names(0)) ?></textarea></div>
     </div>
-    <p class="hint">Organisers count as participants too. Leave a target blank if the plan has none.</p>
-    <div class="fund-grid">
-        <?php foreach (ProjectMetricsModel::PEOPLE + ['extra_participants' => 'Participants without a username'] + ProjectMetricsModel::WIKIS as $key => $label): ?>
-        <div class="field"><label for="t-<?= $key ?>"><?= $h($key === 'extra_participants' ? $label : $label . ' target') ?></label><input type="text" inputmode="numeric" id="t-<?= $key ?>" name="targets[<?= $key ?>]" value="<?= $h($error ? ($_POST['targets'][$key] ?? '') : ($targets[$key] ?? '')) ?>"></div>
-        <?php endforeach; ?>
+    <h3>Targets</h3>
+    <div class="pm-targets">
+        <?php foreach (ProjectMetricsModel::PEOPLE as $key => $label) echo $field($key, $label);
+        foreach ($mainWikis as $key) echo $field($key, ProjectMetricsModel::WIKIS[$key]); ?>
     </div>
+    <details class="pm-more"><summary>Other wikis</summary><div class="pm-targets">
+        <?php foreach (array_diff_key(ProjectMetricsModel::WIKIS, array_flip($mainWikis)) as $key => $label) echo $field($key, $label); ?>
+    </div></details>
+    <div class="pm-targets"><?= $field('extra_participants', 'Attendees with no username') ?></div>
     <div class="qactions"><button class="btn-ok">Save</button></div>
 </form></details>
 <?php engage_footer(); ?>
