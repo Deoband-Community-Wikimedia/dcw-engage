@@ -113,7 +113,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 
 ### Project ledger
 
-Finance and owners track each funded project at `/finance/projects`.
+Each funded project has one report at `/finance/projects`, with Finance and Metrics tabs. Finance and owners track the money there.
 
 - **Project:** total approved, dates with extension history, references and a Google Drive folder link.
 - **Budget:** an amount per category before TDS (1% project, 10% staff), with the after-TDS amount, spent and remaining, and reallocations between categories.
@@ -121,7 +121,7 @@ Finance and owners track each funded project at `/finance/projects`.
 - **Expenses:** serial number, category, amounts in INR and USD, and receipt status (Pending, Uploaded to Drive or Not available). Entries are voided, never deleted. A CSV sheet can be imported.
 - **Tidy list page:** the new project form and the category list open from their own buttons.
 - **Balance:** "Available now" is money received after TDS, plus bank interest (usable on project-related activities), less spending.
-- **Project metrics** (`/admin/metrics`, owners and organisers): per project, choose the dates and press **Fetch from the wikis**. Members with a verified username are checked, and DCW contest entries (members or not) are included. Editors are people who created or improved a content page or entered a contest; participants are editors, the names listed and attendees without a username. Commons counts files uploaded. English, Arabic, Hindi, Urdu and Kashmiri Wikipedia, Commons, Wikidata and English and Urdu Wikiquote are read; the translatewiki.net figure is entered by hand. Usernames whose edits are mostly unrelated can be left out per project; they still count as participants, and their contest entries count. There is a CSV of the pages. Nothing runs on a schedule. Needs `migrations/070_project_metrics.sql`.
+- **Project metrics** (the Metrics tab of a project at `/finance/projects`, owners and organisers): choose the dates and press **Fetch from the wikis**. Members with a verified username are checked, and DCW contest entries (members or not) are included. Editors are people who created or improved a content page or entered a contest; participants are editors, the names listed and attendees without a username. Commons counts files uploaded. English, Arabic, Hindi, Urdu and Kashmiri Wikipedia, Commons, Wikidata and English and Urdu Wikiquote are read; the translatewiki.net figure is entered by hand. Usernames whose edits are mostly unrelated can be left out per project; they still count as participants, and their contest entries count. There is a CSV of the pages. Nothing runs on a schedule. Needs `migrations/070_project_metrics.sql`.
 - **Exports:** CA pack (ZIP) and WMF expense CSV.
 - **Dashboard:** finance and owners see the money of projects running today (India time). Upcoming and ended projects stay on `/finance/projects`.
 
@@ -267,7 +267,7 @@ Then visit `http://localhost:8000/`. Useful routes include:
 | `/admin/reimbursements/review`, `/admin/internet-review` | Support request review |
 | `/admin/goodies`, `/admin/assets`, `/admin/contests`, `/admin/event-cards` | Program administration |
 | `/finance` | Combined payment queue |
-| `/finance/projects` | Project ledger |
+| `/finance/projects` | Project reports |
 
 The full route list is in `includes/router.php`.
 

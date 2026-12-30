@@ -6,6 +6,11 @@ require_once __DIR__ . '/../../includes/finance_export.php';
 require_once __DIR__ . '/../../includes/finance_view.php';
 require_once __DIR__ . '/../../models/FileUploader.php';
 require_once __DIR__ . '/../../includes/mail/FinanceMail.php';
+// Metrics has its own gate: organisers and owners.
+if (($_GET['view'] ?? '') === 'metrics') {
+    require __DIR__ . '/project_metrics.php';
+    exit;
+}
 requireRole(['finance', 'owner']);
 
 $l = new FinanceLedger();
@@ -151,6 +156,7 @@ $voidForm = fn(string $kind, int $entry) => '<details><summary>Void</summary><fo
 engage_header(['page' => 'project-ledger', 'title' => $p['name'], 'wide' => true, 'back' => ['All projects', '/finance/projects']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['finflash'])) { echo '<div class="alert success">' . $h($_SESSION['finflash']) . '</div>'; unset($_SESSION['finflash']); }
+echo finance_report_tabs($id, 'finance');
 echo '<nav class="jfilter">';
 foreach ($tabs as $k => $label) echo '<a class="' . ($k === $tab ? 'on' : '') . '" href="' . $h($self . $k) . '">' . $h($label) . '</a>';
 echo '</nav>';

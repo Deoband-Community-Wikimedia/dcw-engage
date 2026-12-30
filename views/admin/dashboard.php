@@ -317,13 +317,13 @@ if ($kindTabs['feedback']['show']) $vtabs[] = [$kindTabs['feedback']['id'], $kin
 if ($showSupportTech) $vtabs[] = ['tech',     'Support & technical',  'chat',  $techTabWaiting];
 
 // Entries that open their own page instead of a panel.
-$links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards', 'funds' => '/admin/fund-requests', 'metrics' => '/admin/metrics'];
+$links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards', 'funds' => '/admin/fund-requests', 'metrics' => '/finance/projects'];
 
 // Card groups, in order. Each entry of $vtabs lands in one of them.
 if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
 if ($canRunContests)  $vtabs[] = ['contests', 'Contests', 'trophy', 0];
 if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['funds', 'Fund requests', 'card', 0];
-if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['metrics', 'Project metrics', 'trophy', 0];
+if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['metrics', 'Project reports', 'trophy', 0];
 $groups = [
     'People'    => ['review', 'people', 'membership'],
     'Programs'  => ['forms', 'scholarships', 'contests', 'events', 'metrics'],
