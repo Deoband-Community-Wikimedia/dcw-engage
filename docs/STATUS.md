@@ -73,8 +73,7 @@ Project ledger (#434):
 
 - ✅ Money in the bank can be reserved for planned activities; "available now" excludes it. Organisers can request it at `/admin/fund-requests` and are emailed the decision, with the details and next steps. Needs `migrations/067_project_reservations.sql`.
 - ✅ Fund requests come only from a running project, and one request can cover several budget lines, each decided separately. A reason is compulsory. Only lines with budget left in the project are offered.
-- ✅ Project metrics: targets and results per project, fetched from the wikis on demand, for any past dates, with Engage members included automatically. A long run carries on after a cut-off request; only en, ar, hi and ks Wikipedia, Commons, Wikidata and en and ur Wikiquote are read.
-- ⚠️ translatewiki.net returns HTTP 403 to Engage (Cloudflare check), so its figure may have to be entered by hand. Needs `migrations/070_project_metrics.sql`.
+- ✅ Project metrics: targets and results per project, for any past dates. Members’ content edits are fetched on demand; DCW contest entries are included; Commons counts uploads; translatewiki.net is entered by hand. A long run carries on after a cut-off request.
 - ✅ Each project has its own categories (Budget tab); the ledger page shows one card per project. Needs `migrations/069_project_categories.sql`.
 - ✅ Money received is entered after TDS; the available balance shows on every tab and the dashboard.
 - ✅ One Budget tab: a pre-TDS amount for every category, with after TDS, spent and remaining.

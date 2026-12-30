@@ -1,13 +1,13 @@
 <?php
 /**
- * A project's Wikimedia metrics, pulled only when an owner or organiser asks. Counts the content pages each listed
- * username created or edited between the project's dates, on every Wikimedia project and translatewiki.net.
+ * A project's Wikimedia metrics: the content pages each listed username or member created or edited between the
+ * project's dates (read from the wikis only when an owner or organiser asks), plus the entries to DCW contests.
  */
 require_once __DIR__ . '/WikiActivityModel.php';
 
 class ProjectMetricsModel
 {
-    /** The only Wikimedia wikis read, by host. translatewiki.net is read for names listed for it. */
+    /** The only wikis read for a person's edits, by host. translatewiki.net is never read: it is counted by hand. */
     public const HOSTS = [
         'en.wikipedia.org' => 'wikipedia', 'ar.wikipedia.org' => 'wikipedia', 'hi.wikipedia.org' => 'wikipedia', 'ks.wikipedia.org' => 'wikipedia', 'ur.wikipedia.org' => 'wikipedia',
         'commons.wikimedia.org' => 'commons', 'www.wikidata.org' => 'wikidata', 'en.wikiquote.org' => 'wikiquote', 'ur.wikiquote.org' => 'wikiquote',
@@ -18,9 +18,8 @@ class ProjectMetricsModel
     public const PEOPLE = ['participants' => 'Participants', 'editors' => 'Editors', 'organisers' => 'Organisers'];
     /** is_organiser holds the role: 0 a typed participant, 1 an organiser, 2 a member added from Engage. */
     private const MEMBER = 2;
-    /** Role 3: a translatewiki.net username, stored as "tw|Name" since it may also be listed as a Wikimedia one. */
-    private const TRANSLATOR = 3;
-    private const TRANSLATEWIKI = 'https://translatewiki.net';
+    /** Role 3 held translatewiki.net names, no longer used; such rows are ignored and cleared. */
+    private const RETIRED = 3;
 
     private PDO $db;
     /** @var callable(string, array): array */
@@ -60,7 +59,7 @@ class ProjectMetricsModel
 
     public function people(int $project): array
     {
-        return $this->q('SELECT * FROM project_metric_people WHERE project_id = ? ORDER BY username', [$project])->fetchAll(PDO::FETCH_ASSOC);
+        return $this->q('SELECT * FROM project_metric_people WHERE project_id = ? AND is_organiser <> ? ORDER BY username', [$project, self::RETIRED])->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function targets(int $project): array
@@ -91,22 +90,18 @@ class ProjectMetricsModel
         }
     }
 
-    /** Everyone who had joined by $to: member id => [first joined date, verified username or '']. */
+    /** Members who had joined by $to: their verified usernames, '' for a member without one. */
     private function members(string $to): array
     {
-        $rows = $this->q('SELECT m.member_id, DATE(MIN(m.joined_at)) AS joined, MAX(CASE WHEN p.username_verified_at IS NOT NULL THEN p.wikimedia_username END) AS username
-            FROM members m LEFT JOIN member_profile p ON p.member_id = m.member_id GROUP BY m.member_id HAVING joined <= ?', [$to])->fetchAll(PDO::FETCH_ASSOC);
-        $out = [];
-        foreach ($rows as $r) $out[$r['member_id']] = [$r['joined'], $r['username'] ? self::names($r['username'])[0] ?? '' : ''];
-        return $out;
+        $rows = $this->q('SELECT MAX(CASE WHEN p.username_verified_at IS NOT NULL THEN p.wikimedia_username END)
+            FROM members m LEFT JOIN member_profile p ON p.member_id = m.member_id GROUP BY m.member_id HAVING DATE(MIN(m.joined_at)) <= ?', [$to])->fetchAll(PDO::FETCH_COLUMN);
+        return array_map(fn($u) => $u ? self::names($u)[0] ?? '' : '', $rows);
     }
 
-    /** How many members joined in the period, and how many members have no verified username to check. */
-    public function memberCounts(array $project): array
+    /** How many members have no verified username, so their edits cannot be checked. */
+    public function unchecked(array $project): int
     {
-        [$from, $to] = $this->period($project);
-        $all = $this->members($to);
-        return ['joined' => count(array_filter($all, fn($m) => $m[0] >= $from)), 'unchecked' => count(array_filter($all, fn($m) => $m[1] === ''))];
+        return count(array_filter($this->members($this->period($project)[1]), fn($u) => $u === ''));
     }
 
     /** One username a line, as typed on a wiki; "User:" and underscores are tidied. */
@@ -124,21 +119,21 @@ class ProjectMetricsModel
     }
 
     /** Replaces the lists and targets. Figures already fetched for a name that stays are kept. */
-    public function save(int $project, string $participants, string $organisers, array $targets, string $translators = ''): void
+    public function save(int $project, string $participants, string $organisers, array $targets): void
     {
         $organisers = self::names($organisers);
-        $translators = array_map(fn($n) => 'tw|' . $n, self::names($translators));
-        $all = array_values(array_unique(array_merge($organisers, self::names($participants), $translators)));
+        $all = array_values(array_unique(array_merge($organisers, self::names($participants))));
         $known = array_keys(self::PEOPLE + self::WIKIS + ['extra_participants' => '', 'manual_translatewiki' => '']);
         $this->db->beginTransaction();
         try {
+            $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND is_organiser = ?', [$project, self::RETIRED]);
             foreach ($this->people($project) as $p) {
                 if ((int) $p['is_organiser'] === self::MEMBER) continue;
                 if (!in_array($p['username'], $all, true)) $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND username = ?', [$project, $p['username']]);
             }
             foreach ($all as $name) {
                 $this->q('INSERT INTO project_metric_people (project_id, username, is_organiser) VALUES (?, ?, ?)
-                          ON DUPLICATE KEY UPDATE is_organiser = VALUES(is_organiser)', [$project, $name, in_array($name, $translators, true) ? self::TRANSLATOR : (int) in_array($name, $organisers, true)]);
+                          ON DUPLICATE KEY UPDATE is_organiser = VALUES(is_organiser)', [$project, $name, (int) in_array($name, $organisers, true)]);
             }
             $this->q("DELETE FROM project_metric_targets WHERE project_id = ? AND metric NOT LIKE 'period%'", [$project]);
             foreach ($targets as $metric => $value) {
@@ -157,8 +152,8 @@ class ProjectMetricsModel
     /** Adds Engage members with a verified username, then marks everyone to be fetched again. */
     public function start(array $project): void
     {
-        $usernames = array_filter(array_column($this->members($this->period($project)[1]), 1));
-        $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND is_organiser = ?', [$project['id'], self::MEMBER]);
+        $usernames = array_filter($this->members($this->period($project)[1]));
+        $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND is_organiser IN (?, ?)', [$project['id'], self::MEMBER, self::RETIRED]);
         foreach ($usernames as $name) {
             // A name already typed in keeps its own role.
             $this->q('INSERT IGNORE INTO project_metric_people (project_id, username, is_organiser) VALUES (?, ?, ?)', [$project['id'], $name, self::MEMBER]);
@@ -169,7 +164,7 @@ class ProjectMetricsModel
 
     public function pending(int $project): int
     {
-        return (int) $this->q('SELECT COUNT(*) FROM project_metric_people WHERE project_id = ? AND fetched_at IS NULL', [$project])->fetchColumn();
+        return (int) $this->q('SELECT COUNT(*) FROM project_metric_people WHERE project_id = ? AND is_organiser <> ? AND fetched_at IS NULL', [$project, self::RETIRED])->fetchColumn();
     }
 
     /**
@@ -188,9 +183,7 @@ class ProjectMetricsModel
             // Marked before reading, so an account that kills the request is reported and not tried for ever.
             $this->q("UPDATE project_metric_people SET fetched_at = UTC_TIMESTAMP(), error = 'The fetch stopped while reading this account' WHERE project_id = ? AND username = ?",
                 [$project['id'], $p['username']]);
-            [$pages, $error] = (int) $p['is_organiser'] === self::TRANSLATOR
-                ? $this->read(substr($p['username'], 3), [self::TRANSLATEWIKI], $from, $to)
-                : $this->fetch($p['username'], $from, $to);
+            [$pages, $error] = $this->fetch($p['username'], $from, $to);
             $this->alive();
             $this->q('UPDATE project_metric_people SET fetched_at = UTC_TIMESTAMP(), error = ?, pages = ? WHERE project_id = ? AND username = ?',
                 [mb_substr($error, 0, 500), json_encode($pages, JSON_UNESCAPED_UNICODE), $project['id'], $p['username']]);
@@ -199,10 +192,7 @@ class ProjectMetricsModel
         return $this->pending((int) $project['id']);
     }
 
-    /**
-     * [ [family, "host|title", created], what went wrong ]. An edit that is not to a content page (a talk or user
-     * page) adds one ['', '', false], which makes the person an editor and counts no page.
-     */
+    /** [ [family, "host|title", created], what went wrong ]. Only content pages count. */
     private function fetch(string $username, string $from, string $to): array
     {
         try {
@@ -225,11 +215,10 @@ class ProjectMetricsModel
     {
         $pages = [];
         $failed = [];
-        $other = false;
         $content = ['commons' => [6], 'wikidata' => [0, 146]];
         foreach ($sites as $site) {
             $host = (string) parse_url($site, PHP_URL_HOST);
-            $family = $host === 'translatewiki.net' ? 'translatewiki' : self::HOSTS[$host];
+            $family = self::HOSTS[$host];
             $params = [
                 'action' => 'query', 'list' => 'usercontribs', 'ucuser' => $username, 'ucprop' => 'title|flags',
                 'uclimit' => 'max', 'ucdir' => 'newer', 'ucstart' => $from, 'ucend' => $to,
@@ -239,13 +228,7 @@ class ProjectMetricsModel
                 do {
                     $data = ($this->api)(rtrim($site, '/') . '/w/api.php', $params + $next);
                     foreach ($data['query']['usercontribs'] ?? [] as $c) {
-                        $ns = (int) ($c['ns'] ?? 0);
-                        // Translations live in many namespaces: all but talk and user pages.
-                        $counts = $family === 'translatewiki' ? $ns % 2 === 0 && $ns !== 2 : in_array($ns, $content[$family] ?? [0], true);
-                        if (!$counts) {
-                            $other = true;
-                            continue;
-                        }
+                        if (!in_array((int) ($c['ns'] ?? 0), $content[$family] ?? [0], true)) continue;   // talk, user and other pages
                         $key = $host . '|' . $c['title'];
                         $pages[$key] = [$family, $key, !empty($c['new']) || !empty($pages[$key][2])];
                     }
@@ -257,13 +240,37 @@ class ProjectMetricsModel
                 $failed[] = $host . (preg_match('/failed \((.*)\)$/s', $e->getMessage(), $why) ? ' (' . $why[1] . ')' : '');
             }
         }
-        if (!$pages && $other) $pages[''] = ['', '', false];
         return [array_values($pages), $failed ? 'Could not read ' . implode(', ', $failed) : ''];
     }
 
     /**
-     * Participants: typed names, members who joined in the period, and any member who edited in it. Editors: whoever of
-     * them made any edit. Each page counts once, and as created if anyone here created it.
+     * Entries to DCW contests in the dates, from members and non-members alike: [username, family, "host|title", created].
+     * Rejected, removed, unresolved flagged and disallowed entries are left out. An article contest counts when its
+     * run overlaps the dates, a photo by when it was uploaded.
+     */
+    private function contestEntries(string $from, string $to): array
+    {
+        $out = [];
+        $articles = $this->q("SELECT cp.username, p.wiki, p.title, p.is_new FROM contest_pages p
+            JOIN contests c ON c.id = p.contest_id
+            JOIN contest_participants cp ON cp.contest_id = p.contest_id AND cp.member_id = p.member_id
+            WHERE p.decision <> 'rejected' AND DATE(c.starts_at) <= ? AND DATE(c.ends_at) >= ?
+              AND NOT EXISTS (SELECT 1 FROM contest_blocks b WHERE b.lifted_at IS NULL AND (b.member_id = p.member_id OR b.username = cp.username)
+                  AND (b.contest_id = c.id OR (b.contest_id IS NULL AND c.ends_at > b.created_at)))", [$to, $from])->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($articles as $r) {
+            // A contest may run on a language we do not otherwise read; it still counts for its project family.
+            $family = self::HOSTS[$r['wiki']] ?? (preg_match('/\.(wikipedia|wikiquote)\.org$/', $r['wiki'], $mm) ? $mm[1] : null);
+            if ($family !== null) $out[] = [$r['username'], $family, $r['wiki'] . '|' . $r['title'], (bool) $r['is_new']];
+        }
+        $photos = $this->q("SELECT uploader, title FROM contest_photos WHERE (decision = 'kept' OR (decision = 'auto' AND flag IS NULL))
+            AND DATE(uploaded_at) BETWEEN ? AND ?", [$from, $to])->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($photos as $r) $out[] = [$r['uploader'], 'commons', 'commons.wikimedia.org|' . $r['title'], true];
+        return $out;
+    }
+
+    /**
+     * Editors: people who created or improved a content page, or entered a contest. Participants: editors, the names
+     * listed, and the number of attendees without a username. Commons counts files uploaded only. Each page counts once.
      * ['metrics' => [key => number], 'wikis' => [family => [created, improved]], 'pages' => [[family, "host|title", created]]]
      */
     public function report(array $project): array
@@ -272,30 +279,35 @@ class ProjectMetricsModel
         [$from, $to] = $this->period($project);
         $pages = $who = $edited = [];
         $organisers = 0;
+        $add = function (string $family, string $key, bool $created) use (&$pages): void {
+            if ($family === 'commons' && !$created) return;
+            $pages[$key] = [$family, $key, $created || !empty($pages[$key][2])];
+        };
         foreach ($this->people($id) as $p) {
-            $name = mb_strtolower((int) $p['is_organiser'] === self::TRANSLATOR ? substr($p['username'], 3) : $p['username']);
-            $mine = json_decode((string) $p['pages'], true) ?: [];
-            if ($mine) $edited[$name] = true;
+            $name = mb_strtolower($p['username']);
             if ((int) $p['is_organiser'] === 1) $organisers++;
-            if ($mine || (int) $p['is_organiser'] !== self::MEMBER) $who[$name] = true;
-            foreach ($mine as [$family, $key, $created]) {
-                // Figures stored from a wiki that is no longer counted are left out.
-                $host = explode('|', $key, 2)[0];
-                if ($family === 'translatewiki' || isset(self::HOSTS[$host])) $pages[$key] = [$family, $key, $created || !empty($pages[$key][2])];
+            if ((int) $p['is_organiser'] !== self::MEMBER) $who[$name] = true;
+            foreach (json_decode((string) $p['pages'], true) ?: [] as [$family, $key, $created]) {
+                // Anything stored from a page or wiki that is no longer counted is left out.
+                if (!isset(self::HOSTS[explode('|', $key, 2)[0]])) continue;
+                $edited[$name] = $who[$name] = true;
+                $add($family, $key, (bool) $created);
             }
         }
-        foreach ($this->members($to) as $memberId => [$joined, $username]) {
-            if ($joined >= $from) $who[$username !== '' ? mb_strtolower($username) : '#' . $memberId] = true;
+        $contestants = [];
+        foreach ($this->contestEntries($from, $to) as [$username, $family, $key, $created]) {
+            $name = mb_strtolower(str_replace('_', ' ', $username));
+            $edited[$name] = $who[$name] = $contestants[$name] = true;
+            $add($family, $key, $created);
         }
         $wikis = array_fill_keys(array_keys(self::WIKIS), [0, 0]);
         foreach ($pages as [$family, , $created]) $wikis[$family][$created ? 0 : 1]++;
+        $targets = $this->targets($id);
         $metrics = [
-            'participants' => count($who) + ($this->targets($id)['extra_participants'] ?? 0),
+            'participants' => count($who) + ($targets['extra_participants'] ?? 0),
             'editors' => count($edited), 'organisers' => $organisers,
         ] + array_map('array_sum', $wikis);
-        // translatewiki.net refuses automated reading at times, so a figure counted by hand takes its place.
-        $byHand = $this->targets($id)['manual_translatewiki'] ?? null;
-        if ($byHand !== null) $metrics['translatewiki'] = $byHand;
-        return ['metrics' => $metrics, 'wikis' => $wikis, 'pages' => array_values($pages)];
+        $metrics['translatewiki'] = $targets['manual_translatewiki'] ?? 0;
+        return ['metrics' => $metrics, 'wikis' => $wikis, 'pages' => array_values($pages), 'contestants' => count($contestants)];
     }
 }

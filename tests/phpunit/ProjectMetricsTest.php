@@ -3,84 +3,100 @@ require_once __DIR__ . '/../../models/ProjectMetricsModel.php';
 
 class ProjectMetricsTest extends DatabaseTestCase
 {
-    public function testCountsEachPageOnceAcrossPeople(): void
+    private function project(string $from, string $to): array
     {
-        self::$db->exec("INSERT INTO finance_projects (name, starts_on, ends_on, original_ends_on, created_by) VALUES ('P', '2026-01-01', '2026-06-30', '2026-06-30', 'f@x')");
-        $project = ['id' => (int) self::$db->lastInsertId(), 'starts_on' => '2026-01-01', 'ends_on' => '2026-06-30'];
-        $api = function (string $url, array $p): array {
+        self::$db->prepare("INSERT INTO finance_projects (name, starts_on, ends_on, original_ends_on, created_by) VALUES ('P', ?, ?, ?, 'f@x')")->execute([$from, $to, $to]);
+        return ['id' => (int) self::$db->lastInsertId(), 'starts_on' => $from, 'ends_on' => $to];
+    }
+
+    private static function wiki(array $contribs): callable
+    {
+        return function (string $url, array $p) use ($contribs): array {
+            if (strpos($url, 'translatewiki') !== false) throw new LogicException('translatewiki.net must not be read');
             if (isset($p['meta'])) {
                 if ($p['guiuser'] === 'Nobody') return ['query' => ['globaluserinfo' => ['missing' => true]]];
                 return ['query' => ['globaluserinfo' => ['merged' => [
-                    ['url' => 'https://en.wikipedia.org', 'editcount' => 5], ['url' => 'https://meta.wikimedia.org', 'editcount' => 5]]]]];
+                    ['url' => 'https://en.wikipedia.org', 'editcount' => 5], ['url' => 'https://commons.wikimedia.org', 'editcount' => 5]]]]];
             }
-            $this->assertStringNotContainsString('meta.wikimedia', $url);
-            if (strpos($url, 'translatewiki') !== false) {
-                return ['query' => ['usercontribs' => [['ns' => 8, 'title' => 'MediaWiki:Ok/ur'], ['ns' => 3, 'title' => 'User talk:X']]]];
-            }
-            $new = $p['ucuser'] === 'Asha';
-            return ['query' => ['usercontribs' => [['ns' => 0, 'title' => 'Deoband', 'new' => $new], ['ns' => 0, 'title' => 'Deoband']]]];
+            return ['query' => ['usercontribs' => $contribs[$p['ucuser']][parse_url($url, PHP_URL_HOST)] ?? []]];
         };
-        $m = new ProjectMetricsModel(self::$db, $api);
-        $m->save($project['id'], "user:bilal\nNobody\nAsha", 'Asha', ['wikipedia' => '250', 'extra_participants' => '4', 'junk' => '1'], 'Asha');
+    }
+
+    public function testCountsContentEditsAndUploadsOnly(): void
+    {
+        $project = $this->project('2026-01-01', '2026-06-30');
+        $m = new ProjectMetricsModel(self::$db, self::wiki([
+            'Asha' => ['en.wikipedia.org' => [['ns' => 0, 'title' => 'Deoband', 'new' => true]],
+                       'commons.wikimedia.org' => [['ns' => 6, 'title' => 'File:A.jpg', 'new' => true], ['ns' => 6, 'title' => 'File:Old.jpg']]],
+            'Bilal' => ['en.wikipedia.org' => [['ns' => 0, 'title' => 'Deoband'], ['ns' => 3, 'title' => 'User talk:X']]],
+            'Talker' => ['en.wikipedia.org' => [['ns' => 1, 'title' => 'Talk:Deoband']]],
+        ]));
+        $m->save($project['id'], "user:bilal\nTalker\nNobody", 'Asha', ['wikipedia' => '250', 'extra_participants' => '4', 'manual_translatewiki' => '40', 'junk' => '1']);
         $this->assertSame(0, $m->step($project, 60));
 
         $r = $m->report($project);
         $this->assertSame([1, 0], $r['wikis']['wikipedia']);
-        $this->assertSame([0, 1], $r['wikis']['translatewiki']);
-        $this->assertSame([7, 2, 1], [$r['metrics']['participants'], $r['metrics']['editors'], $r['metrics']['organisers']]);
-        $this->assertEquals(['wikipedia' => 250, 'extra_participants' => 4], array_intersect_key($m->targets($project['id']), ['wikipedia' => 1, 'extra_participants' => 1, 'junk' => 1]));
+        $this->assertSame([1, 0], $r['wikis']['commons']);
+        $this->assertSame([8, 2, 1, 40], [$r['metrics']['participants'], $r['metrics']['editors'], $r['metrics']['organisers'], $r['metrics']['translatewiki']]);
     }
 
-    public function testEngageMembersAreCounted(): void
+    public function testMembersCountOnlyWhenTheyEdit(): void
     {
-        self::$db->exec("INSERT INTO finance_projects (name, starts_on, ends_on, original_ends_on, created_by) VALUES ('Q', '2099-01-01', '2099-06-30', '2099-06-30', 'f@x')");
-        $project = ['id' => (int) self::$db->lastInsertId(), 'starts_on' => '2099-01-01', 'ends_on' => '2099-06-30'];
+        $project = $this->project('2099-01-01', '2099-06-30');
         $member = self::$db->prepare("INSERT INTO members (member_id, email, full_name, chapter, joined_at, expires_at) VALUES (?, ?, 'N', 'generic', ?, '2100-01-01')");
-        $member->execute(['M1', 'a@x.org', '2025-01-01 10:00:00']);   // old member who edits
-        $member->execute(['M2', 'b@x.org', '2026-02-01 10:00:00']);   // joined in the period, no username
-        $member->execute(['M3', 'c@x.org', '2025-01-01 10:00:00']);   // old member who does not edit
+        $member->execute(['M1', 'a@x.org', '2025-01-01 10:00:00']);
+        $member->execute(['M2', 'b@x.org', '2026-02-01 10:00:00']);
         $profile = self::$db->prepare('INSERT INTO member_profile (member_id, wikimedia_username, username_key, username_verified_at) VALUES (?, ?, ?, NOW())');
         $profile->execute(['M1', 'Editor', 'editor']);
-        $profile->execute(['M3', 'Quiet', 'quiet']);
-        $api = function (string $url, array $p): array {
-            $this->assertStringNotContainsString('translatewiki', $url);   // no target for it
-            if (isset($p['meta'])) return ['query' => ['globaluserinfo' => ['merged' => [['url' => 'https://en.wikipedia.org', 'editcount' => 1]]]]];
-            return ['query' => ['usercontribs' => $p['ucuser'] === 'Editor' ? [['ns' => 3, 'title' => 'User talk:X']] : []]];
-        };
-        $m = new ProjectMetricsModel(self::$db, $api);
-        $this->expectFuture($m, $project);
-        $m->setPeriod($project, '2026-01-01', '2026-06-30');
-        $m->start($project);
-        $this->assertSame(0, $m->step($project, 60));
-        $r = $m->report($project)['metrics'];
-        $this->assertSame([2, 1, 0], [$r['participants'], $r['editors'], $r['wikipedia']]);   // a talk edit makes an editor, not a page
-    }
-
-    public function testReconnectsAndTakesAHandCount(): void
-    {
-        self::$db->exec("INSERT INTO finance_projects (name, starts_on, ends_on, original_ends_on, created_by) VALUES ('R', '2026-01-01', '2026-06-30', '2026-06-30', 'f@x')");
-        $project = ['id' => (int) self::$db->lastInsertId(), 'starts_on' => '2026-01-01', 'ends_on' => '2026-06-30'];
-        $connect = fn() => new PDO(sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', getenv('ENGAGE_TEST_DB_HOST') ?: '127.0.0.1', getenv('ENGAGE_TEST_DB_NAME')),
-            getenv('ENGAGE_TEST_DB_USER') ?: 'root', (string) getenv('ENGAGE_TEST_DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $own = $connect();
-        $api = function () use ($own): array {
-            self::$db->exec('KILL ' . (int) $own->query('SELECT CONNECTION_ID()')->fetchColumn());   // as an idle limit would
-            throw new RuntimeException('API request to translatewiki.net failed (HTTP 403)');
-        };
-        $m = new ProjectMetricsModel($own, $api, $connect);
-        $m->save($project['id'], '', '', ['manual_translatewiki' => '40'], 'Asha');
-        $this->assertSame(0, $m->step($project, 60));
-        $this->assertStringContainsString('HTTP 403', $m->people($project['id'])[0]['error']);
-        $this->assertSame(40, $m->report($project)['metrics']['translatewiki']);
-    }
-
-    private function expectFuture(ProjectMetricsModel $m, array $project): void
-    {
+        $profile->execute(['M2', 'Quiet', 'quiet']);
+        $m = new ProjectMetricsModel(self::$db, self::wiki(['Editor' => ['en.wikipedia.org' => [['ns' => 0, 'title' => 'X']]]]));
         try {
             $m->step($project);
             $this->fail('A future period was accepted.');
         } catch (InvalidArgumentException $e) {
             $this->assertStringContainsString('future', $e->getMessage());
         }
+        $m->setPeriod($project, '2026-01-01', '2026-06-30');
+        $m->start($project);
+        $this->assertSame(0, $m->step($project, 60));
+        $r = $m->report($project)['metrics'];
+        $this->assertSame([1, 1], [$r['participants'], $r['editors']]);
+    }
+
+    public function testContestEntriesFromNonMembersCount(): void
+    {
+        $project = $this->project('2031-01-01', '2031-06-30');
+        self::$db->exec("INSERT INTO contests (slug, name, rules, wikis, starts_at, ends_at, min_new_words, min_expand_words, points_new, points_expand, created_by)
+            VALUES ('c31', 'C', 'r', 'ur.wikipedia.org', '2031-02-01', '2031-03-01', 1, 1, 1, 1, 'o@x')");
+        $contest = (int) self::$db->lastInsertId();
+        foreach (['guest', 'other'] as $key) self::$db->exec("INSERT INTO contest_participants (contest_id, member_id, username) VALUES ($contest, '$key', 'Guest_$key')");
+        self::$db->exec("INSERT INTO contest_pages (contest_id, member_id, wiki, page_id, title, is_new, words, decision) VALUES
+            ($contest, 'guest', 'ur.wikipedia.org', 1, 'New page', 1, 500, 'accepted'),
+            ($contest, 'guest', 'ur.wikipedia.org', 2, 'Older page', 0, 500, 'pending'),
+            ($contest, 'other', 'ur.wikipedia.org', 3, 'Refused', 1, 500, 'rejected')");
+        self::$db->exec("INSERT INTO contest_photos (contest_id, page_id, title, uploader, uploaded_at, bytes, width, height, thumb_url, page_url, flag, decision) VALUES
+            ($contest, 10, 'File:Good.jpg', 'Snapper', '2031-02-10', 1, 1, 1, 't', 'p', NULL, 'auto'),
+            ($contest, 11, 'File:Flagged.jpg', 'Flagged', '2031-02-10', 1, 1, 1, 't', 'p', 'small', 'auto')");
+
+        $r = (new ProjectMetricsModel(self::$db, self::wiki([])))->report($project);
+        $this->assertSame([1, 1], $r['wikis']['wikipedia']);
+        $this->assertSame([1, 0], $r['wikis']['commons']);
+        $this->assertSame([2, 2, 2], [$r['metrics']['participants'], $r['metrics']['editors'], $r['contestants']]);
+    }
+
+    public function testReconnectsAfterTheDatabaseDropsTheConnection(): void
+    {
+        $project = $this->project('2026-01-01', '2026-06-30');
+        $connect = fn() => new PDO(sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', getenv('ENGAGE_TEST_DB_HOST') ?: '127.0.0.1', getenv('ENGAGE_TEST_DB_NAME')),
+            getenv('ENGAGE_TEST_DB_USER') ?: 'root', (string) getenv('ENGAGE_TEST_DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $own = $connect();
+        $api = function () use ($own): array {
+            self::$db->exec('KILL ' . (int) $own->query('SELECT CONNECTION_ID()')->fetchColumn());   // as an idle limit would
+            throw new RuntimeException('API request to meta failed (HTTP 429)');
+        };
+        $m = new ProjectMetricsModel($own, $api, $connect);
+        $m->save($project['id'], 'Asha', '', []);
+        $this->assertSame(0, $m->step($project, 60));
+        $this->assertSame('Wikimedia could not be reached', $m->people($project['id'])[0]['error']);
     }
 }
