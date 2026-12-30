@@ -9,7 +9,7 @@ class ProjectMetricsModel
 {
     /** The only Wikimedia wikis read, by host. translatewiki.net is read for names listed for it. */
     public const HOSTS = [
-        'en.wikipedia.org' => 'wikipedia', 'ar.wikipedia.org' => 'wikipedia', 'hi.wikipedia.org' => 'wikipedia', 'ks.wikipedia.org' => 'wikipedia',
+        'en.wikipedia.org' => 'wikipedia', 'ar.wikipedia.org' => 'wikipedia', 'hi.wikipedia.org' => 'wikipedia', 'ks.wikipedia.org' => 'wikipedia', 'ur.wikipedia.org' => 'wikipedia',
         'commons.wikimedia.org' => 'commons', 'www.wikidata.org' => 'wikidata', 'en.wikiquote.org' => 'wikiquote', 'ur.wikiquote.org' => 'wikiquote',
     ];
     public const WIKIS = [
