@@ -317,15 +317,16 @@ if ($kindTabs['feedback']['show']) $vtabs[] = [$kindTabs['feedback']['id'], $kin
 if ($showSupportTech) $vtabs[] = ['tech',     'Support & technical',  'chat',  $techTabWaiting];
 
 // Entries that open their own page instead of a panel.
-$links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards', 'funds' => '/admin/fund-requests'];
+$links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards', 'funds' => '/admin/fund-requests', 'metrics' => '/admin/metrics'];
 
 // Card groups, in order. Each entry of $vtabs lands in one of them.
 if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
 if ($canRunContests)  $vtabs[] = ['contests', 'Contests', 'trophy', 0];
 if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['funds', 'Fund requests', 'card', 0];
+if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['metrics', 'Project metrics', 'trophy', 0];
 $groups = [
     'People'    => ['review', 'people', 'membership'],
-    'Programs'  => ['forms', 'scholarships', 'contests', 'events'],
+    'Programs'  => ['forms', 'scholarships', 'contests', 'events', 'metrics'],
     'Resources' => ['support', 'funds', 'assets', 'goodies', 'swag'],
     'Support'   => ['tech', 'feedback'],
 ];
@@ -335,7 +336,7 @@ $columns = [['People', 'Support'], ['Programs'], ['Resources']];
 $about = [
     'review' => 'Applications and membership requests', 'people' => 'Member list and history', 'membership' => 'Joining and renewal forms',
     'forms' => 'Program application forms', 'scholarships' => 'Scholarship forms', 'contests' => 'Wiki contests', 'events' => 'Event cards',
-    'support' => 'Reimbursements and internet', 'assets' => 'Inventory and loans', 'goodies' => 'Goodies for members', 'funds' => 'Ask for activity money', 'swag' => 'Swag forms',
+    'support' => 'Reimbursements and internet', 'assets' => 'Inventory and loans', 'goodies' => 'Goodies for members', 'funds' => 'Ask for activity money', 'metrics' => 'Targets and wiki results', 'swag' => 'Swag forms',
     'tech' => 'Member and technical queries', 'feedback' => 'Feedback forms and responses',
 ];
 $byId = array_column($vtabs, null, 0); $vtabs = []; $grouped = [];
