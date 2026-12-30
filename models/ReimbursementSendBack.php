@@ -280,16 +280,9 @@ trait ReimbursementSendBack
             $eventDate = $this->validateEditedEventDate($eventDate, $req['created_at']);
 
             // Same duplicate rule as a fresh claim, ignoring this request itself.
-            if ($eventName !== $req['event_name']) {
-                $dup = $this->db->prepare(
-                    "SELECT 1 FROM reimbursement_requests
-                     WHERE email = :email AND event_name = :event_name AND id <> :id
-                       AND status NOT IN ('Rejected', 'Discarded')"
-                );
-                $dup->execute(['email' => $req['email'], 'event_name' => $eventName, 'id' => (int) $req['id']]);
-                if ($dup->fetchColumn()) {
-                    throw new \InvalidArgumentException('You already have a request for an event with that name.');
-                }
+            if (($eventName !== $req['event_name'] || $eventDate !== $req['event_date'])
+                && $this->hasOpenOrPaidRequest($req['email'], $eventName, $eventDate, $req['id'])) {
+                throw new \InvalidArgumentException('You already have a request for an event with that name on that date.');
             }
 
             $cur = $this->db->prepare(
