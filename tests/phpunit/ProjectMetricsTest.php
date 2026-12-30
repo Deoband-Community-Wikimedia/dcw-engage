@@ -61,7 +61,7 @@ class ProjectMetricsTest extends DatabaseTestCase
         self::$db->exec("INSERT INTO finance_projects (name, starts_on, ends_on, original_ends_on, created_by) VALUES ('R', '2026-01-01', '2026-06-30', '2026-06-30', 'f@x')");
         $project = ['id' => (int) self::$db->lastInsertId(), 'starts_on' => '2026-01-01', 'ends_on' => '2026-06-30'];
         $connect = fn() => new PDO(sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', getenv('ENGAGE_TEST_DB_HOST') ?: '127.0.0.1', getenv('ENGAGE_TEST_DB_NAME')),
-            getenv('ENGAGE_TEST_DB_USER'), getenv('ENGAGE_TEST_DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            getenv('ENGAGE_TEST_DB_USER') ?: 'root', (string) getenv('ENGAGE_TEST_DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $own = $connect();
         $api = function () use ($own): array {
             self::$db->exec('KILL ' . (int) $own->query('SELECT CONNECTION_ID()')->fetchColumn());   // as an idle limit would
