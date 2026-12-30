@@ -613,5 +613,3 @@ body.admin .top-tabs .vtabs:has(.vsub)::after { content: ""; order: 1; flex-basi
 .pm-targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .pm-targets label { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; font-size: 13px; font-weight: 600; }
 .pm-targets input { width: 100%; box-sizing: border-box; margin: 0; padding: 9px 10px; font: inherit; font-weight: 400; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
-.pm-more { margin-bottom: 10px; }
-.pm-more summary { cursor: pointer; margin-bottom: 10px; color: var(--primary); font-weight: 600; }

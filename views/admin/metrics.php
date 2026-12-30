@@ -25,16 +25,21 @@ if ($project && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     try {
         if ($action === 'save') {
-            $m->save($id, (string) ($_POST['participants'] ?? ''), (string) ($_POST['organisers'] ?? ''), (array) ($_POST['targets'] ?? []));
+            $m->save($id, (string) ($_POST['participants'] ?? ''), (string) ($_POST['organisers'] ?? ''), (array) ($_POST['targets'] ?? []), (string) ($_POST['translators'] ?? ''));
             $_SESSION['metricflash'] = 'Saved.';
-        } elseif ($action === 'start' || $action === 'step') {
+        } elseif (in_array($action, ['start', 'resume', 'step'], true)) {
             set_time_limit(180);
+            ignore_user_abort(true);
             if ($action === 'start') {
                 $m->setPeriod($project, (string) ($_POST['from'] ?? ''), (string) ($_POST['to'] ?? ''));
                 $m->start($project);
             }
             // Only the button starts a fetch; the follow-up requests carry on only while this is set.
-            if ($action === 'start' || !empty($_SESSION['metricrun'][$id])) $_SESSION['metricrun'][$id] = $m->step($project) > 0;
+            if ($action !== 'step' || !empty($_SESSION['metricrun'][$id])) {
+                // Set before reading: if this request is cut off, opening the page again carries on.
+                $_SESSION['metricrun'][$id] = true;
+                $_SESSION['metricrun'][$id] = $m->step($project, 15) > 0;
+            }
         }
         header('Location: ' . $self);
         exit;
@@ -84,8 +89,6 @@ $card = function (string $key, string $label, string $note = '') use ($h, $repor
 $shown = array_filter(array_keys(ProjectMetricsModel::WIKIS), fn($k) => isset($targets[$k]) || $report['metrics'][$k]);
 $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type="text" inputmode="numeric" name="targets[' . $key . ']" value="'
     . $h($error ? ($_POST['targets'][$key] ?? '') : ($targets[$key] ?? '')) . '"></label>';
-$main = ['wikipedia', 'commons', 'wikidata'];
-$mainWikis = array_filter(array_keys(ProjectMetricsModel::WIKIS), fn($k) => in_array($k, $main, true) || isset($targets[$k]));
 ?>
 <p class="fund-projects">Project: <?php foreach ($projects as $pid => $p): ?>
     <a href="/admin/metrics?project=<?= (int) $pid ?>"<?= (int) $pid === $id ? ' aria-current="true"' : '' ?>><?= $h($p['name']) ?></a>
@@ -102,12 +105,15 @@ $mainWikis = array_filter(array_keys(ProjectMetricsModel::WIKIS), fn($k) => in_a
     <button class="btn-ok">Fetch from the wikis</button>
     <?php if ($report['pages']): ?><a class="btn-ghost" href="<?= $h($self) ?>&amp;csv=1">Page list (CSV)</a><?php endif; ?>
 </form>
-<p class="hint"><?= $fetched ? 'Last fetched ' . $h(finance_day(substr(max($fetched), 0, 10))) . '.' : ($people ? 'Nothing fetched yet.' : 'No usernames to look up yet: they come from members with a verified username, or from the names listed below.') ?> Engage members are included automatically.<?= $counts['unchecked'] ? ' ' . $counts['unchecked'] . ($counts['unchecked'] === 1 ? ' member has' : ' members have') . ' no verified username, so edits cannot be checked.' : '' ?></p>
-<?php if ($fetched && $pending): ?><p class="hint"><strong><?= $pending ?> not fetched yet.</strong> Fetch again to include them.</p><?php endif; ?>
+<p class="hint"><?= $fetched ? 'Last fetched ' . $h(finance_day(substr(max($fetched), 0, 10))) . '.' : ($people ? 'Nothing fetched yet.' : 'No usernames to look up yet: they come from members with a verified username, or from the names listed below.') ?> Engage members are included automatically. Counts English, Arabic, Hindi and Kashmiri Wikipedia, Commons, Wikidata, and English and Urdu Wikiquote.<?= $counts['unchecked'] ? ' ' . $counts['unchecked'] . ($counts['unchecked'] === 1 ? ' member has' : ' members have') . ' no verified username, so edits cannot be checked.' : '' ?></p>
+<?php if ($fetched && $pending): ?>
+<form method="POST" class="alert"><?= $form('resume') ?><strong><?= $pending ?> of <?= count($people) ?> people have not been read, so the figures below are too low.</strong>
+    <button class="btn-ok">Read the remaining <?= $pending ?></button></form>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php $bad = array_filter($people, fn($p) => $p['error'] !== ''); if ($bad): ?>
-<div class="alert error">The figures are incomplete for:<?php foreach ($bad as $p) echo '<br>' . $h($p['username'] . ': ' . $p['error']); ?></div>
+<div class="alert error">The figures are incomplete for:<?php foreach ($bad as $p) echo '<br>' . $h(str_replace('tw|', 'translatewiki: ', $p['username']) . ': ' . $p['error']); ?></div>
 <?php endif; ?>
 
 <h2 class="sec-title">People</h2>
@@ -130,16 +136,17 @@ $mainWikis = array_filter(array_keys(ProjectMetricsModel::WIKIS), fn($k) => in_a
     <div class="row">
         <div class="field"><label for="organisers">Organisers</label><textarea id="organisers" name="organisers" rows="5"><?= $h($error ? ($_POST['organisers'] ?? '') : $names(1)) ?></textarea></div>
         <div class="field"><label for="participants">Other participants</label><textarea id="participants" name="participants" rows="5"><?= $h($error ? ($_POST['participants'] ?? '') : $names(0)) ?></textarea></div>
+        <div class="field"><label for="translators">translatewiki.net usernames</label><textarea id="translators" name="translators" rows="5"><?= $h($error ? ($_POST['translators'] ?? '') : str_replace('tw|', '', $names(3))) ?></textarea></div>
     </div>
     <h3>Targets</h3>
     <div class="pm-targets">
-        <?php foreach (ProjectMetricsModel::PEOPLE as $key => $label) echo $field($key, $label);
-        foreach ($mainWikis as $key) echo $field($key, ProjectMetricsModel::WIKIS[$key]); ?>
+        <?php foreach (ProjectMetricsModel::PEOPLE + ProjectMetricsModel::WIKIS as $key => $label) echo $field($key, $label); ?>
     </div>
-    <details class="pm-more"><summary>Other wikis</summary><div class="pm-targets">
-        <?php foreach (array_diff_key(ProjectMetricsModel::WIKIS, array_flip($mainWikis)) as $key => $label) echo $field($key, $label); ?>
-    </div></details>
-    <div class="pm-targets"><?= $field('extra_participants', 'Attendees with no username') ?></div>
+    <h3>Counted by hand</h3>
+    <div class="pm-targets">
+        <?= $field('extra_participants', 'Attendees with no username') ?>
+        <?= $field('manual_translatewiki', 'Translatewiki messages') ?>
+    </div>
     <div class="qactions"><button class="btn-ok">Save</button></div>
 </form></details>
 <?php engage_footer(); ?>
