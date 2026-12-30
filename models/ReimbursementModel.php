@@ -69,28 +69,18 @@ class ReimbursementModel {
         return trim(preg_replace('/\s+/u', ' ', (string) $name));
     }
 
-    /** True if this email already has a non-Rejected, non-Discarded request for THIS event name specifically. */
-    public function hasOpenOrPaidRequest($email, $eventName) {
-        $email = strtolower(trim($email));
-        $eventName = self::normalizeEventName($eventName);
-
+    /**
+     * True if this email already has a claim (not Rejected or Discarded) for this event: the same name AND date,
+     * since a recurring event keeps its name. $exceptId leaves out the claim being edited.
+     */
+    public function hasOpenOrPaidRequest($email, $eventName, $eventDate, $exceptId = 0) {
         $stmt = $this->db->prepare(
-            "SELECT 1 FROM reimbursement_requests
-             WHERE email = :email AND event_name = :event_name
-               AND status NOT IN ('Rejected', 'Discarded')"
-        );
-        $stmt->execute(['email' => $email, 'event_name' => $eventName]);
-        if ($stmt->fetchColumn()) {
-            return true;
-        }
-
-        $others = $this->db->prepare(
             "SELECT event_name FROM reimbursement_requests
-             WHERE email = :email AND status NOT IN ('Rejected', 'Discarded')"
+             WHERE email = :email AND event_date = :event_date AND id <> :id AND status NOT IN ('Rejected', 'Discarded')"
         );
-        $others->execute(['email' => $email]);
-        $wanted = mb_strtolower($eventName);
-        foreach ($others->fetchAll(PDO::FETCH_COLUMN) as $existing) {
+        $stmt->execute(['email' => strtolower(trim($email)), 'event_date' => $eventDate, 'id' => (int) $exceptId]);
+        $wanted = mb_strtolower(self::normalizeEventName($eventName));
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $existing) {
             if (mb_strtolower(self::normalizeEventName($existing)) === $wanted) {
                 return true;
             }

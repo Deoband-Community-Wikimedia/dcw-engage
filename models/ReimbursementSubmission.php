@@ -84,15 +84,15 @@ trait ReimbursementSubmission
         $trackingId = $this->isFreeTrackingId($reservedId) ? $reservedId : $this->generateTrackingId();
 
         // Check-then-insert is not safe on its own.
-        $lockName = 'reimb_' . md5(strtolower(trim($email)) . '|' . mb_strtolower($eventName));
+        $lockName = 'reimb_' . md5(strtolower(trim($email)) . '|' . mb_strtolower($eventName) . '|' . $eventDate);
         $gotLock = (int) $this->db->query('SELECT GET_LOCK(' . $this->db->quote($lockName) . ', 10)')->fetchColumn();
         if ($gotLock !== 1) {
             throw new \RuntimeException('Could not take the duplicate-claim lock for ' . $lockName);
         }
 
         try {
-            if ($this->hasOpenOrPaidRequest($email, $eventName)) {
-                throw new \InvalidArgumentException('You already have a reimbursement request registered for "' . $eventName . '".');
+            if ($this->hasOpenOrPaidRequest($email, $eventName, $eventDate)) {
+                throw new \InvalidArgumentException('You already have a reimbursement request registered for "' . $eventName . '" on that date.');
             }
             return $this->insertRequest($trackingId, $email, $applicantName, $eventName, $eventDate, $method,
                 $totalPaise, $upiId, $bankAccountName, $bankAccountNumberEnc, $bankIfsc, $lineItems);

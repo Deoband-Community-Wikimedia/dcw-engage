@@ -68,6 +68,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 - Dashboard with memberships, draft and past applications, open programs, points and services.
 - Profile and Wikimedia username, "My Wikimedia activity", membership card, certificates (if configured) and applications history.
 - Points, goodies, Internet Support, reimbursements, gadgets, contests, support conversations and technical problem reports (below).
+- **Repeat events:** one reimbursement claim per member for each event name and date, so a recurring event can be claimed every time it is held.
 
 ### Points and goodies
 

@@ -31,6 +31,15 @@ final class ReimbursementTest extends DatabaseTestCase
         $this->file('Wiki   Meetup');
     }
 
+    public function testRecurringEventCanBeClaimedForAnotherDate(): void
+    {
+        $yesterday = (new DateTimeImmutable('yesterday', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+        $this->file('Mehfil-e-Wiki', 10000, ['method' => 'upi', 'upi_id' => 'test@bank'], $yesterday);
+        $this->assertNotEmpty($this->file('Mehfil-e-Wiki')['id']);
+        $this->expectException(InvalidArgumentException::class);
+        $this->file('mehfil-e-wiki', 10000, ['method' => 'upi', 'upi_id' => 'test@bank'], $yesterday);
+    }
+
     public function testUpiHasALimit(): void
     {
         $this->expectException(InvalidArgumentException::class);

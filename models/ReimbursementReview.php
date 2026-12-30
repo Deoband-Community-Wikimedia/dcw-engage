@@ -94,7 +94,7 @@ trait ReimbursementReview
         $this->db->beginTransaction();
         try {
             $find = $this->db->prepare(
-                "SELECT id, email, event_name FROM reimbursement_requests
+                "SELECT id, email, event_name, event_date FROM reimbursement_requests
                  WHERE id = :id AND status IN ('Submitted', 'Under Review', 'Payment Failed', 'Info Requested')
                  FOR UPDATE"
             );
@@ -111,17 +111,8 @@ trait ReimbursementReview
                 return ['old' => $old, 'new' => $newName, 'changed' => false];
             }
 
-            // The same member's other open requests, compared the same way as hasOpenOrPaidRequest().
-            $others = $this->db->prepare(
-                "SELECT event_name FROM reimbursement_requests
-                 WHERE email = :email AND id <> :id AND status NOT IN ('Rejected', 'Discarded')"
-            );
-            $others->execute(['email' => $req['email'], 'id' => (int) $req['id']]);
-            $wanted = mb_strtolower($newName);
-            foreach ($others->fetchAll(\PDO::FETCH_COLUMN) as $existing) {
-                if (mb_strtolower(self::normalizeEventName($existing)) === $wanted) {
-                    throw new \InvalidArgumentException('This applicant already has another request for "' . $newName . '".');
-                }
+            if ($this->hasOpenOrPaidRequest($req['email'], $newName, $req['event_date'], $req['id'])) {
+                throw new \InvalidArgumentException('This applicant already has another request for "' . $newName . '" on that date.');
             }
 
             $up = $this->db->prepare("UPDATE reimbursement_requests SET event_name = :n WHERE id = :id");

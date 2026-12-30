@@ -138,6 +138,7 @@ Audit follow-up (#314) and one shared layout (#255):
 - ✅ Dashboard "Waiting longest" list for applications; Event cards action on the title line.
 - ✅ Error pages (`engage_error()`) instead of bare `die()` text in views.
 - ✅ Submit tokens are signed, so long queues no longer lose them.
+- ✅ A recurring event can be claimed again: a claim is a duplicate only when both the event name and the event date match.
 - ✅ Reimbursement five-day window uses the claim timezone, not UTC.
 - ✅ Member ID changes move all of the member's records; renewal of more than one chapter; payout correction after a failed payment.
 - ✅ Email preview, document type for attachment names, and the bulk email queue.

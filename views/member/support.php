@@ -218,8 +218,8 @@ if ($action === 'submit_reimbursement' && $type === 'reimbursement') {
             $preError = "Reimbursements are only permissible for events that are DCW-aligned, DCW-organised, or DCW-associated.";
         } elseif ($eventName === '') {
             $preError = "Please enter the event name.";
-        } elseif ($reimbursementModel->hasOpenOrPaidRequest($verifiedEmail, $eventName)) {
-            $preError = "You already have a reimbursement request registered for \"" . $eventName . "\".";
+        } elseif ($reimbursementModel->hasOpenOrPaidRequest($verifiedEmail, $eventName, $eventDate)) {
+            $preError = "You already have a reimbursement request registered for \"" . $eventName . "\" on that date.";
         }
 
         require_once __DIR__ . '/../../models/FileUploader.php';
