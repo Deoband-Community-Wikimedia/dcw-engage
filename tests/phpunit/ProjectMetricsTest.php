@@ -82,6 +82,7 @@ class ProjectMetricsTest extends DatabaseTestCase
         $m->step($project, 60);
         $this->assertSame(1, $m->report($project)['metrics']['wikipedia']);
         $this->assertContains('Busy', array_column($m->people($project['id']), 'username'));   // still left out after a fetch
+        $this->assertSame(3, $m->report($project)['metrics']['participants']);   // Asha, Lead, and Busy who is only left out
     }
 
     public function testContestEntriesFromNonMembersCount(): void

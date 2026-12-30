@@ -121,7 +121,7 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
 
 <h2 class="sec-title">People</h2>
 <ul class="pm-grid">
-    <?= $card('participants', 'Participants', 'Editors, listed names and attendees') ?>
+    <?= $card('participants', 'Participants', 'Editors, listed and left-out names, and attendees') ?>
     <?= $card('editors', 'Editors', $report['contestants'] ? $report['contestants'] . ' through contests' : '') ?>
     <?= $card('organisers', 'Organisers') ?>
 </ul>
@@ -144,7 +144,7 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
         <div class="field"><label for="participants">Other participants</label><textarea id="participants" name="participants" rows="5"><?= $h($error ? ($_POST['participants'] ?? '') : $names(0)) ?></textarea></div>
     </div>
     <div class="field"><label for="leave_out">Leave out of wiki reading</label><textarea id="leave_out" name="leave_out" rows="4"><?= $h($error ? ($_POST['leave_out'] ?? '') : $list(fn($r) => $r >= $leftOut)) ?></textarea>
-        <span class="hint">Usernames whose edits are mostly unrelated to this project, one a line. Their contest entries still count. Fetch again after taking a name off.</span></div>
+        <span class="hint">Usernames whose edits are mostly unrelated to this project, one a line. They still count as participants, and their contest entries count. Fetch again after taking a name off.</span></div>
     <h3>Targets</h3>
     <div class="pm-targets">
         <?php foreach (ProjectMetricsModel::PEOPLE + ProjectMetricsModel::WIKIS as $key => $label) echo $field($key, $label); ?>

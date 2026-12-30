@@ -276,7 +276,7 @@ class ProjectMetricsModel
 
     /**
      * Editors: people who created or improved a content page, or entered a contest. Participants: editors, the names
-     * listed, and the number of attendees without a username. Commons counts files uploaded only. Each page counts once.
+     * listed or left out, and the number of attendees without a username. Commons counts files uploaded only. Each page counts once.
      * ['metrics' => [key => number], 'wikis' => [family => [created, improved]], 'pages' => [[family, "host|title", created]]]
      */
     public function report(array $project): array
@@ -293,8 +293,9 @@ class ProjectMetricsModel
             $name = mb_strtolower($p['username']);
             $role = (int) $p['is_organiser'] % self::LEFT_OUT;
             if ($role === 1) $organisers++;
-            if ($role !== self::MEMBER) $who[$name] = true;
-            if ((int) $p['is_organiser'] >= self::LEFT_OUT) continue;   // their own edits do not count
+            $leftOut = (int) $p['is_organiser'] >= self::LEFT_OUT;
+            if ($leftOut || $role !== self::MEMBER) $who[$name] = true;   // left out of reading, still took part
+            if ($leftOut) continue;
             foreach (json_decode((string) $p['pages'], true) ?: [] as [$family, $key, $created]) {
                 // Anything stored from a page or wiki that is no longer counted is left out.
                 if (!isset(self::HOSTS[explode('|', $key, 2)[0]])) continue;
