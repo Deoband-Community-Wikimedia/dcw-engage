@@ -121,6 +121,7 @@ Pull requests #347 to #357:
 - ✅ Live preview for email a member, PDF and chosen recipients for bulk email, and two-factor sign-in for staff (#347).
 - ✅ Content-Security-Policy with a script nonce, a report endpoint and a markup lint (#348).
 - ✅ Live preview is rate-limited (#349); repeated 404 log lines are sampled (#350).
+- ✅ PHPMailer is at 7.5.3, clearing the advisory that failed `composer audit`.
 - ✅ CI runs the browser checks (#351), composer audit (#352), PHPStan (#355) and the end-to-end scripts (#357).
 - ✅ New application uploads carry the tracking ID (#353).
 - ✅ Public forms show server-side errors under each field, with a summary (#354).

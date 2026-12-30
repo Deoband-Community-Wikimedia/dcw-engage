@@ -170,7 +170,7 @@ Staff join by emailed invitation. Owners manage roles and chapter assignments at
 
 - PHP 8.2 or newer, using PDO
 - MySQL 8.0+ or MariaDB 10.4+
-- Composer dependencies: PHPMailer for email and mPDF for PDF generation
+- Composer dependencies: PHPMailer (7.5.2 or newer, for its security fixes) for email and mPDF for PDF generation
 - HTML, CSS, and vanilla JavaScript; a PHP front controller handles application routes
 - One shared page frame, menu and stylesheet for public, member, admin and finance pages (see [docs/UI.md](docs/UI.md)). Signed-in pages get a side menu and an accessibility script (`assets/js/a11y.js`).
 - Apache with `mod_rewrite` and `.htaccess` support for the provided rewrite and access-control rules
