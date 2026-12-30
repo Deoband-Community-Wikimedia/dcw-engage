@@ -25,7 +25,7 @@ if ($project && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     try {
         if ($action === 'save') {
-            $m->save($id, (string) ($_POST['participants'] ?? ''), (string) ($_POST['organisers'] ?? ''), (array) ($_POST['targets'] ?? []), (string) ($_POST['translators'] ?? ''));
+            $m->save($id, (string) ($_POST['participants'] ?? ''), (string) ($_POST['organisers'] ?? ''), (array) ($_POST['targets'] ?? []));
             $_SESSION['metricflash'] = 'Saved.';
         } elseif (in_array($action, ['start', 'resume', 'step'], true)) {
             set_time_limit(180);
@@ -75,7 +75,7 @@ $targets = $m->targets($id);
 $pending = $m->pending($id);
 $fetched = array_filter(array_column($people, 'fetched_at'));
 [$from, $to] = $m->period($project);
-$counts = $m->memberCounts($project);
+$unchecked = $m->unchecked($project);
 $names = fn(int $role) => implode("\n", array_column(array_filter($people, fn($p) => (int) $p['is_organiser'] === $role), 'username'));
 $running = $pending > 0 && !empty($_SESSION['metricrun'][$id]);
 $form = fn(string $action) => CSRF::getInputField() . '<input type="hidden" name="project" value="' . $id . '"><input type="hidden" name="action" value="' . $action . '">';
@@ -105,7 +105,7 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
     <button class="btn-ok">Fetch from the wikis</button>
     <?php if ($report['pages']): ?><a class="btn-ghost" href="<?= $h($self) ?>&amp;csv=1">Page list (CSV)</a><?php endif; ?>
 </form>
-<p class="hint"><?= $fetched ? 'Last fetched ' . $h(finance_day(substr(max($fetched), 0, 10))) . '.' : ($people ? 'Nothing fetched yet.' : 'No usernames to look up yet: they come from members with a verified username, or from the names listed below.') ?> Engage members are included automatically. Counts English, Arabic, Hindi and Kashmiri Wikipedia, Commons, Wikidata, and English and Urdu Wikiquote.<?= $counts['unchecked'] ? ' ' . $counts['unchecked'] . ($counts['unchecked'] === 1 ? ' member has' : ' members have') . ' no verified username, so edits cannot be checked.' : '' ?></p>
+<p class="hint"><?= $fetched ? 'Last fetched ' . $h(finance_day(substr(max($fetched), 0, 10))) . '.' : ($people ? 'Nothing fetched yet.' : 'No usernames to look up yet: they come from members with a verified username, or from the names listed below.') ?> Members’ edits are checked automatically and contest entries are included. Reads English, Arabic, Hindi, Urdu and Kashmiri Wikipedia, Commons, Wikidata, and English and Urdu Wikiquote.<?= $unchecked ? ' ' . $unchecked . ($unchecked === 1 ? ' member has' : ' members have') . ' no verified username, so edits cannot be checked.' : '' ?></p>
 <?php if ($fetched && $pending): ?>
 <form method="POST" class="alert"><?= $form('resume') ?><strong><?= $pending ?> of <?= count($people) ?> people have not been read, so the figures below are too low.</strong>
     <button class="btn-ok">Read the remaining <?= $pending ?></button></form>
@@ -113,30 +113,32 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
 <?php endif; ?>
 
 <?php $bad = array_filter($people, fn($p) => $p['error'] !== ''); if ($bad): ?>
-<div class="alert error">The figures are incomplete for:<?php foreach ($bad as $p) echo '<br>' . $h(str_replace('tw|', 'translatewiki: ', $p['username']) . ': ' . $p['error']); ?></div>
+<div class="alert error">The figures are incomplete for:<?php foreach ($bad as $p) echo '<br>' . $h($p['username'] . ': ' . $p['error']); ?></div>
 <?php endif; ?>
 
 <h2 class="sec-title">People</h2>
 <ul class="pm-grid">
-    <?= $card('participants', 'Participants', $counts['joined'] . ' joined as members in this period') ?>
-    <?= $card('editors', 'Editors') ?>
+    <?= $card('participants', 'Participants', 'Editors, listed names and attendees') ?>
+    <?= $card('editors', 'Editors', $report['contestants'] ? $report['contestants'] . ' through contests' : '') ?>
     <?= $card('organisers', 'Organisers') ?>
 </ul>
 <?php if ($shown): ?>
 <h2 class="sec-title">Content</h2>
 <ul class="pm-grid">
-    <?php foreach ($shown as $key) echo $card($key, ProjectMetricsModel::WIKIS[$key], number_format($report['wikis'][$key][0]) . ' created, ' . number_format($report['wikis'][$key][1]) . ' improved'); ?>
+    <?php foreach ($shown as $key) echo $card($key, ProjectMetricsModel::WIKIS[$key], match ($key) {
+        'commons' => 'Files uploaded', 'translatewiki' => 'Entered by hand',
+        default => number_format($report['wikis'][$key][0]) . ' created, ' . number_format($report['wikis'][$key][1]) . ' improved',
+    }); ?>
 </ul>
 <?php endif; ?>
 
 <details class="fold"<?= $error ? ' open' : '' ?>><summary class="btn-ghost">Edit names and targets</summary>
 <form method="POST" class="qcard"><?= $form('save') ?>
     <h3>Names</h3>
-    <p class="hint">One username a line. Members are already counted; add only organisers and people who are not members.</p>
+    <p class="hint">One username a line. Members who edit are counted already. List organisers and anyone else who took part.</p>
     <div class="row">
         <div class="field"><label for="organisers">Organisers</label><textarea id="organisers" name="organisers" rows="5"><?= $h($error ? ($_POST['organisers'] ?? '') : $names(1)) ?></textarea></div>
         <div class="field"><label for="participants">Other participants</label><textarea id="participants" name="participants" rows="5"><?= $h($error ? ($_POST['participants'] ?? '') : $names(0)) ?></textarea></div>
-        <div class="field"><label for="translators">translatewiki.net usernames</label><textarea id="translators" name="translators" rows="5"><?= $h($error ? ($_POST['translators'] ?? '') : str_replace('tw|', '', $names(3))) ?></textarea></div>
     </div>
     <h3>Targets</h3>
     <div class="pm-targets">
