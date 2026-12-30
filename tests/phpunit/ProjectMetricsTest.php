@@ -11,7 +11,7 @@ class ProjectMetricsTest extends DatabaseTestCase
             if (isset($p['meta'])) {
                 if ($p['guiuser'] === 'Nobody') return ['query' => ['globaluserinfo' => ['missing' => true]]];
                 return ['query' => ['globaluserinfo' => ['merged' => [
-                    ['url' => 'https://ur.wikipedia.org', 'editcount' => 5], ['url' => 'https://meta.wikimedia.org', 'editcount' => 5]]]]];
+                    ['url' => 'https://en.wikipedia.org', 'editcount' => 5], ['url' => 'https://meta.wikimedia.org', 'editcount' => 5]]]]];
             }
             $this->assertStringNotContainsString('meta.wikimedia', $url);
             if (strpos($url, 'translatewiki') !== false) {
@@ -21,7 +21,7 @@ class ProjectMetricsTest extends DatabaseTestCase
             return ['query' => ['usercontribs' => [['ns' => 0, 'title' => 'Deoband', 'new' => $new], ['ns' => 0, 'title' => 'Deoband']]]];
         };
         $m = new ProjectMetricsModel(self::$db, $api);
-        $m->save($project['id'], "user:bilal\nNobody\nAsha", 'Asha', ['wikipedia' => '250', 'extra_participants' => '4', 'junk' => '1']);
+        $m->save($project['id'], "user:bilal\nNobody\nAsha", 'Asha', ['wikipedia' => '250', 'extra_participants' => '4', 'junk' => '1'], 'Asha');
         $this->assertSame(0, $m->step($project, 60));
 
         $r = $m->report($project);
@@ -43,8 +43,9 @@ class ProjectMetricsTest extends DatabaseTestCase
         $profile->execute(['M1', 'Editor', 'editor']);
         $profile->execute(['M3', 'Quiet', 'quiet']);
         $api = function (string $url, array $p): array {
-            if (isset($p['meta'])) return ['query' => ['globaluserinfo' => ['merged' => []]]];
-            return ['query' => ['usercontribs' => $p['ucuser'] === 'Editor' ? [['ns' => 8, 'title' => 'MediaWiki:Ok/ur']] : []]];
+            $this->assertStringNotContainsString('translatewiki', $url);   // no target for it
+            if (isset($p['meta'])) return ['query' => ['globaluserinfo' => ['merged' => [['url' => 'https://en.wikipedia.org', 'editcount' => 1]]]]];
+            return ['query' => ['usercontribs' => $p['ucuser'] === 'Editor' ? [['ns' => 3, 'title' => 'User talk:X']] : []]];
         };
         $m = new ProjectMetricsModel(self::$db, $api);
         $this->expectFuture($m, $project);
@@ -52,7 +53,25 @@ class ProjectMetricsTest extends DatabaseTestCase
         $m->start($project);
         $this->assertSame(0, $m->step($project, 60));
         $r = $m->report($project)['metrics'];
-        $this->assertSame([2, 1], [$r['participants'], $r['editors']]);
+        $this->assertSame([2, 1, 0], [$r['participants'], $r['editors'], $r['wikipedia']]);   // a talk edit makes an editor, not a page
+    }
+
+    public function testReconnectsAndTakesAHandCount(): void
+    {
+        self::$db->exec("INSERT INTO finance_projects (name, starts_on, ends_on, original_ends_on, created_by) VALUES ('R', '2026-01-01', '2026-06-30', '2026-06-30', 'f@x')");
+        $project = ['id' => (int) self::$db->lastInsertId(), 'starts_on' => '2026-01-01', 'ends_on' => '2026-06-30'];
+        $connect = fn() => new PDO(sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', getenv('ENGAGE_TEST_DB_HOST') ?: '127.0.0.1', getenv('ENGAGE_TEST_DB_NAME')),
+            getenv('ENGAGE_TEST_DB_USER') ?: 'root', (string) getenv('ENGAGE_TEST_DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $own = $connect();
+        $api = function () use ($own): array {
+            self::$db->exec('KILL ' . (int) $own->query('SELECT CONNECTION_ID()')->fetchColumn());   // as an idle limit would
+            throw new RuntimeException('API request to translatewiki.net failed (HTTP 403)');
+        };
+        $m = new ProjectMetricsModel($own, $api, $connect);
+        $m->save($project['id'], '', '', ['manual_translatewiki' => '40'], 'Asha');
+        $this->assertSame(0, $m->step($project, 60));
+        $this->assertStringContainsString('HTTP 403', $m->people($project['id'])[0]['error']);
+        $this->assertSame(40, $m->report($project)['metrics']['translatewiki']);
     }
 
     private function expectFuture(ProjectMetricsModel $m, array $project): void

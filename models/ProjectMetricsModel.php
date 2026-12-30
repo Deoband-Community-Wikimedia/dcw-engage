@@ -7,24 +7,30 @@ require_once __DIR__ . '/WikiActivityModel.php';
 
 class ProjectMetricsModel
 {
-    /** Wiki families in the order the grant report lists them. */
+    /** The only Wikimedia wikis read, by host. translatewiki.net is read for names listed for it. */
+    public const HOSTS = [
+        'en.wikipedia.org' => 'wikipedia', 'ar.wikipedia.org' => 'wikipedia', 'hi.wikipedia.org' => 'wikipedia', 'ks.wikipedia.org' => 'wikipedia',
+        'commons.wikimedia.org' => 'commons', 'www.wikidata.org' => 'wikidata', 'en.wikiquote.org' => 'wikiquote', 'ur.wikiquote.org' => 'wikiquote',
+    ];
     public const WIKIS = [
-        'wikipedia' => 'Wikipedia', 'commons' => 'Wikimedia Commons', 'wikidata' => 'Wikidata', 'wiktionary' => 'Wiktionary',
-        'wikisource' => 'Wikisource', 'incubator' => 'Wikimedia Incubator', 'translatewiki' => 'Translatewiki', 'mediawiki' => 'MediaWiki',
-        'wikiquote' => 'Wikiquote', 'wikivoyage' => 'Wikivoyage', 'wikibooks' => 'Wikibooks', 'wikiversity' => 'Wikiversity',
-        'wikinews' => 'Wikinews', 'wikispecies' => 'Wikispecies', 'wikifunctions' => 'Wikifunctions',
+        'wikipedia' => 'Wikipedia', 'commons' => 'Wikimedia Commons', 'wikidata' => 'Wikidata', 'wikiquote' => 'Wikiquote', 'translatewiki' => 'Translatewiki',
     ];
     public const PEOPLE = ['participants' => 'Participants', 'editors' => 'Editors', 'organisers' => 'Organisers'];
     /** is_organiser holds the role: 0 a typed participant, 1 an organiser, 2 a member added from Engage. */
     private const MEMBER = 2;
+    /** Role 3: a translatewiki.net username, stored as "tw|Name" since it may also be listed as a Wikimedia one. */
+    private const TRANSLATOR = 3;
     private const TRANSLATEWIKI = 'https://translatewiki.net';
 
     private PDO $db;
     /** @var callable(string, array): array */
     private $api;
+    /** @var ?callable(): PDO */
+    private $reconnect;
 
-    public function __construct(?PDO $db = null, ?callable $api = null)
+    public function __construct(?PDO $db = null, ?callable $api = null, ?callable $reconnect = null)
     {
+        $this->reconnect = $reconnect ?? ($db ? null : [DB::class, 'reconnect']);
         $this->db = $db ?? DB::getInstance()->getConnection();
         if (!$api) {
             $wiki = new WikiActivityModel($this->db);
@@ -39,6 +45,17 @@ class ProjectMetricsModel
         $st = $this->db->prepare($sql);
         $st->execute($args);
         return $st;
+    }
+
+    /** Reading the wikis can outlast MySQL's idle limit, which closes the connection. */
+    private function alive(): void
+    {
+        if (!$this->reconnect) return;
+        try {
+            $this->db->query('SELECT 1')->fetchAll();
+        } catch (PDOException $e) {
+            $this->db = ($this->reconnect)();
+        }
     }
 
     public function people(int $project): array
@@ -107,11 +124,12 @@ class ProjectMetricsModel
     }
 
     /** Replaces the lists and targets. Figures already fetched for a name that stays are kept. */
-    public function save(int $project, string $participants, string $organisers, array $targets): void
+    public function save(int $project, string $participants, string $organisers, array $targets, string $translators = ''): void
     {
         $organisers = self::names($organisers);
-        $all = array_values(array_unique(array_merge($organisers, self::names($participants))));
-        $known = array_keys(self::PEOPLE + self::WIKIS + ['extra_participants' => '']);
+        $translators = array_map(fn($n) => 'tw|' . $n, self::names($translators));
+        $all = array_values(array_unique(array_merge($organisers, self::names($participants), $translators)));
+        $known = array_keys(self::PEOPLE + self::WIKIS + ['extra_participants' => '', 'manual_translatewiki' => '']);
         $this->db->beginTransaction();
         try {
             foreach ($this->people($project) as $p) {
@@ -120,7 +138,7 @@ class ProjectMetricsModel
             }
             foreach ($all as $name) {
                 $this->q('INSERT INTO project_metric_people (project_id, username, is_organiser) VALUES (?, ?, ?)
-                          ON DUPLICATE KEY UPDATE is_organiser = VALUES(is_organiser)', [$project, $name, (int) in_array($name, $organisers, true)]);
+                          ON DUPLICATE KEY UPDATE is_organiser = VALUES(is_organiser)', [$project, $name, in_array($name, $translators, true) ? self::TRANSLATOR : (int) in_array($name, $organisers, true)]);
             }
             $this->q("DELETE FROM project_metric_targets WHERE project_id = ? AND metric NOT LIKE 'period%'", [$project]);
             foreach ($targets as $metric => $value) {
@@ -167,7 +185,13 @@ class ProjectMetricsModel
         $stop = time() + $seconds;
         foreach ($this->people((int) $project['id']) as $p) {
             if ($p['fetched_at'] !== null) continue;
-            [$pages, $error] = $this->fetch($p['username'], $from, $to);
+            // Marked before reading, so an account that kills the request is reported and not tried for ever.
+            $this->q("UPDATE project_metric_people SET fetched_at = UTC_TIMESTAMP(), error = 'The fetch stopped while reading this account' WHERE project_id = ? AND username = ?",
+                [$project['id'], $p['username']]);
+            [$pages, $error] = (int) $p['is_organiser'] === self::TRANSLATOR
+                ? $this->read(substr($p['username'], 3), [self::TRANSLATEWIKI], $from, $to)
+                : $this->fetch($p['username'], $from, $to);
+            $this->alive();
             $this->q('UPDATE project_metric_people SET fetched_at = UTC_TIMESTAMP(), error = ?, pages = ? WHERE project_id = ? AND username = ?',
                 [mb_substr($error, 0, 500), json_encode($pages, JSON_UNESCAPED_UNICODE), $project['id'], $p['username']]);
             if (time() >= $stop) break;
@@ -175,24 +199,12 @@ class ProjectMetricsModel
         return $this->pending((int) $project['id']);
     }
 
-    public static function family(string $url): ?string
-    {
-        $host = (string) parse_url($url, PHP_URL_HOST);
-        $exact = [
-            'commons.wikimedia.org' => 'commons', 'www.wikidata.org' => 'wikidata', 'incubator.wikimedia.org' => 'incubator',
-            'www.mediawiki.org' => 'mediawiki', 'species.wikimedia.org' => 'wikispecies', 'www.wikifunctions.org' => 'wikifunctions',
-            'wikisource.org' => 'wikisource', 'translatewiki.net' => 'translatewiki',
-        ];
-        if (isset($exact[$host])) return $exact[$host];
-        if (strpos($host, 'test') === 0) return null;
-        return preg_match('/\.(wikipedia|wiktionary|wikisource|wikiquote|wikivoyage|wikibooks|wikiversity|wikinews)\.org$/', $host, $m) ? $m[1] : null;
-    }
-
-    /** [ [family, "host|title", created], what went wrong ] */
+    /**
+     * [ [family, "host|title", created], what went wrong ]. An edit that is not to a content page (a talk or user
+     * page) adds one ['', '', false], which makes the person an editor and counts no page.
+     */
     private function fetch(string $username, string $from, string $to): array
     {
-        $pages = [];
-        $failed = [];
         try {
             $data = ($this->api)('https://meta.wikimedia.org/w/api.php', ['action' => 'query', 'meta' => 'globaluserinfo', 'guiuser' => $username, 'guiprop' => 'merged']);
         } catch (Throwable $e) {
@@ -202,28 +214,38 @@ class ProjectMetricsModel
         $info = $data['query']['globaluserinfo'] ?? null;
         if (!$info || isset($info['missing'])) return [[], 'No Wikimedia account has this name'];
 
-        $sites = [self::TRANSLATEWIKI];
+        $sites = [];
         foreach ($info['merged'] ?? [] as $w) {
-            if (($w['editcount'] ?? 0) > 0) $sites[] = $w['url'];
+            if (($w['editcount'] ?? 0) > 0 && isset(self::HOSTS[(string) parse_url($w['url'], PHP_URL_HOST)])) $sites[] = $w['url'];
         }
+        return $this->read($username, $sites, $from, $to);
+    }
+
+    private function read(string $username, array $sites, string $from, string $to): array
+    {
+        $pages = [];
+        $failed = [];
+        $other = false;
+        $content = ['commons' => [6], 'wikidata' => [0, 146]];
         foreach ($sites as $site) {
-            $family = self::family($site);
-            if ($family === null) continue;
             $host = (string) parse_url($site, PHP_URL_HOST);
+            $family = $host === 'translatewiki.net' ? 'translatewiki' : self::HOSTS[$host];
             $params = [
                 'action' => 'query', 'list' => 'usercontribs', 'ucuser' => $username, 'ucprop' => 'title|flags',
                 'uclimit' => 'max', 'ucdir' => 'newer', 'ucstart' => $from, 'ucend' => $to,
             ];
-            // Content namespaces. Translations live in many, so translatewiki is filtered below instead.
-            $spaces = ['commons' => '6', 'wikidata' => '0|146', 'wikisource' => '0|104|106'];
-            if ($family !== 'translatewiki') $params['ucnamespace'] = $spaces[$family] ?? '0';
             try {
                 $next = [];
                 do {
                     $data = ($this->api)(rtrim($site, '/') . '/w/api.php', $params + $next);
                     foreach ($data['query']['usercontribs'] ?? [] as $c) {
                         $ns = (int) ($c['ns'] ?? 0);
-                        if ($family === 'translatewiki' && ($ns % 2 !== 0 || $ns === 2)) continue;   // talk and user pages
+                        // Translations live in many namespaces: all but talk and user pages.
+                        $counts = $family === 'translatewiki' ? $ns % 2 === 0 && $ns !== 2 : in_array($ns, $content[$family] ?? [0], true);
+                        if (!$counts) {
+                            $other = true;
+                            continue;
+                        }
                         $key = $host . '|' . $c['title'];
                         $pages[$key] = [$family, $key, !empty($c['new']) || !empty($pages[$key][2])];
                     }
@@ -231,29 +253,36 @@ class ProjectMetricsModel
                 } while ($next);
             } catch (Throwable $e) {
                 app_log('Project metrics: ' . $e->getMessage());
-                $failed[] = $host;
+                // The reason in brackets, for example "HTTP 429".
+                $failed[] = $host . (preg_match('/failed \((.*)\)$/s', $e->getMessage(), $why) ? ' (' . $why[1] . ')' : '');
             }
         }
+        if (!$pages && $other) $pages[''] = ['', '', false];
         return [array_values($pages), $failed ? 'Could not read ' . implode(', ', $failed) : ''];
     }
 
     /**
      * Participants: typed names, members who joined in the period, and any member who edited in it. Editors: whoever of
-     * them made a content edit. Each page counts once, and as created if anyone here created it.
+     * them made any edit. Each page counts once, and as created if anyone here created it.
      * ['metrics' => [key => number], 'wikis' => [family => [created, improved]], 'pages' => [[family, "host|title", created]]]
      */
     public function report(array $project): array
     {
         $id = (int) $project['id'];
         [$from, $to] = $this->period($project);
-        $pages = $who = [];
-        $editors = $organisers = 0;
+        $pages = $who = $edited = [];
+        $organisers = 0;
         foreach ($this->people($id) as $p) {
+            $name = mb_strtolower((int) $p['is_organiser'] === self::TRANSLATOR ? substr($p['username'], 3) : $p['username']);
             $mine = json_decode((string) $p['pages'], true) ?: [];
-            if ($mine) $editors++;
+            if ($mine) $edited[$name] = true;
             if ((int) $p['is_organiser'] === 1) $organisers++;
-            if ($mine || (int) $p['is_organiser'] !== self::MEMBER) $who[mb_strtolower($p['username'])] = true;
-            foreach ($mine as [$family, $key, $created]) $pages[$key] = [$family, $key, $created || !empty($pages[$key][2])];
+            if ($mine || (int) $p['is_organiser'] !== self::MEMBER) $who[$name] = true;
+            foreach ($mine as [$family, $key, $created]) {
+                // Figures stored from a wiki that is no longer counted are left out.
+                $host = explode('|', $key, 2)[0];
+                if ($family === 'translatewiki' || isset(self::HOSTS[$host])) $pages[$key] = [$family, $key, $created || !empty($pages[$key][2])];
+            }
         }
         foreach ($this->members($to) as $memberId => [$joined, $username]) {
             if ($joined >= $from) $who[$username !== '' ? mb_strtolower($username) : '#' . $memberId] = true;
@@ -262,8 +291,11 @@ class ProjectMetricsModel
         foreach ($pages as [$family, , $created]) $wikis[$family][$created ? 0 : 1]++;
         $metrics = [
             'participants' => count($who) + ($this->targets($id)['extra_participants'] ?? 0),
-            'editors' => $editors, 'organisers' => $organisers,
+            'editors' => count($edited), 'organisers' => $organisers,
         ] + array_map('array_sum', $wikis);
+        // translatewiki.net refuses automated reading at times, so a figure counted by hand takes its place.
+        $byHand = $this->targets($id)['manual_translatewiki'] ?? null;
+        if ($byHand !== null) $metrics['translatewiki'] = $byHand;
         return ['metrics' => $metrics, 'wikis' => $wikis, 'pages' => array_values($pages)];
     }
 }

@@ -90,7 +90,8 @@ try:
     r = c.get('/admin/dashboard')
     T('and still no session', r.status_code == 302)
 
-    r = c.post('/admin/2fa', {'csrf_token': tok, 'code': totp(secret), 'next': '/admin/dashboard'})
+    setup_code = totp(secret)   # kept for the replay check: a later totp(secret) may be a new, unused code
+    r = c.post('/admin/2fa', {'csrf_token': tok, 'code': setup_code, 'next': '/admin/dashboard'})
     T('right first code: on to the recovery codes', r.status_code == 302 and c.loc(r).endswith('/admin/security'), c.loc(r))
     r = c.get('/admin/security')
     codes = re.findall(r'<li><code>([A-Z2-9]{5}-[A-Z2-9]{5})</code></li>', r.text)
@@ -117,8 +118,8 @@ try:
     r = c.get('/admin/2fa')
     T('verify page (no QR)', r.status_code == 200 and 'Authentication code or recovery code' in r.text and '<svg' not in r.text)
     tok = c.csrf(r.text)
-    # the code used to set up is the current step's code: it must not work again
-    r = c.post('/admin/2fa', {'csrf_token': tok, 'code': totp(secret), 'next': '/admin/dashboard'})
+    # the very code used to set up must not work again, however long the steps in between took
+    r = c.post('/admin/2fa', {'csrf_token': tok, 'code': setup_code, 'next': '/admin/dashboard'})
     T('the code that set it up cannot be used again (replay)', r.status_code == 200 and 'not right' in r.text, r.status_code)
     r = c.get('/admin/dashboard')
     T('...so still no session', r.status_code == 302)

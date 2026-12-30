@@ -51,6 +51,12 @@ class DB {
         return self::$instance;
     }
 
+    /** A fresh connection, for a request that waited on other servers long enough for MySQL to drop the first. */
+    public static function reconnect(): PDO {
+        self::$instance = new DB();
+        return self::$instance->pdo;
+    }
+
     public function getConnection() {
         return $this->pdo;
     }

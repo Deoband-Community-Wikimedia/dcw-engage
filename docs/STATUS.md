@@ -73,7 +73,8 @@ Project ledger (#434):
 
 - ✅ Money in the bank can be reserved for planned activities; "available now" excludes it. Organisers can request it at `/admin/fund-requests` and are emailed the decision, with the details and next steps. Needs `migrations/067_project_reservations.sql`.
 - ✅ Fund requests come only from a running project, and one request can cover several budget lines, each decided separately. A reason is compulsory. Only lines with budget left in the project are offered.
-- ✅ Project metrics: targets and results per project, fetched from the wikis on demand, for any past dates, with Engage members included automatically. Needs `migrations/070_project_metrics.sql`.
+- ✅ Project metrics: targets and results per project, fetched from the wikis on demand, for any past dates, with Engage members included automatically. A long run carries on after a cut-off request; only en, ar, hi and ks Wikipedia, Commons, Wikidata and en and ur Wikiquote are read.
+- ⚠️ translatewiki.net returns HTTP 403 to Engage (Cloudflare check), so its figure may have to be entered by hand. Needs `migrations/070_project_metrics.sql`.
 - ✅ Each project has its own categories (Budget tab); the ledger page shows one card per project. Needs `migrations/069_project_categories.sql`.
 - ✅ Money received is entered after TDS; the available balance shows on every tab and the dashboard.
 - ✅ One Budget tab: a pre-TDS amount for every category, with after TDS, spent and remaining.
@@ -123,6 +124,8 @@ Pull requests #347 to #357:
 - ✅ Content-Security-Policy with a script nonce, a report endpoint and a markup lint (#348).
 - ✅ Live preview is rate-limited (#349); repeated 404 log lines are sampled (#350).
 - ✅ PHPMailer is at 7.5.3, clearing the advisory that failed `composer audit`.
+- ✅ Database tests connect as `root` unless `ENGAGE_TEST_DB_USER` is set, including tests that open a second connection.
+- ✅ The 2FA replay check resends the set-up code itself, so it no longer fails when a 30-second step passes mid-run.
 - ✅ CI runs the browser checks (#351), composer audit (#352), PHPStan (#355) and the end-to-end scripts (#357).
 - ✅ New application uploads carry the tracking ID (#353).
 - ✅ Public forms show server-side errors under each field, with a summary (#354).
