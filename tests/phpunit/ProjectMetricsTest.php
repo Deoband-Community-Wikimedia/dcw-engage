@@ -63,6 +63,27 @@ class ProjectMetricsTest extends DatabaseTestCase
         $this->assertSame([1, 1], [$r['participants'], $r['editors']]);
     }
 
+    public function testLeftOutNamesAreNotReadOrCounted(): void
+    {
+        $project = $this->project('2026-01-01', '2026-06-30');
+        $page = fn(string $title) => ['en.wikipedia.org' => [['ns' => 0, 'title' => $title, 'new' => true]]];
+        $m = new ProjectMetricsModel(self::$db, self::wiki(['Busy' => $page('Unrelated'), 'Asha' => $page('Related'), 'Lead' => $page('Elsewhere')]));
+        $m->save($project['id'], "Asha\nBusy", '', []);
+        $m->step($project, 60);
+        $this->assertSame(2, $m->report($project)['metrics']['wikipedia']);
+
+        // Takes effect at once; an organiser stays an organiser while their edits are left out.
+        $m->save($project['id'], "Asha", 'Lead', [], "Busy\nLead");
+        $this->assertSame(0, $m->pending($project['id']));
+        $r = $m->report($project)['metrics'];
+        $this->assertSame([1, 1, 1], [$r['wikipedia'], $r['editors'], $r['organisers']]);
+
+        $m->start($project);
+        $m->step($project, 60);
+        $this->assertSame(1, $m->report($project)['metrics']['wikipedia']);
+        $this->assertContains('Busy', array_column($m->people($project['id']), 'username'));   // still left out after a fetch
+    }
+
     public function testContestEntriesFromNonMembersCount(): void
     {
         $project = $this->project('2031-01-01', '2031-06-30');

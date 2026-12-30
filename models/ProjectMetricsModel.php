@@ -18,6 +18,8 @@ class ProjectMetricsModel
     public const PEOPLE = ['participants' => 'Participants', 'editors' => 'Editors', 'organisers' => 'Organisers'];
     /** is_organiser holds the role: 0 a typed participant, 1 an organiser, 2 a member added from Engage. */
     private const MEMBER = 2;
+    /** Added to a role for a name whose edits are not to be read, because they are mostly unrelated work. */
+    public const LEFT_OUT = 4;
     /** Role 3 held translatewiki.net names, no longer used; such rows are ignored and cleared. */
     private const RETIRED = 3;
 
@@ -119,21 +121,24 @@ class ProjectMetricsModel
     }
 
     /** Replaces the lists and targets. Figures already fetched for a name that stays are kept. */
-    public function save(int $project, string $participants, string $organisers, array $targets): void
+    public function save(int $project, string $participants, string $organisers, array $targets, string $leaveOut = ''): void
     {
         $organisers = self::names($organisers);
-        $all = array_values(array_unique(array_merge($organisers, self::names($participants))));
+        $leaveOut = self::names($leaveOut);
+        $listed = array_values(array_unique(array_merge($organisers, self::names($participants))));
+        $all = array_values(array_unique(array_merge($listed, $leaveOut)));
         $known = array_keys(self::PEOPLE + self::WIKIS + ['extra_participants' => '', 'manual_translatewiki' => '']);
         $this->db->beginTransaction();
         try {
             $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND is_organiser = ?', [$project, self::RETIRED]);
             foreach ($this->people($project) as $p) {
-                if ((int) $p['is_organiser'] === self::MEMBER) continue;
+                if ((int) $p['is_organiser'] === self::MEMBER) continue;   // a left-out one goes, and the next fetch reads it again
                 if (!in_array($p['username'], $all, true)) $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND username = ?', [$project, $p['username']]);
             }
             foreach ($all as $name) {
                 $this->q('INSERT INTO project_metric_people (project_id, username, is_organiser) VALUES (?, ?, ?)
-                          ON DUPLICATE KEY UPDATE is_organiser = VALUES(is_organiser)', [$project, $name, (int) in_array($name, $organisers, true)]);
+                          ON DUPLICATE KEY UPDATE is_organiser = VALUES(is_organiser)', [$project, $name, (in_array($name, $listed, true) ? (int) in_array($name, $organisers, true) : self::MEMBER)
+                    + (in_array($name, $leaveOut, true) ? self::LEFT_OUT : 0)]);
             }
             $this->q("DELETE FROM project_metric_targets WHERE project_id = ? AND metric NOT LIKE 'period%'", [$project]);
             foreach ($targets as $metric => $value) {
@@ -164,7 +169,8 @@ class ProjectMetricsModel
 
     public function pending(int $project): int
     {
-        return (int) $this->q('SELECT COUNT(*) FROM project_metric_people WHERE project_id = ? AND is_organiser <> ? AND fetched_at IS NULL', [$project, self::RETIRED])->fetchColumn();
+        return (int) $this->q('SELECT COUNT(*) FROM project_metric_people WHERE project_id = ? AND is_organiser <> ? AND is_organiser < ? AND fetched_at IS NULL',
+            [$project, self::RETIRED, self::LEFT_OUT])->fetchColumn();
     }
 
     /**
@@ -179,7 +185,7 @@ class ProjectMetricsModel
         if ($from > $to) throw new InvalidArgumentException('Nothing can be counted from a future date. Choose an earlier first date.');
         $stop = time() + $seconds;
         foreach ($this->people((int) $project['id']) as $p) {
-            if ($p['fetched_at'] !== null) continue;
+            if ($p['fetched_at'] !== null || (int) $p['is_organiser'] >= self::LEFT_OUT) continue;
             // Marked before reading, so an account that kills the request is reported and not tried for ever.
             $this->q("UPDATE project_metric_people SET fetched_at = UTC_TIMESTAMP(), error = 'The fetch stopped while reading this account' WHERE project_id = ? AND username = ?",
                 [$project['id'], $p['username']]);
@@ -285,8 +291,10 @@ class ProjectMetricsModel
         };
         foreach ($this->people($id) as $p) {
             $name = mb_strtolower($p['username']);
-            if ((int) $p['is_organiser'] === 1) $organisers++;
-            if ((int) $p['is_organiser'] !== self::MEMBER) $who[$name] = true;
+            $role = (int) $p['is_organiser'] % self::LEFT_OUT;
+            if ($role === 1) $organisers++;
+            if ($role !== self::MEMBER) $who[$name] = true;
+            if ((int) $p['is_organiser'] >= self::LEFT_OUT) continue;   // their own edits do not count
             foreach (json_decode((string) $p['pages'], true) ?: [] as [$family, $key, $created]) {
                 // Anything stored from a page or wiki that is no longer counted is left out.
                 if (!isset(self::HOSTS[explode('|', $key, 2)[0]])) continue;
