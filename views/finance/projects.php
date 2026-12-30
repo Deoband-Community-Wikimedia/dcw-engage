@@ -28,6 +28,8 @@ engage_header(['page' => 'project-ledger', 'title' => 'Project reports', 'lead' 
     'wide' => true, 'back' => $money ? ['Finance queue', '/finance'] : ['Workspace', '/admin/dashboard']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 
+echo '<p><a class="btn-ghost" href="/finance/projects/applications">Project applications</a></p>';
+
 $projects = $l->projects();
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
 if (!$projects) echo '<div class="empty-note">No projects yet.' . ($money ? ' Use “New project” to add one.' : '') . '</div>';

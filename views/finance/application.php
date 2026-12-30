@@ -1,0 +1,154 @@
+<?php
+/** One project application: edited as a draft, then read-only, then WMF's decision is recorded on it. */
+require_once __DIR__ . '/../../includes/init.php';
+require_once __DIR__ . '/../../includes/require_role.php';
+require_once __DIR__ . '/../../includes/engage_page.php';
+require_once __DIR__ . '/../../includes/finance_view.php';
+require_once __DIR__ . '/../../models/ProjectApplicationModel.php';
+requireRole(['finance', 'owner', 'organizer']);
+
+$m = new ProjectApplicationModel();
+$id = (int) ($_GET['id'] ?? 0);
+$a = $id ? $m->get($id) : null;
+if ($id && !$a) engage_error('That application does not exist.', 404);
+$writes = Auth::hasAnyRole(['organizer', 'owner']);
+$decides = Auth::hasAnyRole(['owner']);
+$self = '/finance/projects/applications/view?id=';
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
+    $action = (string) ($_POST['action'] ?? '');
+    $allowed = in_array($action, ['approve', 'decline'], true) ? $decides : $writes;
+    if (!$allowed) engage_error('You cannot do that with this application.', 403);
+    $by = currentAdminIdentifier();
+    try {
+        switch ($action) {
+            case 'save':
+            case 'submit':
+                $id = $m->save($id, $_POST, $by);
+                // The draft is saved even when it is not yet complete enough to submit.
+                $a = $m->get($id);
+                if ($action === 'submit') $m->submit($id, $by);
+                break;
+            case 'reopen': $m->reopen($id, $by); break;
+            case 'decline': $m->decline($id, $by); break;
+            case 'approve': $m->approve($id, $_POST, $by); break;
+        }
+        header('Location: ' . $self . $id);
+        exit;
+    } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
+}
+
+$h = fn($v) => htmlspecialchars((string) $v);
+$status = $a['status'] ?? 'Draft';
+$editing = $status === 'Draft' && $writes;
+$items = $id ? $m->items($id) : [];
+$targets = $id ? $m->targets($id) : [];
+$rate = (float) ($a['inr_per_usd'] ?? 0);
+$usd = fn(int $paise) => $rate > 0 ? '$' . number_format($paise / 100 / $rate, 2) : '—';
+$asked = array_sum(array_map([ProjectApplicationModel::class, 'total'], $items)) + (int) ($a['ca_fee_paise'] ?? 0);
+$form = fn(string $action = '') => CSRF::getInputField() . ($action === '' ? '' : '<input type="hidden" name="action" value="' . $action . '">');
+$labels = ProjectMetricsModel::PEOPLE + ProjectMetricsModel::WIKIS;
+// After an error the form shows what was typed, not what is stored.
+$val = fn(string $posted, $stored) => $h($error !== '' && isset($_POST['name']) ? $posted : $stored);
+
+engage_header(['page' => 'project-ledger', 'title' => $a['name'] ?? 'New application', 'lead' => 'Project application: ' . $status, 'wide' => true,
+    'back' => ['Applications', '/finance/projects/applications']]);
+if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
+?>
+<link rel="stylesheet" href="<?= $h(engage_asset('/assets/css/ledger.css')) ?>">
+<?php if ($a && $a['project_id']): ?><p><a class="btn-ok" href="/finance/projects/view?id=<?= (int) $a['project_id'] ?><?= Auth::hasAnyRole(['finance', 'owner']) ? '' : '&amp;view=metrics' ?>">Open the project report</a></p><?php endif; ?>
+
+<?php if ($editing):
+    $categories = $m->categories();
+    $posted = $error !== '' && isset($_POST['name']);
+    $rows = $posted ? array_values((array) ($_POST['items'] ?? [])) : array_map(fn($i) => ['category_id' => $i['category_id'], 'details' => $i['details'],
+        'units' => (float) $i['units'], 'unit_price' => FinanceLedger::money((int) $i['unit_paise'])], $items);
+    $open = $posted ? array_values((array) ($_POST['open'] ?? [])) : array_values(array_filter($targets, fn($t) => $t['metric'] === ''));
+    $numbers = $posted ? (array) ($_POST['targets'] ?? []) : array_column(array_filter($targets, fn($t) => $t['metric'] !== ''), 'target', 'metric');
+    // Blank rows to type in; saving adds more.
+    for ($n = 0; $n < 5; $n++) $rows[] = [];
+    for ($n = 0; $n < 3; $n++) $open[] = [];
+    if (!$id && !$posted) $open[0] = ['label' => 'Partnerships'];
+?>
+<form method="POST" class="qcard" action="<?= $h($self . $id) ?>"><?= $form() ?>
+    <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $val($_POST['name'] ?? '', $a['name'] ?? '') ?>"></div>
+    <div class="row">
+        <div class="field"><label for="starts_on">Start date</label><input type="date" id="starts_on" name="starts_on" required value="<?= $val($_POST['starts_on'] ?? '', $a['starts_on'] ?? '') ?>"></div>
+        <div class="field"><label for="ends_on">End date</label><input type="date" id="ends_on" name="ends_on" required value="<?= $val($_POST['ends_on'] ?? '', $a['ends_on'] ?? '') ?>"></div>
+        <div class="field"><label for="inr_per_usd">Exchange rate (₹ for $1)</label><input type="text" inputmode="decimal" id="inr_per_usd" name="inr_per_usd" value="<?= $val($_POST['inr_per_usd'] ?? '', $rate ?: '') ?>"></div>
+    </div>
+    <h3>Budget</h3>
+    <p class="hint">Clear a row to remove it. Totals and US dollar figures appear when you save.</p>
+    <?php foreach ($rows as $n => $r): ?>
+    <div class="row">
+        <div class="field"><label>Expense type<select name="items[<?= $n ?>][category_id]"><option value="">Choose</option>
+            <?php foreach ($categories as $cid => $cname): ?><option value="<?= (int) $cid ?>"<?= (int) ($r['category_id'] ?? 0) === (int) $cid ? ' selected' : '' ?>><?= $h($cname) ?></option><?php endforeach; ?>
+        </select></label></div>
+        <div class="field"><label>Details<input type="text" name="items[<?= $n ?>][details]" maxlength="500" value="<?= $h($r['details'] ?? '') ?>"></label></div>
+        <div class="field"><label>Units<input type="text" inputmode="decimal" name="items[<?= $n ?>][units]" value="<?= $h($r['units'] ?? '') ?>"></label></div>
+        <div class="field"><label>Unit price (₹)<input type="text" inputmode="decimal" name="items[<?= $n ?>][unit_price]" value="<?= $h($r['unit_price'] ?? '') ?>"></label></div>
+    </div>
+    <?php endforeach; ?>
+    <div class="field"><label for="ca_fee">CA fee (₹)</label><input type="text" inputmode="decimal" id="ca_fee" name="ca_fee" value="<?= $val($_POST['ca_fee'] ?? '', empty($a['ca_fee_paise']) ? '' : FinanceLedger::money((int) $a['ca_fee_paise'])) ?>"></div>
+    <?php if ($asked): ?><p><strong>Saved total: <?= finance_rupees($asked) ?> (<?= $usd($asked) ?>)</strong></p><?php endif; ?>
+    <h3>Targets</h3>
+    <div class="pm-targets">
+        <?php foreach ($labels as $key => $label): ?><label><?= $h($label) ?><input type="text" inputmode="numeric" name="targets[<?= $key ?>]" value="<?= $h($numbers[$key] ?? '') ?>"></label><?php endforeach; ?>
+    </div>
+    <h3>Other targets</h3>
+    <p class="hint">A number or a written answer.</p>
+    <?php foreach ($open as $n => $r): ?>
+    <div class="row">
+        <div class="field"><label>Field<input type="text" name="open[<?= $n ?>][label]" maxlength="150" value="<?= $h($r['label'] ?? '') ?>"></label></div>
+        <div class="field"><label>Target<textarea name="open[<?= $n ?>][target]" rows="2" maxlength="1000"><?= $h($r['target'] ?? '') ?></textarea></label></div>
+    </div>
+    <?php endforeach; ?>
+    <div class="qactions"><button class="btn-ok" name="action" value="save">Save draft</button> <button class="btn-ghost" name="action" value="submit">Save and mark as submitted to WMF</button></div>
+</form>
+
+<?php else:
+    $deciding = $status === 'Submitted' && $decides;
+?>
+<div class="lg-card">
+    <dl class="lg-facts">
+        <div><dt>Dates</dt><dd><?= $h(finance_day($a['starts_on']) . ' to ' . finance_day($a['ends_on'])) ?></dd></div>
+        <div><dt>Exchange rate</dt><dd><?= $rate ? '₹' . $h($rate) . ' for $1' : 'Not set' ?></dd></div>
+        <div><dt>Asked</dt><dd><?= finance_rupees($asked) ?> (<?= $usd($asked) ?>)</dd></div>
+    </dl>
+</div>
+<?php if ($deciding): ?><form method="POST" class="qcard"><?= $form('approve') ?><h3>Record the approval</h3><p class="hint">Leave an approved amount empty when it is the same as asked.</p><?php endif; ?>
+<h2 class="sec-title">Budget</h2>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Expense type</th><th>Details</th><th class="num">Units</th><th class="num">Unit price</th><th class="num">Asked</th><th class="num">USD</th><th class="num">Approved (₹)</th></tr>
+<?php foreach ($items as $i): $total = ProjectApplicationModel::total($i); ?>
+<tr><td><?= $h($i['category']) ?></td><td><?= $h($i['details']) ?></td><td class="num"><?= $h((float) $i['units']) ?></td><td class="num"><?= finance_rupees((int) $i['unit_paise']) ?></td>
+    <td class="num"><?= finance_rupees($total) ?></td><td class="num"><?= $usd($total) ?></td>
+    <td class="num"><?php if ($deciding): ?><input type="text" inputmode="decimal" name="approved[<?= (int) $i['id'] ?>]" value="<?= $h($_POST['approved'][$i['id']] ?? '') ?>" aria-label="Approved amount for <?= $h($i['details'] ?: $i['category']) ?>"><?php
+        else: echo $i['approved_paise'] === null ? '—' : finance_rupees((int) $i['approved_paise']); endif; ?></td></tr>
+<?php endforeach; $ca = (int) $a['ca_fee_paise']; ?>
+<tr><td>CA fee</td><td></td><td></td><td></td><td class="num"><?= finance_rupees($ca) ?></td><td class="num"><?= $usd($ca) ?></td>
+    <td class="num"><?php if ($deciding): ?><input type="text" inputmode="decimal" name="ca_fee_approved" value="<?= $h($_POST['ca_fee_approved'] ?? '') ?>" aria-label="Approved CA fee"><?php
+        else: echo $a['ca_fee_approved_paise'] === null ? '—' : finance_rupees((int) $a['ca_fee_approved_paise']); endif; ?></td></tr>
+</table></div>
+<?php if ($targets): ?>
+<h2 class="sec-title">Targets</h2>
+<div class="lg-card"><dl class="lg-facts">
+    <?php foreach ($targets as $t): ?><div<?= $t['metric'] === '' ? ' class="wide"' : '' ?>><dt><?= $h($t['metric'] === '' ? $t['label'] : $labels[$t['metric']]) ?></dt><dd><?= $h($t['target']) ?></dd></div><?php endforeach; ?>
+</dl></div>
+<?php endif; ?>
+<?php if ($deciding): ?>
+    <div class="row">
+        <div class="field"><label for="wmf_ref">WMF project ID</label><input type="text" id="wmf_ref" name="wmf_ref" maxlength="100" value="<?= $h($_POST['wmf_ref'] ?? '') ?>"></div>
+        <div class="field"><label for="iiith_ref">IIIT-H reference</label><input type="text" id="iiith_ref" name="iiith_ref" maxlength="100" value="<?= $h($_POST['iiith_ref'] ?? '') ?>"></div>
+        <div class="field"><label for="drive_url">Google Drive folder link</label><input type="url" id="drive_url" name="drive_url" required value="<?= $h($_POST['drive_url'] ?? '') ?>"></div>
+    </div>
+    <div class="qactions"><button class="btn-ok">Record approval and create the project</button></div>
+</form>
+<form method="POST"><?= $form('decline') ?><button class="btn-ghost">Mark as not funded</button></form>
+<?php endif; ?>
+<?php if ($status === 'Submitted' && $writes): ?>
+<form method="POST"><?= $form('reopen') ?><button class="btn-ghost">WMF asked for changes: back to draft</button></form>
+<?php endif; ?>
+<?php endif; ?>
+<?php engage_footer(); ?>

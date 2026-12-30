@@ -7,9 +7,11 @@ require_once __DIR__ . '/../../includes/finance_view.php';
 require_once __DIR__ . '/../../models/FinanceLedger.php';
 require_once __DIR__ . '/../../models/ProjectMetricsModel.php';
 requireRole(['organizer', 'owner']);
+require_once __DIR__ . '/../../models/ProjectApplicationModel.php';
 
 $ledger = new FinanceLedger();
 $m = new ProjectMetricsModel();
+$applications = new ProjectApplicationModel();
 $id = (int) ($_GET['id'] ?? 0);
 $project = $ledger->project($id);
 if (!$project) engage_error('That project does not exist.', 404);
@@ -20,7 +22,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $action = (string) ($_POST['action'] ?? '');
     try {
-        if ($action === 'save') {
+        if ($action === 'results') {
+            $applications->saveResults($id, (array) ($_POST['results'] ?? []));
+            $_SESSION['metricflash'] = 'Saved.';
+        } elseif ($action === 'save') {
             $m->save($id, (string) ($_POST['participants'] ?? ''), (string) ($_POST['organisers'] ?? ''), (array) ($_POST['targets'] ?? []), (string) ($_POST['leave_out'] ?? ''));
             $_SESSION['metricflash'] = 'Saved.';
         } elseif (in_array($action, ['start', 'resume', 'step'], true)) {
@@ -125,6 +130,16 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
         default => number_format($report['wikis'][$key][0]) . ' created, ' . number_format($report['wikis'][$key][1]) . ' improved',
     }); ?>
 </ul>
+<?php endif; ?>
+
+<?php if ($openTargets = $applications->openTargets($id)): ?>
+<h2 class="sec-title">Other targets</h2>
+<form method="POST" class="qcard"><?= $form('results') ?>
+    <?php foreach ($openTargets as $t): ?>
+    <div class="field"><label><?= $h($t['label']) ?> (target: <?= $h($t['target']) ?>)<textarea name="results[<?= (int) $t['id'] ?>]" rows="2" maxlength="1000"><?= $h($error ? ($_POST['results'][$t['id']] ?? $t['result']) : $t['result']) ?></textarea></label></div>
+    <?php endforeach; ?>
+    <div class="qactions"><button class="btn-ok">Save results</button></div>
+</form>
 <?php endif; ?>
 
 <details class="fold"<?= $error ? ' open' : '' ?>><summary class="btn-ghost">Edit names and targets</summary>

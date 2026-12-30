@@ -12,6 +12,7 @@ if (($_GET['view'] ?? '') === 'metrics') {
     exit;
 }
 requireRole(['finance', 'owner']);
+require_once __DIR__ . '/../../models/ProjectApplicationModel.php';
 
 $l = new FinanceLedger();
 $id = (int) ($_GET['id'] ?? 0);
@@ -179,6 +180,7 @@ if ($tab === 'overview'): ?>
     <div><span>Receipts pending</span><strong><?= (int) $t['missing_receipts'] ?></strong></div>
 </div>
 <p><a class="btn-ok" href="<?= $h($self . 'overview&export=ca') ?>">Download CA pack (ZIP)</a> <a class="btn-ghost" href="<?= $h($self . 'overview&export=wmf') ?>">WMF expense CSV</a></p>
+<?php if ($application = (new ProjectApplicationModel())->forProject($id)): ?><p><a href="/finance/projects/applications/view?id=<?= (int) $application['id'] ?>">View the application</a></p><?php endif; ?>
 
 <?php elseif ($tab === 'settings'): ?>
 <?php $editing = fn(string $form) => $error !== '' && ($_POST['action'] ?? '') === $form; ?>
