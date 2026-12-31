@@ -2,6 +2,7 @@
 // includes/mail/MemberMessageMail.php
 
 require_once __DIR__ . '/CoreMail.php';
+require_once __DIR__ . '/../wikitext.php';
 
 class MemberMessageMail {
 
@@ -169,99 +170,91 @@ class MemberMessageMail {
              . CoreMail::e($preheader) . '</div>';
     }
 
-    // ---- Message formatting ---------------------------------------------------------------------------------
+    // ---- Message formatting: the same wikitext as the forms (includes/wikitext.php) -------------------------
 
     /** The typed message as email HTML (inline styles only). */
     public static function renderMessage($message): string {
         $blocks = self::blocks((string) $message);
         $html = '';
         $last = count($blocks) - 1;
-        foreach ($blocks as $i => [$type, $items, $start]) {
+        foreach ($blocks as $i => [$type, $items]) {
             $gap = $i === $last ? '0' : '14px';
             if ($type === 'p') {
-                $html .= "<p style='margin:0 0 $gap 0;'>" . implode('<br>', array_map(fn($t) => self::inline($t, true), $items)) . '</p>';
-                continue;
+                $html .= "<p style='margin:0 0 $gap 0;'>" . implode('<br>', array_map([self::class, 'inline'], $items)) . '</p>';
+            } elseif ($type === 'h') {
+                [$level, $text] = $items[0];
+                $html .= "<p style='margin:0 0 $gap 0; font-weight:bold; font-size:" . ($level === 2 ? '20px' : '17px') . ";'>" . self::inline($text) . '</p>';
+            } elseif ($type === 'indent') {
+                foreach ($items as $n => [$level, $text]) {
+                    $html .= "<p style='margin:0 0 " . ($n === count($items) - 1 ? $gap : '0') . ' ' . ($level * MiniWikiText::INDENT_STEP_PX) . "px;'>" . self::inline($text) . '</p>';
+                }
+            } else {   // 'ul' or 'ol'
+                $html .= "<$type style='margin:0 0 $gap 0; padding-left:24px;'>";
+                foreach ($items as $t) $html .= "<li style='margin:0 0 6px 0;'>" . self::inline($t) . '</li>';
+                $html .= "</$type>";
             }
-            $tag = $type; // 'ul' or 'ol'
-            $startAttr = ($tag === 'ol' && $start > 1) ? " start='" . (int) $start . "'" : '';
-            $html .= "<$tag$startAttr style='margin:0 0 $gap 0; padding-left:24px;'>";
-            foreach ($items as $t) {
-                $html .= "<li style='margin:0 0 6px 0;'>" . self::inline($t, true) . '</li>';
-            }
-            $html .= "</$tag>";
         }
         return $html;
     }
 
     /** The same message as plain text, for the text part of the email. */
     public static function plainMessage($message): string {
+        // Links keep their address; MiniWikiText::stripToPlainText() alone would drop it.
+        $plain = fn($t) => MiniWikiText::stripToPlainText(preg_replace_callback('~\[((?:https?://|mailto:)[^\s\]]+)\s+([^\]]+)\]~',
+            fn($m) => $m[2] . ' (' . preg_replace('/^mailto:/', '', $m[1]) . ')', $t));
         $out = [];
-        foreach (self::blocks((string) $message) as [$type, $items, $start]) {
+        foreach (self::blocks((string) $message) as [$type, $items]) {
             $lines = [];
-            foreach ($items as $n => $t) {
-                $text = self::inline($t, false);
-                $lines[] = $type === 'ul' ? "- $text" : ($type === 'ol' ? ($start + $n) . ". $text" : $text);
+            foreach ($items as $n => $item) {
+                if ($type === 'h') $lines[] = $plain($item[1]);
+                elseif ($type === 'indent') $lines[] = str_repeat('    ', $item[0]) . $plain($item[1]);
+                elseif ($type === 'ul') $lines[] = '- ' . $plain($item);
+                elseif ($type === 'ol') $lines[] = ($n + 1) . '. ' . $plain($item);
+                else $lines[] = $plain($item);
             }
             $out[] = implode("\n", $lines);
         }
         return implode("\n\n", $out);
     }
 
-    /** Splits the message into blocks: ['p'|'ul'|'ol', [line, ...], first number (for 'ol')]. */
+    /** Splits the message into blocks: ['p'|'ul'|'ol'|'h'|'indent', [line, ...]]. */
     private static function blocks(string $message): array {
         $message = (string) preg_replace('/[\x00-\x08\x0B-\x1F\x7F]/u', '', str_replace(["\r\n", "\r"], "\n", $message));
         $blocks = [];
-        $cur = null;   // [type, items, start]
+        $cur = null;   // [type, items]
         foreach (explode("\n", trim($message)) as $line) {
             if (trim($line) === '') {
                 if ($cur) { $blocks[] = $cur; $cur = null; }
                 continue;
             }
-            if (preg_match('/^ {0,3}[-*•]\s+(\S.*)$/u', $line, $m)) {
-                $type = 'ul'; $text = $m[1]; $num = 0;
-            } elseif (preg_match('/^ {0,3}(\d{1,3})[.)]\s+(\S.*)$/u', $line, $m)) {
-                $type = 'ol'; $text = $m[2]; $num = (int) $m[1];
+            if (preg_match('/^([*#])\s*(.*)$/u', $line, $m)) {
+                $type = $m[1] === '*' ? 'ul' : 'ol'; $item = $m[2];
+            } elseif (preg_match('/^(={2,3})\s+(.*?)\s+\1\s*$/u', $line, $m)) {
+                $type = 'h'; $item = [strlen($m[1]), $m[2]];
+            } elseif (preg_match('/^(:+)\s*(.*)$/u', $line, $m)) {
+                $type = 'indent'; $item = [min(strlen($m[1]), MiniWikiText::MAX_INDENT_LEVEL), $m[2]];
             } else {
-                $type = 'p'; $text = trim($line); $num = 0;
+                $type = 'p'; $item = trim($line);
             }
-            if ($cur && $cur[0] !== $type) { $blocks[] = $cur; $cur = null; }
-            if (!$cur) $cur = [$type, [], $num];
-            $cur[1][] = $text;
+            if ($cur && ($cur[0] !== $type || $type === 'h')) { $blocks[] = $cur; $cur = null; }
+            if (!$cur) $cur = [$type, []];
+            $cur[1][] = $item;
         }
         if ($cur) $blocks[] = $cur;
         return $blocks;
     }
 
-    /** One line with its marks applied. */
-    private static function inline(string $text, bool $html): string {
-        if ($html) $text = CoreMail::e($text);
-        $kept = [];
-        $text = (string) preg_replace_callback(
-            '/\[([^\[\]]+?)\]\(((?:https:\/\/|mailto:)[^\s()<>\[\]]+)\)/u',
-            function ($m) use (&$kept, $html) {
-                $label = trim($m[1]);
-                $url   = $m[2];
-                // A mailto: address needs an "@"; an https: address needs something after the slashes.
-                if ($label === '' || (strpos($url, 'mailto:') === 0 && strpos($url, '@') === false)
-                    || $url === 'https://') {
-                    return $m[0];
-                }
-                $label = self::marks($label, $html);
-                $kept[] = $html
-                    ? "<a href='" . $url . "' style='color:" . self::BRAND . "; text-decoration:underline;'>" . $label . '</a>'
-                    : $label . ' (' . preg_replace('/^mailto:/', '', $url) . ')';
-                return "\x01" . (count($kept) - 1) . "\x02";
-            },
-            $text
-        );
-        $text = self::marks($text, $html);
-        return (string) preg_replace_callback('/\x01(\d+)\x02/', fn($m) => $kept[(int) $m[1]], $text);
-    }
-
-    /** **bold** and *italic* only when the marks are closed and touch the words inside. */
-    private static function marks(string $text, bool $html): string {
-        $text = (string) preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/us', $html ? '<strong>$1</strong>' : '$1', $text);
-        return (string) preg_replace('/(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])/us', $html ? '<em>$1</em>' : '$1', $text);
+    /** One line's bold, italic and links, styled for email. */
+    private static function inline(string $text): string {
+        $escaped = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+        // Email links may also be mailto:, which forms have no use for.
+        $mail = [];
+        $escaped = (string) preg_replace_callback('~\[(mailto:[^\s\]@]+@[^\s\]]+)\s+([^\]]+)\]~', function ($m) use (&$mail) {
+            $mail[] = '<a href="' . $m[1] . '">' . MiniWikiText::inline($m[2]) . '</a>';
+            return "\x01" . (count($mail) - 1) . "\x02";
+        }, $escaped);
+        $html = (string) preg_replace_callback('/\x01(\d+)\x02/', fn($m) => $mail[(int) $m[1]] ?? '', MiniWikiText::inline($escaped));
+        return str_replace('<a href="', '<a style="color:' . self::BRAND . '; text-decoration:underline;" href="', $html);
     }
 
     // ---- Helpers --------------------------------------------------------------------------------------------

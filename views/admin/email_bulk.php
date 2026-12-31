@@ -148,7 +148,7 @@ echo ms_flash_html();
 
                 <label for="eb-message">Message</label>
                 <textarea id="eb-message" name="message" rows="9" maxlength="<?= (int) EB_BODY_MAX ?>" required><?= ms_e($keep['message']) ?></textarea>
-                <p class="ms-meta">Plain text with a few marks: <code>**bold**</code>, <code>*italic*</code>, lines starting with <code>- </code> or <code>1. </code> for lists, and <code>[text](https://example.org)</code> for a link. Each email greets the member by name.</p>
+                <p class="ms-meta">Wikitext, as in forms: <code>'''bold'''</code>, <code>''italic''</code>, lines starting with <code>*</code> or <code>#</code> for lists, <code>== Heading ==</code>, and <code>[https://example.org link text]</code> for a link. Each email greets the member by name.</p>
 
                 <label for="eb-file">PDF (optional)</label>
                 <input type="file" id="eb-file" name="attachment" accept="application/pdf,.pdf">

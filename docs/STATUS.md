@@ -128,6 +128,8 @@ Pull requests #347 to #357:
 - ✅ PHPMailer is at 7.5.3, clearing the advisory that failed `composer audit`.
 - ✅ Database tests connect as `root` unless `ENGAGE_TEST_DB_USER` is set, including tests that open a second connection.
 - ✅ The 2FA replay check resends the set-up code itself, so it no longer fails when a 30-second step passes mid-run.
+- ✅ A membership application sent back to the applicant lets them correct their name.
+- ✅ Emails to members use the same wikitext as forms, not Markdown.
 - ✅ CI runs the browser checks (#351), composer audit (#352), PHPStan (#355) and the end-to-end scripts (#357).
 - ✅ New application uploads carry the tracking ID (#353).
 - ✅ Public forms show server-side errors under each field, with a summary (#354).

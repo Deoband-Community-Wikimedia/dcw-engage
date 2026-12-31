@@ -31,20 +31,16 @@
             }).join('\n');
             put(from, to, out, from, from + out.length);
         }
-        var bullet = /^\s{0,3}[-*\u2022]\s+/, number = /^\s{0,3}\d{1,3}[.)]\s+/;
+        var bullet = /^\*\s*/, number = /^#\s*/;
         var actions = {
-            bold: function () { wrap('**', 'bold text'); },
-            italic: function () { wrap('*', 'italic text'); },
-            bullets: function () { lines(function () { return '- '; }, function (r) { return bullet.test(r); }, function (r) { return r.replace(bullet, '').replace(number, ''); }); },
-            numbers: function () {
-                var n = 0;
-                lines(function () { n += 1; return n + '. '; }, function (r) { return number.test(r); }, function (r) { return r.replace(number, '').replace(bullet, ''); });
-            },
+            bold: function () { wrap("'''", 'bold text'); },
+            italic: function () { wrap("''", 'italic text'); },
+            bullets: function () { lines(function () { return '* '; }, function (r) { return bullet.test(r); }, function (r) { return r.replace(bullet, '').replace(number, ''); }); },
+            numbers: function () { lines(function () { return '# '; }, function (r) { return number.test(r); }, function (r) { return r.replace(number, '').replace(bullet, ''); }); },
             link: function () {
                 var a = box.selectionStart, b = box.selectionEnd, sel = box.value.slice(a, b) || 'link text';
-                var text = '[' + sel + '](https://)';
-                var urlStart = a + sel.length + 3;
-                put(a, b, text, urlStart, urlStart + 8);
+                var text = '[https:// ' + sel + ']';
+                put(a, b, text, a + 1, a + 9);   // the address is left selected, ready to replace
             }
         };
         bar.addEventListener('click', function (e) {

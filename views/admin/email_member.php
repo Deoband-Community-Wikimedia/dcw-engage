@@ -192,7 +192,7 @@ echo ms_flash_html();
                     <button type="button" data-em="link" aria-label="Link" title="Link">Link</button>
                 </div>
                 <textarea id="em-message" name="message" rows="9" maxlength="<?= (int) EM_BODY_MAX ?>" required aria-describedby="em-message-help"><?= ms_e($keep['message']) ?></textarea>
-                <p class="ms-meta" id="em-message-help">Plain text with a few marks: <code>**bold**</code>, <code>*italic*</code>, lines starting with <code>- </code> or <code>1. </code> for lists, and <code>[text](https://example.org)</code> for a link (https: or mailto: only). The email greets the member by name. The preview below updates as you type.</p>
+                <p class="ms-meta" id="em-message-help">Wikitext, as in forms: <code>'''bold'''</code>, <code>''italic''</code>, lines starting with <code>*</code> or <code>#</code> for lists, <code>== Heading ==</code>, and <code>[https://example.org link text]</code> for a link. The email greets the member by name. The preview below updates as you type.</p>
 
                 <label for="em-file">PDF (optional)</label>
                 <input type="file" id="em-file" name="attachment" accept="application/pdf,.pdf">
