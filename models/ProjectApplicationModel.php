@@ -105,10 +105,10 @@ class ProjectApplicationModel
             $units = trim((string) ($row['units'] ?? ''));
             $price = trim((string) ($row['unit_price'] ?? ''));
             $category = (int) ($row['category_id'] ?? 0);
-            if ($details === '' && $units === '' && $price === '' && !$category) continue;
-            if (!isset($categories[$category])) throw new InvalidArgumentException('Choose an expense type for every budget row.');
-            if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $units) || (float) $units <= 0) throw new InvalidArgumentException('Enter the number of units for every budget row.');
-            $items[] = [$category, $details, $units, self::amount($price, 'Unit price')];
+            if ($details === '' && $units === '' && $price === '') continue;   // every type has a line, used or not
+            if (!isset($categories[$category])) throw new InvalidArgumentException('Choose an expense type from the list.');
+            if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $units) || (float) $units <= 0) throw new InvalidArgumentException($categories[$category] . ': enter the number of units.');
+            $items[] = [$category, $details, $units, self::amount($price, $categories[$category] . ', unit price')];
         }
 
         $targets = [];

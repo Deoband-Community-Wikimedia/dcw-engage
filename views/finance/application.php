@@ -67,10 +67,16 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
         'units' => (float) $i['units'], 'unit_price' => FinanceLedger::money((int) $i['unit_paise'])], $items);
     $open = $posted ? array_values((array) ($_POST['open'] ?? [])) : array_values(array_filter($targets, fn($t) => $t['metric'] === ''));
     $numbers = $posted ? (array) ($_POST['targets'] ?? []) : array_column(array_filter($targets, fn($t) => $t['metric'] !== ''), 'target', 'metric');
-    // Blank rows to type in; saving adds more.
-    for ($n = 0; $n < 5; $n++) $rows[] = [];
+    // One group for each expense type, with a blank line where nothing is entered yet.
+    $groups = array_fill_keys(array_keys($categories), []);
+    foreach ($rows as $r) if (isset($groups[(int) ($r['category_id'] ?? 0)])) $groups[(int) $r['category_id']][] = $r;
+    $number = fn($v) => (float) str_replace([',', ' ', '₹'], '', (string) $v);
+    $typedRate = $number($posted ? ($_POST['inr_per_usd'] ?? '') : $rate);
+    $dollars = fn(float $rupees) => $typedRate > 0 && $rupees > 0 ? '$' . number_format($rupees / $typedRate, 2) : '—';
+    $rupees = fn(float $v) => $v > 0 ? '₹' . number_format($v, 2) : '—';
+    $costs = array_sum(array_map(fn($r) => $number($r['units'] ?? '') * $number($r['unit_price'] ?? ''), $rows));
+    $caFee = $number($posted ? ($_POST['ca_fee'] ?? '') : (int) ($a['ca_fee_paise'] ?? 0) / 100);
     for ($n = 0; $n < 3; $n++) $open[] = [];
-    if (!$id && !$posted) $open[0] = ['label' => 'Partnerships'];
 ?>
 <form method="POST" class="qcard" action="<?= $h($self . $id) ?>"><?= $form() ?>
     <div class="field"><label for="name">Project name</label><input type="text" id="name" name="name" required maxlength="200" value="<?= $val($_POST['name'] ?? '', $a['name'] ?? '') ?>"></div>
@@ -80,19 +86,34 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
         <div class="field"><label for="inr_per_usd">Exchange rate (₹ for $1)</label><input type="text" inputmode="decimal" id="inr_per_usd" name="inr_per_usd" value="<?= $val($_POST['inr_per_usd'] ?? '', $rate ?: '') ?>"></div>
     </div>
     <h3>Budget</h3>
-    <p class="hint">Clear a row to remove it. Totals and US dollar figures appear when you save.</p>
-    <?php foreach ($rows as $n => $r): ?>
-    <div class="row">
-        <div class="field"><label>Expense type<select name="items[<?= $n ?>][category_id]"><option value="">Choose</option>
-            <?php foreach ($categories as $cid => $cname): ?><option value="<?= (int) $cid ?>"<?= (int) ($r['category_id'] ?? 0) === (int) $cid ? ' selected' : '' ?>><?= $h($cname) ?></option><?php endforeach; ?>
-        </select></label></div>
-        <div class="field"><label>Details<input type="text" name="items[<?= $n ?>][details]" maxlength="500" value="<?= $h($r['details'] ?? '') ?>"></label></div>
-        <div class="field"><label>Units<input type="text" inputmode="decimal" name="items[<?= $n ?>][units]" value="<?= $h($r['units'] ?? '') ?>"></label></div>
-        <div class="field"><label>Unit price (₹)<input type="text" inputmode="decimal" name="items[<?= $n ?>][unit_price]" value="<?= $h($r['unit_price'] ?? '') ?>"></label></div>
+    <p class="hint">Fill in the types you need and leave the rest empty. For a second item of the same type, press “Add item”.</p>
+    <div class="bud" id="budget">
+        <div class="bud-line bud-head" aria-hidden="true"><span>Expense type</span><span>Details</span><span>Units</span><span>Unit cost (₹)</span><span>Unit cost ($)</span><span>Total (₹)</span><span>Total ($)</span></div>
+        <?php $n = 0; foreach ($categories as $cid => $cname): ?>
+        <div class="bud-group">
+            <?php foreach ($groups[$cid] ?: [[]] as $k => $r): $units = $number($r['units'] ?? ''); $price = $number($r['unit_price'] ?? ''); ?>
+            <div class="bud-line bud-item<?= $price > 0 ? '' : ' is-empty' ?>">
+                <span class="bud-type"><?= $k ? '' : $h($cname) ?></span>
+                <input type="hidden" name="items[<?= $n ?>][category_id]" value="<?= (int) $cid ?>">
+                <label class="bud-details"><span>Details</span><input type="text" name="items[<?= $n ?>][details]" maxlength="500" value="<?= $h($r['details'] ?? '') ?>" aria-label="<?= $h($cname) ?>: details"></label>
+                <label><span>Units</span><input type="text" inputmode="decimal" name="items[<?= $n ?>][units]" data-units value="<?= $h($r['units'] ?? '') ?>" aria-label="<?= $h($cname) ?>: units"></label>
+                <label><span>Unit cost (₹)</span><input type="text" inputmode="decimal" name="items[<?= $n ?>][unit_price]" data-price value="<?= $h($r['unit_price'] ?? '') ?>" aria-label="<?= $h($cname) ?>: unit cost in rupees"></label>
+                <span class="bud-out"><span>Unit cost ($)</span><output data-unit-usd><?= $dollars($price) ?></output></span>
+                <span class="bud-out"><span>Total (₹)</span><output data-total><?= $rupees($units * $price) ?></output></span>
+                <span class="bud-out"><span>Total ($)</span><output data-total-usd><?= $dollars($units * $price) ?></output></span>
+            </div>
+            <?php $n++; endforeach; ?>
+            <button type="button" class="bud-add" hidden>Add item<span class="sr-only"> under <?= $h($cname) ?></span></button>
+        </div>
+        <?php endforeach; ?>
     </div>
-    <?php endforeach; ?>
-    <div class="field"><label for="ca_fee">CA fee (₹)</label><input type="text" inputmode="decimal" id="ca_fee" name="ca_fee" value="<?= $val($_POST['ca_fee'] ?? '', empty($a['ca_fee_paise']) ? '' : FinanceLedger::money((int) $a['ca_fee_paise'])) ?>"></div>
-    <?php if ($asked): ?><p><strong>Saved total: <?= finance_rupees($asked) ?> (<?= $usd($asked) ?>)</strong></p><?php endif; ?>
+    <div class="field bud-ca"><label for="ca_fee">CA fee (₹)</label><input type="text" inputmode="decimal" id="ca_fee" name="ca_fee" value="<?= $val($_POST['ca_fee'] ?? '', empty($a['ca_fee_paise']) ? '' : FinanceLedger::money((int) $a['ca_fee_paise'])) ?>"></div>
+    <table class="bud-sum">
+        <tr><th scope="row">Project costs</th><td id="sum-costs"><?= $rupees($costs) ?></td><td id="sum-costs-usd"><?= $dollars($costs) ?></td></tr>
+        <tr><th scope="row">CA fee</th><td id="sum-ca"><?= $rupees($caFee) ?></td><td id="sum-ca-usd"><?= $dollars($caFee) ?></td></tr>
+        <tr class="bud-total"><th scope="row">Project total</th><td id="sum-all"><?= $rupees($costs + $caFee) ?></td><td id="sum-all-usd"><?= $dollars($costs + $caFee) ?></td></tr>
+    </table>
+    <script src="<?= $h(engage_asset('/assets/js/application.js')) ?>" defer></script>
     <h3>Targets</h3>
     <div class="pm-targets">
         <?php foreach ($labels as $key => $label): ?><label><?= $h($label) ?><input type="text" inputmode="numeric" name="targets[<?= $key ?>]" value="<?= $h($numbers[$key] ?? '') ?>"></label><?php endforeach; ?>
@@ -101,7 +122,7 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
     <p class="hint">A number or a written answer.</p>
     <?php foreach ($open as $n => $r): ?>
     <div class="row">
-        <div class="field"><label>Field<input type="text" name="open[<?= $n ?>][label]" maxlength="150" value="<?= $h($r['label'] ?? '') ?>"></label></div>
+        <div class="field"><label>Field<input type="text" name="open[<?= $n ?>][label]" maxlength="150" placeholder="<?= $n ? '' : 'For example, Partnerships' ?>" value="<?= $h($r['label'] ?? '') ?>"></label></div>
         <div class="field"><label>Target<textarea name="open[<?= $n ?>][target]" rows="2" maxlength="1000"><?= $h($r['target'] ?? '') ?></textarea></label></div>
     </div>
     <?php endforeach; ?>
