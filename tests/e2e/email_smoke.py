@@ -21,14 +21,14 @@ try:
     r=requests.post(B+'/admin/email-member?preview=1',data={'message':'x'}); T('preview signed out is 401 JSON',r.status_code==401 and r.json()['ok'] is False,r.status_code)
     pg=g('/admin/email-member?member=A00000001'); T('email-member renders',pg.status_code==200 and 'id="em-live"' in pg.text and 'email-member.js' in pg.text,pg.status_code)
     csrf=re.search(r'name="csrf_token" value="([^"]+)"',pg.text).group(1)
-    base={'csrf_token':csrf,'member_id':'A00000001','subject':'Hi','message':'Dear **friend**','doc_type':'support_letter','doc_other':''}
+    base={'csrf_token':csrf,'member_id':'A00000001','subject':'Hi','message':"Dear '''friend'''",'doc_type':'support_letter','doc_other':''}
     r=p('/admin/email-member?preview=1',base); j=r.json(); T('live preview 200',r.status_code==200 and j['ok'] and 'Asha' in j['html'] and '<strong>friend</strong>' in j['html'],r.text[:100])
     r=p('/admin/email-member?preview=1',dict(base,has_file='1')); T('preview shows final attachment name',r.json().get('file')=='Asha Verma - Support Letter.pdf',r.text[:100])
     r=p('/admin/email-member?preview=1',dict(base,csrf_token='bad')); T('bad CSRF is 403',r.status_code==403)
     r=p('/admin/email-member?preview=1',dict(base,message='m'*5001)); T('too long is 422',r.status_code==422)
     r=p('/admin/email-member?preview=1',dict(base,member_id='A00000005')); T('struck-off member is 422',r.status_code==422)
     T('preview wrote no audit row',sql("SELECT COUNT(*) FROM audit_log WHERE action LIKE 'member.message%'")=='0')
-    T('typed text not in the error log', 'Dear **friend**' not in (open(REPO+'/app_errors.log').read() if __import__('os').path.exists(REPO+'/app_errors.log') else ''))
+    T('typed text not in the error log', "Dear '''friend'''" not in (open(REPO+'/app_errors.log').read() if __import__('os').path.exists(REPO+'/app_errors.log') else ''))
     # organizer cannot use preview
     s2=requests.Session(); t2=re.search(r'name="csrf_token" value="([^"]+)"',s2.get(B+'/admin/login').text).group(1)
     s2.post(B+'/admin/login',data={'csrf_token':t2,'email':'org@example.org','password':'OrganizerPass1'},allow_redirects=False)
@@ -40,7 +40,7 @@ try:
     T('list shows eligible members only',r.status_code==200 and 'Asha Verma' in t and 'Bilal Khan' in t and 'Chitra Rao' in t and 'Esha Gupta' not in t and 'Dev Anand' not in t,r.status_code)
     T('all boxes start ticked',t.count('name="pick[]"')==3 and t.count(' checked')>=3)
     pdf=b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
-    form={'csrf_token':csrf,'act':'preview','audience':'all','subject':'Notice','message':'Hello **all**','doc_type':'other','doc_other':'Notice','mode':'picked','pick_audience':'all','pick[]':['A00000001','A00000003','A00000005','A00000004']}
+    form={'csrf_token':csrf,'act':'preview','audience':'all','subject':'Notice','message':"Hello '''all'''",'doc_type':'other','doc_other':'Notice','mode':'picked','pick_audience':'all','pick[]':['A00000001','A00000003','A00000005','A00000004']}
     r=p('/admin/email-bulk',form,files={'attachment':('x.pdf',pdf,'application/pdf')}); T('preview counts only valid picks',r.status_code==200 and 'Sent to 2 members' in r.text and 'Notice' in r.text,re.findall(r'Sent to \d+ members',r.text))
     sub=re.search(r'name="submit_token" value="([^"]+)"',r.text); csrf2=re.search(r'name="csrf_token" value="([^"]+)"',r.text).group(1)
     r=p('/admin/email-bulk',dict(form,act='queue',csrf_token=csrf2,submit_token=sub.group(1) if sub else ''),files={'attachment':('x.pdf',pdf,'application/pdf')}); T('queue redirects',r.status_code==302,(r.status_code,r.text[:150]))
