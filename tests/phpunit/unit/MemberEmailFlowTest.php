@@ -77,7 +77,7 @@ final class MemberEmailFlowTest extends TestCase
         RateLimiter::useConnection(null);
 
         // --- live preview: the answer ---------------------------------------------------------------------------------
-        [$st, $p] = em_preview_payload($asha, 'Hello', 'Dear friend, **bold** text', '', '', false);
+        [$st, $p] = em_preview_payload($asha, 'Hello', "Dear friend, '''bold''' text", '', '', false);
         check('preview ok: 200', $st === 200 && $p['ok'] === true);
         check('preview: greets the member by the name looked up on the server', strpos($p['html'], 'Asha') !== false);
         check('preview: bold rendered', strpos($p['html'], '<strong>bold</strong>') !== false);
@@ -113,7 +113,7 @@ final class MemberEmailFlowTest extends TestCase
 
         // --- the preview is the email body, byte for byte -------------------------------------------------------------
         foreach ([
-            ['Hello', "Line one\n\n- a\n- b\n\n[site](https://example.org) and **bold**", null],
+            ['Hello', "Line one\n\n* a\n* b\n\n[https://example.org site] and '''bold'''", null],
             ['Letter', 'Please see the attached letter.', ['doc_type' => 'support_letter', 'doc_other' => '']],
             ['Other', 'Text', ['doc_type' => 'other', 'doc_other' => 'Bonafide: Letter?']],
         ] as [$subject, $message, $attachment]) {

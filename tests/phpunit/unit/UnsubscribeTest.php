@@ -89,7 +89,7 @@ final class UnsubscribeTest extends TestCase
 
         // --- the email ------------------------------------------------------------------------------------------------------------------
         $link = BulkUnsubscribe::url('A00000001', $BASE);
-        $out = MemberMessageMail::outgoing('asha@example.org', 'Asha Verma', 'News', "Dear member,\n\nSomething **new**.", null, $link);
+        $out = MemberMessageMail::outgoing('asha@example.org', 'Asha Verma', 'News', "Dear member,\n\nSomething '''new'''.", null, $link);
         check('announcement: link in the html (escaped)', strpos($out['html'], 'href=\'' . str_replace('&', '&amp;', $link) . '\'') !== false);
         check('announcement: the visible words', strpos($out['html'], 'Unsubscribe from announcements') !== false && strpos($out['html'], 'sign-in codes') !== false);
         check('announcement: link in the plain-text part', strpos($out['alt'], "\n" . $link . "\n") !== false);
@@ -104,10 +104,10 @@ final class UnsubscribeTest extends TestCase
         check('one-to-one message: no link in the plain text', stripos($one['alt'], 'unsubscribe') === false);
         check('one-to-one message: no extra headers', !isset($one['headers']));
 
-        $pv = MemberMessageMail::preview('Member Name', 'News', "Dear member,\n\nSomething **new**.", null, $link);
+        $pv = MemberMessageMail::preview('Member Name', 'News', "Dear member,\n\nSomething '''new'''.", null, $link);
         check('preview shows the footer as sent', strpos($pv['html'], 'Unsubscribe from announcements') !== false);
         $body = CoreMail::template($out['html'], $out['header_sub'] ?? null, $out['footer_note'] ?? null);
-        $pv2 = MemberMessageMail::preview('Asha Verma', 'News', "Dear member,\n\nSomething **new**.", null, $link);
+        $pv2 = MemberMessageMail::preview('Asha Verma', 'News', "Dear member,\n\nSomething '''new'''.", null, $link);
         check('preview is the sent body byte for byte, link included', $pv2['html'] === $body);
         check('preview without a link has none', stripos(MemberMessageMail::preview('X', 'S', 'B')['html'], 'unsubscribe') === false);
 

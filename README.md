@@ -22,6 +22,8 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 ### Public site
 
 - **Home page:** open and upcoming contests (and results for 14 days after publishing; also on the member dashboard), open programs, feedback forms, membership, upcoming events from dcwwiki.org, latest DCW YouTube videos, member counts and a random selection of members.
+- **Sent back applications:** a membership applicant asked to fix their name can edit it from the emailed link; the email address stays fixed.
+- **Emails to members** (one or many) use the same wikitext as forms.
 - **Status tracking (`/track`):** look up an application by tracking ID. It also shows award-confirmation status and swag courier details where relevant.
 - **Member directory (`/members`):** verified Wikimedia usernames and clubs of current members and alumni. It is not indexed by search engines, and members can opt out.
 - **Member Wikimedia activity (`/members/activity`):** public activity figures by username, never real names.

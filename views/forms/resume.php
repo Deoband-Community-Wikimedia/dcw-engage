@@ -47,7 +47,19 @@ $wasDraft = $status === 'Draft';
 // The name was given when the email was verified.
 $nameFieldKey = null;
 $storedName = trim((string) ($application['applicant_name'] ?? ''));
-if ($storedName !== '' && $storedName !== 'Applicant') {
+// A membership application sent back by a reviewer may be for the name itself, so it can then be changed.
+$nameCorrectable = $wasDraft && strpos((string) $application['form_type'], 'membership') === 0
+    && $appModel->isSentBackDraft((int) $application['id']);
+$extraNameInput = false;   // the form has no name question of its own, so one is added
+if ($nameCorrectable) {
+    $formData = (array) $formData;
+    $key = applicantNameField($schema);
+    if ($key !== null) {
+        if (trim((string) ($formData[$key] ?? '')) === '') $formData[$key] = $storedName;
+    } else {
+        $extraNameInput = resolveApplicantName($formData, $schema, '') === '';
+    }
+} elseif ($storedName !== '' && $storedName !== 'Applicant') {
     $nameFieldKey = applicantNameField($schema);
     if ($nameFieldKey !== null) {
         [$schema, $schemaSections] = schemaWithoutField($schema, $schemaSections, $nameFieldKey);
@@ -77,6 +89,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
         }
     }
     $errors = $formModel->validateSubmission($schema, $validationInput, $staysDraft);
+    $typedName = trim((string) ($_POST['applicant_name'] ?? ''));
+    if ($extraNameInput && ($typedName === '' || mb_strlen($typedName) > 120)) {
+        $errors['system'] = 'Enter your full name, in at most 120 characters.';
+    }
 
     if (empty($errors)) {
         // The address was verified when the application was started.
@@ -86,6 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
         $postData = $_POST;
         unset($postData['csrf_token']);
         unset($postData['email']);   // not an answer; the verified address stays as it is
+        if ($extraNameInput) unset($postData['applicant_name']);   // kept on the application, not as an answer
         // Answers to questions in sections hidden by the applicant's choices are never saved.
         $postData = FormModel::stripHiddenAnswers($schema, $postData);
 
@@ -223,7 +240,12 @@ engage_header([
 
         <fieldset class="group" data-step-lead>
             <legend>Contact</legend>
-            <?php if ($nameFieldKey !== null): ?>
+            <?php if ($extraNameInput && !$isLocked): ?>
+                <div class="field">
+                    <label for="applicant_name">Full name</label>
+                    <input type="text" id="applicant_name" name="applicant_name" required maxlength="120" value="<?= $e($_POST['applicant_name'] ?? $storedName) ?>">
+                </div>
+            <?php elseif ($nameFieldKey !== null): ?>
                 <div class="field">
                     <label for="applicant_name_shown">Name</label>
                     <input type="text" id="applicant_name_shown" value="<?= $e($storedName) ?>" readonly>
