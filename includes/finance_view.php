@@ -83,3 +83,28 @@ function finance_report_tabs(int $id, string $current): string
     }
     return $out . '</p>';
 }
+
+/** One side of closing a project: its state, and the form to close it or (owners) reopen it. */
+function finance_closure(?array $closed, string $title, string $event, string $error = ''): void
+{
+    $h = fn($v) => htmlspecialchars((string) $v);
+    if ($closed): ?>
+<div class="alert success"><strong><?= $h($title) ?> closed.</strong> <?= $h($event . ' on ' . finance_day($closed['closed_on'])) ?>.
+    <?php if ($closed['drive_url'] !== ''): ?><a href="<?= $h($closed['drive_url']) ?>" target="_blank" rel="noopener noreferrer">Open the document</a><?php endif; ?></div>
+<?php if (Auth::hasAnyRole(['owner'])): ?>
+<details class="fold"<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost">Reopen</summary>
+<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="reopen">
+    <div class="field"><label>Reason<input type="text" name="reason" required maxlength="500"></label></div>
+    <button class="btn-ok">Reopen</button></form></details>
+<?php endif; ?>
+<?php else: ?>
+<details class="fold"<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost">Close <?= $h(strtolower($title)) ?></summary>
+<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="close">
+    <p class="hint">Do this once <?= $h(lcfirst($event)) ?>. It locks this tab.</p>
+    <div class="row">
+        <div class="field"><label><?= $h($event) ?> on<input type="date" name="closed_on" required></label></div>
+        <div class="field"><label>Google Drive link (optional)<input type="url" name="drive_url"></label></div>
+    </div>
+    <button class="btn-ok">Close</button></form></details>
+<?php endif;
+}

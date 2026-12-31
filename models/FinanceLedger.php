@@ -3,6 +3,8 @@ require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/audit.php';
 
 /** The project ledger: budgets (asked and approved), money released by IIIT-H (TDS already deducted) and expenses. */
+require_once __DIR__ . '/ProjectClosureModel.php';
+
 class FinanceLedger
 {
     public const COMPONENTS = ['project' => 'Project', 'staff' => 'Staff'];
@@ -93,6 +95,17 @@ class FinanceLedger
         return $p;
     }
 
+    /** The report's own rate for its US dollar figures. Expenses and the application keep theirs. */
+    public function setReportRate(int $project, $rate, string $by): void
+    {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
+        $this->need($project);
+        $rate = trim((string) $rate);
+        if ($rate !== '' && (!preg_match('/^\d{1,6}(\.\d{1,4})?$/', $rate) || (float) $rate <= 0)) throw new InvalidArgumentException('Enter the exchange rate as rupees for one US dollar.');
+        $this->q('UPDATE finance_projects SET inr_per_usd = ? WHERE id = ?', [$rate === '' ? null : $rate, $project]);
+        $this->log('report_rate', $project, $rate === '' ? 'cleared' : $rate, $by);
+    }
+
     /** Optional with a new project: the approved total, and what has already arrived after TDS for each component. */
     public function createProject(array $in, string $by): int
     {
@@ -125,6 +138,7 @@ class FinanceLedger
     /** Everything but the end date, which changes through changeEndDate() so that its history is kept. */
     public function updateProject(int $id, array $in, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $id, 'financial');
         $p = $this->need($id);
         $new = ['name' => self::text($in['name'] ?? '', 200, 'A project name'), 'wmf_ref' => self::text($in['wmf_ref'] ?? '', 100),
             'iiith_ref' => self::text($in['iiith_ref'] ?? '', 100), 'starts_on' => self::date($in['starts_on'] ?? '', 'Start date'),
@@ -146,6 +160,7 @@ class FinanceLedger
 
     public function changeEndDate(int $id, $newEnd, $reason, string $attachment, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $id, 'financial');
         $p = $this->need($id);
         $end = self::date($newEnd, 'New end date');
         $why = self::text($reason, 500, 'A reason');
@@ -172,6 +187,7 @@ class FinanceLedger
     /** Adds a category to this project only. A name another project uses is shared, its settings are not. */
     public function addCategory(int $project, $name, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->need($project);
         $name = self::text($name, 100, 'A category name');
         $same = fn($c) => mb_strtolower($c['name']) === mb_strtolower($name);
@@ -192,6 +208,7 @@ class FinanceLedger
     /** Hidden categories keep their past entries; they are just not offered for new ones. */
     public function setCategoryActive(int $project, int $id, bool $active, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->q('UPDATE finance_project_categories SET active = ? WHERE project_id = ? AND category_id = ?', [(int) $active, $project, $id]);
         $this->log($active ? 'category_shown' : 'category_hidden', $project, "category #$id", $by);
     }
@@ -208,6 +225,7 @@ class FinanceLedger
     /** Add or correct a line. An empty approved amount means WMF has not decided yet. */
     public function setBudgetLine(int $project, $category, $component, $requested, $approved, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->need($project);
         $cat = $this->categoryId($category, $project);
         $comp = self::component($component);
@@ -257,6 +275,7 @@ class FinanceLedger
     /** Saves the pre-TDS budget of many categories at once, keyed "category/component". Empty means no budget. */
     public function saveBudgets(int $project, array $amounts, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->need($project);
         $this->atomically(function () use ($project, $amounts, $by) {
             $rows = $this->budgetSheet($project);
@@ -322,6 +341,7 @@ class FinanceLedger
     /** Reallocate money, after TDS, between two lines. Approved budgets and the project total do not change. */
     public function move(int $project, int $from, int $to, $amount, $on, $reason, string $attachment, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $sum = self::amount($amount, 'Amount');
         $date = self::date($on, 'Date');
         $why = self::text($reason, 500, 'A reason');
@@ -339,6 +359,7 @@ class FinanceLedger
     /** Either the amount received after TDS ('net', what the bank shows) or the 'gross' amount. */
     public function addRelease(int $project, array $in, string $attachment, string $by): int
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->need($project);
         $comp = self::component($in['component'] ?? '');
         $rate = self::TDS_PERCENT[$comp];
@@ -362,6 +383,7 @@ class FinanceLedger
     /** Interest the bank paid on project money. It can be spent, but is not part of the grant: no TDS is worked out. */
     public function addInterest(int $project, array $in, string $attachment, string $by): int
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->need($project);
         $sum = self::amount($in['amount'] ?? '', 'Interest amount');
         $this->q("INSERT INTO finance_releases (project_id, released_on, component, gross_paise, tds_paise, net_paise, bank_ref, attachment, created_by) VALUES (?,?,'interest',?,0,?,?,?,?)",
@@ -430,6 +452,7 @@ class FinanceLedger
 
     public function addExpense(int $project, array $in, string $file, string $by): int
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $e = $this->cleanExpense($this->need($project), $in);
         $id = $this->atomically(function () use ($project, $e, $in, $file, $by) {
             $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
@@ -464,6 +487,7 @@ class FinanceLedger
     /** Marks whether an expense's receipt is in the Drive folder. */
     public function setReceiptStatus(int $project, int $expense, $status, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         if (!in_array($status, self::RECEIPT_STATUSES, true)) throw new InvalidArgumentException('Choose a receipt status.');
         $st = $this->q('UPDATE finance_expenses SET receipt_status = ? WHERE id = ? AND project_id = ? AND voided_at IS NULL', [$status, $expense, $project]);
         if ($st->rowCount()) { $this->log('receipt_status', $project, "expense #$expense: $status", $by); return; }
@@ -475,6 +499,7 @@ class FinanceLedger
     /** $kind is 'expense' or 'release'. */
     public function void(string $kind, int $project, int $id, $reason, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $table = ['expense' => 'finance_expenses', 'release' => 'finance_releases'][$kind] ?? null;
         if (!$table) throw new InvalidArgumentException('Nothing to void.');
         $why = self::text($reason, 500, 'A reason');
@@ -498,6 +523,7 @@ class FinanceLedger
 
     public function setCategoryRequestable(int $project, int $id, bool $on, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->q('UPDATE finance_project_categories SET requestable = ? WHERE project_id = ? AND category_id = ?', [(int) $on, $project, $id]);
         $this->log($on ? 'category_requestable' : 'category_not_requestable', $project, "category #$id", $by);
     }
@@ -525,6 +551,7 @@ class FinanceLedger
 
     public function requestFunds(array $in, string $by): void
     {
+        ProjectClosureModel::guard($this->db, (int) ($in['project_id'] ?? 0), 'financial');
         $p = $this->need((int) ($in['project_id'] ?? 0));
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
         if ($today < $p['starts_on'] || $today > $p['ends_on']) throw new InvalidArgumentException('Money can be requested only from a project that is running today.');
@@ -559,6 +586,7 @@ class FinanceLedger
     /** Reserves bank money for a request (the amount may be changed) and returns the request as decided. */
     public function approveRequest(int $project, int $id, $amount, $note, string $by): array
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $paise = self::amount($amount, 'Amount');
         $note = self::text($note, 500);
         return $this->atomically(function () use ($project, $id, $paise, $note, $by) {
@@ -574,6 +602,7 @@ class FinanceLedger
 
     public function declineRequest(int $project, int $id, $note, string $by): array
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $note = self::text($note, 500, 'A reason');
         return $this->atomically(function () use ($project, $id, $note, $by) {
             $r = $this->pendingRequest($project, $id);
@@ -593,6 +622,7 @@ class FinanceLedger
     /** Puts an open reservation under a budget line, or moves it to another one. */
     public function setReservationLine(int $project, int $id, $line, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         [$category, $component] = $this->budgetLineKey($line, $project);
         $open = $this->q('SELECT id FROM finance_reservations WHERE id = ? AND project_id = ? AND closed_at IS NULL', [$id, $project])->fetchColumn();
         if (!$open) throw new InvalidArgumentException('That reservation is closed or does not exist.');
@@ -603,6 +633,7 @@ class FinanceLedger
     /** Holds back money that is in the bank and not already reserved, under one budget line. */
     public function reserve(int $project, $name, $amount, $on, $line, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->need($project);
         $name = self::text($name, 200, 'The activity name');
         $paise = self::amount($amount, 'Amount');
@@ -621,6 +652,7 @@ class FinanceLedger
     /** Ends a reservation; whatever it still held is free again. */
     public function closeReservation(int $project, int $id, string $by): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $done = $this->q('UPDATE finance_reservations SET closed_at = NOW(), closed_by = ? WHERE id = ? AND project_id = ? AND closed_at IS NULL', [$by, $id, $project])->rowCount();
         if (!$done) throw new InvalidArgumentException('That reservation is already closed or does not exist.');
         $this->log('reservation_closed', $project, "reservation #$id", $by);
@@ -734,6 +766,7 @@ class FinanceLedger
     /** Stores every readable row that is not already there. Returns how many were added. */
     public function import(int $project, string $csv, $fallbackRate, string $defaultComponent, string $by): int
     {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
         $count = $this->atomically(function () use ($project, $csv, $fallbackRate, $defaultComponent, $by) {
             $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
             $n = 0;

@@ -12,6 +12,7 @@ require_once __DIR__ . '/../../models/ProjectApplicationModel.php';
 $ledger = new FinanceLedger();
 $m = new ProjectMetricsModel();
 $applications = new ProjectApplicationModel();
+$closures = new ProjectClosureModel();
 $id = (int) ($_GET['id'] ?? 0);
 $project = $ledger->project($id);
 if (!$project) engage_error('That project does not exist.', 404);
@@ -22,7 +23,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $action = (string) ($_POST['action'] ?? '');
     try {
-        if ($action === 'results') {
+        if ($action === 'close') {
+            $closures->close($id, 'procedural', $_POST['closed_on'] ?? '', $_POST['drive_url'] ?? '', currentAdminIdentifier());
+        } elseif ($action === 'reopen') {
+            if (!Auth::hasAnyRole(['owner'])) engage_error('Only an owner can reopen a project.', 403);
+            $closures->reopen($id, 'procedural', $_POST['reason'] ?? '', currentAdminIdentifier());
+        } elseif ($action === 'results') {
             $applications->saveResults($id, (array) ($_POST['results'] ?? []));
             $_SESSION['metricflash'] = 'Saved.';
         } elseif ($action === 'save') {
@@ -70,6 +76,9 @@ engage_header(['title' => $project['name'], 'back' => ['All projects', '/finance
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['metricflash'])) { echo '<div class="alert success">' . $h($_SESSION['metricflash']) . '</div>'; unset($_SESSION['metricflash']); }
 echo finance_report_tabs($id, 'metrics');
+$closed = $closures->get($id, 'procedural');
+if ($closures->state($id) === 'Completed') echo '<div class="alert success"><strong>Project completed.</strong></div>';
+finance_closure($closed, 'Activity', 'Activity report approved', $error);
 
 $people = $m->people($id);
 $targets = $m->targets($id);
@@ -81,7 +90,7 @@ $leftOut = ProjectMetricsModel::LEFT_OUT;
 $list = fn(callable $in) => implode("\n", array_column(array_filter($people, fn($p) => $in((int) $p['is_organiser'])), 'username'));
 $names = fn(int $role) => $list(fn($r) => $r % $leftOut === $role);
 $read = array_filter($people, fn($p) => (int) $p['is_organiser'] < $leftOut);   // whose edits are fetched
-$running = $pending > 0 && !empty($_SESSION['metricrun'][$id]);
+$running = !$closed && $pending > 0 && !empty($_SESSION['metricrun'][$id]);
 $form = fn(string $action) => CSRF::getInputField() . '<input type="hidden" name="action" value="' . $action . '">';
 $card = function (string $key, string $label, string $note = '') use ($h, $report, $targets): string {
     $result = $report['metrics'][$key];
@@ -94,6 +103,7 @@ $shown = array_filter(array_keys(ProjectMetricsModel::WIKIS), fn($k) => isset($t
 $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type="text" inputmode="numeric" name="targets[' . $key . ']" value="'
     . $h($error ? ($_POST['targets'][$key] ?? '') : ($targets[$key] ?? '')) . '"></label>';
 ?>
+<?php if ($closed) echo '<fieldset class="locked" disabled>'; ?>
 <?php if ($running): ?>
 <div class="alert" role="status">Reading the wikis: <?= count($read) - $pending ?> of <?= count($read) ?> people done. Keep this page open.</div>
 <form method="POST" id="metric-step"><?= $form('step') ?><div class="qactions"><button class="btn-ok">Continue</button></div></form>
@@ -163,4 +173,5 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
     </div>
     <div class="qactions"><button class="btn-ok">Save</button></div>
 </form></details>
+<?php if ($closed) echo '</fieldset>'; ?>
 <?php engage_footer(); ?>

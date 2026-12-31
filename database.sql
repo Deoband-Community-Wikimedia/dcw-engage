@@ -1425,6 +1425,7 @@ CREATE TABLE IF NOT EXISTS `finance_projects` (
   `ends_on` date NOT NULL,
   `original_ends_on` date NOT NULL,
   `approved_total_paise` bigint(20) DEFAULT NULL,  -- NULL: the approved budget lines are added up instead
+  `inr_per_usd` decimal(10,4) DEFAULT NULL,  -- the report's own rate
   `created_by` varchar(255) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1828,4 +1829,20 @@ CREATE TABLE IF NOT EXISTS `project_application_targets` (
   `target` varchar(1000) NOT NULL,
   `result` varchar(1000) NOT NULL DEFAULT '',
   CONSTRAINT `fk_pat_application` FOREIGN KEY (`application_id`) REFERENCES `project_applications` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `project_closures` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `project_id` int(10) UNSIGNED NOT NULL,
+  `kind` enum('financial','procedural') NOT NULL,
+  `closed_on` date NOT NULL,
+  `drive_url` varchar(500) NOT NULL DEFAULT '',
+  `snapshot` longtext DEFAULT NULL,
+  `closed_by` varchar(255) NOT NULL,
+  `closed_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `reopened_by` varchar(255) DEFAULT NULL,
+  `reopened_at` datetime DEFAULT NULL,
+  `reopen_reason` varchar(500) NOT NULL DEFAULT '',
+  KEY `idx_pc_project` (`project_id`,`kind`),
+  CONSTRAINT `fk_pc_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

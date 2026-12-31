@@ -210,6 +210,7 @@ class ProjectApplicationModel
 
             $project = (new FinanceLedger($this->db))->createProject(['name' => $a['name'], 'starts_on' => $a['starts_on'], 'ends_on' => $a['ends_on'],
                 'wmf_ref' => $in['wmf_ref'] ?? '', 'iiith_ref' => $in['iiith_ref'] ?? '', 'drive_url' => $in['drive_url'] ?? ''], $by);
+            $this->q('UPDATE finance_projects SET inr_per_usd = ? WHERE id = ?', [$a['inr_per_usd'], $project]);
             foreach ($lines as [$category, $component, $asked, $approved]) {
                 $this->q('INSERT IGNORE INTO finance_project_categories (project_id, category_id, active, requestable)
                           SELECT ?, id, 1, requestable FROM finance_categories WHERE id = ?', [$project, $category]);
@@ -236,6 +237,7 @@ class ProjectApplicationModel
     /** $results: target id => text. Ids of other projects are ignored. */
     public function saveResults(int $project, array $results): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'procedural');
         foreach ($this->openTargets($project) as $t) {
             if (!isset($results[$t['id']])) continue;
             $this->q('UPDATE project_application_targets SET result = ? WHERE id = ?', [self::short($results[$t['id']], 1000, $t['label']), $t['id']]);

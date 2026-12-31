@@ -97,3 +97,6 @@
     .bud-type:empty { display: none; }
     .bud-item label > span, .bud-out > span { position: static; display: block; width: auto; height: auto; clip-path: none; font-size: 11.5px; color: var(--muted); }
 }
+
+/* The contents of a closed tab. */
+fieldset.locked { margin: 0; padding: 0; border: 0; min-width: 0; }
