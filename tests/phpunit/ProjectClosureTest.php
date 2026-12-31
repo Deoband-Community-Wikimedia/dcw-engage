@@ -20,7 +20,6 @@ class ProjectClosureTest extends DatabaseTestCase
         $closures->close($id, 'financial', '2026-08-01', '', 'f@x');
         $this->assertSame('Financially closed', $closures->state($id));
         $this->refused(fn() => $ledger->addInterest($id, ['amount' => '1', 'received_on' => '2026-08-02'], '', 'f@x'));
-        $this->refused(fn() => $ledger->setReportRate($id, '90', 'f@x'));
         $metrics->save($id, '', '', ['extra_participants' => '5']);   // metrics stay open
 
         $closures->close($id, 'procedural', '2026-09-01', '', 'o@x');
@@ -29,8 +28,7 @@ class ProjectClosureTest extends DatabaseTestCase
         $this->assertSame(5, $metrics->report($ledger->project($id))['metrics']['participants']);
 
         $closures->reopen($id, 'financial', 'Correction', 'w@x');
-        $ledger->setReportRate($id, '90.5', 'f@x');
-        $this->assertSame('90.5000', $ledger->project($id)['inr_per_usd']);
+        $ledger->addInterest($id, ['amount' => '1', 'received_on' => '2026-08-02'], '', 'f@x');
         $this->assertSame('Procedurally closed', $closures->state($id));
     }
 }

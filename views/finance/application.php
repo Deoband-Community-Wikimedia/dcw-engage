@@ -19,7 +19,7 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     $action = (string) ($_POST['action'] ?? '');
-    $allowed = in_array($action, ['approve', 'decline'], true) ? $decides : $writes;
+    $allowed = in_array($action, ['approve', 'decline', 'approval_date'], true) ? $decides : $writes;
     if (!$allowed) engage_error('You cannot do that with this application.', 403);
     $by = currentAdminIdentifier();
     try {
@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             case 'reopen': $m->reopen($id, $by); break;
             case 'decline': $m->decline($id, $by); break;
+            case 'approval_date': $m->setApprovalDate($id, $_POST['approved_on'] ?? '', $by); break;
             case 'approve': $m->approve($id, $_POST, $by); break;
         }
         header('Location: ' . $self . $id);
@@ -139,6 +140,7 @@ if ($linked && $status !== 'Approved') echo '<div class="alert">This application
     <dl class="lg-facts">
         <div><dt>Dates</dt><dd><?= $h(finance_day($a['starts_on']) . ' to ' . finance_day($a['ends_on'])) ?></dd></div>
         <div><dt>Exchange rate</dt><dd><?= $rate ? '₹' . $h($rate) . ' for $1' : 'Not set' ?></dd></div>
+        <?php if ($status === 'Approved'): ?><div><dt>Approved on</dt><dd><?= $a['approved_on'] ? $h(finance_day($a['approved_on'])) : 'Not recorded' ?></dd></div><?php endif; ?>
         <div><dt>Asked</dt><dd><?= finance_rupees($asked) ?> (<?= $usd($asked) ?>)</dd></div>
     </dl>
 </div>
@@ -162,6 +164,7 @@ if ($linked && $status !== 'Approved') echo '<div class="alert">This application
 </dl></div>
 <?php endif; ?>
 <?php if ($deciding): ?>
+    <div class="field"><label for="approved_on">Approved on</label><input type="date" id="approved_on" name="approved_on" required value="<?= $h($_POST['approved_on'] ?? '') ?>"></div>
     <?php if (!$linked): ?>
     <div class="row">
         <div class="field"><label for="wmf_ref">WMF project ID</label><input type="text" id="wmf_ref" name="wmf_ref" maxlength="100" value="<?= $h($_POST['wmf_ref'] ?? '') ?>"></div>
@@ -172,6 +175,12 @@ if ($linked && $status !== 'Approved') echo '<div class="alert">This application
     <div class="qactions"><button class="btn-ok"><?= $linked ? 'Record approval' : 'Record approval and create the project' ?></button></div>
 </form>
 <?php if (!$linked): ?><form method="POST"><?= $form('decline') ?><button class="btn-ghost">Mark as not funded</button></form><?php endif; ?>
+<?php endif; ?>
+<?php if ($status === 'Approved' && $decides): ?>
+<details class="fold"<?= !$a['approved_on'] || $error !== '' ? ' open' : '' ?>><summary class="btn-ghost"><?= $a['approved_on'] ? 'Change the approval date' : 'Add the approval date' ?></summary>
+<form method="POST" class="qcard"><?= $form('approval_date') ?>
+    <div class="field"><label for="approved_on">Approved on</label><input type="date" id="approved_on" name="approved_on" required value="<?= $h($a['approved_on'] ?? '') ?>"></div>
+    <button class="btn-ok">Save date</button></form></details>
 <?php endif; ?>
 <?php if ($status === 'Submitted' && $writes): ?>
 <form method="POST"><?= $form('reopen') ?><button class="btn-ghost">WMF asked for changes: back to draft</button></form>

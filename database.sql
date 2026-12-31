@@ -1806,6 +1806,7 @@ CREATE TABLE IF NOT EXISTS `project_applications` (
   `submitted_at` datetime DEFAULT NULL,
   `decided_by` varchar(255) DEFAULT NULL,
   `decided_at` datetime DEFAULT NULL,
+  `approved_on` date DEFAULT NULL,  -- the funder's date
   UNIQUE KEY `uq_pa_project` (`project_id`),
   CONSTRAINT `fk_pa_project` FOREIGN KEY (`project_id`) REFERENCES `finance_projects` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -23,7 +23,7 @@ class ProjectApplicationTest extends DatabaseTestCase
         $id = $m->save(0, $this->draft(), 'o@x');
         $m->submit($id, 'o@x');
         $lunch = $m->items($id)[0]['id'];
-        $project = $m->approve($id, ['approved' => [$lunch => '600'], 'drive_url' => 'https://drive.google.com/drive/folders/x'], 'w@x');
+        $project = $m->approve($id, ['approved_on' => '2026-12-01', 'approved' => [$lunch => '600'], 'drive_url' => 'https://drive.google.com/drive/folders/x'], 'w@x');
 
         $line = fn(string $cat) => self::$db->query('SELECT component, requested_paise, approved_paise FROM finance_budget_lines WHERE project_id = '
             . (int) $project . ' AND category_id = ' . $this->category($cat))->fetch(PDO::FETCH_NUM);
@@ -49,9 +49,13 @@ class ProjectApplicationTest extends DatabaseTestCase
         $refused(fn() => $m->save($id, $this->draft(), 'o@x'));
         // A failed approval leaves nothing behind.
         $before = $this->value('SELECT COUNT(*) FROM finance_projects');
-        $refused(fn() => $m->approve($id, ['drive_url' => 'nonsense'], 'w@x'));
+        $refused(fn() => $m->approve($id, ['approved_on' => '2026-12-01', 'drive_url' => 'nonsense'], 'w@x'));
+        $refused(fn() => $m->approve($id, ['drive_url' => 'https://drive.google.com/drive/folders/y'], 'w@x'));   // no date
+        $refused(fn() => $m->approve($id, ['approved_on' => '2099-01-01', 'drive_url' => 'https://drive.google.com/drive/folders/y'], 'w@x'));
         $this->assertSame($before, $this->value('SELECT COUNT(*) FROM finance_projects'));
-        $m->approve($id, ['drive_url' => 'https://drive.google.com/drive/folders/y'], 'w@x');
+        $m->approve($id, ['approved_on' => '2026-12-01', 'drive_url' => 'https://drive.google.com/drive/folders/y'], 'w@x');
+        $m->setApprovalDate($id, '2026-11-30', 'w@x');
+        $this->assertSame('2026-11-30', $m->get($id)['approved_on']);
         $refused(fn() => $m->approve($id, ['drive_url' => 'https://drive.google.com/drive/folders/y'], 'w@x'));
         $refused(fn() => $m->reopen($id, 'o@x'));
     }
@@ -73,7 +77,7 @@ class ProjectApplicationTest extends DatabaseTestCase
         self::$db->exec('UPDATE project_applications SET inr_per_usd = 90 WHERE id = ' . (int) $id);
         $m->submit($id, 'o@x');
         try { $m->decline($id, 'w@x'); $this->fail('A funded project cannot be declined'); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); }
-        $this->assertSame($project, $m->approve($id, [], 'w@x'));
+        $this->assertSame($project, $m->approve($id, ['approved_on' => '2026-12-01'], 'w@x'));
         $this->assertSame($count, $this->value('SELECT COUNT(*) FROM finance_projects'));
         $this->assertEquals($before, $lines());
     }

@@ -20,6 +20,7 @@ echo finance_projects_nav('applications');
         <span class="lg-state"><?= $h($a['status']) ?></span>
         <strong class="lg-name"><?= $h($a['name']) ?></strong>
         <span class="lg-dates"><?= $h(finance_day($a['starts_on']) . ' to ' . finance_day($a['ends_on'])) ?></span>
+        <?php if ($a['approved_on']): ?><span class="lg-dates">Approved on <?= $h(finance_day($a['approved_on'])) ?></span><?php endif; ?>
     </a>
 <?php endforeach; ?>
 </div>
