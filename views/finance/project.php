@@ -15,6 +15,7 @@ requireRole(['finance', 'owner']);
 require_once __DIR__ . '/../../models/ProjectApplicationModel.php';
 
 $l = new FinanceLedger();
+$closures = new ProjectClosureModel();
 $id = (int) ($_GET['id'] ?? 0);
 $p = $l->project($id);
 if (!$p) engage_error('That project does not exist.', 404);
@@ -78,6 +79,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $once = fn() => CSRF::consumeSubmitToken($_POST['submit_token'] ?? '');
         $done = 'Saved.';
         switch ($action) {
+            case 'close': $closures->close($id, 'financial', $_POST['closed_on'] ?? '', $_POST['drive_url'] ?? '', $by); break;
+            case 'reopen':
+                if (!Auth::hasAnyRole(['owner'])) engage_error('Only an owner can reopen a project.', 403);
+                $closures->reopen($id, 'financial', $_POST['reason'] ?? '', $by);
+                break;
+            case 'rate': $l->setReportRate($id, $_POST['inr_per_usd'] ?? '', $by); break;
             case 'details': $l->updateProject($id, $_POST, $by); break;
             case 'end_date': $l->changeEndDate($id, $_POST['new_end'] ?? '', $_POST['reason'] ?? '', '', $by); break;
             case 'add_category': $l->addCategory($id, $_POST['name'] ?? '', $by); break;
@@ -168,9 +175,15 @@ $actions = '<a class="btn-ok" href="' . $h($self . 'expenses') . '">Add expense<
     . (!empty($p['drive_url']) ? '<a class="btn-ghost" href="' . $h($p['drive_url']) . '" target="_blank" rel="noopener noreferrer">Open Drive folder</a>'
                                : '<a href="' . $h($self . 'settings') . '">Add the Google Drive folder link</a>')
     . ($t['missing_receipts'] ? '<span class="lg-flag">' . (int) $t['missing_receipts'] . ($t['missing_receipts'] === 1 ? ' receipt' : ' receipts') . ' pending</span>' : '');
+$closed = $closures->get($id, 'financial');
+if ($closed) $actions = empty($p['drive_url']) ? '' : '<a class="btn-ghost" href="' . $h($p['drive_url']) . '" target="_blank" rel="noopener noreferrer">Open Drive folder</a>';
+if ($closures->state($id) === 'Completed') echo '<div class="alert success"><strong>Project completed.</strong></div>';
 ?>
 <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
 <?php finance_panel($p, $t, $actions);
+if ($closed || $tab === 'overview') finance_closure($closed, 'Finances', 'CA report accepted', $error);
+// A closed ledger can be read and downloaded; its fields and buttons are switched off.
+if ($closed) echo '<fieldset class="locked" disabled>';
 
 if ($tab === 'overview'): ?>
 <div class="kv">
@@ -179,6 +192,17 @@ if ($tab === 'overview'): ?>
     <?php endforeach; ?>
     <div><span>Receipts pending</span><strong><?= (int) $t['missing_receipts'] ?></strong></div>
 </div>
+<?php $reportRate = (float) $p['inr_per_usd']; ?>
+<?php if ($reportRate > 0): $spentUsd = array_sum(array_map(fn($e) => $e['voided_at'] ? 0 : $e['total_paise'] / 100 / (float) $e['inr_per_usd'], $l->expenses($id))); ?>
+<div class="kv">
+    <div><span>Approved (US$)</span><strong>$<?= number_format($t['approved'] / 100 / $reportRate, 2) ?></strong></div>
+    <div><span>Received after TDS (US$)</span><strong>$<?= number_format($t['net'] / 100 / $reportRate, 2) ?></strong></div>
+    <div><span>Spent, at each expense’s rate (US$)</span><strong>$<?= number_format($spentUsd, 2) ?></strong></div>
+</div>
+<?php endif; ?>
+<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="rate">
+    <div class="field"><label>Report exchange rate (₹ for $1)<input type="text" inputmode="decimal" name="inr_per_usd" value="<?= $old('inr_per_usd', $reportRate ?: '') ?>"></label></div>
+    <button class="btn-ghost">Save rate</button></form>
 <p><a class="btn-ok" href="<?= $h($self . 'overview&export=ca') ?>">Download CA pack (ZIP)</a> <a class="btn-ghost" href="<?= $h($self . 'overview&export=wmf') ?>">WMF expense CSV</a></p>
 <?php if ($application = (new ProjectApplicationModel())->forProject($id)): ?><p><a href="/finance/projects/applications/view?id=<?= (int) $application['id'] ?>">View the application</a></p><?php endif; ?>
 
@@ -475,4 +499,5 @@ if ($asked): ?>
 <?php endforeach; ?></table></div>
 <?php if ($ready): ?><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="import"><button class="btn-ok">Import <?= count($ready) ?> row(s)</button></form><?php endif; ?>
 <?php endif; endif;
+if ($closed) echo '</fieldset>';
 engage_footer(); ?>

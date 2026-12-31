@@ -31,12 +31,14 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 echo '<p><a class="btn-ghost" href="/finance/projects/applications">Project applications</a></p>';
 
 $projects = $l->projects();
+$closures = new ProjectClosureModel();
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
 if (!$projects) echo '<div class="empty-note">No projects yet.' . ($money ? ' Use “New project” to add one.' : '') . '</div>';
 else { ?>
 <div class="lg-projects">
 <?php foreach ($projects as $p): $t = $money ? $l->totals((int) $p['id']) : null;
-    $state = finance_is_active($p, $today) ? 'Running' : ($today < $p['starts_on'] ? 'Upcoming' : 'Ended'); ?>
+    $state = finance_is_active($p, $today) ? 'Running' : ($today < $p['starts_on'] ? 'Upcoming' : 'Ended');
+    $state = $closures->state((int) $p['id']) ?: $state; ?>
     <a class="lg-project" href="/finance/projects/view?id=<?= (int) $p['id'] ?><?= $money ? '' : '&amp;view=metrics' ?>">
         <span class="lg-state <?= strtolower($state) ?>"><?= $state ?></span>
         <strong class="lg-name"><?= $h($p['name']) ?></strong>

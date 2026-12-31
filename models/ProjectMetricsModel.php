@@ -4,6 +4,7 @@
  * project's dates (read from the wikis only when an owner or organiser asks), plus the entries to DCW contests.
  */
 require_once __DIR__ . '/WikiActivityModel.php';
+require_once __DIR__ . '/ProjectClosureModel.php';
 
 class ProjectMetricsModel
 {
@@ -80,6 +81,7 @@ class ProjectMetricsModel
 
     public function setPeriod(array $project, string $from, string $to): void
     {
+        ProjectClosureModel::guard($this->db, (int) $project['id'], 'procedural');
         foreach ([$from, $to] as $d) {
             $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $d);
             if (!$parsed || $parsed->format('Y-m-d') !== $d) throw new InvalidArgumentException('Choose both dates.');
@@ -123,6 +125,7 @@ class ProjectMetricsModel
     /** Replaces the lists and targets. Figures already fetched for a name that stays are kept. */
     public function save(int $project, string $participants, string $organisers, array $targets, string $leaveOut = ''): void
     {
+        ProjectClosureModel::guard($this->db, $project, 'procedural');
         $organisers = self::names($organisers);
         $leaveOut = self::names($leaveOut);
         $listed = array_values(array_unique(array_merge($organisers, self::names($participants))));
@@ -157,6 +160,7 @@ class ProjectMetricsModel
     /** Adds Engage members with a verified username, then marks everyone to be fetched again. */
     public function start(array $project): void
     {
+        ProjectClosureModel::guard($this->db, (int) $project['id'], 'procedural');
         $usernames = array_filter($this->members($this->period($project)[1]));
         $this->q('DELETE FROM project_metric_people WHERE project_id = ? AND is_organiser IN (?, ?)', [$project['id'], self::MEMBER, self::RETIRED]);
         foreach ($usernames as $name) {
@@ -179,6 +183,7 @@ class ProjectMetricsModel
      */
     public function step(array $project, int $seconds = 20): int
     {
+        ProjectClosureModel::guard($this->db, (int) $project['id'], 'procedural');
         [$first, $last] = $this->period($project);
         $from = $first . 'T00:00:00Z';
         $to = min($last . 'T23:59:59Z', gmdate('Y-m-d\TH:i:s\Z'));
@@ -282,6 +287,8 @@ class ProjectMetricsModel
     public function report(array $project): array
     {
         $id = (int) $project['id'];
+        $closed = ProjectClosureModel::current($this->db, $id, 'procedural');
+        if ($closed) return json_decode((string) $closed['snapshot'], true);
         [$from, $to] = $this->period($project);
         $pages = $who = $edited = [];
         $organisers = 0;

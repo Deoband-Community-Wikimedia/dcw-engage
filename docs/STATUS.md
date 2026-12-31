@@ -73,6 +73,7 @@ Project ledger (#434):
 
 - ✅ Money in the bank can be reserved for planned activities; "available now" excludes it. Organisers can request it at `/admin/fund-requests` and are emailed the decision, with the details and next steps. Needs `migrations/067_project_reservations.sql`.
 - ✅ Fund requests come only from a running project, and one request can cover several budget lines, each decided separately. A reason is compulsory. Only lines with budget left in the project are offered.
+- ✅ Project closing: financial and procedural, each locking its tab; report exchange rate. Needs `migrations/072_project_closure.sql`.
 - ✅ Project applications: draft, submitted, approved or not funded; approval creates the ledger project. Needs `migrations/071_project_applications.sql`.
 - ✅ Project reports: one page per project with Finance (finance, owners) and Metrics (organisers, owners) tabs; `/admin/metrics` redirects there.
 - ✅ Project metrics: targets and results per project, for any past dates. Members’ content edits are fetched on demand; DCW contest entries are included; chosen usernames can be left out of wiki reading; Commons counts uploads; translatewiki.net is entered by hand. A long run carries on after a cut-off request.
