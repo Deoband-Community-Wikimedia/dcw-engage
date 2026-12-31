@@ -9,10 +9,10 @@ requireRole(['finance', 'owner', 'organizer']);
 
 $h = fn($v) => htmlspecialchars((string) $v);
 $applications = (new ProjectApplicationModel())->all();
-engage_header(['page' => 'project-ledger', 'title' => 'Project applications', 'lead' => 'What DCW asks WMF to fund, and what was approved.', 'wide' => true, 'back' => ['Project reports', '/finance/projects']]);
+engage_header(['page' => 'project-ledger', 'action_html' => Auth::hasAnyRole(['organizer', 'owner']) ? '<a class="btn-ok" href="/finance/projects/applications/view">New application</a>' : '', 'title' => 'Projects', 'lead' => 'What DCW asks WMF to fund, and what was approved.', 'wide' => true, 'back' => ['Workspace', '/admin/dashboard']]);
+echo finance_projects_nav('applications');
 ?>
 <link rel="stylesheet" href="<?= $h(engage_asset('/assets/css/ledger.css')) ?>">
-<?php if (Auth::hasAnyRole(['organizer', 'owner'])): ?><p><a class="btn-ok" href="/finance/projects/applications/view">New application</a></p><?php endif; ?>
 <?php if (!$applications): ?><div class="empty-note">No applications yet.</div><?php else: ?>
 <div class="lg-projects">
 <?php foreach ($applications as $a): ?>

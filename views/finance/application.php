@@ -24,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $by = currentAdminIdentifier();
     try {
         switch ($action) {
+            case 'from_project': $id = $m->createForProject((int) ($_POST['project'] ?? 0), $by); break;
             case 'save':
             case 'submit':
                 $id = $m->save($id, $_POST, $by);
@@ -56,12 +57,14 @@ $val = fn(string $posted, $stored) => $h($error !== '' && isset($_POST['name']) 
 engage_header(['page' => 'project-ledger', 'title' => $a['name'] ?? 'New application', 'lead' => 'Project application: ' . $status, 'wide' => true,
     'back' => ['Applications', '/finance/projects/applications']]);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
+$linked = !empty($a['project_id']);
+if ($linked && $status !== 'Approved') echo '<div class="alert">This application is for a project that already has a report. Check it, add the details, then record the approval. The ledger stays as it is.</div>';
 ?>
 <link rel="stylesheet" href="<?= $h(engage_asset('/assets/css/ledger.css')) ?>">
 <?php if ($a && $a['project_id']): ?><p><a class="btn-ok" href="/finance/projects/view?id=<?= (int) $a['project_id'] ?><?= Auth::hasAnyRole(['finance', 'owner']) ? '' : '&amp;view=metrics' ?>">Open the project report</a></p><?php endif; ?>
 
 <?php if ($editing):
-    $categories = $m->categories();
+    $categories = $m->categories((int) ($a['project_id'] ?? 0));
     $posted = $error !== '' && isset($_POST['name']);
     $rows = $posted ? array_values((array) ($_POST['items'] ?? [])) : array_map(fn($i) => ['category_id' => $i['category_id'], 'details' => $i['details'],
         'units' => (float) $i['units'], 'unit_price' => FinanceLedger::money((int) $i['unit_paise'])], $items);
@@ -159,14 +162,16 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 </dl></div>
 <?php endif; ?>
 <?php if ($deciding): ?>
+    <?php if (!$linked): ?>
     <div class="row">
         <div class="field"><label for="wmf_ref">WMF project ID</label><input type="text" id="wmf_ref" name="wmf_ref" maxlength="100" value="<?= $h($_POST['wmf_ref'] ?? '') ?>"></div>
         <div class="field"><label for="iiith_ref">IIIT-H reference</label><input type="text" id="iiith_ref" name="iiith_ref" maxlength="100" value="<?= $h($_POST['iiith_ref'] ?? '') ?>"></div>
         <div class="field"><label for="drive_url">Google Drive folder link</label><input type="url" id="drive_url" name="drive_url" required value="<?= $h($_POST['drive_url'] ?? '') ?>"></div>
     </div>
-    <div class="qactions"><button class="btn-ok">Record approval and create the project</button></div>
+    <?php endif; ?>
+    <div class="qactions"><button class="btn-ok"><?= $linked ? 'Record approval' : 'Record approval and create the project' ?></button></div>
 </form>
-<form method="POST"><?= $form('decline') ?><button class="btn-ghost">Mark as not funded</button></form>
+<?php if (!$linked): ?><form method="POST"><?= $form('decline') ?><button class="btn-ghost">Mark as not funded</button></form><?php endif; ?>
 <?php endif; ?>
 <?php if ($status === 'Submitted' && $writes): ?>
 <form method="POST"><?= $form('reopen') ?><button class="btn-ghost">WMF asked for changes: back to draft</button></form>

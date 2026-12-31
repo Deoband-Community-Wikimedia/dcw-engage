@@ -181,6 +181,8 @@ if ($closures->state($id) === 'Completed') echo '<div class="alert success"><str
 ?>
 <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
 <?php finance_panel($p, $t, $actions);
+$application = (new ProjectApplicationModel())->forProject($id);
+if (!$application) echo finance_application_needed($id);
 if ($closed || $tab === 'overview') finance_closure($closed, 'Finances', 'CA report accepted', $error);
 // A closed ledger can be read and downloaded; its fields and buttons are switched off.
 if ($closed) echo '<fieldset class="locked" disabled>';
@@ -204,7 +206,7 @@ if ($tab === 'overview'): ?>
     <div class="field"><label>Report exchange rate (₹ for $1)<input type="text" inputmode="decimal" name="inr_per_usd" value="<?= $old('inr_per_usd', $reportRate ?: '') ?>"></label></div>
     <button class="btn-ghost">Save rate</button></form>
 <p><a class="btn-ok" href="<?= $h($self . 'overview&export=ca') ?>">Download CA pack (ZIP)</a> <a class="btn-ghost" href="<?= $h($self . 'overview&export=wmf') ?>">WMF expense CSV</a></p>
-<?php if ($application = (new ProjectApplicationModel())->forProject($id)): ?><p><a href="/finance/projects/applications/view?id=<?= (int) $application['id'] ?>">View the application</a></p><?php endif; ?>
+<?php if ($application): ?><p><a href="/finance/projects/applications/view?id=<?= (int) $application['id'] ?>">View the application</a></p><?php endif; ?>
 
 <?php elseif ($tab === 'settings'): ?>
 <?php $editing = fn(string $form) => $error !== '' && ($_POST['action'] ?? '') === $form; ?>

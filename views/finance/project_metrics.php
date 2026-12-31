@@ -76,6 +76,7 @@ engage_header(['title' => $project['name'], 'back' => ['All projects', '/finance
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['metricflash'])) { echo '<div class="alert success">' . $h($_SESSION['metricflash']) . '</div>'; unset($_SESSION['metricflash']); }
 echo finance_report_tabs($id, 'metrics');
+if (!$applications->forProject($id)) echo finance_application_needed($id);
 $closed = $closures->get($id, 'procedural');
 if ($closures->state($id) === 'Completed') echo '<div class="alert success"><strong>Project completed.</strong></div>';
 finance_closure($closed, 'Activity', 'Activity report approved', $error);
