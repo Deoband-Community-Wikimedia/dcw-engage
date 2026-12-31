@@ -323,7 +323,7 @@ $links = ['contests' => '/admin/contests', 'events' => '/admin/event-cards', 'fu
 if ($showPeoplePanel) $vtabs[] = ['people', 'Members and records', 'people', 0];
 if ($canRunContests)  $vtabs[] = ['contests', 'Contests', 'trophy', 0];
 if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['funds', 'Fund requests', 'card', 0];
-if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['metrics', 'Project reports', 'trophy', 0];
+if (Auth::hasAnyRole(['organizer', 'owner'])) $vtabs[] = ['metrics', 'Projects', 'trophy', 0];
 $groups = [
     'People'    => ['review', 'people', 'membership'],
     'Programs'  => ['forms', 'scholarships', 'contests', 'events', 'metrics'],
@@ -461,7 +461,7 @@ engage_header([
             <section aria-labelledby="ledger-h">
                 <h2 class="sec-title" id="ledger-h">Project ledger</h2>
                 <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
-                <?php if (!$projects): ?><p><a class="btn-ok" href="/finance/projects">Set up your first project</a></p>
+                <?php if (!$projects): ?><p><a class="btn-ok" href="/finance/projects/applications">Start a project application</a></p>
                 <?php elseif (!$ledger): ?><p>No project is running today. <a href="/finance/projects">See all projects</a></p>
                 <?php endif;
                 foreach ($ledger as $p) {

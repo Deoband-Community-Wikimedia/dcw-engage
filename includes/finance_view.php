@@ -108,3 +108,25 @@ function finance_closure(?array $closed, string $title, string $event, string $e
     <button class="btn-ok">Close</button></form></details>
 <?php endif;
 }
+
+/** The two lists under Projects. */
+function finance_projects_nav(string $current): string
+{
+    $out = '<nav class="jfilter" aria-label="Projects">';
+    foreach (['reports' => ['Reports', '/finance/projects'], 'applications' => ['Applications', '/finance/projects/applications']] as $key => [$label, $href]) {
+        $out .= '<a' . ($key === $current ? ' class="on" aria-current="page"' : '') . ' href="' . $href . '">' . $label . '</a>';
+    }
+    return $out . '</nav>';
+}
+
+/** Asks for the application of a report that has none: every report belongs to one. */
+function finance_application_needed(int $project): string
+{
+    if (!Auth::hasAnyRole(['organizer', 'owner'])) {
+        return '<div class="alert">This project has no application yet. Ask an organiser or owner to create it.</div>';
+    }
+    return '<form method="POST" class="alert" action="/finance/projects/applications/view">' . CSRF::getInputField()
+        . '<input type="hidden" name="action" value="from_project"><input type="hidden" name="project" value="' . $project . '">'
+        . '<strong>This project has no application.</strong> It is filled in from the report for you to check. '
+        . '<button class="btn-ok">Create the application</button></form>';
+}

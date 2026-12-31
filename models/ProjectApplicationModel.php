@@ -57,9 +57,43 @@ class ProjectApplicationModel
     public function targets(int $id): array { return $this->rows('SELECT * FROM project_application_targets WHERE application_id = ? ORDER BY id', [$id]); }
 
     /** What a budget item may be filed under, id => name. The CA fee has its own box. */
-    public function categories(): array
+    public function categories(int $project = 0): array
     {
-        return array_column($this->rows('SELECT id, name FROM finance_categories WHERE standard = 1 AND active = 1 AND name <> ? ORDER BY id', [self::CA]), 'name', 'id');
+        // A project that predates its application may have budget under categories of its own.
+        return array_column($this->rows('SELECT id, name FROM finance_categories WHERE name <> ? AND ((standard = 1 AND active = 1)
+            OR id IN (SELECT category_id FROM finance_budget_lines WHERE project_id = ?)) ORDER BY id', [self::CA, $project]), 'name', 'id');
+    }
+
+    /**
+     * The application of a project that has none, filled in from its ledger and targets. Returns the id of the one
+     * it already has otherwise. Recording its approval changes nothing in the ledger.
+     */
+    public function createForProject(int $project, string $by): int
+    {
+        return $this->atomically(function () use ($project, $by) {
+            $p = $this->rows('SELECT * FROM finance_projects WHERE id = ? FOR UPDATE', [$project])[0] ?? null;
+            if (!$p) throw new InvalidArgumentException('That project does not exist.');
+            if ($has = $this->forProject($project)) return (int) $has['id'];
+
+            $this->q('INSERT INTO project_applications (name, starts_on, ends_on, inr_per_usd, project_id, created_by) VALUES (?,?,?,?,?,?)',
+                [$p['name'], $p['starts_on'], $p['original_ends_on'], $p['inr_per_usd'], $project, $by]);
+            $id = (int) $this->db->lastInsertId();
+            $ca = 0;
+            foreach ($this->rows('SELECT l.*, c.name AS category FROM finance_budget_lines l JOIN finance_categories c ON c.id = l.category_id
+                                  WHERE l.project_id = ? ORDER BY c.id', [$project]) as $line) {
+                $amount = (int) $line['requested_paise'] ?: (int) $line['approved_paise'];
+                if (!$amount) continue;
+                if ($line['category'] === self::CA) { $ca += $amount; continue; }
+                $this->q('INSERT INTO project_application_items (application_id, category_id, units, unit_paise) VALUES (?,?,1,?)', [$id, $line['category_id'], $amount]);
+            }
+            $this->q('UPDATE project_applications SET ca_fee_paise = ? WHERE id = ?', [$ca, $id]);
+            $keys = ProjectMetricsModel::PEOPLE + ProjectMetricsModel::WIKIS;
+            foreach ($this->rows('SELECT metric, target FROM project_metric_targets WHERE project_id = ?', [$project]) as $t) {
+                if (isset($keys[$t['metric']])) $this->q('INSERT INTO project_application_targets (application_id, metric, target) VALUES (?,?,?)', [$id, $t['metric'], $t['target']]);
+            }
+            $this->log('created_for_project', $id, 'project #' . $project, $by);
+            return $id;
+        });
     }
 
     public static function total(array $item): int { return (int) round((float) $item['units'] * (int) $item['unit_paise']); }
@@ -177,6 +211,7 @@ class ProjectApplicationModel
     {
         $this->atomically(function () use ($id, $by) {
             $a = $this->lock($id, 'Submitted');
+            if ($a['project_id']) throw new InvalidArgumentException('This application has a project report, so it was funded.');
             $this->q("UPDATE project_applications SET status = 'Not funded', decided_by = ?, decided_at = UTC_TIMESTAMP() WHERE id = ?", [$by, $id]);
             $this->log('not_funded', $id, $a['name'], $by);
         });
@@ -184,7 +219,8 @@ class ProjectApplicationModel
 
     /**
      * Records WMF's approval and creates the ledger project. $in: approved[item id] and ca_fee_approved (empty means
-     * as asked), wmf_ref, iiith_ref, drive_url. Returns the project id.
+     * as asked), wmf_ref, iiith_ref, drive_url. Returns the project id. An application made for an existing project
+     * only records the amounts: that project's ledger stays as it is.
      */
     public function approve(int $id, array $in, string $by): int
     {
@@ -208,17 +244,22 @@ class ProjectApplicationModel
                 $add($caId, 'project', (int) $a['ca_fee_paise'], $ca);
             }
 
-            $project = (new FinanceLedger($this->db))->createProject(['name' => $a['name'], 'starts_on' => $a['starts_on'], 'ends_on' => $a['ends_on'],
-                'wmf_ref' => $in['wmf_ref'] ?? '', 'iiith_ref' => $in['iiith_ref'] ?? '', 'drive_url' => $in['drive_url'] ?? ''], $by);
-            $this->q('UPDATE finance_projects SET inr_per_usd = ? WHERE id = ?', [$a['inr_per_usd'], $project]);
-            foreach ($lines as [$category, $component, $asked, $approved]) {
-                $this->q('INSERT IGNORE INTO finance_project_categories (project_id, category_id, active, requestable)
-                          SELECT ?, id, 1, requestable FROM finance_categories WHERE id = ?', [$project, $category]);
-                $this->q('INSERT INTO finance_budget_lines (project_id, category_id, component, requested_paise, approved_paise) VALUES (?,?,?,?,?)',
-                    [$project, $category, $component, $asked, $approved]);
+            $project = (int) $a['project_id'];
+            if (!$project) {
+                $project = (new FinanceLedger($this->db))->createProject(['name' => $a['name'], 'starts_on' => $a['starts_on'], 'ends_on' => $a['ends_on'],
+                    'wmf_ref' => $in['wmf_ref'] ?? '', 'iiith_ref' => $in['iiith_ref'] ?? '', 'drive_url' => $in['drive_url'] ?? ''], $by);
+                $this->q('UPDATE finance_projects SET inr_per_usd = ? WHERE id = ?', [$a['inr_per_usd'], $project]);
+                foreach ($lines as [$category, $component, $asked, $approved]) {
+                    $this->q('INSERT IGNORE INTO finance_project_categories (project_id, category_id, active, requestable)
+                              SELECT ?, id, 1, requestable FROM finance_categories WHERE id = ?', [$project, $category]);
+                    $this->q('INSERT INTO finance_budget_lines (project_id, category_id, component, requested_paise, approved_paise) VALUES (?,?,?,?,?)',
+                        [$project, $category, $component, $asked, $approved]);
+                }
             }
             foreach ($this->targets($id) as $t) {
-                if ($t['metric'] !== '') $this->q('INSERT INTO project_metric_targets (project_id, metric, target) VALUES (?,?,?)', [$project, $t['metric'], (int) $t['target']]);
+                // Targets already on the report are kept; closed metrics are not touched.
+                if ($t['metric'] === '' || ProjectClosureModel::current($this->db, $project, 'procedural')) continue;
+                $this->q('INSERT IGNORE INTO project_metric_targets (project_id, metric, target) VALUES (?,?,?)', [$project, $t['metric'], (int) $t['target']]);
             }
             $this->q("UPDATE project_applications SET status = 'Approved', project_id = ?, ca_fee_approved_paise = ?, decided_by = ?, decided_at = UTC_TIMESTAMP() WHERE id = ?",
                 [$project, $ca, $by, $id]);
@@ -231,7 +272,7 @@ class ProjectApplicationModel
     public function openTargets(int $project): array
     {
         return $this->rows("SELECT t.* FROM project_application_targets t JOIN project_applications a ON a.id = t.application_id
-                            WHERE a.project_id = ? AND t.metric = '' ORDER BY t.id", [$project]);
+                            WHERE a.project_id = ? AND a.status = 'Approved' AND t.metric = '' ORDER BY t.id", [$project]);
     }
 
     /** $results: target id => text. Ids of other projects are ignored. */

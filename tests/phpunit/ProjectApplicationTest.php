@@ -55,4 +55,26 @@ class ProjectApplicationTest extends DatabaseTestCase
         $refused(fn() => $m->approve($id, ['drive_url' => 'https://drive.google.com/drive/folders/y'], 'w@x'));
         $refused(fn() => $m->reopen($id, 'o@x'));
     }
+
+    public function testAProjectWithoutAnApplicationGetsOneAndKeepsItsLedger(): void
+    {
+        $ledger = new FinanceLedger(self::$db);
+        $m = new ProjectApplicationModel(self::$db);
+        $project = $ledger->createProject(['name' => 'Old', 'starts_on' => '2027-01-01', 'ends_on' => '2027-06-30', 'drive_url' => 'https://drive.google.com/drive/folders/z'], 'o@x');
+        $ledger->saveBudgets($project, [$this->category('Food and beverages') . '/project' => '500', $this->category('CA fees') . '/project' => '80'], 'f@x');
+        $lines = fn() => self::$db->query('SELECT category_id, requested_paise, approved_paise FROM finance_budget_lines WHERE project_id = ' . (int) $project . ' ORDER BY id')->fetchAll(PDO::FETCH_NUM);
+        $before = $lines();
+
+        $id = $m->createForProject($project, 'o@x');
+        $this->assertSame($id, $m->createForProject($project, 'o@x'));
+        $this->assertSame([50000, 8000], [ProjectApplicationModel::total($m->items($id)[0]), (int) $m->get($id)['ca_fee_paise']]);
+        $count = $this->value('SELECT COUNT(*) FROM finance_projects');
+        $this->assertNotEmpty($m->items($id));
+        self::$db->exec('UPDATE project_applications SET inr_per_usd = 90 WHERE id = ' . (int) $id);
+        $m->submit($id, 'o@x');
+        try { $m->decline($id, 'w@x'); $this->fail('A funded project cannot be declined'); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); }
+        $this->assertSame($project, $m->approve($id, [], 'w@x'));
+        $this->assertSame($count, $this->value('SELECT COUNT(*) FROM finance_projects'));
+        $this->assertEquals($before, $lines());
+    }
 }
