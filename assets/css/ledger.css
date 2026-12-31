@@ -68,3 +68,32 @@
 .lg-moves .lg-who { margin-top: 3px; font-size: 13px; color: #5B6F82; }
 @media (max-width: 560px) { .lg-moves li { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; } }
 .lg-bar .lg-held { fill: #B79CE8; } .lg-legend .lg-held { --dot: #B79CE8; }
+
+/* Project application budget: one line for each item, like the sheet WMF asks for. */
+.bud { margin: 0 0 18px; border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; }
+.bud-line { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 2fr) minmax(0, .6fr) minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, .9fr); gap: 8px; align-items: center; padding: 6px 12px; }
+.bud-head { background: #F6F9FB; border-bottom: 2px solid var(--border); font-size: 12px; font-weight: 700; color: var(--muted); padding-block: 10px; }
+.bud-group { border-bottom: 1px solid var(--border); padding-block: 2px; }
+.bud-group:last-child { border-bottom: 0; }
+.bud-type { font-size: 13.5px; font-weight: 700; }
+.bud-item label, .bud-out { margin: 0; min-width: 0; }
+.bud-item label > span, .bud-out > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bud-item input { box-sizing: border-box; width: 100%; min-width: 0; padding: 7px 9px; font: inherit; font-size: 14px; border: 1.5px solid var(--border); border-radius: 8px; }
+.bud-out output { font-size: 13.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bud-add { margin: 0 12px 4px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--primary); cursor: pointer; }
+.bud-add .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bud-ca { max-width: 260px; }
+.bud-sum { margin: 0 0 22px; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.bud-sum th, .bud-sum td { padding: 7px 14px; border: 1.5px solid var(--border); text-align: right; }
+.bud-sum th { text-align: left; }
+.bud-total th, .bud-total td { font-weight: 800; }
+@media (max-width: 860px) {
+    .bud-head { display: none; }
+    .bud-line { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-block: 6px; }
+    .bud-item label { grid-column: span 3; }
+    .bud-out { grid-column: span 2; }
+    .bud-item.is-empty .bud-out { display: none; }
+    .bud-type, .bud-item label.bud-details { grid-column: 1 / -1; }
+    .bud-type:empty { display: none; }
+    .bud-item label > span, .bud-out > span { position: static; display: block; width: auto; height: auto; clip-path: none; font-size: 11.5px; color: var(--muted); }
+}

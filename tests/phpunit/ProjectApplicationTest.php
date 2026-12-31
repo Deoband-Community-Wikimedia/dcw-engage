@@ -11,7 +11,9 @@ class ProjectApplicationTest extends DatabaseTestCase
         return ['name' => 'Year plan', 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'inr_per_usd' => '90', 'ca_fee' => '8000',
             'items' => [['category_id' => $food, 'details' => 'Lunch', 'units' => '10', 'unit_price' => '100'],
                         ['category_id' => $food, 'details' => 'Tea', 'units' => '2.5', 'unit_price' => '20'],
-                        ['category_id' => $this->category('Staff related expenses'), 'details' => 'Coordinator', 'units' => '12', 'unit_price' => '1000'], []],
+                        ['category_id' => $this->category('Staff related expenses'), 'details' => 'Coordinator', 'units' => '12', 'unit_price' => '1000'],
+                        // A type with nothing typed against it is not an item.
+                        ['category_id' => $this->category('Other'), 'details' => '', 'units' => '', 'unit_price' => '']],
             'targets' => ['editors' => '25', 'translatewiki' => '500'], 'open' => [['label' => 'Partnerships', 'target' => 'Two libraries'], []]];
     }
 
