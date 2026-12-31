@@ -100,3 +100,6 @@
 
 /* The contents of a closed tab. */
 fieldset.locked { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+/* Links drawn as buttons are not underlined. */
+a.btn-ok, a.btn-ghost { text-decoration: none; }

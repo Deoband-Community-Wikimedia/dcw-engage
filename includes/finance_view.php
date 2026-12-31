@@ -76,27 +76,35 @@ function finance_panel(array $p, array $t, string $actions, string $title = '', 
 function finance_report_tabs(int $id, string $current): string
 {
     if (!Auth::hasAnyRole(['finance', 'owner']) || !Auth::hasAnyRole(['organizer', 'owner'])) return '';
-    $out = '<p class="fund-projects">Report:';
+    $out = '<nav class="tabs" aria-label="Report">';
     foreach (['finance' => 'Finance', 'metrics' => 'Metrics'] as $view => $label) {
-        $out .= ' <a href="/finance/projects/view?id=' . $id . ($view === 'metrics' ? '&amp;view=metrics' : '') . '"'
-            . ($view === $current ? ' aria-current="true"' : '') . '>' . $label . '</a>';
+        $out .= '<a class="tab' . ($view === $current ? ' on" aria-current="page' : '') . '" href="/finance/projects/view?id=' . $id . ($view === 'metrics' ? '&amp;view=metrics' : '') . '">' . $label . '</a>';
     }
-    return $out . '</p>';
+    return $out . '</nav>';
+}
+
+/** The page head of a report: when it was approved, and the way to its application. */
+function finance_report_head(?array $application): array
+{
+    if (!$application || $application['status'] !== 'Approved') return [];
+    return [
+        'lead' => $application['approved_on'] ? 'Approved on ' . finance_day($application['approved_on']) : 'Approval date not recorded',
+        'action_html' => '<a class="btn-ghost" href="/finance/projects/applications/view?id=' . (int) $application['id'] . '">View application</a>',
+    ];
 }
 
 /** One side of closing a project: its state, and the form to close it or (owners) reopen it. */
-function finance_closure(?array $closed, string $title, string $event, string $error = ''): void
+function finance_closure(string $part, ?array $closed, string $title, string $event, string $error = ''): void
 {
     $h = fn($v) => htmlspecialchars((string) $v);
-    if ($closed): ?>
+    if ($part === 'notice'): if (!$closed) return; ?>
 <div class="alert success"><strong><?= $h($title) ?> closed.</strong> <?= $h($event . ' on ' . finance_day($closed['closed_on'])) ?>.
     <?php if ($closed['drive_url'] !== ''): ?><a href="<?= $h($closed['drive_url']) ?>" target="_blank" rel="noopener noreferrer">Open the document</a><?php endif; ?></div>
-<?php if (Auth::hasAnyRole(['owner'])): ?>
+<?php elseif ($closed): if (!Auth::hasAnyRole(['owner'])) return; ?>
 <details class="fold"<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost">Reopen</summary>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="reopen">
     <div class="field"><label>Reason<input type="text" name="reason" required maxlength="500"></label></div>
     <button class="btn-ok">Reopen</button></form></details>
-<?php endif; ?>
 <?php else: ?>
 <details class="fold"<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost">Close <?= $h(strtolower($title)) ?></summary>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="close">

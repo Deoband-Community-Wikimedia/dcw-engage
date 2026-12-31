@@ -76,7 +76,7 @@ class ProjectApplicationModel
             if ($has = $this->forProject($project)) return (int) $has['id'];
 
             $this->q('INSERT INTO project_applications (name, starts_on, ends_on, inr_per_usd, project_id, created_by) VALUES (?,?,?,?,?,?)',
-                [$p['name'], $p['starts_on'], $p['original_ends_on'], $p['inr_per_usd'], $project, $by]);
+                [$p['name'], $p['starts_on'], $p['original_ends_on'], null, $project, $by]);
             $id = (int) $this->db->lastInsertId();
             $ca = 0;
             foreach ($this->rows('SELECT l.*, c.name AS category FROM finance_budget_lines l JOIN finance_categories c ON c.id = l.category_id
@@ -115,7 +115,7 @@ class ProjectApplicationModel
     private static function date($text): string
     {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $text);
-        if (!$d || $d->format('Y-m-d') !== $text) throw new InvalidArgumentException('Choose both dates.');
+        if (!$d || $d->format('Y-m-d') !== $text) throw new InvalidArgumentException('Enter the date.');
         return $text;
     }
 
@@ -218,14 +218,15 @@ class ProjectApplicationModel
     }
 
     /**
-     * Records WMF's approval and creates the ledger project. $in: approved[item id] and ca_fee_approved (empty means
-     * as asked), wmf_ref, iiith_ref, drive_url. Returns the project id. An application made for an existing project
+     * Records WMF's approval and creates the ledger project. $in: approved_on, approved[item id] and ca_fee_approved
+     * (empty means as asked), wmf_ref, iiith_ref, drive_url. Returns the project id. An application made for an existing project
      * only records the amounts: that project's ledger stays as it is.
      */
     public function approve(int $id, array $in, string $by): int
     {
         return $this->atomically(function () use ($id, $in, $by) {
             $a = $this->lock($id, 'Submitted');
+            $approvedOn = self::approvalDate($in['approved_on'] ?? '');
             $given = fn($text, int $asked, string $label) => trim((string) $text) === '' ? $asked : self::amount($text, $label);
             $lines = [];   // "category/component" => [category, component, asked, approved]
             $add = function (int $category, string $component, int $asked, int $approved) use (&$lines): void {
@@ -248,8 +249,7 @@ class ProjectApplicationModel
             if (!$project) {
                 $project = (new FinanceLedger($this->db))->createProject(['name' => $a['name'], 'starts_on' => $a['starts_on'], 'ends_on' => $a['ends_on'],
                     'wmf_ref' => $in['wmf_ref'] ?? '', 'iiith_ref' => $in['iiith_ref'] ?? '', 'drive_url' => $in['drive_url'] ?? ''], $by);
-                $this->q('UPDATE finance_projects SET inr_per_usd = ? WHERE id = ?', [$a['inr_per_usd'], $project]);
-                foreach ($lines as [$category, $component, $asked, $approved]) {
+                    foreach ($lines as [$category, $component, $asked, $approved]) {
                     $this->q('INSERT IGNORE INTO finance_project_categories (project_id, category_id, active, requestable)
                               SELECT ?, id, 1, requestable FROM finance_categories WHERE id = ?', [$project, $category]);
                     $this->q('INSERT INTO finance_budget_lines (project_id, category_id, component, requested_paise, approved_paise) VALUES (?,?,?,?,?)',
@@ -261,10 +261,28 @@ class ProjectApplicationModel
                 if ($t['metric'] === '' || ProjectClosureModel::current($this->db, $project, 'procedural')) continue;
                 $this->q('INSERT IGNORE INTO project_metric_targets (project_id, metric, target) VALUES (?,?,?)', [$project, $t['metric'], (int) $t['target']]);
             }
-            $this->q("UPDATE project_applications SET status = 'Approved', project_id = ?, ca_fee_approved_paise = ?, decided_by = ?, decided_at = UTC_TIMESTAMP() WHERE id = ?",
-                [$project, $ca, $by, $id]);
+            $this->q("UPDATE project_applications SET status = 'Approved', project_id = ?, ca_fee_approved_paise = ?, approved_on = ?, decided_by = ?, decided_at = UTC_TIMESTAMP() WHERE id = ?",
+                [$project, $ca, $approvedOn, $by, $id]);
             $this->log('approved', $id, $a['name'] . ', project #' . $project, $by);
             return $project;
+        });
+    }
+
+    private static function approvalDate($text): string
+    {
+        $on = self::date($text);
+        if ($on > (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d')) throw new InvalidArgumentException('The approval date cannot be in the future.');
+        return $on;
+    }
+
+    /** For an approval recorded without its date, or with the wrong one. */
+    public function setApprovalDate(int $id, $on, string $by): void
+    {
+        $on = self::approvalDate($on);
+        $this->atomically(function () use ($id, $on, $by) {
+            $this->lock($id, 'Approved');
+            $this->q('UPDATE project_applications SET approved_on = ? WHERE id = ?', [$on, $id]);
+            $this->log('approval_date', $id, $on, $by);
         });
     }
 

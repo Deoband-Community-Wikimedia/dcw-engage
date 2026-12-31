@@ -84,7 +84,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!Auth::hasAnyRole(['owner'])) engage_error('Only an owner can reopen a project.', 403);
                 $closures->reopen($id, 'financial', $_POST['reason'] ?? '', $by);
                 break;
-            case 'rate': $l->setReportRate($id, $_POST['inr_per_usd'] ?? '', $by); break;
             case 'details': $l->updateProject($id, $_POST, $by); break;
             case 'end_date': $l->changeEndDate($id, $_POST['new_end'] ?? '', $_POST['reason'] ?? '', '', $by); break;
             case 'add_category': $l->addCategory($id, $_POST['name'] ?? '', $by); break;
@@ -161,7 +160,8 @@ $voidForm = fn(string $kind, int $entry) => '<details><summary>Void</summary><fo
     . '<input type="hidden" name="action" value="void"><input type="hidden" name="kind" value="' . $kind . '"><input type="hidden" name="entry_id" value="' . $entry . '">'
     . '<input type="text" name="reason" required maxlength="500" placeholder="Reason" aria-label="Reason for voiding"><button class="btn-ghost sm">Void entry</button></form></details>';
 
-engage_header(['page' => 'project-ledger', 'title' => $p['name'], 'wide' => true, 'back' => ['All projects', '/finance/projects']]);
+$application = (new ProjectApplicationModel())->forProject($id);
+engage_header(['page' => 'project-ledger', 'title' => $p['name'], 'wide' => true, 'back' => ['All projects', '/finance/projects']] + finance_report_head($application));
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['finflash'])) { echo '<div class="alert success">' . $h($_SESSION['finflash']) . '</div>'; unset($_SESSION['finflash']); }
 echo finance_report_tabs($id, 'finance');
@@ -181,9 +181,8 @@ if ($closures->state($id) === 'Completed') echo '<div class="alert success"><str
 ?>
 <link rel="stylesheet" href="<?= htmlspecialchars(engage_asset('/assets/css/ledger.css')) ?>">
 <?php finance_panel($p, $t, $actions);
-$application = (new ProjectApplicationModel())->forProject($id);
 if (!$application) echo finance_application_needed($id);
-if ($closed || $tab === 'overview') finance_closure($closed, 'Finances', 'CA report accepted', $error);
+finance_closure('notice', $closed, 'Finances', 'CA report accepted');
 // A closed ledger can be read and downloaded; its fields and buttons are switched off.
 if ($closed) echo '<fieldset class="locked" disabled>';
 
@@ -193,20 +192,9 @@ if ($tab === 'overview'): ?>
     <div><span><?= $label ?></span><strong><?= $inr($t[$k]) ?></strong></div>
     <?php endforeach; ?>
     <div><span>Receipts pending</span><strong><?= (int) $t['missing_receipts'] ?></strong></div>
+    <div><span>Spent in US$, each expense at its own rate</span><strong>$<?= number_format(array_sum(array_map(fn($e) => $e['voided_at'] ? 0 : $e['total_paise'] / 100 / (float) $e['inr_per_usd'], $l->expenses($id))), 2) ?></strong></div>
 </div>
-<?php $reportRate = (float) $p['inr_per_usd']; ?>
-<?php if ($reportRate > 0): $spentUsd = array_sum(array_map(fn($e) => $e['voided_at'] ? 0 : $e['total_paise'] / 100 / (float) $e['inr_per_usd'], $l->expenses($id))); ?>
-<div class="kv">
-    <div><span>Approved (US$)</span><strong>$<?= number_format($t['approved'] / 100 / $reportRate, 2) ?></strong></div>
-    <div><span>Received after TDS (US$)</span><strong>$<?= number_format($t['net'] / 100 / $reportRate, 2) ?></strong></div>
-    <div><span>Spent, at each expense’s rate (US$)</span><strong>$<?= number_format($spentUsd, 2) ?></strong></div>
-</div>
-<?php endif; ?>
-<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="rate">
-    <div class="field"><label>Report exchange rate (₹ for $1)<input type="text" inputmode="decimal" name="inr_per_usd" value="<?= $old('inr_per_usd', $reportRate ?: '') ?>"></label></div>
-    <button class="btn-ghost">Save rate</button></form>
 <p><a class="btn-ok" href="<?= $h($self . 'overview&export=ca') ?>">Download CA pack (ZIP)</a> <a class="btn-ghost" href="<?= $h($self . 'overview&export=wmf') ?>">WMF expense CSV</a></p>
-<?php if ($application): ?><p><a href="/finance/projects/applications/view?id=<?= (int) $application['id'] ?>">View the application</a></p><?php endif; ?>
 
 <?php elseif ($tab === 'settings'): ?>
 <?php $editing = fn(string $form) => $error !== '' && ($_POST['action'] ?? '') === $form; ?>
@@ -302,7 +290,7 @@ if ($tab === 'overview'): ?>
 <?php foreach (array_reverse($all) as $e): ?>
 <tr><td><?= $h(FinanceLedger::voucher($e)) ?></td><td><?= $h($e['spent_on']) ?></td><td><?= $h($e['category']) ?><br><small><?= $h($comp[$e['component']]) ?></small></td>
     <td><bdi><?= $h($e['description']) ?></bdi><br><small><?= $h(trim($e['vendor'] . ' ' . $e['receipt_no'])) ?></small></td>
-    <td class="num"><?= $inr($e['total_paise']) ?></td><td class="num"><?= isset($left[(int) $e['id']]) ? $inr($left[(int) $e['id']]) : '' ?></td><td class="num">$<?= number_format($e['total_paise'] / 100 / (float) $e['inr_per_usd'], 2) ?></td>
+    <td class="num"><?= $inr($e['total_paise']) ?></td><td class="num"><?= isset($left[(int) $e['id']]) ? $inr($left[(int) $e['id']]) : '' ?></td><td class="num">$<?= number_format($e['total_paise'] / 100 / (float) $e['inr_per_usd'], 2) ?><span class="sub">at ₹<?= (float) $e['inr_per_usd'] ?></span></td>
     <td><?= $fileLink($e['receipt_file'], 'File') ?>
         <?php if ($e['voided_at']): ?><?= $h($e['receipt_status']) ?><?php else: $pending = $e['receipt_status'] === 'Pending'; ?>
         <div class="rcpt" data-status="<?= $h($e['receipt_status']) ?>">
@@ -502,4 +490,5 @@ if ($asked): ?>
 <?php if ($ready): ?><form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="import"><button class="btn-ok">Import <?= count($ready) ?> row(s)</button></form><?php endif; ?>
 <?php endif; endif;
 if ($closed) echo '</fieldset>';
+if ($tab === 'settings') finance_closure('controls', $closed, 'Finances', 'CA report accepted', $error);
 engage_footer(); ?>

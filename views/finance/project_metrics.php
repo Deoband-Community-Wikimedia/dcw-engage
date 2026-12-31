@@ -72,14 +72,15 @@ if (isset($_GET['csv'])) {
     exit;
 }
 
-engage_header(['title' => $project['name'], 'back' => ['All projects', '/finance/projects']]);
+$application = $applications->forProject($id);
+engage_header(['title' => $project['name'], 'back' => ['All projects', '/finance/projects']] + finance_report_head($application));
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 if (!empty($_SESSION['metricflash'])) { echo '<div class="alert success">' . $h($_SESSION['metricflash']) . '</div>'; unset($_SESSION['metricflash']); }
 echo finance_report_tabs($id, 'metrics');
-if (!$applications->forProject($id)) echo finance_application_needed($id);
+if (!$application) echo finance_application_needed($id);
 $closed = $closures->get($id, 'procedural');
 if ($closures->state($id) === 'Completed') echo '<div class="alert success"><strong>Project completed.</strong></div>';
-finance_closure($closed, 'Activity', 'Activity report approved', $error);
+finance_closure('notice', $closed, 'Activity', 'Activity report approved');
 
 $people = $m->people($id);
 $targets = $m->targets($id);
@@ -174,5 +175,6 @@ $field = fn(string $key, string $label) => '<label>' . $h($label) . '<input type
     </div>
     <div class="qactions"><button class="btn-ok">Save</button></div>
 </form></details>
-<?php if ($closed) echo '</fieldset>'; ?>
+<?php if ($closed) echo '</fieldset>';
+finance_closure('controls', $closed, 'Activity', 'Activity report approved', $error); ?>
 <?php engage_footer(); ?>

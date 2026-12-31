@@ -95,17 +95,6 @@ class FinanceLedger
         return $p;
     }
 
-    /** The report's own rate for its US dollar figures. Expenses and the application keep theirs. */
-    public function setReportRate(int $project, $rate, string $by): void
-    {
-        ProjectClosureModel::guard($this->db, $project, 'financial');
-        $this->need($project);
-        $rate = trim((string) $rate);
-        if ($rate !== '' && (!preg_match('/^\d{1,6}(\.\d{1,4})?$/', $rate) || (float) $rate <= 0)) throw new InvalidArgumentException('Enter the exchange rate as rupees for one US dollar.');
-        $this->q('UPDATE finance_projects SET inr_per_usd = ? WHERE id = ?', [$rate === '' ? null : $rate, $project]);
-        $this->log('report_rate', $project, $rate === '' ? 'cleared' : $rate, $by);
-    }
-
     /** Optional with a new project: the approved total, and what has already arrived after TDS for each component. */
     public function createProject(array $in, string $by): int
     {
