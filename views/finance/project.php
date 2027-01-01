@@ -20,6 +20,12 @@ $id = (int) ($_GET['id'] ?? 0);
 $p = $l->project($id);
 if (!$p) engage_error('That project does not exist.', 404);
 
+// A past project kept as totals has its own page; ?tab=totals turns an ended project with no expenses into one.
+if (isset($p['past_spent_paise']) || ($_GET['tab'] ?? '') === 'totals') {
+    require __DIR__ . '/past_project.php';
+    exit;
+}
+
 // A subfolder of uploads/: not reachable over the web, and left alone by the orphan sweep in cron/scrub_pii.php.
 $fileDir = __DIR__ . '/../../uploads/finance/';
 
@@ -197,6 +203,7 @@ if ($tab === 'overview'): ?>
 <p><a class="btn-ok" href="<?= $h($self . 'overview&export=ca') ?>">Download CA pack (ZIP)</a> <a class="btn-ghost" href="<?= $h($self . 'overview&export=wmf') ?>">WMF expense CSV</a></p>
 
 <?php elseif ($tab === 'settings'): ?>
+<?php if (!$l->expenses($id) && $p['ends_on'] < date('Y-m-d')): ?><p><a class="btn-ghost" href="<?= $h($self . 'totals') ?>">Record only the totals for this past project</a></p><?php endif; ?>
 <?php $editing = fn(string $form) => $error !== '' && ($_POST['action'] ?? '') === $form; ?>
 <?php $text = fn(string $v) => $v === '' ? '<span class="unset">Not set</span>' : $h($v); ?>
 <div class="editwrap">

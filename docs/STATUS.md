@@ -131,6 +131,7 @@ Pull requests #347 to #357:
 - ✅ A membership application sent back to the applicant lets them correct their name.
 - ✅ Emails to members use the same wikitext as forms, not Markdown.
 - ✅ Marking a reimbursement paid or an internet recharge done adds it to a project's expenses.
+- ✅ Past projects can be recorded by their totals, and Projects shows spending per year. Needs `migrations/075_past_project_totals.sql`.
 - ✅ Wikiquote contests (English and Urdu): counts the sourced quotes a participant adds, with a minimum introduction for new pages. Needs `migrations/074_quote_contests.sql`.
 - ✅ CI runs the browser checks (#351), composer audit (#352), PHPStan (#355) and the end-to-end scripts (#357).
 - ✅ New application uploads carry the tracking ID (#353).
