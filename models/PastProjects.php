@@ -70,19 +70,11 @@ class PastProjects
         }
     }
 
-    private static function year(string $date, bool $financial): string
-    {
-        $y = (int) substr($date, 0, 4);
-        if (!$financial) return (string) $y;
-        if ((int) substr($date, 5, 2) < 4) $y--;
-        return $y . '-' . substr((string) ($y + 1), 2);
-    }
-
     /**
-     * Spending per year, newest first: year => ['spent' => paise, 'estimated' => bool]. $financial: April to March.
+     * Spending per DCW year (1 January to 31 December), newest first: year => ['spent' => paise, 'estimated' => bool].
      * A totals-only project that crosses years is shared out by the number of days in each.
      */
-    public function spendingByYear(bool $financial): array
+    public function spendingByYear(): array
     {
         $out = [];
         $add = function (string $year, int $paise, bool $estimated) use (&$out): void {
@@ -90,13 +82,13 @@ class PastProjects
             $out[$year]['estimated'] = !empty($out[$year]['estimated']) || $estimated;
         };
         foreach ($this->q('SELECT spent_on, SUM(total_paise) AS paise FROM finance_expenses WHERE voided_at IS NULL GROUP BY spent_on') as $e) {
-            $add(self::year($e['spent_on'], $financial), (int) $e['paise'], false);
+            $add(substr($e['spent_on'], 0, 4), (int) $e['paise'], false);
         }
         foreach ($this->q('SELECT starts_on, ends_on, past_spent_paise AS paise FROM finance_projects WHERE past_spent_paise IS NOT NULL') as $p) {
             $days = [];
             $end = new DateTimeImmutable($p['ends_on']);
             for ($d = new DateTimeImmutable($p['starts_on']); $d <= $end; $d = $d->modify('+1 day')) {
-                $y = self::year($d->format('Y-m-d'), $financial);
+                $y = $d->format('Y');
                 $days[$y] = ($days[$y] ?? 0) + 1;
             }
             // Running totals, so that rounded shares add up to the whole.

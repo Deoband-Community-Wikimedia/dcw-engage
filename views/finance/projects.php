@@ -81,14 +81,12 @@ else { ?>
 </form></details>
 
 <h2 class="sec-title">Spending by year</h2>
-<?php foreach (['Financial year (April to March)' => true, 'Calendar year' => false] as $caption => $financial):
-    $years = $past->spendingByYear($financial); ?>
-<h3><?= $caption ?></h3>
+<?php $years = $past->spendingByYear(); ?>
 <?php if (!$years): ?><div class="empty-note">Nothing spent yet.</div><?php else: ?>
-<div class="tbl-wrap"><table class="tbl"><tr><th>Year</th><th class="num">Spent</th></tr>
+<div class="tbl-wrap"><table class="tbl"><tr><th>Year (January to December)</th><th class="num">Spent</th></tr>
 <?php foreach ($years as $year => $y): ?><tr><td><?= $h($year) . ($y['estimated'] ? ' *' : '') ?></td><td class="num"><?= finance_rupees($y['spent']) ?></td></tr><?php endforeach; ?>
 </table></div>
-<?php endif; endforeach; ?>
+<?php endif; ?>
 <p class="hint">* Estimated: includes a totals-only project that crosses years, shared out by days.</p>
 <?php endif; ?>
 
