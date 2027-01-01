@@ -37,6 +37,23 @@ class ProjectApplicationTest extends DatabaseTestCase
         $this->assertSame('One library', $m->openTargets($project)[0]['result']);
     }
 
+    public function testExtraBudgetLinesCanBeNamedAndRenamed(): void
+    {
+        $m = new ProjectApplicationModel(self::$db);
+        $line = fn(string $name) => ['items' => [['name' => $name, 'details' => '', 'units' => '2', 'unit_price' => '50']]] + $this->draft();
+        $id = $m->save(0, $line('Venue deposit'), 'o@x');
+        $this->assertSame(['Venue deposit'], array_column($m->items($id), 'category'));
+        $m->save($id, $line('Hall booking'), 'o@x');
+        $this->assertSame(['Hall booking'], array_column($m->items($id), 'category'));
+        foreach (['', 'ca FEES'] as $bad) {
+            try { $m->save($id, $line($bad), 'o@x'); $this->fail('Should have been refused'); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); }
+        }
+        $m->submit($id, 'o@x');
+        $project = $m->approve($id, ['approved_on' => '2026-12-01', 'drive_url' => 'https://drive.google.com/drive/folders/x'], 'w@x');
+        $budget = (new FinanceLedger(self::$db))->budget($project);
+        $this->assertContains('Hall booking', array_column($budget, 'category'));
+    }
+
     public function testOnlyADraftChangesAndApprovalHappensOnce(): void
     {
         $m = new ProjectApplicationModel(self::$db);

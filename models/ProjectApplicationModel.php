@@ -135,14 +135,19 @@ class ProjectApplicationModel
         $categories = $this->categories();
         $items = [];
         foreach ((array) ($in['items'] ?? []) as $row) {
+            // An extra line has a typed name in place of a type from the list.
+            $custom = isset($row['name']) ? self::short($row['name'], 100, 'Budget line name') : null;
             $details = self::short($row['details'] ?? '', 500, 'Details');
             $units = trim((string) ($row['units'] ?? ''));
             $price = trim((string) ($row['unit_price'] ?? ''));
             $category = (int) ($row['category_id'] ?? 0);
-            if ($details === '' && $units === '' && $price === '') continue;   // every type has a line, used or not
-            if (!isset($categories[$category])) throw new InvalidArgumentException('Choose an expense type from the list.');
-            if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $units) || (float) $units <= 0) throw new InvalidArgumentException($categories[$category] . ': enter the number of units.');
-            $items[] = [$category, $details, $units, self::amount($price, $categories[$category] . ', unit price')];
+            if ((string) $custom === '' && $details === '' && $units === '' && $price === '') continue;   // every type has a line, used or not
+            if ($custom === '') throw new InvalidArgumentException('Enter a name for each extra budget line.');
+            if ($custom !== null && mb_strtolower($custom) === mb_strtolower(self::CA)) throw new InvalidArgumentException('Enter the CA fee in its own box.');
+            if ($custom === null && !isset($categories[$category])) throw new InvalidArgumentException('Choose an expense type from the list.');
+            $label = $custom ?? $categories[$category];
+            if (!preg_match('/^\d{1,7}(\.\d{1,2})?$/', $units) || (float) $units <= 0) throw new InvalidArgumentException($label . ': enter the number of units.');
+            $items[] = [$custom ?? $category, $details, $units, self::amount($price, $label . ', unit price')];
         }
 
         $targets = [];
@@ -171,11 +176,23 @@ class ProjectApplicationModel
                 $this->q('INSERT INTO project_applications (name, starts_on, ends_on, inr_per_usd, ca_fee_paise, created_by) VALUES (?,?,?,?,?,?)', [...$values, $by]);
                 $id = (int) $this->db->lastInsertId();
             }
-            foreach ($items as $item) $this->q('INSERT INTO project_application_items (application_id, category_id, details, units, unit_paise) VALUES (?,?,?,?,?)', [$id, ...$item]);
+            foreach ($items as $item) {
+                if (is_string($item[0])) $item[0] = $this->categoryNamed($item[0]);
+                $this->q('INSERT INTO project_application_items (application_id, category_id, details, units, unit_paise) VALUES (?,?,?,?,?)', [$id, ...$item]);
+            }
             foreach ($targets as $target) $this->q('INSERT INTO project_application_targets (application_id, metric, label, target) VALUES (?,?,?,?)', [$id, ...$target]);
             $this->log('saved', $id, $name, $by);
             return $id;
         });
+    }
+
+    /** The category of this name, added if there is none. An added one is not given to other projects by default. */
+    private function categoryNamed(string $name): int
+    {
+        $found = $this->q('SELECT id FROM finance_categories WHERE name = ?', [$name])->fetchColumn();
+        if ($found) return (int) $found;
+        $this->q('INSERT INTO finance_categories (name, standard) VALUES (?, 0)', [$name]);
+        return (int) $this->db->lastInsertId();
     }
 
     /** Holds the row until the transaction ends, so two people cannot move it at once. */
