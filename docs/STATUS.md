@@ -130,6 +130,7 @@ Pull requests #347 to #357:
 - ✅ The 2FA replay check resends the set-up code itself, so it no longer fails when a 30-second step passes mid-run.
 - ✅ A membership application sent back to the applicant lets them correct their name.
 - ✅ Emails to members use the same wikitext as forms, not Markdown.
+- ✅ Marking a reimbursement paid or an internet recharge done adds it to a project's expenses.
 - ✅ Wikiquote contests (English and Urdu): counts the sourced quotes a participant adds, with a minimum introduction for new pages. Needs `migrations/074_quote_contests.sql`.
 - ✅ CI runs the browser checks (#351), composer audit (#352), PHPStan (#355) and the end-to-end scripts (#357).
 - ✅ New application uploads carry the tracking ID (#353).
