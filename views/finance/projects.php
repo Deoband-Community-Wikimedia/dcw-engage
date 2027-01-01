@@ -47,6 +47,7 @@ else { ?>
         <?php if ($money && $isPast): ?>
         <span class="lg-figs">
             <span><small>Approved</small><?= finance_rupees($t['approved']) ?></span>
+            <?php if ($t['interest']): ?><span><small>Interest</small><?= finance_rupees($t['interest']) ?></span><?php endif; ?>
             <span><small>Spent</small><?= finance_rupees($t['spent']) ?></span>
             <span><small>Returned</small><?= finance_rupees((int) $p['returned_paise']) ?></span>
         </span>
@@ -75,10 +76,20 @@ else { ?>
     <div class="row">
         <div class="field"><label for="approved">Total approved (₹)</label><input type="text" inputmode="decimal" id="approved" name="approved" required value="<?= $field('approved') ?>"></div>
         <div class="field"><label for="spent">Total spent (₹)</label><input type="text" inputmode="decimal" id="spent" name="spent" required value="<?= $field('spent') ?>"></div>
-        <div class="field"><label for="returned">Returned to IIIT-H (₹)</label><input type="text" inputmode="decimal" id="returned" name="returned" required value="<?= $field('returned') ?>"></div>
+        <div class="field"><label for="returned">Returned to IIIT-H (₹)</label><input type="text" inputmode="decimal" id="returned" name="returned" value="<?= $field('returned') ?>"></div>
     </div>
+    <div class="row">
+        <div class="field"><label for="interest">Bank interest (₹)</label><input type="text" inputmode="decimal" id="interest" name="interest" value="<?= $field('interest') ?>"></div>
+        <div class="field"><label for="carried_in">Of the spent, from earlier underspend (₹)</label><input type="text" inputmode="decimal" id="carried_in" name="carried_in" value="<?= $field('carried_in') ?>"></div>
+        <div class="field"><label for="later_year">Of the spent, in the later year (₹)</label><input type="text" inputmode="decimal" id="later_year" name="later_year" value="<?= $field('later_year') ?>"></div>
+    </div>
+    <p class="hint">Leave an amount empty if there is none. The later year is for a project that crosses New Year; if empty, spending is shared by days.</p>
     <div class="qactions"><button class="btn-ok">Add past project</button></div>
 </form></details>
+
+<?php if ($held = $past->underspendHeld($l)): ?>
+<div class="kv"><div><span>Underspend from past projects not yet used</span><strong><?= finance_rupees($held) ?></strong></div></div>
+<?php endif; ?>
 
 <h2 class="sec-title">Spending by year</h2>
 <?php $years = $past->spendingByYear(); ?>

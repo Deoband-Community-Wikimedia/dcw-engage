@@ -29,4 +29,24 @@ final class PastProjectsTest extends DatabaseTestCase
         $refused(fn() => $past->save($other, $in, 'f@x'));
         $this->assertSame(91500, $past->spendingByYear()[2024]['spent']);
     }
+
+    public function testInterestKeptUnderspendAndLaterYear(): void
+    {
+        $past = new PastProjects(self::$db);
+        $ledger = new FinanceLedger(self::$db);
+        $first = ['name' => 'A', 'starts_on' => '2019-01-01', 'ends_on' => '2019-06-30', 'approved' => '1000', 'interest' => '50', 'spent' => '800'];
+        $id = $past->save(0, $first, 'f@x');
+        $this->assertSame(5000, $ledger->totals($id)['interest']);
+        $this->assertSame(25000, $past->underspendHeld($ledger));
+
+        $past->save(0, ['name' => 'B', 'starts_on' => '2020-11-01', 'ends_on' => '2021-01-15', 'approved' => '500', 'spent' => '600',
+            'carried_in' => '100', 'later_year' => '150'], 'f@x');
+        $this->assertSame(15000, $past->underspendHeld($ledger));
+        $years = $past->spendingByYear();
+        $this->assertSame([['spent' => 15000, 'estimated' => false], ['spent' => 45000, 'estimated' => false]], [$years[2021], $years[2020]]);
+
+        foreach ([['later_year' => '1'], ['spent' => '2000'], ['carried_in' => '900']] as $wrong) {
+            try { $past->save(0, $wrong + $first, 'f@x'); $this->fail('Should have been refused'); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); }
+        }
+    }
 }
