@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../includes/internal_notes_ui.php';
 require_once __DIR__ . '/../../models/ReimbursementModel.php';
 require_once __DIR__ . '/../../models/InternetSupportModel.php';
 require_once __DIR__ . '/../../models/InternalNoteModel.php';
+require_once __DIR__ . '/../../models/PaidExpense.php';
 
 // Combined finance queue: reimbursement payments + internet support recharges and receipt checks.
 requireRole(['finance', 'owner']);
@@ -20,6 +21,7 @@ const FINANCE_TABS = ['reimbursement', 'internet'];
 $reimbursementModel = new ReimbursementModel();
 $internetModel      = new InternetSupportModel();
 $noteModel          = new InternalNoteModel();
+$paidExpense        = new PaidExpense();
 
 $message = '';
 $error = '';
@@ -122,25 +124,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Receipts attached: finance must confirm they've saved them.
             } elseif ($reimbursementModel->hasReceipts($requestId) && !$receiptsDownloaded) {
                 $error = "This request has receipts attached. Download them and tick the confirmation box before marking it paid — they are deleted from the server afterwards.";
-            } elseif ($reimbursementModel->markPaid($requestId, Auth::email(), $reference, $receiptsDownloaded, $paidPaise, $paidNote)) {
-                $info = $reimbursementModel->getForNotification($requestId);
-                AuditLog::record(
-                    'reimbursement.paid', Auth::id(), Auth::email(), $info['email'],
-                    'Tracking: ' . $info['tracking_id'] . ' | Ref: ' . $reference
-                    . ' | Paid ' . rupees_label($paidPaise)
-                    . ($differs ? ' (approved ' . rupees_label($approvedPaise) . ' | Reason: ' . $paidNote . ')' : '')
-                    . ($receiptsDownloaded ? ' | Receipts downloaded' : '')
-                );
-                Mailer::sendReimbursementStatusUpdate(
-                    $info['email'], $info['applicant_name'], $info['tracking_id'],
-                    $info['event_name'], 'Paid', '', $reference, $paidPaise, $paidNote
-                );
-                $message = "Request #$requestId marked paid (" . rupees_label($paidPaise) . ")."
-                    . ($differs ? " This differs from the approved " . rupees_label($approvedPaise) . "; the applicant has been told why." : '')
-                    . ($receiptsDownloaded ? " Its receipts will be removed from the server by the scheduled cleanup." : '');
-                $justPaidRequestId = $requestId;
             } else {
-                $error = "That request was already handled by someone else.";
+                $info = $reimbursementModel->getForNotification($requestId);
+                try {
+                    $done = $paidExpense->payAndRecord(
+                        fn() => $reimbursementModel->markPaid($requestId, Auth::email(), $reference, $receiptsDownloaded, $paidPaise, $paidNote),
+                        (string) ($_POST['expense_to'] ?? ''), $_POST['inr_per_usd'] ?? '', [
+                            'description' => 'Reimbursement ' . $info['tracking_id'] . ': ' . $info['event_name'],
+                            'unit_price' => FinanceLedger::money((int) $paidPaise),
+                            'payment_mode' => ($_POST['payment_method'] ?? '') === 'upi' ? 'UPI' : 'Bank transfer',
+                            'txn_ref' => $reference, 'receipt_no' => $info['tracking_id'],
+                            'receipt_status' => $reimbursementModel->hasReceipts($requestId) ? 'Pending' : 'Not available',
+                        ], Auth::email());
+                    if (!$done) {
+                        $error = "That request was already handled by someone else.";
+                    } else {
+                        AuditLog::record(
+                            'reimbursement.paid', Auth::id(), Auth::email(), $info['email'],
+                            'Tracking: ' . $info['tracking_id'] . ' | Ref: ' . $reference
+                            . ' | Paid ' . rupees_label($paidPaise)
+                            . ($differs ? ' (approved ' . rupees_label($approvedPaise) . ' | Reason: ' . $paidNote . ')' : '')
+                            . ($receiptsDownloaded ? ' | Receipts downloaded' : '')
+                        );
+                        Mailer::sendReimbursementStatusUpdate(
+                            $info['email'], $info['applicant_name'], $info['tracking_id'],
+                            $info['event_name'], 'Paid', '', $reference, $paidPaise, $paidNote
+                        );
+                        $message = "Request #$requestId marked paid (" . rupees_label($paidPaise) . ")."
+                            . ($differs ? " This differs from the approved " . rupees_label($approvedPaise) . "; the applicant has been told why." : '')
+                            . ($receiptsDownloaded ? " Its receipts will be removed from the server by the scheduled cleanup." : '');
+                        $justPaidRequestId = $requestId;
+                    }
+                } catch (InvalidArgumentException $ex) {
+                    $error = 'Not marked paid. ' . $ex->getMessage();
+                }
             }
         } elseif ($result === 'failed') {
             if ($reimbursementModel->markPaymentFailed($requestId, Auth::email(), $notes)) {
@@ -194,19 +211,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = "This differs from the approved amount (" . rupees_label($approvedPaise) . "). Add a reason: the applicant will see it.";
             } elseif (mb_strlen($amountNote) > 500) {
                 $error = "The reason is too long (500 characters max).";
-            } elseif ($internetModel->markRechargeDone($requestId, Auth::email(), $reference, $paidPaise, $paidNote)) {
-                $info = $internetModel->getForNotification($requestId);
-                AuditLog::record(
-                    'internet.recharge_done', Auth::id(), Auth::email(), $info['email'],
-                    'Tracking: ' . $info['tracking_id'] . ' | Ref: ' . $reference
-                    . ' | Recharged ' . rupees_label($paidPaise)
-                    . ($differs ? ' (approved ' . rupees_label($approvedPaise) . ' | Reason: ' . $paidNote . ')' : '')
-                );
-                Mailer::sendInternetStatusUpdate($info['email'], $info['applicant_name'], $info['tracking_id'], 'Awaiting Receipt', '', $reference, $paidPaise, $paidNote);
-                $message = "Request {$info['tracking_id']} marked recharged (" . rupees_label($paidPaise) . "). The applicant has been asked for the receipt."
-                    . ($differs ? " This differs from the approved " . rupees_label($approvedPaise) . "; the applicant has been told why." : '');
             } else {
-                $error = "That request was already handled by someone else.";
+                $info = $internetModel->getForNotification($requestId);
+                try {
+                    $done = $info && $paidExpense->payAndRecord(
+                        fn() => $internetModel->markRechargeDone($requestId, Auth::email(), $reference, $paidPaise, $paidNote),
+                        (string) ($_POST['expense_to'] ?? ''), $_POST['inr_per_usd'] ?? '', [
+                            'description' => 'Internet recharge ' . $info['tracking_id'],
+                            'unit_price' => FinanceLedger::money((int) $paidPaise),
+                            'vendor' => (string) ($_POST['operator'] ?? ''),
+                            'txn_ref' => $reference, 'receipt_no' => $info['tracking_id'],
+                        ], Auth::email());
+                    if (!$done) {
+                        $error = "That request was already handled by someone else.";
+                    } else {
+                        AuditLog::record(
+                            'internet.recharge_done', Auth::id(), Auth::email(), $info['email'],
+                            'Tracking: ' . $info['tracking_id'] . ' | Ref: ' . $reference
+                            . ' | Recharged ' . rupees_label($paidPaise)
+                            . ($differs ? ' (approved ' . rupees_label($approvedPaise) . ' | Reason: ' . $paidNote . ')' : '')
+                        );
+                        Mailer::sendInternetStatusUpdate($info['email'], $info['applicant_name'], $info['tracking_id'], 'Awaiting Receipt', '', $reference, $paidPaise, $paidNote);
+                        $message = "Request {$info['tracking_id']} marked recharged (" . rupees_label($paidPaise) . "). The applicant has been asked for the receipt."
+                            . ($differs ? " This differs from the approved " . rupees_label($approvedPaise) . "; the applicant has been told why." : '');
+                    }
+                } catch (InvalidArgumentException $ex) {
+                    $error = 'Not marked recharged. ' . $ex->getMessage();
+                }
             }
 
         } elseif ($result === 'failed') {
@@ -257,6 +288,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($internetModel->closeWithoutReceipt($requestId, Auth::email())) {
                 $info = $internetModel->getForNotification($requestId);
                 AuditLog::record('internet.closed_no_receipt', Auth::id(), Auth::email(), $info['email'], 'Tracking: ' . $info['tracking_id'] . ' | ' . $notes);
+                $paidExpense->noReceipt($info['tracking_id']);
                 $noteModel->add('internet', $requestId, Auth::email(), 'Closed without a receipt by finance: ' . mb_substr($notes, 0, 1500));
                 Mailer::sendInternetStatusUpdate($info['email'], $info['applicant_name'], $info['tracking_id'], InternetSupportModel::CLOSED_WITHOUT_RECEIPT);
                 $message = "Request {$info['tracking_id']} closed without a receipt. The applicant has been told; your note is visible to staff only.";
@@ -299,6 +331,29 @@ if ($requestedTab === null) {
 $tab = $requestedTab;
 
 $e = fn($s) => htmlspecialchars((string) $s);
+$expenseChoices = $paidExpense->choices();
+$lastRate       = $paidExpense->lastRate();
+
+/** "Record in" and the exchange rate, for the pay and recharge forms. $category is preselected if only one project has it. */
+function finance_expense_fields(array $choices, string $rate, string $category = ''): void
+{
+    $h = fn($v) => htmlspecialchars((string) $v);
+    $match = array_keys(array_filter($choices, fn($c) => $c[1] === $category));
+    $picked = count($match) === 1 ? $match[0] : '';
+    $groups = [];
+    foreach ($choices as $value => [$project, $name]) $groups[$project][$value] = $name;
+    ?>
+    <select name="expense_to" required aria-label="Record in project expenses">
+        <option value="">Record in expenses: choose project and category</option>
+        <?php foreach ($groups as $project => $options): ?><optgroup label="<?= $h($project) ?>">
+            <?php foreach ($options as $value => $name): ?><option value="<?= $h($value) ?>"<?= $value === $picked ? ' selected' : '' ?>><?= $h($project . ': ' . $name) ?></option><?php endforeach; ?>
+        </optgroup><?php endforeach; ?>
+        <option value="<?= PaidExpense::NONE ?>">Not from a project (do not record)</option>
+    </select>
+    <input type="text" name="inr_per_usd" inputmode="decimal" value="<?= $h($rate) ?>" placeholder="Exchange rate, ₹ per US$ (needed to record the expense)" aria-label="Exchange rate, rupees per US dollar">
+    <?php
+}
+
 $todayIst = (new DateTimeImmutable('today', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
 
 // Sidebar icons (24x24 stroke icons, same set as the workspace).
@@ -419,6 +474,8 @@ engage_header([
                 <input type="text" name="payment_reference" required maxlength="255" placeholder="UTR / transaction reference (required to mark paid)">
                 <input type="text" name="paid_amount" required inputmode="decimal" value="<?= $e(paise_to_rupees($approved)) ?>" placeholder="Amount you are paying (₹)" title="Amount you are paying (₹). Starts as the approved amount.">
                 <input type="text" name="amount_note" maxlength="500" placeholder="Reason, only if this differs from the approved amount (the applicant sees it)">
+                <input type="hidden" name="payment_method" value="<?= $e($req['payment_method']) ?>">
+                <?php finance_expense_fields($expenseChoices, $lastRate); ?>
                 <textarea name="notes" placeholder="Notes (required if marking failed or sending back to review; the reviewers see them)"></textarea>
                 <?php if (!empty($req['receipts'])): ?>
                     <label class="confirm">
@@ -508,6 +565,8 @@ engage_header([
                     <input type="text" name="recharge_reference" required maxlength="255" placeholder="Operator reference / transaction ID (required when done)">
                     <input type="text" name="paid_amount" required inputmode="decimal" value="<?= $e(paise_to_rupees($approved)) ?>" placeholder="Amount you recharged (₹)" title="Amount you recharged (₹). Starts as the approved amount.">
                     <input type="text" name="amount_note" maxlength="500" placeholder="Reason, only if this differs from the approved amount (the applicant sees it)">
+                    <input type="hidden" name="operator" value="<?= $e($req['operator']) ?>">
+                    <?php finance_expense_fields($expenseChoices, $lastRate, PaidExpense::INTERNET_CATEGORY); ?>
                 <?php endif; ?>
                 <textarea name="notes" placeholder="Notes (required if recharge failed or sending back to review; the reviewers see them)"></textarea>
                 <div class="qactions">
