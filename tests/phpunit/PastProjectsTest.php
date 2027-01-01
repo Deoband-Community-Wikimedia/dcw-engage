@@ -45,7 +45,11 @@ final class PastProjectsTest extends DatabaseTestCase
         $years = $past->spendingByYear();
         $this->assertSame([['spent' => 15000, 'estimated' => false], ['spent' => 45000, 'estimated' => false]], [$years[2021], $years[2020]]);
 
-        foreach ([['later_year' => '1'], ['spent' => '2000'], ['carried_in' => '900']] as $wrong) {
+        // An overspend saves, and leaves what other projects kept alone.
+        $past->save(0, ['spent' => '1100', 'interest' => ''] + $first, 'f@x');
+        $this->assertSame(15000, $past->underspendHeld($ledger));
+
+        foreach ([['later_year' => '1'], ['spent' => '2000', 'returned' => '1'], ['carried_in' => '900']] as $wrong) {
             try { $past->save(0, $wrong + $first, 'f@x'); $this->fail('Should have been refused'); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); }
         }
     }
