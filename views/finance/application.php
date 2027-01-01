@@ -73,7 +73,14 @@ if ($linked && $status !== 'Approved') echo '<div class="alert">This application
     $numbers = $posted ? (array) ($_POST['targets'] ?? []) : array_column(array_filter($targets, fn($t) => $t['metric'] !== ''), 'target', 'metric');
     // One group for each expense type, with a blank line where nothing is entered yet.
     $groups = array_fill_keys(array_keys($categories), []);
-    foreach ($rows as $r) if (isset($groups[(int) ($r['category_id'] ?? 0)])) $groups[(int) $r['category_id']][] = $r;
+    // Everything else is an extra line, whose name can be edited.
+    $extra = [];
+    $names = array_column($items, 'category', 'category_id');
+    foreach ($rows as $r) {
+        $cid = (int) ($r['category_id'] ?? 0);
+        if (isset($groups[$cid])) $groups[$cid][] = $r;
+        else $extra[] = $r + ['name' => $names[$cid] ?? ''];
+    }
     $number = fn($v) => (float) str_replace([',', ' ', '₹'], '', (string) $v);
     $typedRate = $number($posted ? ($_POST['inr_per_usd'] ?? '') : $rate);
     $dollars = fn(float $rupees) => $typedRate > 0 && $rupees > 0 ? '$' . number_format($rupees / $typedRate, 2) : '—';
@@ -90,7 +97,7 @@ if ($linked && $status !== 'Approved') echo '<div class="alert">This application
         <div class="field"><label for="inr_per_usd">Exchange rate (₹ for $1)</label><input type="text" inputmode="decimal" id="inr_per_usd" name="inr_per_usd" value="<?= $val($_POST['inr_per_usd'] ?? '', $rate ?: '') ?>"></div>
     </div>
     <h3>Budget</h3>
-    <p class="hint">Fill in the types you need and leave the rest empty. For a second item of the same type, press “Add item”.</p>
+    <p class="hint">Fill in the types you need and leave the rest empty. For a second item of the same type, press “Add item”. For anything not listed, name your own line at the bottom.</p>
     <div class="bud" id="budget">
         <div class="bud-line bud-head" aria-hidden="true"><span>Expense type</span><span>Details</span><span>Units</span><span>Unit cost (₹)</span><span>Unit cost ($)</span><span>Total (₹)</span><span>Total ($)</span></div>
         <?php $n = 0; foreach ($categories as $cid => $cname): ?>
@@ -110,6 +117,20 @@ if ($linked && $status !== 'Approved') echo '<div class="alert">This application
             <button type="button" class="bud-add" hidden>Add item<span class="sr-only"> under <?= $h($cname) ?></span></button>
         </div>
         <?php endforeach; ?>
+        <div class="bud-group">
+            <?php foreach (array_merge($extra, [[]]) as $r): $units = $number($r['units'] ?? ''); $price = $number($r['unit_price'] ?? ''); ?>
+            <div class="bud-line bud-item<?= $price > 0 ? '' : ' is-empty' ?>">
+                <label class="bud-name"><span>Extra budget line</span><input type="text" name="items[<?= $n ?>][name]" maxlength="100" placeholder="Extra line name" value="<?= $h($r['name'] ?? '') ?>" aria-label="Extra budget line name"></label>
+                <label class="bud-details"><span>Details</span><input type="text" name="items[<?= $n ?>][details]" maxlength="500" value="<?= $h($r['details'] ?? '') ?>" aria-label="Extra line: details"></label>
+                <label><span>Units</span><input type="text" inputmode="decimal" name="items[<?= $n ?>][units]" data-units value="<?= $h($r['units'] ?? '') ?>" aria-label="Extra line: units"></label>
+                <label><span>Unit cost (₹)</span><input type="text" inputmode="decimal" name="items[<?= $n ?>][unit_price]" data-price value="<?= $h($r['unit_price'] ?? '') ?>" aria-label="Extra line: unit cost in rupees"></label>
+                <span class="bud-out"><span>Unit cost ($)</span><output data-unit-usd><?= $dollars($price) ?></output></span>
+                <span class="bud-out"><span>Total (₹)</span><output data-total><?= $rupees($units * $price) ?></output></span>
+                <span class="bud-out"><span>Total ($)</span><output data-total-usd><?= $dollars($units * $price) ?></output></span>
+            </div>
+            <?php $n++; endforeach; ?>
+            <button type="button" class="bud-add" hidden>Add extra budget line</button>
+        </div>
     </div>
     <div class="field bud-ca"><label for="ca_fee">CA fee (₹)</label><input type="text" inputmode="decimal" id="ca_fee" name="ca_fee" value="<?= $val($_POST['ca_fee'] ?? '', empty($a['ca_fee_paise']) ? '' : FinanceLedger::money((int) $a['ca_fee_paise'])) ?>"></div>
     <table class="bud-sum">

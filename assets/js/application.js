@@ -35,7 +35,8 @@
         button.addEventListener('click', function () {
             var items = button.parentNode.querySelectorAll('.bud-item');
             var line = items[items.length - 1].cloneNode(true);
-            line.querySelector('.bud-type').textContent = '';
+            var type = line.querySelector('.bud-type');
+            if (type) type.textContent = '';
             Array.prototype.forEach.call(line.querySelectorAll('input'), function (input) {
                 input.name = input.name.replace(/items\[\d+\]/, 'items[' + next + ']');
                 if (input.type !== 'hidden') input.value = '';
