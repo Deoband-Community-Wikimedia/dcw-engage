@@ -3,6 +3,11 @@
 require_once __DIR__ . '/../../models/PastProjects.php';
 require_once __DIR__ . '/../../includes/finance_view.php';
 
+// Set by project.php; these notes are for PHPStan.
+/** @var int $id */
+/** @var FinanceLedger $l */
+/** @var array<string, mixed> $p */
+
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
