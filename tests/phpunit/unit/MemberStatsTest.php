@@ -80,7 +80,7 @@ final class MemberStatsTest extends TestCase
         ]), $now);
         check('IDs are trimmed before counting people', $s['people'] === 1 && $s['memberships'] === 2);
 
-        $s = MemberModel::statsFrom(freshDb([['D1', 'a@x.org', 'generic', '2027-01-01 00:00:00']]));
+        $s = MemberModel::statsFrom(freshDb([['D1', 'a@x.org', 'generic', '2099-01-01 00:00:00']]));
         check('default clock is the real time', $s['active'] === 1);
     }
 }

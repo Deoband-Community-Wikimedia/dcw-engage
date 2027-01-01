@@ -23,6 +23,7 @@ $ok = (string) ($_SESSION['aflash'] ?? ''); unset($_SESSION['aflash']);
 
 // The wiki comes from the dropdown, or from the free-text box when "Other" is chosen.
 $in = $_POST;
+$newType = ($_GET['new'] ?? '') === 'quote' || ($_POST['type'] ?? '') === 'quote' ? 'quote' : 'article';
 $in['wiki'] = (($_POST['wiki_choice'] ?? '') === 'other') ? (string) ($_POST['wiki_other'] ?? '') : (string) ($_POST['wiki_choice'] ?? ($_POST['wiki'] ?? ''));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -90,20 +91,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $h = fn($v) => htmlspecialchars((string) $v);
 
 /** What the details form shows: what was just typed (after an error), else the contest, else the defaults. */
-function contest_form_values(?array $c, string $error): array
+function contest_form_values(?array $c, string $error, string $newType = 'article'): array
 {
+    $type = $c['type'] ?? $newType;
+    $quote = $type === 'quote';
     $p = fn($k, $d) => ($error !== '' && isset($_POST[$k])) ? (string) $_POST[$k] : (string) $d;
     $wiki = ($error !== '' && isset($_POST['wiki_choice']))
         ? (($_POST['wiki_choice'] === 'other') ? (string) ($_POST['wiki_other'] ?? '') : (string) $_POST['wiki_choice'])
-        : ($c['wikis'] ?? 'ur.wikipedia.org');
+        : ($c['wikis'] ?? ($type === 'quote' ? 'en.wikiquote.org' : 'ur.wikipedia.org'));
     return [
+        'type' => $type, 'min_intro_words' => $p('min_intro_words', $c['min_intro_words'] ?? 30),
         'name' => $p('name', $c['name'] ?? ''), 'slug' => $p('slug', $c['slug'] ?? ''), 'wiki' => $wiki,
         'starts_at' => $p('starts_at', $c ? ist_format($c['starts_at'], 'Y-m-d\TH:i') : ''),
         'ends_at' => $p('ends_at', $c ? ist_format($c['ends_at'], 'Y-m-d\TH:i') : ''),
         'jurors' => $p('jurors', $c['jurors'] ?? ''), 'rules' => $p('rules', $c['rules'] ?? ''),
         'wiki_page' => $p('wiki_page', $c['wiki_page'] ?? ''),
-        'min_new_words' => $p('min_new_words', $c['min_new_words'] ?? 300), 'points_new' => $p('points_new', $c['points_new'] ?? 3),
-        'min_expand_words' => $p('min_expand_words', $c['min_expand_words'] ?? 150), 'points_expand' => $p('points_expand', $c['points_expand'] ?? 1),
+        'min_new_words' => $p('min_new_words', $c['min_new_words'] ?? ($quote ? 10 : 300)), 'points_new' => $p('points_new', $c['points_new'] ?? 3),
+        'min_expand_words' => $p('min_expand_words', $c['min_expand_words'] ?? ($quote ? 5 : 150)), 'points_expand' => $p('points_expand', $c['points_expand'] ?? 1),
         'tiers' => contest_tier_rows($c, $error),
     ];
 }
@@ -127,9 +131,12 @@ function contest_form(array $v, ?array $c, string $action): void
     $h = fn($x) => htmlspecialchars((string) $x);
     $lock = $c !== null && $c['status'] !== 'draft';
     $d = $lock ? ' disabled' : '';
-    $isOther = !isset(ContestModel::WIKIS[$v['wiki']]);
+    $quote = $v['type'] === 'quote';
+    $wikis = $quote ? ContestModel::QUOTE_WIKIS : ContestModel::WIKIS;
+    $isOther = !$quote && !isset($wikis[$v['wiki']]);
+    $what = $quote ? 'quotes' : 'words';
     ?>
-<form method="POST" class="fcard wide" id="cform"<?= $c ? '' : ' data-autoslug="1"' ?>><?= CSRF::getInputField() ?><input type="hidden" name="action" value="<?= $h($action) ?>">
+<form method="POST" class="fcard wide" id="cform"<?= $c ? '' : ' data-autoslug="1"' ?>><?= CSRF::getInputField() ?><input type="hidden" name="action" value="<?= $h($action) ?>"><input type="hidden" name="type" value="<?= $h($v['type']) ?>">
     <h3>Basics</h3>
     <?php if ($lock): ?><p class="hint">The wiki, slug and start date are locked while the contest is open, because entries depend on them.</p><?php endif; ?>
     <div class="row">
@@ -139,8 +146,8 @@ function contest_form(array $v, ?array $c, string $action): void
     <div class="row">
         <div class="field"><label for="contests-wiki-choice">Wiki (one, fixed for this contest)</label>
             <select id="contests-wiki-choice" name="wiki_choice"<?= $d ?>>
-                <?php foreach (ContestModel::WIKIS as $host => $label): ?><option value="<?= $h($host) ?>"<?= $v['wiki'] === $host ? ' selected' : '' ?>><?= $h($label) ?> (<?= $h($host) ?>)</option><?php endforeach; ?>
-                <option value="other"<?= $isOther ? ' selected' : '' ?>>Other Wikimedia wiki&hellip;</option>
+                <?php foreach ($wikis as $host => $label): ?><option value="<?= $h($host) ?>"<?= $v['wiki'] === $host ? ' selected' : '' ?>><?= $h($label) ?> (<?= $h($host) ?>)</option><?php endforeach; ?>
+                <?php if (!$quote): ?><option value="other"<?= $isOther ? ' selected' : '' ?>>Other Wikimedia wiki&hellip;</option><?php endif; ?>
             </select></div>
         <div class="field wiki-other"<?= $isOther ? '' : ' hidden' ?>><label for="contests-wiki-other">Wiki address</label><input id="contests-wiki-other" name="wiki_other" type="text" value="<?= $isOther ? $h($v['wiki']) : '' ?>" placeholder="pa.wikipedia.org"<?= $d ?>></div>
     </div>
@@ -157,18 +164,21 @@ function contest_form(array $v, ?array $c, string $action): void
     </div>
     <h3>Scoring</h3>
     <div class="row">
-        <div class="field"><label for="contests-min-new-words">Minimum words, new page</label><input id="contests-min-new-words" name="min_new_words" type="number" min="0" value="<?= $h($v['min_new_words']) ?>" required></div>
+        <div class="field"><label for="contests-min-new-words">Minimum <?= $quote ? 'quotes' : 'words' ?>, new page</label><input id="contests-min-new-words" name="min_new_words" type="number" min="0" value="<?= $h($v['min_new_words']) ?>" required></div>
         <div class="field"><label for="contests-points-new">Score, new page</label><input id="contests-points-new" name="points_new" type="number" min="0" value="<?= $h($v['points_new']) ?>" required></div>
-        <div class="field"><label for="contests-min-expand-words">Minimum words, expanded</label><input id="contests-min-expand-words" name="min_expand_words" type="number" min="0" value="<?= $h($v['min_expand_words']) ?>" required></div>
+        <div class="field"><label for="contests-min-expand-words">Minimum <?= $quote ? 'quotes' : 'words' ?>, expanded</label><input id="contests-min-expand-words" name="min_expand_words" type="number" min="0" value="<?= $h($v['min_expand_words']) ?>" required></div>
         <div class="field"><label for="contests-points-expand">Score, expanded</label><input id="contests-points-expand" name="points_expand" type="number" min="0" value="<?= $h($v['points_expand']) ?>" required></div>
     </div>
-    <p class="hint">Every entry also needs at least one reference added by the participant.</p>
+    <?php if ($quote): ?>
+    <div class="row"><div class="field"><label for="contests-min-intro">Minimum words in the introduction, new page</label><input id="contests-min-intro" name="min_intro_words" type="number" min="0" value="<?= $h($v['min_intro_words']) ?>" required><span class="hint">0 for no minimum.</span></div></div>
+    <p class="hint">A quote counts only when the participant added it and it has a source (a ** line or a reference).</p>
+    <?php else: ?><p class="hint">Every entry also needs at least one reference added by the participant.</p><?php endif; ?>
     <?php foreach (['new' => 'new pages', 'expand' => 'expanded pages'] as $k => $label): ?>
     <details<?= $v['tiers'][$k][0]['words'] !== '' ? ' open' : '' ?>><summary>Higher levels for <?= $label ?> (optional)</summary>
         <p class="hint">A page earns the score of the highest level it reaches. Leave unused rows blank.</p>
         <?php foreach ($v['tiers'][$k] as $i => $t): ?>
         <div class="row">
-            <div class="field"><label for="tier-<?= $k ?>-<?= $i ?>-words">Words added (at least)</label><input id="tier-<?= $k ?>-<?= $i ?>-words" name="tiers[<?= $k ?>][<?= $i ?>][words]" type="number" min="1" max="60000" value="<?= $h($t['words'] ?? '') ?>"></div>
+            <div class="field"><label for="tier-<?= $k ?>-<?= $i ?>-words"><?= $quote ? 'Sourced quotes added' : 'Words added' ?> (at least)</label><input id="tier-<?= $k ?>-<?= $i ?>-words" name="tiers[<?= $k ?>][<?= $i ?>][words]" type="number" min="1" max="60000" value="<?= $h($t['words'] ?? '') ?>"></div>
             <div class="field"><label for="tier-<?= $k ?>-<?= $i ?>-score">Score</label><input id="tier-<?= $k ?>-<?= $i ?>-score" name="tiers[<?= $k ?>][<?= $i ?>][score]" type="number" min="1" max="60000" value="<?= $h($t['score'] ?? '') ?>"></div>
         </div>
         <?php endforeach; ?>
@@ -217,17 +227,18 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
 
 if (!$c):
     $pm = new PhotoContestModel(); $list = [];
-    foreach ($m->all(true) as $x) $list[] = $x + ['kind' => 'Writing', 'href' => $url($x['slug']), 'n' => $m->counts((int) $x['id'])['entries']];
+    foreach ($m->all(true) as $x) $list[] = $x + ['kind' => $x['type'] === 'quote' ? 'Wikiquote' : 'Writing', 'href' => $url($x['slug']), 'n' => $m->counts((int) $x['id'])['entries']];
     foreach ($pm->all() as $x) $list[] = $x + ['kind' => 'Photo', 'href' => '/admin/photo-contests?c=' . (int) $x['id'], 'n' => count($pm->photos((int) $x['id']))];
     usort($list, fn($a, $b) => strcmp((string) $b['starts_at'], (string) $a['starts_at']));
-    $adding = ($_GET['new'] ?? '') === 'writing' || ($_POST['action'] ?? '') === 'create'; ?>
+    $adding = in_array($_GET['new'] ?? '', ['writing', 'quote'], true) || ($_POST['action'] ?? '') === 'create'; ?>
 <?php if ($adding): ?>
-<h2 class="sec-title">New writing contest</h2>
-<?php contest_form(contest_form_values(null, $error), null, 'create'); ?>
+<h2 class="sec-title">New <?= $newType === 'quote' ? 'Wikiquote' : 'writing' ?> contest</h2>
+<?php contest_form(contest_form_values(null, $error, $newType), null, 'create'); ?>
 <p><a class="btn-ghost" href="/admin/contests">Cancel</a></p>
 <?php else: ?>
 <details class="newmenu"><summary>+ New contest</summary>
     <div><a href="/admin/contests?new=writing"><b>Writing contest</b>Articles created or expanded on a wiki</a>
+    <a href="/admin/contests?new=quote"><b>Wikiquote contest</b>Sourced quotes added on English or Urdu Wikiquote</a>
     <a href="/admin/photo-contests?new=1"><b>Photo contest</b>Images from a Commons category</a></div></details>
 <?php if (!$list): ?><div class="empty-note">No contests yet. Use “New contest” to create one.</div><?php else: ?>
 <div class="tbl-wrap"><table class="tbl"><tr><th>Contest</th><th>Type</th><th>Status</th><th>Dates (IST)</th><th class="num">Entries</th></tr>
@@ -289,7 +300,7 @@ if (!$c):
             <div><span>Jury</span><strong><?= $jur ? $h(implode(', ', $jur)) : 'None yet' ?></strong></div>
             <div><span>Created by</span><strong><?= $h(staff_name($c['created_by'])) ?></strong></div>
         </div>
-        <p><strong>Scoring</strong> (each entry also needs an added reference)</p>
+        <p><strong>Scoring</strong> (<?= $c['type'] === 'quote' ? 'each counted quote needs a source' : 'each entry also needs an added reference' ?>)</p>
         <?php contest_score_table($c, $m->tiers($id)); ?>
         <p><strong>Rules</strong></p>
         <p><?= trim($c['rules']) !== '' ? MiniWikiText::render($c['rules']) : '<em>No rules yet.</em>' ?></p>
@@ -311,12 +322,12 @@ if (!$c):
     if ($f === 'people'):
         if (!$people): ?><div class="empty-note">Nobody has joined yet.</div><?php else:
         $byMember = []; foreach ($entries as $e) $byMember[$e['member_id']][] = $e; ?>
-        <div class="tbl-wrap"><table class="tbl"><tr><th>Participant</th><th class="num">Entries</th><th class="num">Words</th><th>Status</th></tr>
+        <div class="tbl-wrap"><table class="tbl"><tr><th>Participant</th><th class="num">Entries</th><th class="num"><?= ucfirst(ContestModel::unit($c)) ?></th><th>Status</th></tr>
         <?php foreach ($people as $p): $mine = $byMember[$p['member_id']] ?? []; $below = (int) $p['entries'] - (int) $p['ok']; ?>
             <tr><td><?= $h($p['username']) ?>
                 <?php if ($mine): ?><details class="ppl"><summary>Show entries</summary><ul>
                     <?php foreach ($mine as $e): ?><li><a dir="auto" target="_blank" rel="noopener" href="https://<?= $h($e['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $e['title'])) ?>"><?= $h($e['title']) ?></a>
-                        &middot; <?= number_format((int) $e['words']) ?> words &middot; <?= $e['is_new'] ? 'new' : 'expanded' ?> &middot; <?= $e['eligible'] ? $h($e['decision']) : '<strong>not eligible</strong>' ?></li><?php endforeach; ?>
+                        &middot; <?= number_format((int) $e['words']) ?> <?= ContestModel::unit($c) ?> &middot; <?= $e['is_new'] ? 'new' : 'expanded' ?> &middot; <?= $e['eligible'] ? $h($e['decision']) : '<strong>not eligible</strong>' ?></li><?php endforeach; ?>
                 </ul></details><?php endif; ?>
                 <?php contest_person_tools($c, (string) $p['member_id'], (string) $p['username'], true, (bool) $winners); ?></td>
                 <td class="num"><?= (int) $p['entries'] ?></td><td class="num"><?= number_format((int) $p['words']) ?></td>
@@ -324,7 +335,7 @@ if (!$c):
         <?php endforeach; ?></table></div>
         <?php endif;
     else:
-        contest_review_cards($queue($f), $f, ['locked' => (bool) $winners, 'redecide' => true, 'open' => (int) ($_GET['open'] ?? 0),
+        contest_review_cards($queue($f), $f, ['unit' => ContestModel::unit($c), 'locked' => (bool) $winners, 'redecide' => true, 'open' => (int) ($_GET['open'] ?? 0),
             'person' => fn($key, $name) => contest_person_tools($c, $key, $name, true, (bool) $winners)]);
     endif;
     contest_blocked_list($c, true, (bool) $winners); ?>

@@ -22,6 +22,7 @@ DCW Engage is the engagement portal for Deoband Community Wikimedia (DCW). It br
 ### Public site
 
 - **Home page:** open and upcoming contests (and results for 14 days after publishing; also on the member dashboard), open programs, feedback forms, membership, upcoming events from dcwwiki.org, latest DCW YouTube videos, member counts and a random selection of members.
+- **Wikiquote contests** (English and Urdu): like writing contests, but counting the quotes a participant adds that have a source (a `**` line or a reference). Organisers set the minimum quotes for new and expanded pages, higher levels, and the minimum introduction of a new page. Needs `migrations/074_quote_contests.sql`.
 - **Sent back applications:** a membership applicant asked to fix their name can edit it from the emailed link; the email address stays fixed.
 - **Emails to members** (one or many) use the same wikitext as forms.
 - **Status tracking (`/track`):** look up an application by tracking ID. It also shows award-confirmation status and swag courier details where relevant.
