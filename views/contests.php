@@ -60,9 +60,12 @@ if ($c && $_SERVER['REQUEST_METHOD'] === 'POST') {
             // The pause above is per session; this cap follows the account.
             if (!RateLimiter::allow('contest_check', 'acct:' . $u['key'], 200, 3600)) throw new InvalidArgumentException('You have checked many entries in the last hour. Please try again later.');
         }
-        $say = function (array $r) {
-            if ($r['eligible']) return $r['title'] . ': ' . $r['words'] . ' words (' . ($r['new'] ? 'new page' : 'expanded') . '), references added: ' . $r['refs'] . '. The jury will review it.';
-            return $r['title'] . ' is saved, but it is not eligible: ' . ($r['words'] < $r['min'] ? $r['words'] . ' of ' . $r['min'] . ' words.' : 'it has no reference added by you.');
+        $say = function (array $r) use ($c) {
+            $unit = ContestModel::unit($c);
+            $kind = $r['new'] ? 'new page' : 'expanded';
+            if ($r['eligible']) return $r['title'] . ': ' . $r['words'] . ' ' . ($unit === 'quotes' ? 'sourced quotes (' . $kind . ').' : 'words (' . $kind . '), references added: ' . $r['refs'] . '.') . ' The jury will review it.';
+            return $r['title'] . ' is saved, but it is not eligible: ' . ($r['words'] < $r['min'] ? $r['words'] . ' of ' . $r['min'] . ' ' . $unit . '.'
+                : (!empty($r['short_intro']) ? 'its introduction is too short.' : 'it has no reference added by you.'));
         };
         if (in_array($a, ['contest_block', 'contest_allow', 'contest_mail'], true)) {
             if (!$isJuror) throw new InvalidArgumentException('Only jury members can do this.');
@@ -117,9 +120,9 @@ usort($list, fn($a, $b) => [$b['status'] === 'open', $b['starts_at']] <=> [$a['s
 <?php if (!$list): ?><div class="empty-note">No contests yet.</div><?php else: ?><div class="cgrid">
 <?php foreach ($list as $x): $photo = $x['type'] === 'photo'; $t = $tot[(int) $x['id']] ?? ['accepted' => 0]; ?>
     <a class="ccard<?= $photo ? ' photo' : '' ?>" href="/contests?c=<?= $h($x['slug']) ?>">
-        <div><span><?= $photo ? 'Photo contest' : 'Writing contest' ?></span><span class="st <?= $h($x['status']) ?>"><?= $h(ucfirst($x['status'])) ?></span></div>
+        <div><span><?= $photo ? 'Photo contest' : ($x['type'] === 'quote' ? 'Wikiquote contest' : 'Writing contest') ?></span><span class="st <?= $h($x['status']) ?>"><?= $h(ucfirst($x['status'])) ?></span></div>
         <h3 dir="auto"><?= $h($x['name']) ?></h3><p><?= $date($x['starts_at']) ?><br>to <?= $date($x['ends_at']) ?> IST</p>
-        <p><b><?= $photo ? count($pm->photos((int) $x['id'])) : (int) $t['accepted'] ?></b> <?= $photo ? 'images received' : 'articles accepted' ?></p></a>
+        <p><b><?= $photo ? count($pm->photos((int) $x['id'])) : (int) $t['accepted'] ?></b> <?= $photo ? 'images received' : ($x['type'] === 'quote' ? 'pages accepted' : 'articles accepted') ?></p></a>
 <?php endforeach; ?></div><?php endif; ?>
 <?php else:
     $running = $c['status'] === 'open' && time() >= strtotime($c['starts_at'] . ' UTC') && time() <= strtotime($c['ends_at'] . ' UTC');
@@ -162,7 +165,8 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
 <?php if ($tab === 'rules'): ?><div class="fcard wide" dir="auto"><?= MiniWikiText::render($c['rules']) ?>
     <h3>Scoring</h3>
     <?php contest_score_table($c, $m->tiers((int) $c['id'])); ?>
-    <p class="hint">Only your own edits made during the contest count. Each entry must include at least one reference you added, as &lt;ref&gt;…&lt;/ref&gt; or a short footnote such as {{sfn}}. Removing poor text does not reduce your word count.</p></div>
+    <?php if ($c['type'] === 'quote'): ?><p class="hint">Only quotes you add during the contest count, and each needs a source: a line starting ** under the quote, or &lt;ref&gt;…&lt;/ref&gt;. Moving or rewording a quote already on the page does not count.</p>
+    <?php else: ?><p class="hint">Only your own edits made during the contest count. Each entry must include at least one reference you added, as &lt;ref&gt;…&lt;/ref&gt; or a short footnote such as {{sfn}}. Removing poor text does not reduce your word count.</p><?php endif; ?></div>
 <?php elseif ($tab === 'board'): $board = $m->leaderboard((int) $c['id']); if (!$board): ?><div class="empty-note">No accepted entries yet.</div><?php else: contest_leader_line($board); ?>
     <div class="tbl-wrap"><table class="tbl"><tr><th>Rank</th><th>Participant</th><th class="num">Pages</th><th class="num">Score</th></tr>
     <?php foreach ($board as $i => $r): ?><tr><td><?= $i + 1 ?></td><td><?= $h($r['username']) ?></td><td class="num"><?= (int) $r['pages'] ?></td><td class="num"><?= (int) $r['points'] ?></td></tr><?php endforeach; ?></table></div>
@@ -170,7 +174,7 @@ else { $show = $rm->rewards((int) $c['id']); if ($show): ?><div class="kv">
     $f = in_array($_GET['f'] ?? '', ['accepted', 'rejected'], true) ? $_GET['f'] : 'pending';
     contest_review_nav('?c=' . rawurlencode($c['slug']) . '&tab=review', $f, ['pending' => $cnt['pending'], 'accepted' => $cnt['accepted'], 'rejected' => $cnt['rejected'],
         'own' => $ownPending]);
-    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['locked' => (bool) $winners, 'blocked' => $blocked, 'open' => (int) ($_GET['open'] ?? 0),
+    contest_review_cards(array_values(array_filter($all, fn($e) => $e['decision'] === $f)), $f, ['unit' => ContestModel::unit($c), 'locked' => (bool) $winners, 'blocked' => $blocked, 'open' => (int) ($_GET['open'] ?? 0),
         'person' => fn($key, $name) => contest_person_tools($c, $key, $name, false, (bool) $winners)]);
     contest_blocked_list($c, false, (bool) $winners);
 else: ?>
@@ -183,11 +187,11 @@ else: ?>
             <button type="submit">Add entry</button></form><?php endif; ?>
         <?php // Ineligible entries are listed too, so the participant can see what is missing.
         $mine = array_values(array_filter($m->entries((int) $c['id']), fn($e) => (string) $e['member_id'] === (string) $u['key'])); if (!$mine): ?><div class="empty-note">No entries yet.</div><?php else: ?>
-        <div class="tbl-wrap"><table class="tbl"><tr><th>Page</th><th>Type</th><th class="num">Words</th><th class="num">References</th><th class="num">Score</th><th>Status</th><th></th></tr>
+        <div class="tbl-wrap"><table class="tbl"><tr><th>Page</th><th>Type</th><th class="num"><?= ucfirst(ContestModel::unit($c)) ?></th><th class="num">References</th><th class="num">Score</th><th>Status</th><th></th></tr>
         <?php foreach ($mine as $p): ?><tr><td><a dir="auto" href="https://<?= $h($p['wiki']) ?>/wiki/<?= rawurlencode(str_replace(' ', '_', $p['title'])) ?>"><?= $h($p['title']) ?></a><span class="sub"><?= $h($p['comment']) ?></span></td>
             <td><?= $p['is_new'] ? 'New' : 'Expanded' ?></td><td class="num"><?= number_format((int) $p['words']) ?></td><td class="num"><?= $p['refs'] === null ? '–' : (int) $p['refs'] ?></td>
             <td class="num"><?= $p['eligible'] ? (int) $p['score'] : '–' ?></td>
-            <td><?= $p['eligible'] ? $h(ucfirst($p['decision'])) : ($p['refs'] !== null && !(int) $p['refs'] ? 'Needs a reference' : 'Below minimum words') ?></td>
+            <td><?= $p['eligible'] ? $h(ucfirst($p['decision'])) : ($p['refs'] !== null && !(int) $p['refs'] ? 'Needs a source' : ((int) $p['words'] < (int) $c[$p['is_new'] ? 'min_new_words' : 'min_expand_words'] ? 'Below minimum ' . ContestModel::unit($c) : 'Introduction too short')) ?></td>
             <td class="act"><?php if ($running): foreach (['recheck' => 'Re-check', 'withdraw' => 'Remove'] as $a => $l): if ($a === 'withdraw' && $p['decision'] === 'accepted') continue; ?>
                 <form method="POST" class="inline"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="<?= $a ?>"><input type="hidden" name="page_id" value="<?= (int) $p['id'] ?>"><button class="btn-ghost sm"><?= $l ?></button></form>
             <?php endforeach; endif; ?></td></tr><?php endforeach; ?></table></div>

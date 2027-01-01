@@ -1361,7 +1361,8 @@ CREATE TABLE IF NOT EXISTS `contests` (
   `points_expand` smallint(5) UNSIGNED NOT NULL,
   `status` enum('draft','open','closed') NOT NULL DEFAULT 'draft',
   `created_by` varchar(255) NOT NULL,
-  `type` enum('article','photo') NOT NULL DEFAULT 'article',
+  `type` enum('article','photo','quote') NOT NULL DEFAULT 'article',  -- quote: words and min_*_words count sourced quotes
+  `min_intro_words` int(10) UNSIGNED NOT NULL DEFAULT 0,
   `wiki_page` varchar(255) NOT NULL DEFAULT '',   -- event page on dcwwiki.org, if any
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_contest_slug` (`slug`)
@@ -1386,6 +1387,7 @@ CREATE TABLE IF NOT EXISTS `contest_pages` (
   `title` varchar(500) NOT NULL,
   `is_new` tinyint(1) NOT NULL,
   `words` int(11) NOT NULL,
+  `intro_words` int(10) UNSIGNED DEFAULT NULL,
   `refs` int(10) UNSIGNED DEFAULT NULL,        -- references added; NULL = not checked yet
   `decision` enum('pending','accepted','rejected') NOT NULL DEFAULT 'pending',
   `comment` varchar(500) DEFAULT NULL,
