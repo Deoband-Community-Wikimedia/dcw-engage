@@ -36,7 +36,7 @@ if ($saved):
     <div><span>From earlier underspend</span><strong><?= finance_rupees((int) $p['past_carried_in_paise']) ?></strong></div>
     <div><span>Total spent</span><strong><?= finance_rupees($t['spent']) ?></strong></div>
     <div><span>Returned to IIIT-H</span><strong><?= finance_rupees((int) $p['returned_paise']) ?></strong></div>
-    <div><span>Kept for later activities</span><strong><?= finance_rupees($kept) ?></strong></div>
+    <div><span><?= $kept < 0 ? 'Overspent' : 'Kept for later activities' ?></span><strong><?= finance_rupees(abs($kept)) ?></strong></div>
     <?php if (isset($p['past_later_year_paise'])): ?>
     <div><span>Of the spent, in <?= $h(substr($p['ends_on'], 0, 4)) ?></span><strong><?= finance_rupees((int) $p['past_later_year_paise']) ?></strong></div>
     <?php endif; ?>

@@ -26,7 +26,7 @@ class PastProjects
      * Adds a past project ($id 0) or sets the totals of one that has no expense entries. Returns its id.
      * $in: name, starts_on, ends_on (new projects only), approved, spent, and optionally returned, interest,
      * carried_in (part of spent paid from earlier underspend) and later_year (part of spent in the end date's year).
-     * What is neither spent nor returned is kept for later activities.
+     * What is neither spent nor returned is kept for later activities. Spending above the money is an overspend.
      */
     public function save(int $id, array $in, string $by): int
     {
@@ -39,7 +39,8 @@ class PastProjects
         $later = $optional('later_year', 'Spent in the later year');
         if ($carried > $spent) throw new InvalidArgumentException('The amount paid from earlier underspend is more than the total spent.');
         if ($later !== null && $later > $spent) throw new InvalidArgumentException('The amount spent in the later year is more than the total spent.');
-        if ($spent + $returned > $approved + $interest + $carried) {
+        // Overspending is recorded as it was, but then there is nothing left to send back.
+        if ($returned > 0 && $spent + $returned > $approved + $interest + $carried) {
             throw new InvalidArgumentException('Spent and returned come to more than the approved amount, interest and earlier underspend together.');
         }
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
@@ -92,9 +93,11 @@ class PastProjects
     public function underspendHeld(FinanceLedger $ledger): int
     {
         $held = 0;
-        foreach ($this->q('SELECT id, returned_paise FROM finance_projects WHERE past_spent_paise IS NOT NULL')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+        foreach ($this->q('SELECT id, returned_paise, past_carried_in_paise FROM finance_projects WHERE past_spent_paise IS NOT NULL')->fetchAll(PDO::FETCH_ASSOC) as $p) {
             $t = $ledger->totals((int) $p['id']);
-            $held += $t['approved'] + $t['interest'] - $t['spent'] - (int) $p['returned_paise'];
+            // An overspend is not taken out of what other projects kept.
+            $carried = (int) $p['past_carried_in_paise'];
+            $held += max(0, $t['approved'] + $t['interest'] + $carried - $t['spent'] - (int) $p['returned_paise']) - $carried;
         }
         return $held;
     }
