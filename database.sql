@@ -1429,7 +1429,9 @@ CREATE TABLE IF NOT EXISTS `finance_projects` (
   `approved_total_paise` bigint(20) DEFAULT NULL,  -- NULL: the approved budget lines are added up instead
   `inr_per_usd` decimal(10,4) DEFAULT NULL,  -- the report's own rate
   `created_by` varchar(255) NOT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp()
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `past_spent_paise` bigint(20) DEFAULT NULL,  -- set: a past project recorded by its totals, with no expense entries
+  `returned_paise` bigint(20) DEFAULT NULL     -- sent back to IIIT-H
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- What DCW asked for and what WMF approved (NULL until decided), per category and component.

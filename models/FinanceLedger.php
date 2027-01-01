@@ -418,7 +418,8 @@ class FinanceLedger
     private function insertExpense(int $project, array $e, string $file, string $by): int
     {
         // Lock the project so two entries cannot take the same voucher number.
-        $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
+        $past = $this->q('SELECT past_spent_paise FROM finance_projects WHERE id = ? FOR UPDATE', [$project])->fetchColumn();
+        if ($past !== null && $past !== false) throw new InvalidArgumentException('This project is recorded by its totals, so expenses cannot be added to it.');
         $seq = (int) $this->q('SELECT COALESCE(MAX(seq), 0) + 1 FROM finance_expenses WHERE project_id = ?', [$project])->fetchColumn();
         $row = ['project_id' => $project, 'seq' => $seq] + $e + ['receipt_file' => $file, 'fingerprint' => self::fingerprint($e), 'created_by' => $by];
         $this->q('INSERT INTO finance_expenses (' . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
@@ -668,6 +669,12 @@ class FinanceLedger
         $t['free'] = $t['in_hand'] - $t['reserved'];
         $t['unused'] = $t['approved'] - $t['spent'];
         $t['to_receive'] = $t['approved'] - $t['gross'];
+        $p = $this->project($project);
+        if (isset($p['past_spent_paise'])) {   // totals only: nothing is left in hand or still to come
+            $t['spent'] = (int) $p['past_spent_paise'];
+            $t['in_hand'] = $t['free'] = $t['to_receive'] = 0;
+            $t['unused'] = $t['approved'] - $t['spent'];
+        }
         return $t;
     }
 
