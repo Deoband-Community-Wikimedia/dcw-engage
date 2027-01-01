@@ -1431,7 +1431,10 @@ CREATE TABLE IF NOT EXISTS `finance_projects` (
   `created_by` varchar(255) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `past_spent_paise` bigint(20) DEFAULT NULL,  -- set: a past project recorded by its totals, with no expense entries
-  `returned_paise` bigint(20) DEFAULT NULL     -- sent back to IIIT-H
+  `returned_paise` bigint(20) DEFAULT NULL,    -- sent back to IIIT-H
+  `past_interest_paise` bigint(20) DEFAULT NULL,    -- totals-only: bank interest
+  `past_carried_in_paise` bigint(20) DEFAULT NULL,  -- totals-only: part of spent paid from earlier underspend
+  `past_later_year_paise` bigint(20) DEFAULT NULL   -- totals-only: part of spent in the later year; NULL: shared by days
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- What DCW asked for and what WMF approved (NULL until decided), per category and component.

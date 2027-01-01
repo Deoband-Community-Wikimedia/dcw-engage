@@ -24,13 +24,24 @@ class PastProjects
 
     /**
      * Adds a past project ($id 0) or sets the totals of one that has no expense entries. Returns its id.
-     * $in: name, starts_on, ends_on (new projects only), approved, spent, returned.
+     * $in: name, starts_on, ends_on (new projects only), approved, spent, and optionally returned, interest,
+     * carried_in (part of spent paid from earlier underspend) and later_year (part of spent in the end date's year).
+     * What is neither spent nor returned is kept for later activities.
      */
     public function save(int $id, array $in, string $by): int
     {
         $approved = self::amount($in['approved'] ?? '', 'Total approved');
         $spent = self::amount($in['spent'] ?? '', 'Total spent');
-        $returned = self::amount($in['returned'] ?? '', 'Returned to IIIT-H');
+        $optional = fn(string $k, string $label) => trim((string) ($in[$k] ?? '')) === '' ? null : self::amount($in[$k], $label);
+        $returned = $optional('returned', 'Returned to IIIT-H') ?? 0;
+        $interest = $optional('interest', 'Bank interest') ?? 0;
+        $carried = $optional('carried_in', 'Paid from earlier underspend') ?? 0;
+        $later = $optional('later_year', 'Spent in the later year');
+        if ($carried > $spent) throw new InvalidArgumentException('The amount paid from earlier underspend is more than the total spent.');
+        if ($later !== null && $later > $spent) throw new InvalidArgumentException('The amount spent in the later year is more than the total spent.');
+        if ($spent + $returned > $approved + $interest + $carried) {
+            throw new InvalidArgumentException('Spent and returned come to more than the approved amount, interest and earlier underspend together.');
+        }
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
 
         $this->db->beginTransaction();
@@ -44,6 +55,7 @@ class PastProjects
                     throw new InvalidArgumentException('This project has expense entries, which the totals would count twice.');
                 }
                 $name = $p['name'];
+                [$start, $end] = [$p['starts_on'], $p['ends_on']];
             } else {
                 $name = mb_substr(trim((string) ($in['name'] ?? '')), 0, 200);
                 if ($name === '') throw new InvalidArgumentException('Enter a project name.');
@@ -59,9 +71,15 @@ class PastProjects
                 $this->q('INSERT INTO finance_project_categories (project_id, category_id, active, requestable)
                           SELECT ?, id, 1, requestable FROM finance_categories WHERE standard = 1 AND active = 1', [$id]);
             }
-            $this->q('UPDATE finance_projects SET approved_total_paise = ?, past_spent_paise = ?, returned_paise = ? WHERE id = ?', [$approved, $spent, $returned, $id]);
+            if ($later !== null && (int) substr($end, 0, 4) !== (int) substr($start, 0, 4) + 1) {
+                throw new InvalidArgumentException('Spent in the later year is only for a project that crosses from one year into the next.');
+            }
+            $this->q('UPDATE finance_projects SET approved_total_paise = ?, past_spent_paise = ?, returned_paise = ?, past_interest_paise = ?,
+                      past_carried_in_paise = ?, past_later_year_paise = ? WHERE id = ?', [$approved, $spent, $returned, $interest, $carried, $later, $id]);
             AuditLog::activity('finance.past_totals', 'Project #' . $id, "$name: approved " . FinanceLedger::money($approved)
-                . ', spent ' . FinanceLedger::money($spent) . ', returned ' . FinanceLedger::money($returned), $by);
+                . ', spent ' . FinanceLedger::money($spent) . ', returned ' . FinanceLedger::money($returned)
+                . ', interest ' . FinanceLedger::money($interest) . ', from earlier underspend ' . FinanceLedger::money($carried)
+                . ($later === null ? '' : ', in the later year ' . FinanceLedger::money($later)), $by);
             $this->db->commit();
             return $id;
         } catch (Throwable $e) {
@@ -70,9 +88,20 @@ class PastProjects
         }
     }
 
+    /** Underspend of totals-only projects not yet used by a later one. Negative: an earlier project is still to be added. */
+    public function underspendHeld(FinanceLedger $ledger): int
+    {
+        $held = 0;
+        foreach ($this->q('SELECT id, returned_paise FROM finance_projects WHERE past_spent_paise IS NOT NULL')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            $t = $ledger->totals((int) $p['id']);
+            $held += $t['approved'] + $t['interest'] - $t['spent'] - (int) $p['returned_paise'];
+        }
+        return $held;
+    }
+
     /**
      * Spending per DCW year (1 January to 31 December), newest first: year => ['spent' => paise, 'estimated' => bool].
-     * A totals-only project that crosses years is shared out by the number of days in each.
+     * A totals-only project that crosses years uses the recorded later-year amount, else is shared out by days.
      */
     public function spendingByYear(): array
     {
@@ -84,7 +113,12 @@ class PastProjects
         foreach ($this->q('SELECT spent_on, SUM(total_paise) AS paise FROM finance_expenses WHERE voided_at IS NULL GROUP BY spent_on') as $e) {
             $add(substr($e['spent_on'], 0, 4), (int) $e['paise'], false);
         }
-        foreach ($this->q('SELECT starts_on, ends_on, past_spent_paise AS paise FROM finance_projects WHERE past_spent_paise IS NOT NULL') as $p) {
+        foreach ($this->q('SELECT starts_on, ends_on, past_spent_paise AS paise, past_later_year_paise AS later FROM finance_projects WHERE past_spent_paise IS NOT NULL') as $p) {
+            if ($p['later'] !== null) {
+                $add(substr($p['starts_on'], 0, 4), (int) $p['paise'] - (int) $p['later'], false);
+                $add(substr($p['ends_on'], 0, 4), (int) $p['later'], false);
+                continue;
+            }
             $days = [];
             $end = new DateTimeImmutable($p['ends_on']);
             for ($d = new DateTimeImmutable($p['starts_on']); $d <= $end; $d = $d->modify('+1 day')) {

@@ -672,6 +672,7 @@ class FinanceLedger
         $p = $this->project($project);
         if (isset($p['past_spent_paise'])) {   // totals only: nothing is left in hand or still to come
             $t['spent'] = (int) $p['past_spent_paise'];
+            $t['interest'] = (int) ($p['past_interest_paise'] ?? $t['interest']);
             $t['in_hand'] = $t['free'] = $t['to_receive'] = 0;
             $t['unused'] = $t['approved'] - $t['spent'];
         }

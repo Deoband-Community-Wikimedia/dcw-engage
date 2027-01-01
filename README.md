@@ -120,6 +120,7 @@ A project starts as an application at `/finance/projects/applications`: organise
 
 - **Project:** total approved, dates with extension history, references and a Google Drive folder link.
 - **Budget:** an amount per category before TDS (1% project, 10% staff), with the after-TDS amount, spent and remaining, and reallocations between categories.
+- **Past projects:** an ended project can be recorded by its totals: approved, bank interest, spent and returned to IIIT-H. Underspend that was not returned is kept, and a later past project can record how much of its spending came from it (with Program Officer approval). For a project that crosses New Year, the amount spent in the later year can be given. Needs `migrations/075_past_project_totals.sql` and `076_past_project_carry.sql`.
 - **Money in:** releases entered as the amount received after TDS, and bank interest, which can be used on project-related activities and is not part of the grant.
 - **Expenses:** serial number, category, amounts in INR and USD, and receipt status (Pending, Uploaded to Drive or Not available). Entries are voided, never deleted. A CSV sheet can be imported.
 - **Tidy list page:** the new project form and the category list open from their own buttons.
