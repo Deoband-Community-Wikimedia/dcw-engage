@@ -65,7 +65,8 @@ if (!$projects): ?>
 <?php endif; ?>
 
 <?php if ($ended): ?>
-<h2 class="sec-title">Past projects</h2>
+<details class="lg-past-all">
+<summary><h2 class="sec-title">Past projects (<?= count($ended) ?>)</h2></summary>
 <?php foreach ($ended as $p): $tone = ''; $status = 'Ended';
     $t = $l->totals((int) $p['id']);
     if ($money) {
@@ -92,6 +93,7 @@ if (!$projects): ?>
     </div>
 </details>
 <?php endforeach; ?>
+</details>
 <?php endif; ?>
 
 <?php if ($money):
