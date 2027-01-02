@@ -252,7 +252,7 @@ class WikiMissionModel
             $pages = ($this->api)(self::API[$e['kind']], ['action' => 'query', 'prop' => 'revisions', 'revids' => $e['revid'], 'rvprop' => 'ids|tags'])['query']['pages'] ?? [];
             $rev = array_values($pages)[0]['revisions'][0] ?? null;
             if (!$rev || in_array('mw-reverted', $rev['tags'] ?? [], true)) throw new InvalidArgumentException('That edit was reverted or deleted. Reject it.');
-            $points = new PointsModel($this->db);
+            $points = new PointsModel($this->db());
             $type = $points->activityTypeByCode('wiki_mission');
             if (!$type || !$points->insertSourceAward($e['member_id'], $type, (int) $e['points'], 'standard', 'wm-' . $id, 'Mission: ' . $e['title'], $by, true, self::diffUrl($e))) {
                 throw new InvalidArgumentException('The points could not be saved.');
