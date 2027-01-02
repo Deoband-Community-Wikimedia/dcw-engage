@@ -108,4 +108,17 @@ final class PastProjectsTest extends DatabaseTestCase
         $this->assertSame(0, $past->balance($row(), $ledger->totals($id)));
         $this->assertArrayNotHasKey(2014, $past->spendingByYear());
     }
+
+    public function testStaffAndCommunicationsPaidOnNewYearsDayCountInTheYearBefore(): void
+    {
+        $past = new PastProjects(self::$db);
+        $ledger = new FinanceLedger(self::$db);
+        $id = $ledger->createProject(['name' => 'New Year', 'starts_on' => '2010-12-01', 'ends_on' => '2011-01-31', 'drive_url' => 'https://drive.google.com/x'], 'f@x');
+        $category = array_column($ledger->categories(), 'id', 'name');
+        foreach ([['Staff related expenses', 'staff', '1'], ['Communications and materials', 'project', '2'], ['Other', 'project', '4']] as [$name, $component, $price]) {
+            $ledger->addExpense($id, ['spent_on' => '2011-01-01', 'category_id' => $category[$name], 'component' => $component, 'description' => $name, 'units' => '1', 'unit_price' => $price, 'inr_per_usd' => '80'], '', 'f@x');
+        }
+        $years = $past->spendingByYear();
+        $this->assertSame([300, 400], [$years[2010]['spent'], $years[2011]['spent']]);
+    }
 }
