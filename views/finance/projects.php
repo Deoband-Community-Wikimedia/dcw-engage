@@ -114,7 +114,7 @@ if (!$projects): ?>
         <div class="field"><label for="carried_in">Of the spent, from earlier underspend (₹)</label><input type="text" inputmode="decimal" id="carried_in" name="carried_in" value="<?= $field('carried_in') ?>"></div>
         <div class="field"><label for="later_year">Of the spent, in the later year (₹)</label><input type="text" inputmode="decimal" id="later_year" name="later_year" value="<?= $field('later_year') ?>"></div>
     </div>
-    <p class="hint">Total approved is before TDS, and total spent leaves TDS out. Leave an amount empty if there is none. The later year is for a project that crosses New Year; if empty, spending is shared by days.</p>
+    <p class="hint">Total approved is before TDS, and total spent leaves TDS out. Staff and communications paid on 1 January belong to the year before. Leave an amount empty if there is none. The later year is for a project that crosses New Year; if empty, spending is shared by days.</p>
     <div class="qactions"><button class="btn-ok">Add past project</button></div>
 </form></details>
 
@@ -129,7 +129,7 @@ if (!$projects): ?>
 <?php foreach ($years as $year => $y): ?><tr><td><?= $h($year) . ($y['estimated'] ? ' *' : '') ?></td><td class="num"><?= finance_rupees($y['spent']) ?></td></tr><?php endforeach; ?>
 </table></div>
 <?php endif; ?>
-<p class="hint">* Estimated: includes a totals-only project that crosses years, shared out by days.</p>
+<p class="hint">* Estimated: includes a totals-only project that crosses years, shared out by days. Staff and communications paid on 1 January count in the year before.</p>
 <?php endif; ?>
 
 <?php engage_footer(); ?>

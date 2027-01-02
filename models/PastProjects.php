@@ -206,8 +206,13 @@ class PastProjects
             $out[$year]['spent'] = ($out[$year]['spent'] ?? 0) + $paise;
             $out[$year]['estimated'] = !empty($out[$year]['estimated']) || $estimated;
         };
-        foreach ($this->q('SELECT spent_on, SUM(total_paise) AS paise FROM finance_expenses WHERE voided_at IS NULL GROUP BY spent_on') as $e) {
-            $add(substr($e['spent_on'], 0, 4), (int) $e['paise'], false);
+        // Staff and communications paid on 1 January are for December, so they count in the year before.
+        foreach ($this->q("SELECT e.spent_on, e.total_paise AS paise,
+                                  (e.component = 'staff' OR c.name LIKE 'Staff%' OR c.name LIKE 'Communications%') AS for_december
+                             FROM finance_expenses e LEFT JOIN finance_categories c ON c.id = e.category_id WHERE e.voided_at IS NULL") as $e) {
+            $year = (int) substr($e['spent_on'], 0, 4);
+            if ($e['for_december'] && substr($e['spent_on'], 5) === '01-01') $year--;
+            $add((string) $year, (int) $e['paise'], false);
         }
         // Underspend spent later, unless another project's spending already has it.
         foreach ($this->q('SELECT spent_on, amount_paise FROM finance_underspend_uses WHERE voided_at IS NULL AND reported_project_id IS NULL AND dismissed = 0') as $u) {

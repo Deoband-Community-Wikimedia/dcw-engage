@@ -99,7 +99,7 @@ if ($saved):
         <div class="field"><label for="later_year">Of the spent, in <?= $h(substr($p['ends_on'], 0, 4)) ?> (₹)</label><input type="text" inputmode="decimal" id="later_year" name="later_year" value="<?= $value('later_year', $p['past_later_year_paise'] ?? null) ?>"></div>
         <?php endif; ?>
     </div>
-    <p class="hint">Total approved is before TDS, and total spent leaves TDS out. Leave an amount empty if there is none.<?= $crosses ? ' If the later year is empty, spending is shared between the years by days.' : '' ?></p>
+    <p class="hint">Total approved is before TDS, and total spent leaves TDS out. Staff and communications paid on 1 January belong to the year before. Leave an amount empty if there is none.<?= $crosses ? ' If the later year is empty, spending is shared between the years by days.' : '' ?></p>
     <div class="qactions"><button class="btn-ok">Save</button></div>
 </form>
 <?php engage_footer(); ?>
