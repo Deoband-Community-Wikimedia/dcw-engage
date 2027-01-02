@@ -12,6 +12,15 @@ class WikiMissionModel
     public const MAX_POINTS = 20;    // per edit: a point is a rupee
     private const API = ['label' => 'https://www.wikidata.org/w/api.php', 'statement' => 'https://www.wikidata.org/w/api.php', 'commons' => 'https://commons.wikimedia.org/w/api.php'];
 
+    /** Ready-made searches. People count only where Wikidata records their religion as Islam. */
+    public const THEMES = [
+        'historians' => 'Muslim historians', 'science' => 'Muslim scientists, mathematicians and astronomers', 'poets' => 'Muslim poets',
+        'translators' => 'Muslim translators', 'women' => 'Muslim women scholars and writers', 'mosques' => 'Mosques',
+    ];
+    private const OCCUPATIONS = ['historians' => 'wd:Q201788', 'science' => 'wd:Q901 wd:Q170790 wd:Q11063', 'poets' => 'wd:Q49757',
+        'translators' => 'wd:Q333634', 'women' => 'wd:Q201788 wd:Q901 wd:Q49757 wd:Q36180'];
+    public const FIND_LIMIT = 200;
+
     private PDO $db;
     /** @var callable(string, array<string, mixed>): array<string, mixed> */
     private $api;
@@ -86,6 +95,80 @@ class WikiMissionModel
             }
         }
         return $items;
+    }
+
+    public static function themeQuery(string $theme, string $kind, string $lang, string $property): string
+    {
+        $where = $theme === 'mosques' ? '?item wdt:P31 wd:Q32815 .'
+            : 'VALUES ?job { ' . self::OCCUPATIONS[$theme] . ' } ?item wdt:P140 wd:Q432 ; wdt:P31 wd:Q5 ; wdt:P106 ?job .' . ($theme === 'women' ? ' ?item wdt:P21 wd:Q6581072 .' : '');
+        if ($kind === 'commons') $where .= ' ?item wdt:P18 ?image .';
+        // Only what still needs doing.
+        if ($kind === 'label') $where .= ' FILTER NOT EXISTS { ?item schema:description ?d . FILTER(LANG(?d) = "' . $lang . '") }';
+        if ($kind === 'statement') $where .= ' FILTER NOT EXISTS { ?item wdt:' . $property . ' ?has . }';
+        return 'SELECT DISTINCT ?item' . ($kind === 'commons' ? ' ?image' : '') . " WHERE { $where } LIMIT " . self::FIND_LIMIT;
+    }
+
+    /**
+     * Items for a new mission, as lines for its Items box. $in: kind, lang, property, and theme, or category with wiki
+     * (a Wikipedia language; Commons missions always use a Commons category).
+     * @return array{text:string, count:int}
+     */
+    public function find(array $in): array
+    {
+        $kind = (string) ($in['kind'] ?? '');
+        $lang = (string) ($in['lang'] ?? '');
+        $property = strtoupper(trim((string) ($in['property'] ?? '')));
+        if (!isset(self::KINDS[$kind], self::LANGS[$lang])) throw new InvalidArgumentException('Choose the type and language first.');
+        if ($kind === 'statement' && !preg_match('/^P\d+$/', $property)) throw new InvalidArgumentException('Enter the property first, such as P106.');
+        $theme = (string) ($in['theme'] ?? '');
+        $category = trim(str_replace('_', ' ', (string) preg_replace('/^\s*Category:/i', '', (string) ($in['category'] ?? ''))));
+
+        if (isset(self::THEMES[$theme])) {
+            $rows = ($this->api)('https://query.wikidata.org/sparql', ['query' => self::themeQuery($theme, $kind, $lang, $property)])['results']['bindings'] ?? [];
+            $found = array_map(fn($r) => $kind === 'commons'
+                ? 'File:' . rawurldecode(basename($r['image']['value'])) : basename($r['item']['value']), $rows);
+        } elseif ($category !== '') {
+            $wiki = (string) ($in['wiki'] ?? 'en');
+            if (!isset(self::LANGS[$wiki])) throw new InvalidArgumentException('Choose the Wikipedia.');
+            $found = $kind === 'commons' ? $this->members(self::API['commons'], $category, true)
+                : $this->unfinished($this->members("https://$wiki.wikipedia.org/w/api.php", $category, false), $kind, $lang, $property);
+        } else {
+            throw new InvalidArgumentException('Choose a theme or enter a category.');
+        }
+        $found = array_slice(array_values(array_unique($found)), 0, self::FIND_LIMIT);
+        if (!$found) throw new InvalidArgumentException('Nothing was found that still needs this. Try another theme, category or language.');
+        return ['text' => implode("\n", $found), 'count' => count($found)];
+    }
+
+    /** What a category and its first ten subcategories hold: file names on Commons, else Wikidata ids. */
+    private function members(string $api, string $category, bool $files): array
+    {
+        $found = [];
+        $queue = ['Category:' . $category];
+        for ($i = 0; $i < count($queue) && $i < 11 && count($found) < 2 * self::FIND_LIMIT; $i++) {
+            $pages = ($this->api)($api, ['action' => 'query', 'generator' => 'categorymembers', 'gcmtitle' => $queue[$i], 'gcmlimit' => 500,
+                'gcmnamespace' => $files ? '6|14' : '0|14', 'prop' => 'pageprops', 'ppprop' => 'wikibase_item'])['query']['pages'] ?? [];
+            foreach ($pages as $p) {
+                if ($p['ns'] === 14) { if ($i === 0) $queue[] = $p['title']; }
+                elseif ($files) $found[] = $p['title'];
+                elseif (!empty($p['pageprops']['wikibase_item'])) $found[] = $p['pageprops']['wikibase_item'];
+            }
+        }
+        return array_values(array_unique($found));
+    }
+
+    /** Leaves out items that already have the description or statement the mission would add. */
+    private function unfinished(array $ids, string $kind, string $lang, string $property): array
+    {
+        $left = [];
+        foreach (array_chunk($ids, 50) as $chunk) {
+            $got = ($this->api)(self::API['label'], ['action' => 'wbgetentities', 'ids' => implode('|', $chunk), 'props' => 'descriptions|claims'])['entities'] ?? [];
+            foreach ($got as $id => $e) {
+                if ($kind === 'label' ? !isset($e['descriptions'][$lang]) : empty($e['claims'][$property])) $left[] = $id;
+            }
+            if (count($left) >= self::FIND_LIMIT) break;
+        }
+        return $left;
     }
 
     public function close(int $id): void { $this->q('UPDATE wiki_missions SET closed_at = NOW() WHERE id = ? AND closed_at IS NULL', [$id]); }

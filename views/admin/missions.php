@@ -6,22 +6,26 @@ require_once __DIR__ . '/../../models/WikiMissionModel.php';
 requireRole(['organizer', 'owner']);
 $model = new WikiMissionModel();
 $h = fn($v) => htmlspecialchars((string) $v);
-$error = '';
+$error = ''; $found = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!CSRF::validate($_POST['csrf_token'] ?? '')) engage_error('This page expired. Go back, reload it and try again.', 403);
     try {
         switch ($_POST['action'] ?? '') {
+            case 'find':
+                $result = $model->find($_POST);
+                $_POST['items'] = $result['text'];
+                $found = $result['count'] . ' found. Check the list below, remove what does not fit, then create the mission.';
+                break;
             case 'create': $model->create($_POST, currentAdminIdentifier()); break;
             case 'close': $model->close((int) ($_POST['id'] ?? 0)); break;
             case 'accept':
             case 'reject': $model->review((int) ($_POST['id'] ?? 0), $_POST['action'] === 'accept', currentAdminIdentifier()); break;
         }
-        header('Location: /admin/missions');
-        exit;
+        if ($found === '') { header('Location: /admin/missions'); exit; }
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
     catch (RuntimeException $e) { $error = 'The wiki could not be reached. Try again later.'; }
 }
-$old = fn($k) => $h($error !== '' ? ($_POST[$k] ?? '') : '');
+$old = fn($k) => $h($_POST[$k] ?? '');
 $pick = function (array $options, string $name) use ($h) {
     foreach ($options as $value => $label) echo '<option value="' . $h($value) . '"' . (($_POST[$name] ?? '') === (string) $value ? ' selected' : '') . '>' . $h($label) . '</option>';
 };
@@ -30,6 +34,7 @@ $waiting = $model->entries();
 
 engage_header(['title' => 'Wiki missions', 'heading' => 'Wiki missions', 'lead' => 'Set small edits for members, then review what they did.']);
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
+if ($found) echo '<div class="alert success">' . $h($found) . '</div>';
 ?>
 <h2 class="sec-title">New mission</h2>
 <form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="create">
@@ -43,6 +48,13 @@ if ($error) echo '<div class="alert error">' . $h($error) . '</div>';
         <div class="field"><label for="points">Points per edit (1 to <?= WikiMissionModel::MAX_POINTS ?>)</label><input id="points" type="number" name="points" min="1" max="<?= WikiMissionModel::MAX_POINTS ?>" required value="<?= $old('points') ?>"></div>
         <div class="field"><label for="ends_on">Ends on</label><input id="ends_on" type="date" name="ends_on" required value="<?= $old('ends_on') ?>"></div>
     </div>
+    <div class="row">
+        <div class="field"><label for="theme">Find items by theme</label><select id="theme" name="theme"><?php $pick(['' => 'Use a category instead'] + WikiMissionModel::THEMES, 'theme'); ?></select></div>
+        <div class="field"><label for="category">Or a category name</label><input id="category" name="category" placeholder="Scholars of hadith" value="<?= $old('category') ?>"></div>
+        <div class="field"><label for="wiki">Category on Wikipedia in</label><select id="wiki" name="wiki"><?php $pick(WikiMissionModel::LANGS, 'wiki'); ?></select></div>
+    </div>
+    <p class="hint">Commons missions look for the category on Commons. Themes only find people whose religion Wikidata records, so categories find more.</p>
+    <div class="qactions"><button class="btn-ghost" name="action" value="find" formnovalidate>Find items</button></div>
     <div class="field"><label for="items">Items</label><textarea id="items" name="items" rows="5" required placeholder="Q-ids (paste a Wikidata query result), or File: names for Commons"><?= $old('items') ?></textarea></div>
     <div class="qactions"><button class="btn-ok">Create mission</button></div>
 </form>
