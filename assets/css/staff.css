@@ -575,6 +575,8 @@ body.admin .top-tabs .vtabs:has(.vsub)::after { content: ""; order: 1; flex-basi
 .lg-projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-bottom: 20px; }
 .lg-project, body.admin a.lg-project { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px; background: #fff; border: 1px solid var(--border); border-radius: 14px; color: inherit; text-decoration: none; }
 .lg-project:hover { border-color: var(--primary); }
+.lg-past-all > summary { cursor: pointer; }
+.lg-past-all > summary h2 { display: inline-block; margin-left: 4px; }
 .lg-past { background: #fff; border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 12px; margin-bottom: 8px; }
 .lg-past > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 14px 16px; cursor: pointer; }
 .lg-past .lg-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
