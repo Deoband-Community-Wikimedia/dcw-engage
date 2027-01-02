@@ -45,8 +45,42 @@ final class PastProjectsTest extends DatabaseTestCase
         $years = $past->spendingByYear();
         $this->assertSame([['spent' => 15000, 'estimated' => false], ['spent' => 45000, 'estimated' => false]], [$years[2021], $years[2020]]);
 
-        foreach ([['later_year' => '1'], ['spent' => '2000'], ['carried_in' => '900']] as $wrong) {
+        // An overspend saves, and leaves what other projects kept alone.
+        $past->save(0, ['spent' => '1100', 'interest' => ''] + $first, 'f@x');
+        $this->assertSame(15000, $past->underspendHeld($ledger));
+
+        foreach ([['later_year' => '1'], ['spent' => '2000', 'returned' => '1'], ['carried_in' => '900']] as $wrong) {
             try { $past->save(0, $wrong + $first, 'f@x'); $this->fail('Should have been refused'); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); }
         }
+    }
+
+    public function testUnderspendIsHeldUntilSpent(): void
+    {
+        $past = new PastProjects(self::$db);
+        $ledger = new FinanceLedger(self::$db);
+        $in = ['name' => 'Held', 'starts_on' => '2017-01-01', 'ends_on' => '2017-06-30', 'approved' => '1000', 'spent' => '700'];
+        $id = $past->save(0, $in, 'f@x');
+        $before = $past->underspendHeld($ledger);
+        $use = ['spent_on' => '2018-03-05', 'amount' => '200', 'activity' => 'Workshop', 'approved_by' => 'PO'];
+        $past->addUse($id, $use, 'f@x');
+        $this->assertSame([20000, $before - 20000, 20000], [$past->used($id), $past->underspendHeld($ledger), $past->spendingByYear()[2018]['spent']]);
+
+        $refused = function (callable $work): void {
+            try { $work(); $this->fail('Should have been refused'); } catch (InvalidArgumentException $e) { $this->addToAssertionCount(1); }
+        };
+        $refused(fn() => $past->addUse($id, $use, 'f@x'));                    // only 100 is left
+        $refused(fn() => $past->addUse($id, ['approved_by' => ''] + $use, 'f@x'));
+        $refused(fn() => $past->save($id, ['spent' => '900'] + $in, 'f@x'));  // would leave less than was used
+
+        // Part of a later project's total: counted there, once.
+        $later = ['name' => 'Later', 'starts_on' => '2019-01-01', 'ends_on' => '2019-06-30', 'approved' => '500', 'spent' => '550', 'carried_in' => '50'];
+        $other = $past->save(0, $later, 'f@x');
+        [$held, $year] = [$past->underspendHeld($ledger), $past->spendingByYear()[2019]['spent']];
+        $past->addUse($id, ['spent_on' => '2019-02-01', 'amount' => '50', 'reported_project_id' => $other] + $use, 'f@x');
+        $this->assertSame([$held, $year], [$past->underspendHeld($ledger), $past->spendingByYear()[2019]['spent']]);
+        $refused(fn() => $past->save($other, ['carried_in' => ''] + $later, 'f@x'));
+
+        $past->voidUse($id, (int) $past->uses($id)[0]['id'], 'f@x');
+        $this->assertSame(5000, $past->used($id));
     }
 }
