@@ -31,7 +31,7 @@ class ProjectClosureModel
     public static function guard(PDO $db, int $project, string $kind): void
     {
         if (self::current($db, $project, $kind)) {
-            throw new InvalidArgumentException("This project is closed {$kind}ly. An owner has to reopen it before anything can change.");
+            throw new InvalidArgumentException("This project is closed {$kind}ly. " . ($kind === 'financial' ? 'Finance or an owner' : 'An owner') . " has to reopen it before anything can change.");
         }
     }
 

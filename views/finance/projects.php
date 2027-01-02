@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     } catch (InvalidArgumentException $e) { $error = $e->getMessage(); }
 }
-engage_header(['page' => 'project-ledger', 'action_html' => Auth::hasAnyRole(['organizer', 'owner']) ? '<a class="btn-ok" href="/finance/projects/applications/view">New application</a>' : '', 'title' => 'Projects', 'lead' => $money ? 'Budgets, money received and expenses, ready for audit.' : 'Targets and results for each project.',
+engage_header(['page' => 'project-ledger', 'action_html' => Auth::hasAnyRole(['finance', 'organizer', 'owner']) ? '<a class="btn-ok" href="/finance/projects/applications/view">New application</a>' : '', 'title' => 'Projects', 'lead' => $money ? 'Budgets, money received and expenses, ready for audit.' : 'Targets and results for each project.',
     'wide' => true, 'back' => $money ? ['Finance queue', '/finance'] : ['Workspace', '/admin/dashboard']]);
 echo finance_projects_nav('reports');
 if ($error) echo '<div class="alert error">' . $h($error) . '</div>';

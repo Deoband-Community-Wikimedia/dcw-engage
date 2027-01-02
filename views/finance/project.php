@@ -87,7 +87,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         switch ($action) {
             case 'close': $closures->close($id, 'financial', $_POST['closed_on'] ?? '', $_POST['drive_url'] ?? '', $by); break;
             case 'reopen':
-                if (!Auth::hasAnyRole(['owner'])) engage_error('Only an owner can reopen a project.', 403);
                 $closures->reopen($id, 'financial', $_POST['reason'] ?? '', $by);
                 break;
             case 'details': $l->updateProject($id, $_POST, $by); break;
@@ -104,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'approve_request':
             case 'decline_request':
                 $rid = (int) ($_POST['entry_id'] ?? 0);
-                $r = $action === 'approve_request' ? $l->approveRequest($id, $rid, $_POST['amount'] ?? '', $_POST['note'] ?? '', $by)
+                $r = $action === 'approve_request' ? $l->approveRequest($id, $rid, $_POST['amount'] ?? '', $_POST['note'] ?? '', $by, ['from' => $_POST['from'] ?? '', 'to' => $_POST['to'] ?? '', 'ahead' => !empty($_POST['ahead'])])
                                                    : $l->declineRequest($id, $rid, $_POST['note'] ?? '', $by);
                 $r['category'] = array_column($l->categories(), 'name', 'id')[$r['category_id']] ?? '';
                 $known = staff_name($r['requested_by']);
@@ -357,13 +356,19 @@ if ($asked): ?>
 <h2 class="sec-title">Requests from organisers</h2>
 <?php foreach ($asked as $r): ?>
 <div class="qcard">
-    <p><strong><bdi><?= $h($r['name']) ?></bdi></strong>: <?= $inr($r['amount_paise']) ?>, <?= $h($r['category']) ?>, planned <?= $h(finance_day($r['planned_on'])) ?>, asked by <?= $h(staff_name($r['requested_by'])) ?></p>
+    <p><strong><bdi><?= $h($r['name']) ?></bdi></strong>: <?= $inr($r['amount_paise']) ?>, <?= $h($r['category']) ?>, planned <?= $h(finance_span($r['planned_on'], $r['planned_to'])) ?>, asked by <?= $h(staff_name($r['requested_by'])) ?></p>
     <?php if ($r['details'] !== ''): ?><p><bdi><?= nl2br($h($r['details'])) ?></bdi></p><?php endif; ?>
     <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="entry_id" value="<?= (int) $r['id'] ?>">
         <div class="row">
             <div class="field"><label for="amount<?= (int) $r['id'] ?>">Amount to reserve (₹)</label><input type="text" id="amount<?= (int) $r['id'] ?>" name="amount" inputmode="decimal" value="<?= $h(FinanceLedger::money((int) $r['amount_paise'])) ?>"></div>
             <div class="field"><label for="note<?= (int) $r['id'] ?>">Note to the organiser (needed to decline)</label><input type="text" id="note<?= (int) $r['id'] ?>" name="note" maxlength="500"></div>
         </div>
+        <?php $within = fn(string $d) => $h(max($p['starts_on'], min($p['ends_on'], $d))); ?>
+        <div class="row">
+            <div class="field"><label for="from<?= (int) $r['id'] ?>">Approved from</label><input type="date" id="from<?= (int) $r['id'] ?>" name="from" min="<?= $h($p['starts_on']) ?>" max="<?= $h($p['ends_on']) ?>" value="<?= $within($r['planned_on']) ?>"></div>
+            <div class="field"><label for="to<?= (int) $r['id'] ?>">Approved to</label><input type="date" id="to<?= (int) $r['id'] ?>" name="to" min="<?= $h($p['starts_on']) ?>" max="<?= $h($p['ends_on']) ?>" value="<?= $within($r['planned_to'] ?? $r['planned_on']) ?>"></div>
+        </div>
+        <label><input type="checkbox" name="ahead" value="1"> Approve even if the bank does not have this much yet</label>
         <div class="qactions"><button class="btn-ok" name="action" value="approve_request">Reserve</button> <button class="btn-ghost" name="action" value="decline_request">Decline</button></div>
     </form>
 </div>

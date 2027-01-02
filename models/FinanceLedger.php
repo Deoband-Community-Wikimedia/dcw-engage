@@ -521,11 +521,8 @@ class FinanceLedger
     /** Categories organisers may ask money from in this project. */
     public function requestableCategories(int $project): array
     {
-        $allowed = array_column(array_filter($this->categories(true, $project), fn($c) => $c['requestable']), 'name', 'id');
-        // Only categories with budget neither spent nor reserved.
-        $left = [];
-        foreach ($this->budget($project) as $line) $left[(int) $line['category_id']] = ($left[(int) $line['category_id']] ?? 0) + $line['remaining'];
-        return array_filter($allowed, fn($id) => ($left[$id] ?? 0) > 0, ARRAY_FILTER_USE_KEY);
+        // Every category finance has opened to requests, whatever is left in its budget: finance decides.
+        return array_column(array_filter($this->categories(true, $project), fn($c) => $c['requestable']), 'name', 'id');
     }
 
     /** Requests with their project and category names, newest first. Filter by project, by requester, or neither. */
@@ -544,10 +541,12 @@ class FinanceLedger
         ProjectClosureModel::guard($this->db, (int) ($in['project_id'] ?? 0), 'financial');
         $p = $this->need((int) ($in['project_id'] ?? 0));
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
-        if ($today < $p['starts_on'] || $today > $p['ends_on']) throw new InvalidArgumentException('Money can be requested only from a project that is running today.');
+        if ($today > $p['ends_on']) throw new InvalidArgumentException('Money can be requested only from a project that has not ended.');
         $name = self::text($in['name'] ?? '', 200, 'The activity name');
-        $on = self::date($in['planned_on'] ?? '', 'Planned date');
-        if ($on < $today || $on > $p['ends_on']) throw new InvalidArgumentException('The planned date must be from today to the end of the project.');
+        $on = self::date($in['planned_on'] ?? '', 'Activity start date');
+        $to = trim((string) ($in['planned_to'] ?? '')) === '' ? $on : self::date($in['planned_to'], 'Activity end date');
+        if ($on < $today) throw new InvalidArgumentException('The activity cannot start in the past.');
+        if ($to < $on) throw new InvalidArgumentException('The activity ends before it starts.');
         $details = self::text($in['details'] ?? '', 1000, 'The reason');
         $categories = $this->requestableCategories((int) $p['id']);
         $asked = [];   // category id => paise
@@ -557,10 +556,10 @@ class FinanceLedger
             $asked[(int) $category] = self::amount($amount, $categories[(int) $category]);
         }
         if (!$asked) throw new InvalidArgumentException('Enter an amount against at least one budget line.');
-        $this->atomically(function () use ($p, $asked, $categories, $name, $on, $details, $by) {
+        $this->atomically(function () use ($p, $asked, $categories, $name, $on, $to, $details, $by) {
             foreach ($asked as $category => $paise) {
-                $this->q('INSERT INTO finance_fund_requests (project_id, category_id, name, amount_paise, planned_on, details, requested_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                    [(int) $p['id'], $category, $name, $paise, $on, $details, $by]);
+                $this->q('INSERT INTO finance_fund_requests (project_id, category_id, name, amount_paise, planned_on, planned_to, details, requested_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    [(int) $p['id'], $category, $name, $paise, $on, $to, $details, $by]);
                 $this->log('funds_requested', (int) $p['id'], "$name, {$categories[$category]}: " . self::money($paise), $by);
             }
         });
@@ -573,20 +572,29 @@ class FinanceLedger
         return $r;
     }
 
-    /** Reserves bank money for a request (the amount may be changed) and returns the request as decided. */
-    public function approveRequest(int $project, int $id, $amount, $note, string $by): array
+    /**
+     * Approves a request and reserves its money; returns it as decided. $when may hold from and to (the dates finance
+     * approves, else those asked for) and ahead, to reserve more than is in the bank yet.
+     */
+    public function approveRequest(int $project, int $id, $amount, $note, string $by, array $when = []): array
     {
         ProjectClosureModel::guard($this->db, $project, 'financial');
         $paise = self::amount($amount, 'Amount');
         $note = self::text($note, 500);
-        return $this->atomically(function () use ($project, $id, $paise, $note, $by) {
+        return $this->atomically(function () use ($project, $id, $paise, $note, $by, $when) {
             $r = $this->pendingRequest($project, $id);
+            $p = $this->need($project);
+            $from = self::date(($when['from'] ?? '') ?: $r['planned_on'], 'Approved start date');
+            $to = self::date(($when['to'] ?? '') ?: max($from, $r['planned_to'] ?? $from), 'Approved end date');
+            if ($to < $from) throw new InvalidArgumentException('The approved dates end before they start.');
+            // Expenses can only be dated inside the project.
+            if ($from < $p['starts_on'] || $to > $p['ends_on']) throw new InvalidArgumentException('Approve dates within the project, or change its end date first.');
             // The line the Budget tab shows for the category the organiser chose.
             $line = current(preg_grep('~^' . (int) $r['category_id'] . '/~', array_keys($this->budgetSheet($project))));
             $line = $line ?: (int) $r['category_id'] . '/project';   // the category has since been hidden
-            $this->reserve($project, $r['name'], self::money($paise), $r['planned_on'], $line, $by);
-            $this->q("UPDATE finance_fund_requests SET status = 'Reserved', reserved_paise = ?, decision_note = ?, decided_by = ?, decided_at = NOW() WHERE id = ?", [$paise, $note, $by, $id]);
-            return ['reserved_paise' => $paise, 'decision_note' => $note] + $r;
+            $this->reserve($project, $r['name'], self::money($paise), $from, $line, $by, !empty($when['ahead']));
+            $this->q("UPDATE finance_fund_requests SET status = 'Reserved', reserved_paise = ?, decision_note = ?, approved_from = ?, approved_to = ?, decided_by = ?, decided_at = NOW() WHERE id = ?", [$paise, $note, $from, $to, $by, $id]);
+            return ['reserved_paise' => $paise, 'decision_note' => $note, 'approved_from' => $from, 'approved_to' => $to] + $r;
         });
     }
 
@@ -620,8 +628,8 @@ class FinanceLedger
         $this->log('reservation_category', $project, "reservation #$id: category #$category $component", $by);
     }
 
-    /** Holds back money that is in the bank and not already reserved, under one budget line. */
-    public function reserve(int $project, $name, $amount, $on, $line, string $by): void
+    /** Holds back money under one budget line: only money in the bank and not already reserved, unless $ahead. */
+    public function reserve(int $project, $name, $amount, $on, $line, string $by, bool $ahead = false): void
     {
         ProjectClosureModel::guard($this->db, $project, 'financial');
         $this->need($project);
@@ -629,10 +637,10 @@ class FinanceLedger
         $paise = self::amount($amount, 'Amount');
         $on = self::date($on, 'Planned date');
         [$category, $component] = $this->budgetLineKey($line, $project);
-        $this->atomically(function () use ($project, $name, $paise, $on, $category, $component, $by) {
+        $this->atomically(function () use ($project, $name, $paise, $on, $category, $component, $by, $ahead) {
             $this->q('SELECT id FROM finance_projects WHERE id = ? FOR UPDATE', [$project]);
             $free = max(0, $this->totals($project)['free']);
-            if ($paise > $free) throw new InvalidArgumentException('Only ₹' . number_format($free / 100, 2) . ' in the bank is free to reserve.');
+            if ($paise > $free && !$ahead) throw new InvalidArgumentException('Only ₹' . number_format($free / 100, 2) . ' in the bank is free to reserve.');
             $this->q('INSERT INTO finance_reservations (project_id, name, category_id, component, amount_paise, planned_on, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
                 [$project, $name, $category, $component, $paise, $on, $by]);
             $this->log('reservation_added', $project, "$name: " . self::money($paise), $by);

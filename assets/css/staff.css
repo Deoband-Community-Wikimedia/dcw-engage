@@ -575,6 +575,12 @@ body.admin .top-tabs .vtabs:has(.vsub)::after { content: ""; order: 1; flex-basi
 .lg-projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-bottom: 20px; }
 .lg-project, body.admin a.lg-project { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px; background: #fff; border: 1px solid var(--border); border-radius: 14px; color: inherit; text-decoration: none; }
 .lg-project:hover { border-color: var(--primary); }
+.closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 24px; padding: 14px 16px; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.closing-what small { display: block; color: var(--muted); }
+.closing > details > summary { display: inline-block; list-style: none; cursor: pointer; }
+.closing > details > summary::-webkit-details-marker { display: none; }
+.closing > details[open] { flex-basis: 100%; }
+.closing > details[open] > summary { margin-bottom: 12px; }
 .lg-past-all > summary { cursor: pointer; }
 .lg-past-all > summary h2 { display: inline-block; margin-left: 4px; }
 .lg-past { background: #fff; border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 12px; margin-bottom: 8px; }

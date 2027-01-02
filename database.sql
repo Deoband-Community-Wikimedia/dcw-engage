@@ -1545,7 +1545,10 @@ CREATE TABLE IF NOT EXISTS `finance_fund_requests` (
   `category_id` int(10) UNSIGNED NOT NULL,
   `name` varchar(200) NOT NULL,
   `amount_paise` bigint(20) NOT NULL,
-  `planned_on` date NOT NULL,
+  `planned_on` date NOT NULL,                       -- first day asked for
+  `planned_to` date DEFAULT NULL,                  -- last day asked for
+  `approved_from` date DEFAULT NULL,               -- the dates finance approved
+  `approved_to` date DEFAULT NULL,
   `details` varchar(1000) NOT NULL DEFAULT '',
   `requested_by` varchar(255) NOT NULL,
   `requested_at` timestamp NOT NULL DEFAULT current_timestamp(),
