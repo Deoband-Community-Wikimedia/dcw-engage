@@ -463,6 +463,7 @@ cert_rows_css();   // icons, buttons and certificate rows shared with /member/ce
             <?php if ($pointsBalance !== null): ?>
                 <a class="d-chip u-tone-var-accent" href="<?= $gd !== null ? '#goodies' : '/member/goodies' ?>"><?= dash_svg($icons, 'gift') ?><b><?= number_format($pointsBalance) ?></b> point<?= $pointsBalance === 1 ? '' : 's' ?></a>
             <?php endif; ?>
+            <a class="d-chip u-tone-var-accent" href="/member/missions"><?= dash_svg($icons, 'gift') ?><b>Wiki missions</b></a>
             <a class="d-chip" data-css="--tone: <?= $wmName === '' ? 'var(--muted)' : ($wmOk ? 'var(--leaf-dark)' : '#b45309') ?>;" href="/member/profile#wikimedia"><?= dash_svg($icons, 'user') ?><?php if ($wmName === ''): ?>Add Wikimedia username<?php else: ?><b><?= htmlspecialchars($wmName) ?></b> <?= $wmOk ? 'Verified' : 'Not verified' ?><?php endif; ?></a>
             <?php if (count($tickets)): ?>
             <a class="d-chip u-tone-var-accent" href="#conversations"><?= dash_svg($icons, 'chat') ?><b><?= count($tickets) ?></b> conversation<?= count($tickets) === 1 ? '' : 's' ?></a>

@@ -43,7 +43,7 @@ class PointsModel
     public const STOCK_ALL = '_all';
 
     /** Activities the code looks up by their code (Conversation Hour awards, the TaW edition check). */
-    public const BUILT_IN_CODES = ['ch_attend', 'ch_host', 'taw_graduate', 'contest_prize'];
+    public const BUILT_IN_CODES = ['ch_attend', 'ch_host', 'taw_graduate', 'contest_prize', 'wiki_mission'];
 
     public const CATEGORIES = ['learn' => 'Learning', 'contribute' => 'Contributing', 'community' => 'Community', 'organisation' => 'Organising'];
 
