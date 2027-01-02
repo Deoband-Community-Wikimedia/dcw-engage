@@ -237,4 +237,18 @@ final class FinanceLedgerTest extends DatabaseTestCase
         $this->assertSame(0, $this->l->import($this->id, $csv, '95', 'project', 'f@x'));
         $this->assertStringContainsString("'=Stickers", finance_wmf_csv($this->l, $this->id));
     }
+
+    public function testARequestWithoutAProjectIsFiledByItsDateAndCanBeMoved(): void
+    {
+        $url = 'https://drive.google.com/x';
+        $first = $this->l->createProject(['name' => 'First', 'starts_on' => '2090-01-01', 'ends_on' => '2090-06-30', 'drive_url' => $url], 'f@x');
+        $next = $this->l->createProject(['name' => 'Next', 'starts_on' => '2090-07-01', 'ends_on' => '2090-12-31', 'drive_url' => $url], 'f@x');
+        $travel = $this->cat('Travel and accommodation');
+        $this->assertArrayHasKey($travel, $this->l->openCategories());
+        $this->l->requestFunds(['name' => 'Walk', 'details' => 'Photo walk', 'planned_on' => '2090-08-01', 'amounts' => [$travel => '10']], 'o@x');
+        $r = $this->l->fundRequests($next)[0];
+        $this->assertSame('Walk', $r['name']);
+        $this->l->moveRequest($next, (int) $r['id'], $first, 'f@x');
+        $this->assertSame((int) $r['id'], (int) $this->l->fundRequests($first)[0]['id']);
+    }
 }

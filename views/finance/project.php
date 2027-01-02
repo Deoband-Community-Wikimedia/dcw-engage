@@ -110,6 +110,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sent = FinanceMail::fundDecision($r['requested_by'], $known === $r['requested_by'] ? '' : $known, $p['name'], $r, $action === 'approve_request');
                 $done = ($action === 'approve_request' ? 'Money reserved.' : 'Request declined.') . ($sent ? ' The organiser was emailed.' : ' The email could not be sent; please tell ' . $r['requested_by'] . '.');
                 break;
+            case 'move_request':
+                $l->moveRequest($id, (int) ($_POST['entry_id'] ?? 0), (int) ($_POST['to_project'] ?? 0), $by);
+                $done = 'Request moved.';
+                break;
             case 'close_reservation': $l->closeReservation($id, (int) ($_POST['entry_id'] ?? 0), $by); break;
             case 'release': if ($once()) $l->addRelease($id, $_POST, '', $by); break;
             case 'interest': if ($once()) $l->addInterest($id, $_POST, '', $by); break;
@@ -371,6 +375,12 @@ if ($asked): ?>
         <label><input type="checkbox" name="ahead" value="1"> Approve even if the bank does not have this much yet</label>
         <div class="qactions"><button class="btn-ok" name="action" value="approve_request">Reserve</button> <button class="btn-ghost" name="action" value="decline_request">Decline</button></div>
     </form>
+    <?php $others = array_column(array_filter($l->projects(), fn($o) => (int) $o['id'] !== $id && $o['ends_on'] >= $today && !$closures->get((int) $o['id'], 'financial')), 'name', 'id');
+    if ($others): ?>
+    <details><summary>Move to another project</summary>
+        <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="move_request"><input type="hidden" name="entry_id" value="<?= (int) $r['id'] ?>">
+            <select name="to_project" aria-label="Project to move the request to"><?= $pick($others, '') ?></select> <button class="btn-ghost sm">Move</button></form></details>
+    <?php endif; ?>
 </div>
 <?php endforeach; endif; ?>
 <h2 class="sec-title">Reserve money for an activity</h2>
