@@ -536,8 +536,53 @@ class FinanceLedger
             . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY q.id DESC', $args);
     }
 
+    /** Unfinished projects whose ledger is open, the soonest first. */
+    private function openProjects(): array
+    {
+        return $this->rows("SELECT p.* FROM finance_projects p WHERE p.ends_on >= ? AND NOT EXISTS
+            (SELECT 1 FROM project_closures c WHERE c.project_id = p.id AND c.kind = 'financial' AND c.reopened_at IS NULL) ORDER BY p.starts_on, p.id",
+            [(new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d')]);
+    }
+
+    /** Every category that can be asked for now. Requesters are not told which project it belongs to. */
+    public function openCategories(): array
+    {
+        $all = [];
+        foreach ($this->openProjects() as $p) $all += $this->requestableCategories((int) $p['id']);
+        return $all;
+    }
+
+    /** The project a request is filed under: the latest started of those running on the activity's first day, else the next, else the last. */
+    private function projectForRequest(string $from, array $categories): int
+    {
+        $fit = array_values(array_filter($this->openProjects(), fn($p) => !array_diff($categories, array_keys($this->requestableCategories((int) $p['id'])))));
+        if (!$fit) throw new InvalidArgumentException('These budget lines cannot be asked for together. Send them as separate requests.');
+        foreach (array_reverse($fit) as $p) if ($p['starts_on'] <= $from && $from <= $p['ends_on']) return (int) $p['id'];
+        foreach ($fit as $p) if ($p['starts_on'] > $from) return (int) $p['id'];
+        return (int) end($fit)['id'];
+    }
+
+    /** Moves a pending request to another project's ledger. */
+    public function moveRequest(int $project, int $id, int $to, string $by): void
+    {
+        ProjectClosureModel::guard($this->db, $project, 'financial');
+        ProjectClosureModel::guard($this->db, $to, 'financial');
+        $this->need($to);
+        $this->atomically(function () use ($project, $id, $to, $by) {
+            $r = $this->pendingRequest($project, $id);
+            $this->q('INSERT IGNORE INTO finance_project_categories (project_id, category_id, active, requestable) VALUES (?, ?, 1, 1)', [$to, $r['category_id']]);
+            $this->q('UPDATE finance_fund_requests SET project_id = ? WHERE id = ?', [$to, $id]);
+            $this->log('funds_request_moved', $to, "request #$id from project #$project", $by);
+        });
+    }
+
     public function requestFunds(array $in, string $by): void
     {
+        if (empty($in['project_id'])) {
+            $wanted = array_keys(array_filter((array) ($in['amounts'] ?? []), fn($a) => trim((string) $a) !== ''));
+            if (!$wanted) throw new InvalidArgumentException('Enter an amount against at least one budget line.');
+            $in['project_id'] = $this->projectForRequest(self::date($in['planned_on'] ?? '', 'Activity start date'), array_map('intval', $wanted));
+        }
         ProjectClosureModel::guard($this->db, (int) ($in['project_id'] ?? 0), 'financial');
         $p = $this->need((int) ($in['project_id'] ?? 0));
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');

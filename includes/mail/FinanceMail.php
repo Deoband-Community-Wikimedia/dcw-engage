@@ -15,7 +15,6 @@ class FinanceMail {
         $greeting = 'Dear ' . ($name !== '' ? $name : 'Organiser') . ',';
         $rows = [
             'Activity' => $r['name'],
-            'Project' => $project,
             'Budget head' => $r['category'],
             'Amount requested' => self::rupees((int) $r['amount_paise']),
         ];
