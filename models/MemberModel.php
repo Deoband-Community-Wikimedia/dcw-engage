@@ -231,7 +231,7 @@ class MemberModel {
         ['member_strikes', 'member_id'], ['member_cards', 'member_id'], ['member_tickets', 'member_id'],
         ['ch_attendance', 'member_id'], ['ch_eligibility_snapshots', 'member_id'],
         ['ch_session_hosts', 'member_id'], ['tech_contributors', 'member_id'],
-        ['event_attendance', 'member_id'], ['point_awards', 'member_id'], ['point_claims', 'member_id'],
+        ['event_attendance', 'member_id'], ['point_awards', 'member_id'], ['point_claims', 'member_id'], ['wiki_mission_entries', 'member_id'],
         ['points_ledger', 'member_id'], ['redemptions', 'member_id'],
         ['asset_requests', 'member_id'], ['asset_requests', 'open_member_id'],
         ['asset_loans', 'holder_member_id'], ['asset_loans', 'open_member_id'],
