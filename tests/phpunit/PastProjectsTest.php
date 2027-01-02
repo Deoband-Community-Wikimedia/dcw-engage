@@ -83,4 +83,29 @@ final class PastProjectsTest extends DatabaseTestCase
         $past->voidUse($id, (int) $past->uses($id)[0]['id'], 'f@x');
         $this->assertSame(5000, $past->used($id));
     }
+
+    public function testTdsIsNeitherSpentNorAvailable(): void
+    {
+        $past = new PastProjects(self::$db);
+        $ledger = new FinanceLedger(self::$db);
+        $before = $past->underspendHeld($ledger);
+        $in = ['name' => 'Taxed', 'starts_on' => '2015-01-01', 'ends_on' => '2015-06-30', 'approved' => '1000', 'tds' => '40', 'spent' => '900'];
+        $id = $past->save(0, $in, 'f@x');
+        $this->assertSame([4000, 90000], [$ledger->totals($id)['tds'], $past->spendingByYear()[2015]['spent']]);
+        $this->assertSame($before + 6000, $past->underspendHeld($ledger));
+        $this->expectException(InvalidArgumentException::class);
+        $past->save($id, ['returned' => '61'] + $in, 'f@x');
+    }
+
+    public function testDismissedLeftoverClearsWithoutCountingAsSpending(): void
+    {
+        $past = new PastProjects(self::$db);
+        $ledger = new FinanceLedger(self::$db);
+        $id = $past->save(0, ['name' => 'Paise', 'starts_on' => '2013-01-01', 'ends_on' => '2013-06-30', 'approved' => '100', 'spent' => '99.89'], 'f@x');
+        $row = fn() => $ledger->project($id);
+        $this->assertSame(11, $past->balance($row(), $ledger->totals($id)));
+        $past->addUse($id, ['spent_on' => '2014-01-01', 'amount' => '0.11', 'activity' => 'Too small to use', 'approved_by' => 'PO', 'dismissed' => '1'], 'f@x');
+        $this->assertSame(0, $past->balance($row(), $ledger->totals($id)));
+        $this->assertArrayNotHasKey(2014, $past->spendingByYear());
+    }
 }

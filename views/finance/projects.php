@@ -32,26 +32,26 @@ $projects = $l->projects();
 $closures = new ProjectClosureModel();
 $applications = new ProjectApplicationModel();
 $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
-if (!$projects) echo '<div class="empty-note">No reports yet. One is created when an application is approved.</div>';
-else { ?>
+// Running and upcoming projects are cards at the top; ended ones are folded below, coloured by what they still hold.
+$current = array_filter($projects, fn($p) => $p['ends_on'] >= $today);
+$ended = array_filter($projects, fn($p) => $p['ends_on'] < $today);
+usort($ended, fn($a, $b) => strcmp($b['ends_on'], $a['ends_on']));
+$link = fn($p) => '/finance/projects/view?id=' . (int) $p['id'] . ($money ? '' : '&amp;view=metrics');
+$flag = fn($p) => !isset($p['past_spent_paise']) && !$applications->forProject((int) $p['id']) ? '<span class="lg-flag">No application</span>' : '';
+if (!$projects): ?>
+<div class="empty-note">No reports yet. One is created when an application is approved.</div>
+<?php elseif (!$current): ?>
+<div class="empty-note">No project is running or coming up.</div>
+<?php else: ?>
 <div class="lg-projects">
-<?php foreach ($projects as $p): $t = $money ? $l->totals((int) $p['id']) : null;
-    $state = finance_is_active($p, $today) ? 'Running' : ($today < $p['starts_on'] ? 'Upcoming' : 'Ended');
-    $state = $closures->state((int) $p['id']) ?: $state; ?>
-    <a class="lg-project" href="/finance/projects/view?id=<?= (int) $p['id'] ?><?= $money ? '' : '&amp;view=metrics' ?>">
+<?php foreach ($current as $p): $t = $l->totals((int) $p['id']);
+    $state = $closures->state((int) $p['id']) ?: ($today < $p['starts_on'] ? 'Upcoming' : 'Running'); ?>
+    <a class="lg-project" href="<?= $link($p) ?>">
         <span class="lg-state <?= strtolower($state) ?>"><?= $state ?></span>
         <strong class="lg-name"><?= $h($p['name']) ?></strong>
-        <?php $isPast = isset($p['past_spent_paise']); ?>
-        <?php if (!$isPast && !$applications->forProject((int) $p['id'])): ?><span class="lg-flag">No application</span><?php endif; ?>
+        <?= $flag($p) ?>
         <span class="lg-dates"><?= $h(finance_day($p['starts_on']) . ' to ' . finance_day($p['ends_on'])) ?></span>
-        <?php if ($money && $isPast): ?>
-        <span class="lg-figs">
-            <span><small>Approved</small><?= finance_rupees($t['approved']) ?></span>
-            <?php if ($t['interest']): ?><span><small>Interest</small><?= finance_rupees($t['interest']) ?></span><?php endif; ?>
-            <span><small>Spent</small><?= finance_rupees($t['spent']) ?></span>
-            <span><small>Returned</small><?= finance_rupees((int) $p['returned_paise']) ?></span>
-        </span>
-        <?php elseif ($money): ?>
+        <?php if ($money): ?>
         <span class="lg-free"><b><?= finance_rupees($t['free']) ?></b> available</span>
         <span class="lg-figs">
             <?php foreach (['approved' => 'Approved', 'net' => 'Received', 'spent' => 'Spent'] as $k => $label): ?>
@@ -62,7 +62,37 @@ else { ?>
     </a>
 <?php endforeach; ?>
 </div>
-<?php } ?>
+<?php endif; ?>
+
+<?php if ($ended): ?>
+<h2 class="sec-title">Past projects</h2>
+<?php foreach ($ended as $p): $tone = ''; $status = 'Ended';
+    $t = $l->totals((int) $p['id']);
+    if ($money) {
+        $left = $past->balance($p, $t);
+        if ($left > 0) [$tone, $status] = ['held', finance_rupees($left) . ' underspent, on hold'];
+        elseif ($left < 0) [$tone, $status] = ['over', finance_rupees(-$left) . ' overspent'];
+        elseif ($t['spent'] > 0) [$tone, $status] = ['clear', 'All accounted for'];
+    } ?>
+<details class="lg-past <?= $tone ?>">
+    <summary><span class="lg-dot"></span><strong><?= $h($p['name']) ?></strong><span class="lg-status"><?= $status ?></span></summary>
+    <div class="lg-past-body">
+        <p class="lg-dates"><?= $h(finance_day($p['starts_on']) . ' to ' . finance_day($p['ends_on'])) ?><?php $closed = $closures->state((int) $p['id']); if ($closed) echo ' · ' . $h($closed); ?></p>
+        <?= $flag($p) ?>
+        <?php if ($money): ?>
+        <div class="kv">
+            <div><span>Approved</span><strong><?= finance_rupees($t['approved']) ?></strong></div>
+            <?php if ($t['tds']): ?><div><span>TDS</span><strong><?= finance_rupees($t['tds']) ?></strong></div><?php endif; ?>
+            <?php if ($t['interest']): ?><div><span>Interest</span><strong><?= finance_rupees($t['interest']) ?></strong></div><?php endif; ?>
+            <div><span>Spent</span><strong><?= finance_rupees($t['spent']) ?></strong></div>
+            <?php if (!empty($p['returned_paise'])): ?><div><span>Returned</span><strong><?= finance_rupees((int) $p['returned_paise']) ?></strong></div><?php endif; ?>
+        </div>
+        <?php endif; ?>
+        <a class="btn-ghost sm" href="<?= $link($p) ?>">Open project</a>
+    </div>
+</details>
+<?php endforeach; ?>
+<?php endif; ?>
 
 <?php if ($money):
     $field = fn(string $k) => $h($error !== '' ? ($_POST[$k] ?? '') : ''); ?>
@@ -79,11 +109,12 @@ else { ?>
         <div class="field"><label for="returned">Returned to IIIT-H (₹)</label><input type="text" inputmode="decimal" id="returned" name="returned" value="<?= $field('returned') ?>"></div>
     </div>
     <div class="row">
+        <div class="field"><label for="tds">TDS deducted (₹)</label><input type="text" inputmode="decimal" id="tds" name="tds" value="<?= $field('tds') ?>"></div>
         <div class="field"><label for="interest">Bank interest (₹)</label><input type="text" inputmode="decimal" id="interest" name="interest" value="<?= $field('interest') ?>"></div>
         <div class="field"><label for="carried_in">Of the spent, from earlier underspend (₹)</label><input type="text" inputmode="decimal" id="carried_in" name="carried_in" value="<?= $field('carried_in') ?>"></div>
         <div class="field"><label for="later_year">Of the spent, in the later year (₹)</label><input type="text" inputmode="decimal" id="later_year" name="later_year" value="<?= $field('later_year') ?>"></div>
     </div>
-    <p class="hint">Leave an amount empty if there is none. The later year is for a project that crosses New Year; if empty, spending is shared by days.</p>
+    <p class="hint">Total approved is before TDS, and total spent leaves TDS out. Leave an amount empty if there is none. The later year is for a project that crosses New Year; if empty, spending is shared by days.</p>
     <div class="qactions"><button class="btn-ok">Add past project</button></div>
 </form></details>
 
