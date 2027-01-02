@@ -22,22 +22,37 @@ class WikiMissionModel
     public const FIND_LIMIT = 200;
 
     private PDO $db;
+    private bool $shared;          // the site's own connection, which can be reopened
+    private bool $waited = false;  // a wiki was asked since the last query
     /** @var callable(string, array<string, mixed>): array<string, mixed> */
     private $api;
 
     public function __construct(?PDO $db = null, ?callable $api = null)
     {
+        $this->shared = $db === null;
         $this->db = $db ?? DB::getInstance()->getConnection();
-        $this->api = $api ?? function (string $url, array $params): array {
+        $ask = $api ?? function (string $url, array $params): array {
             $wiki = new WikiActivityModel($this->db);
             $wiki->interactive = true;
             return $wiki->api($url, $params);
         };
+        $this->api = function (string $url, array $params) use ($ask): array {
+            try { return $ask($url, $params); }
+            finally { $this->waited = true; }
+        };
+    }
+
+    /** MySQL drops a connection that sits idle while a wiki answers, so open a new one after waiting. */
+    private function db(): PDO
+    {
+        if ($this->waited && $this->shared) $this->db = DB::reconnect();
+        $this->waited = false;
+        return $this->db;
     }
 
     private function q(string $sql, array $args = []): PDOStatement
     {
-        $st = $this->db->prepare($sql);
+        $st = $this->db()->prepare($sql);
         $st->execute($args);
         return $st;
     }
@@ -252,7 +267,7 @@ class WikiMissionModel
             $pages = ($this->api)(self::API[$e['kind']], ['action' => 'query', 'prop' => 'revisions', 'revids' => $e['revid'], 'rvprop' => 'ids|tags'])['query']['pages'] ?? [];
             $rev = array_values($pages)[0]['revisions'][0] ?? null;
             if (!$rev || in_array('mw-reverted', $rev['tags'] ?? [], true)) throw new InvalidArgumentException('That edit was reverted or deleted. Reject it.');
-            $points = new PointsModel($this->db);
+            $points = new PointsModel($this->db());
             $type = $points->activityTypeByCode('wiki_mission');
             if (!$type || !$points->insertSourceAward($e['member_id'], $type, (int) $e['points'], 'standard', 'wm-' . $id, 'Mission: ' . $e['title'], $by, true, self::diffUrl($e))) {
                 throw new InvalidArgumentException('The points could not be saved.');
