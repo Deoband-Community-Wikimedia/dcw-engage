@@ -134,6 +134,8 @@ Pull requests #347 to #357:
 - ✅ Past projects can be recorded by their totals, and Projects shows spending per year. Needs `migrations/075_past_project_totals.sql`.
 - ✅ Past project totals take bank interest, underspend kept and used later, and the amount spent in the later year. Needs `migrations/076_past_project_carry.sql`.
 - ✅ Held underspend of a past project is recorded as it is spent: date, activity, amount and approving program officer. Needs `migrations/077_underspend_uses.sql`.
+- ✅ Past project totals take TDS deducted, which counts as neither spent nor available. Needs `migrations/078_past_project_tds.sql`.
+- ✅ Projects shows running and upcoming first and folds past ones with a status colour; a leftover can be dismissed. Needs `migrations/079_underspend_dismissed.sql`.
 - ✅ Wikiquote contests (English and Urdu): counts the sourced quotes a participant adds, with a minimum introduction for new pages. Needs `migrations/074_quote_contests.sql`.
 - ✅ CI runs the browser checks (#351), composer audit (#352), PHPStan (#355) and the end-to-end scripts (#357).
 - ✅ New application uploads carry the tracking ID (#353).

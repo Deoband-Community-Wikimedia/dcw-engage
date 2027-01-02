@@ -1434,7 +1434,8 @@ CREATE TABLE IF NOT EXISTS `finance_projects` (
   `returned_paise` bigint(20) DEFAULT NULL,    -- sent back to IIIT-H
   `past_interest_paise` bigint(20) DEFAULT NULL,    -- totals-only: bank interest
   `past_carried_in_paise` bigint(20) DEFAULT NULL,  -- totals-only: part of spent paid from earlier underspend
-  `past_later_year_paise` bigint(20) DEFAULT NULL   -- totals-only: part of spent in the later year; NULL: shared by days
+  `past_later_year_paise` bigint(20) DEFAULT NULL,  -- totals-only: part of spent in the later year; NULL: shared by days
+  `past_tds_paise` bigint(20) DEFAULT NULL          -- totals-only: TDS taken out of the approved amount
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Underspend held from a past project, as it is later spent.
@@ -1446,6 +1447,7 @@ CREATE TABLE IF NOT EXISTS `finance_underspend_uses` (
   `activity` varchar(255) NOT NULL,
   `approved_by` varchar(150) NOT NULL,               -- the program officer
   `reported_project_id` int(10) UNSIGNED DEFAULT NULL, -- set: already part of that project's total spent
+  `dismissed` tinyint(1) NOT NULL DEFAULT 0,        -- written off: clears the project, not counted as spending
   `created_by` varchar(255) NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `voided_by` varchar(255) DEFAULT NULL,
