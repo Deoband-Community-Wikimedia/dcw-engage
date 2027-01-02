@@ -40,4 +40,19 @@ class WikiMissionModelTest extends DatabaseTestCase
         $model->review($entry, true, 'o@x');
         $this->assertSame(3, (new PointsModel(self::$db))->balance('A00000007'));
     }
+
+    public function testItemsAreFoundByThemeOrCategory(): void
+    {
+        $model = new WikiMissionModel(self::$db, fn(string $url, array $p) => match (true) {
+            str_contains($url, 'sparql') => ['results' => ['bindings' => [['item' => ['value' => 'http://www.wikidata.org/entity/Q7']]]]],
+            isset($p['generator']) => ['query' => ['pages' => $p['gcmtitle'] === 'Category:Top'
+                ? [['ns' => 0, 'pageprops' => ['wikibase_item' => 'Q1']], ['ns' => 14, 'title' => 'Category:Sub']]
+                : [['ns' => 0, 'pageprops' => ['wikibase_item' => 'Q2']]]]],
+            default => ['entities' => ['Q1' => ['descriptions' => ['ur' => []]], 'Q2' => []]],
+        });
+        $base = ['kind' => 'label', 'lang' => 'ur'];
+        $this->assertSame('Q7', $model->find(['theme' => 'historians'] + $base)['text']);
+        $this->assertSame('Q2', $model->find(['category' => 'Category:Top', 'wiki' => 'en'] + $base)['text']);
+        $this->assertStringContainsString('wdt:P21 wd:Q6581072', WikiMissionModel::themeQuery('women', 'statement', 'en', 'P69'));
+    }
 }
