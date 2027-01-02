@@ -11,8 +11,8 @@ $m = new ProjectApplicationModel();
 $id = (int) ($_GET['id'] ?? 0);
 $a = $id ? $m->get($id) : null;
 if ($id && !$a) engage_error('That application does not exist.', 404);
-$writes = Auth::hasAnyRole(['organizer', 'owner']);
-$decides = Auth::hasAnyRole(['owner']);
+$writes = Auth::hasAnyRole(['finance', 'organizer', 'owner']);
+$decides = Auth::hasAnyRole(['finance', 'owner']);
 $self = '/finance/projects/applications/view?id=';
 $error = '';
 

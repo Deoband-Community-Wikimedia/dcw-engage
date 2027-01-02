@@ -100,20 +100,27 @@ function finance_closure(string $part, ?array $closed, string $title, string $ev
     if ($part === 'notice'): if (!$closed) return; ?>
 <div class="alert success"><strong><?= $h($title) ?> closed.</strong> <?= $h($event . ' on ' . finance_day($closed['closed_on'])) ?>.
     <?php if ($closed['drive_url'] !== ''): ?><a href="<?= $h($closed['drive_url']) ?>" target="_blank" rel="noopener noreferrer">Open the document</a><?php endif; ?></div>
-<?php elseif ($closed): if (!Auth::hasAnyRole(['owner'])) return; ?>
-<details class="fold"<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost">Reopen</summary>
-<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="reopen">
-    <div class="field"><label>Reason<input type="text" name="reason" required maxlength="500"></label></div>
-    <button class="btn-ok">Reopen</button></form></details>
-<?php else: ?>
-<details class="fold"<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost">Close <?= $h(strtolower($title)) ?></summary>
-<form method="POST" class="qcard"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="close">
-    <p class="hint">Do this once <?= $h(lcfirst($event)) ?>. It locks this tab.</p>
-    <div class="row">
-        <div class="field"><label><?= $h($event) ?> on<input type="date" name="closed_on" required></label></div>
-        <div class="field"><label>Google Drive link (optional)<input type="url" name="drive_url"></label></div>
-    </div>
-    <button class="btn-ok">Close</button></form></details>
+<?php else:
+    // Finance may reopen the ledger; reopening the activity side stays with owners.
+    $reopens = Auth::hasAnyRole($title === 'Finances' ? ['finance', 'owner'] : ['owner']); ?>
+<section class="closing">
+    <div class="closing-what"><strong><?= $h($title) ?> <?= $closed ? 'closed' : 'open' ?></strong>
+        <small><?= $closed ? $h($event . ' on ' . finance_day($closed['closed_on'])) : $h('Close once ' . lcfirst($event) . '. This locks the tab.') ?></small></div>
+    <?php if (!$closed): ?>
+    <details<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost sm">Close <?= $h(strtolower($title)) ?></summary>
+    <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="close">
+        <div class="row">
+            <div class="field"><label><?= $h($event) ?> on<input type="date" name="closed_on" required></label></div>
+            <div class="field"><label>Google Drive link (optional)<input type="url" name="drive_url"></label></div>
+        </div>
+        <button class="btn-ok">Close <?= $h(strtolower($title)) ?></button></form></details>
+    <?php elseif ($reopens): ?>
+    <details<?= $error !== '' ? ' open' : '' ?>><summary class="btn-ghost sm">Reopen</summary>
+    <form method="POST"><?= CSRF::getInputField() ?><input type="hidden" name="action" value="reopen">
+        <div class="field"><label>Reason<input type="text" name="reason" required maxlength="500"></label></div>
+        <button class="btn-ok">Reopen</button></form></details>
+    <?php endif; ?>
+</section>
 <?php endif;
 }
 
@@ -130,11 +137,17 @@ function finance_projects_nav(string $current): string
 /** Asks for the application of a report that has none: every report belongs to one. */
 function finance_application_needed(int $project): string
 {
-    if (!Auth::hasAnyRole(['organizer', 'owner'])) {
+    if (!Auth::hasAnyRole(['finance', 'organizer', 'owner'])) {
         return '<div class="alert">This project has no application yet. Ask an organiser or owner to create it.</div>';
     }
     return '<form method="POST" class="alert" action="/finance/projects/applications/view">' . CSRF::getInputField()
         . '<input type="hidden" name="action" value="from_project"><input type="hidden" name="project" value="' . $project . '">'
         . '<strong>This project has no application.</strong> It is filled in from the report for you to check. '
         . '<button class="btn-ok">Create the application</button></form>';
+}
+
+/** "3 Mar 2027", or "3 Mar 2027 to 5 Mar 2027" for an activity of several days. */
+function finance_span(string $from, ?string $to): string
+{
+    return finance_day($from) . ($to !== null && $to !== $from ? ' to ' . finance_day($to) : '');
 }

@@ -96,14 +96,21 @@ final class FinanceLedgerTest extends DatabaseTestCase
             'amounts' => [$this->cat('Travel and accommodation') => '3000', $this->cat('Food and beverages') => '2000']];
         $this->l->requestFunds($ask, 'o@x');
         $this->assertCount(2, $this->l->fundRequests($this->id));
-        $this->assertCount(2, $this->l->requestableCategories($this->id));   // only the budgeted lines
+        $this->assertContains($this->cat('Food and beverages'), array_keys($this->l->requestableCategories($this->id)));
         $this->l->setBudgetLine($this->id, $this->cat('Food and beverages'), 'project', '0', '0', 'f@x');
-        $this->assertSame([$this->cat('Travel and accommodation')], array_keys($this->l->requestableCategories($this->id)));
-        $this->refused(fn() => $this->l->requestFunds($ask, 'o@x'));
+        // A spent-out or empty budget line can still be asked from.
+        $this->assertContains($this->cat('Food and beverages'), array_keys($this->l->requestableCategories($this->id)));
 
         $this->l->updateProject($this->id, ['drive_url' => 'https://drive.google.com/x', 'name' => 'P', 'starts_on' => '2099-01-01'], 'f@x');
-        $this->refused(fn() => $this->l->requestFunds(['planned_on' => '2099-02-01'] + $ask, 'o@x'));
-        $this->assertCount(2, $this->l->fundRequests($this->id));
+        // A project that has not started can be asked from, for an activity of several days.
+        $this->refused(fn() => $this->l->requestFunds(['planned_on' => '2099-02-03', 'planned_to' => '2099-02-01'] + $ask, 'o@x'));
+        $this->l->requestFunds(['planned_on' => '2099-02-01', 'planned_to' => '2099-02-03'] + $ask, 'o@x');
+        $r = $this->l->fundRequests($this->id)[0];
+        $this->assertSame(['2099-02-01', '2099-02-03'], [$r['planned_on'], $r['planned_to']]);
+        // Finance may move the dates, and approve before the money is in.
+        $this->refused(fn() => $this->l->approveRequest($this->id, (int) $r['id'], '100', '', 'f@x', ['from' => '2099-03-01', 'to' => '2099-03-02']));
+        $done = $this->l->approveRequest($this->id, (int) $r['id'], '100', '', 'f@x', ['from' => '2099-03-01', 'to' => '2099-03-02', 'ahead' => true]);
+        $this->assertSame(['2099-03-01', '2099-03-02'], [$done['approved_from'], $done['approved_to']]);
     }
 
     public function testCategoriesBelongToEachProject(): void

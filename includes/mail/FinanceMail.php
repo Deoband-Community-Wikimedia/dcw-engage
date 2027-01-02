@@ -20,7 +20,8 @@ class FinanceMail {
             'Amount requested' => self::rupees((int) $r['amount_paise']),
         ];
         if ($reserved) $rows['Amount reserved'] = self::rupees((int) $r['reserved_paise']);
-        $rows['Planned date'] = date('j F Y', strtotime($r['planned_on']));
+        [$from, $to] = !empty($r['approved_from']) ? [$r['approved_from'], $r['approved_to']] : [$r['planned_on'], $r['planned_to'] ?? null];
+        $rows[!empty($r['approved_from']) ? 'Approved dates' : 'Planned dates'] = date('j F Y', strtotime($from)) . ($to && $to !== $from ? ' to ' . date('j F Y', strtotime($to)) : '');
         if ($r['decision_note'] !== '') $rows[$reserved ? 'Remarks from the Finance Team' : 'Reason'] = $r['decision_note'];
 
         if ($reserved) {
